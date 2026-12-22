@@ -1,0 +1,196 @@
+import { Quaternion, Vector3 } from 'three'
+import { Actor, tau } from '../core/actor.ts'
+import { clamp, ease, hook, mix } from '../core/plan.ts'
+import { Rig, rotation, v } from './rig.ts'
+
+const up = v(0, 1, 0)
+const lateral = v(1, 0, 0)
+const sleeves = ['_L', '_R'] as const
+const bell = (phase: number, duration: number) => Math.sin(Math.PI * clamp(phase / duration)) ** 1.6
+type Pose = ReturnType<Actor['pose']>
+
+// One time base feeds all pose channels. A saved motion can be revisited by
+// evaluating the same state, independent of the camera or animation frame rate.
+export function animate(r: Rig, a: Actor, offset = 0) {
+  const t = a.time + offset,
+    p = a.pose()
+  const walk = a.motion,
+    phase = a.stride,
+    sway = Math.sin(phase + 0.05)
+  const turn = clamp(a.turn / 4, -1, 1)
+  const breath = Math.sin(t * 1.83) * 0.77 + Math.sin(t * 2.94) * 0.23
+  const { drift, rest, aside, yaw } = a.headTurn(t, p)
+  r.group.position.set(a.x, 0, a.z)
+  r.group.rotation.y = a.yaw
+  // Lateral transfer onto the support foot. A small knee bend absorbs footfall.
+  const hipX = 0.018 * sway * walk + 0.005 * drift * (1 - walk)
+  const hipY = -(0.011 + 0.016 * Math.cos(phase) ** 2) * walk - 0.018 * p.bow - 0.005 * p.reach
+  const counter = 0.068 * walk * Math.cos(phase)
+  r.hip(
+    v(hipX, hipY, -0.044 * p.bow),
+    rotation(0.054 * p.bow, -counter + 0.015 * drift, -hipX * 0.78),
+  )
+  r.rotate(
+    'Spine',
+    0.218 * p.bow + 0.009 * breath + 0.04 * p.reach,
+    0.012 * drift - 0.055 * p.glance,
+    hipX * 0.48,
+  )
+  const chest = rotation(
+    0.385 * p.bow + 0.016 * walk - 0.009 * breath + 0.079 * p.reach,
+    counter * 0.9 - 0.13 * p.glance + 0.016 * drift + 0.105 * p.reach,
+    0.024 * turn + 0.014 * drift,
+  )
+  r.orient('Chest', chest)
+  r.rotate(
+    'Neck',
+    0.49 * p.bow + 0.096 * p.reach,
+    0.08 * turn - 0.28 * p.glance + 0.04 * drift - 0.44 * aside,
+    0.015 * breath + 0.016 * turn,
+  )
+  r.rotate(
+    'Head',
+    0.645 * p.bow - 0.038 * p.glance + 0.28 * p.reach + 0.016 * breath + 0.015 * drift,
+    yaw,
+    0.017 * breath + 0.017 * drift + 0.052 * p.glance + 0.035 * rest,
+  )
+  r.rotate(
+    'Skirt',
+    -0.016 * walk + 0.017 * p.bow,
+    0.064 * turn - 0.022 * drift,
+    -0.009 * sway * walk,
+  )
+  for (const suffix of sleeves) {
+    const left = suffix === '_L',
+      sign = left ? 1 : -1
+    const u = (phase + (left ? 0 : Math.PI)) % tau
+    const swing = clamp((u - Math.PI) / Math.PI)
+    const lift = Math.sin(swing * Math.PI) ** 2
+    // Stance translates backwards at the character's linear speed. The airborne
+    // foot arches and passes the planted foot with a slightly pointed toe.
+    const advance = u < Math.PI ? 0.209 - (0.418 * u) / Math.PI : mix(-0.209, 0.209, ease(swing))
+    const ankle = r.origin('Foot' + suffix).clone()
+    ankle.x += sign * walk * 0.014
+    ankle.z += walk * advance
+    ankle.y += walk * 0.069 * lift
+    r.solve('Thigh' + suffix, 'Shin' + suffix, 'Foot' + suffix, ankle, v(sign * 0.044, 0, 1))
+    r.rotate('Foot' + suffix, 0.225 * Math.sin(swing * tau) * lift * walk, sign * 0.014 * walk, 0)
+    r.rotate('Toe' + suffix, 0.05 * lift * walk, sign * 0.014 * walk, 0)
+    r.rotate(
+      'Hem' + suffix,
+      -0.78 * advance * walk + 0.014 * Math.sin(t * 1.9 + sign) + 0.018 * p.bow,
+      0.077 * turn,
+      -0.025 * sway * walk + 0.009 * turn,
+    )
+    // The two weighted halves of the train rise as the planted foot reaches
+    // its furthest point, keeping the cream lining above the paving.
+    r.liftHem('Hem' + suffix, walk * (0.005 + 0.023 * (advance / 0.209) ** 2))
+    r.orient('Clavicle' + suffix, chest)
+    arms(r, a, p, suffix, breath, walk * sign * Math.cos(phase), turn, chest)
+    r.rotate(
+      'Earring' + suffix,
+      0.057 * Math.sin(phase * 2 - 0.8) * walk + 0.05 * breath + 0.09 * p.bow,
+      -0.64 * p.glance + 0.07 * drift - aside,
+      -0.103 * turn - 0.07 * walk * Math.cos(phase - 0.58) + 0.025 * Math.sin(3 * t + sign),
+    )
+  }
+  // Neural decisions never need to drive micro-movements such as breathing or blinking.
+  const blink = Math.max(bell((t + 1.27) % 4.98, 0.188), bell((t + 3.58) % 7.68, 0.158))
+  const gaze = 0.765 * p.eyes + 0.11 * Math.sin(t * 0.94) - 0.145 * turn + 0.58 * aside
+  r.expression('Blink', Math.max(blink, p.bow * 0.99))
+  r.expression('LookRight', Math.max(gaze, 0))
+  r.expression('LookLeft', Math.max(-gaze, 0))
+  r.expression('LookDown', 0.08 + 0.5 * p.reach + 0.18 * p.bow)
+  r.expression('Smile', 0.09 + 0.32 * p.bow)
+  r.expression('Worry', 0.47 * p.glance)
+  r.expression('Surprise', 0.41 * p.eyes)
+  r.expression('MouthOpen', 0.16 * p.eyes)
+  return r.world('Grip_R', r.grip)
+}
+
+function arms(
+  r: Rig,
+  a: Actor,
+  p: Pose,
+  suffix: string,
+  breath: number,
+  stride: number,
+  turn: number,
+  chest: Quaternion,
+) {
+  const sign = suffix === '_L' ? 1 : -1,
+    right = sign < 0
+  const palm = 'Hand' + suffix
+  const carry = right ? p.hold : 0,
+    reach = right ? p.reach : 0
+  const fold = p.hands * (a.carrying ? 0.47 : 1)
+  const shoulder = r.at('UpperArm' + suffix)
+  const wrist = v(sign * (0.177 + 0.004 * breath), -0.449 + 0.004 * breath, 0.078)
+    .applyAxisAngle(lateral, 0.225 * stride)
+    .applyQuaternion(chest)
+    .add(shoulder)
+  const folded = v(sign * 0.076, 1.161 - 0.009 * sign, 0.246 - 0.018 * sign)
+    .sub(r.origin('Chest'))
+    .applyQuaternion(chest)
+    .add(r.at('Chest'))
+  wrist.lerp(folded, fold)
+  const fingerAxis = r
+    .origin('Grip' + suffix)
+    .clone()
+    .sub(r.origin(palm))
+  const hold = carry + (1 - carry) * reach
+  const handTurn = new Quaternion()
+  if (fold > 0) {
+    // The back of each hand turns toward the viewer. The right rests over
+    // the left, leaving an offset equal to the depth of the finger pads.
+    const knuckles = r
+      .origin('Middle' + suffix)
+      .clone()
+      .sub(r.origin(palm))
+      .normalize()
+    const thumb = r
+      .origin('Index' + suffix)
+      .clone()
+      .sub(r.origin('Little' + suffix))
+    const normal = thumb.cross(knuckles).normalize().multiplyScalar(sign)
+    const aim = v(-sign * 0.91, right ? -0.48 : -0.32, right ? -0.045 : 0.058).normalize()
+    const bend = new Quaternion().setFromUnitVectors(knuckles, aim)
+    normal.applyQuaternion(bend)
+    const back = v(0, right ? 0.35 : -0.16, 1)
+    back.addScaledVector(aim, -back.dot(aim)).normalize()
+    const roll = Math.atan2(aim.dot(v().crossVectors(normal, back)), normal.dot(back))
+    bend.premultiply(new Quaternion().setFromAxisAngle(aim, roll))
+    handTurn.slerp(bend, fold)
+  }
+  if (hold)
+    handTurn.slerp(
+      new Quaternion().setFromUnitVectors(
+        fingerAxis.clone().normalize(),
+        v(-0.051, -0.636, 0.77).normalize(),
+      ),
+      hold,
+    )
+  if (right && hold > 0) {
+    const handle = v(-0.224, 1.004, 0.354 - 0.042 * stride)
+    const pickup = v(hook.x - a.x, hook.y, hook.z - a.z).applyAxisAngle(up, -a.yaw)
+    handle.lerp(pickup, reach)
+    handle.y += 0.049 * p.lift
+    handle.z -= 0.058 * p.withdraw
+    wrist.lerp(handle.sub(fingerAxis.applyQuaternion(handTurn)), hold)
+  }
+  const bend = Math.max(fold, hold)
+  const pole = new Vector3(
+    sign * mix(-0.16, 0.69, bend),
+    mix(-0.1, -0.89, bend),
+    mix(-1, -0.51, bend),
+  )
+  r.solve('UpperArm' + suffix, 'Forearm' + suffix, palm, wrist, pole)
+  r.orient(palm, handTurn)
+  r.rotate(
+    'Cuff' + suffix,
+    0.115 * stride - 0.064 * bend + 0.019 * breath,
+    -1.09 * sign * fold + 0.11 * turn,
+    0.045 * sign * fold + 0.06 * turn + 0.021 * Math.sin(a.time * 1.6 + sign),
+  )
+  r.expression('Pinch' + suffix, Math.max(carry, fold * 0.16))
+}

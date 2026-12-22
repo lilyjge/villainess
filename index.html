@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#2e1918" />
+    <title>The Crimson Sachet · The young consort</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="app" aria-label="The young consort in the palace gallery">
+      <canvas
+        id="court"
+        tabindex="0"
+        aria-label="3D gallery. Drag to orbit, scroll to zoom, click to walk or use the arrow keys."
+      ></canvas>
+      <div class="vignette" aria-hidden="true"></div>
+      <header>
+        <div class="title">
+          <span class="seal" lang="zh-Hans">绯色<br />香囊</span>
+          <div>
+            <h1>The Crimson Sachet</h1>
+            <p>THE YOUNG CONSORT</p>
+          </div>
+        </div>
+        <div class="views">
+          <div class="glass segment" role="group" aria-label="Camera">
+            <button data-view="portrait" title="Portrait (1)">Portrait</button>
+            <button data-view="figure" title="Full figure (2)" aria-pressed="true">
+              Full figure
+            </button>
+            <button data-view="gallery" title="Gallery (3) · Shift-drag to explore the court">
+              Gallery
+            </button>
+          </div>
+          <button
+            class="glass cast"
+            id="cast"
+            aria-label="Animated characters and performance"
+            aria-expanded="false"
+            aria-controls="population"
+            title="Characters and performance"
+          >
+            <i data-icon="users"></i><span id="number">1</span><i data-icon="chevron-down"></i>
+          </button>
+          <button
+            class="glass icon"
+            id="clean"
+            aria-label="Hide controls"
+            title="Hide controls (H)"
+          >
+            <i data-icon="scan"></i>
+          </button>
+        </div>
+      </header>
+      <section id="population" class="glass panel" hidden aria-label="Cast settings">
+        <h2>Animated figures</h2>
+        <div class="segment counts" role="group" aria-label="Number of animated figures">
+          <button data-count="1" aria-pressed="true">1</button>
+          <button data-count="5">5</button>
+          <button data-count="10">10</button>
+        </div>
+        <p>Compare the same character with independent poses and timing.</p>
+        <label><input type="checkbox" id="show-stats" /> Show frame rate</label>
+      </section>
+      <output id="performance" class="glass" hidden></output>
+      <div id="message" role="status" aria-live="polite"></div>
+      <footer>
+        <div class="glass controls" aria-label="Character controls" role="group">
+          <button
+            id="scene"
+            aria-pressed="false"
+            title="Start the saved scene at the moon gate (R)"
+          >
+            <i data-icon="clapperboard"></i><span>Watch scene</span>
+          </button>
+          <button id="pause" class="icon" title="Pause (Space)" aria-label="Pause">
+            <span id="pause-icon"><i data-icon="pause"></i></span
+            ><span id="play-icon" hidden><i data-icon="play"></i></span>
+          </button>
+          <span class="rule"></span>
+          <button data-action="idle" aria-pressed="true"><i data-icon="flower-2"></i>Rest</button>
+          <button data-action="stroll"><i data-icon="footprints"></i>Walk</button>
+          <button data-action="listen"><i data-icon="ear"></i>Listen</button>
+          <button data-action="bow"><i data-icon="hand-heart"></i>Bow</button>
+          <button id="sachet" data-action="take">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M9.5 6.5C7 0 17 0 14.5 6.5M8 7h8M9 7c-1 2-4 4-4 7 0 5.8 14 5.8 14 0 0-3-3-5-4-7M12 18.5v3m-1.2.5h2.4"
+              />
+              <path d="m12 10.5 2.5 2.5-2.5 2.5L9.5 13Z" /></svg
+            ><span>Take sachet</span>
+          </button>
+          <span class="rule"></span>
+          <button
+            class="icon"
+            id="spin"
+            aria-pressed="false"
+            aria-label="Orbit camera"
+            title="Orbit camera (O)"
+          >
+            <i data-icon="rotate-3d"></i>
+          </button>
+        </div>
+        <div class="tips">
+          <span><i data-icon="move"></i> Drag to orbit</span>
+          <span class="desktop">Shift-drag to pan</span>
+          <span class="desktop"><i data-icon="mouse"></i> Scroll to zoom</span>
+          <span class="touch">Pinch to zoom</span>
+          <span
+            ><i data-icon="mouse-pointer-2"></i><b class="desktop">Click to walk</b
+            ><b class="touch">Tap to walk</b></span
+          >
+        </div>
+      </footer>
+      <button
+        id="restore"
+        hidden
+        class="glass icon"
+        title="Show controls"
+        aria-label="Show controls"
+      >
+        <i data-icon="panels-top-left"></i>
+      </button>
+      <aside id="load" role="status">
+        <span class="seal" lang="zh-Hans">绯色<br />香囊</span><span>Opening the gallery</span>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
