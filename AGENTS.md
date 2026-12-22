@@ -1,0 +1,24 @@
+# Working on The Crimson Sachet
+
+Read [PLAN.md](PLAN.md) for the pilot and [README.md](README.md) for the working gallery. When the user asks to execute the whole plan, resume at the first unfinished milestone and carry the work through the pilot. A question about the plan leaves implementation pending. Respect any narrower scope or review stop the user sets.
+
+## Git and handoff
+
+- Start with `git status --short --branch`, recent history and the staged and unstaged diffs. Preserve the user's changes, commits and existing assets.
+- Make small local commits for coherent, verified changes. Stage only your own changes, review the staged diff and run `git diff --cached --check`. Keep credentials, raw model traffic, local saves and transient renders out of Git.
+- Check the working tree after each commit. Report the commit and what was tested. Push or rewrite history only on explicit request.
+- When a milestone changes, update [PLAN.md](PLAN.md) with what works, a reproducible check and what remains. Keep one editor per source file when work is split across sessions.
+
+## Character and animation workflow
+
+1. Start with the approved [donghua references](references/README.md). For a new character, generate original ImageGen sheets for the turnaround, face, hair, expressions, gestures and clothing. Compare at matched angles as in `~/dev/novel/Valentina/Fine/Source`. The consort and gallery sheets have passed their first review.
+2. Use OpenAI’s **SVG & 3D Design** plugin and the local **blender-anime-character** skill. Read `~/.codex/skills/blender-anime-character/SKILL.md` and its `references/motion.md` for character work. Keep the editable Blender master, rig, source textures and review views. Check deformation early, then compare the master and a fresh GLB import.
+3. Follow the [consort rig and export guide](character/README.md). The live viewer poses a neutral skinned GLB with [rig.ts](src/motion/rig.ts) and [animate.ts](src/motion/animate.ts). Keep expressions, hands and cloth controls independent per actor. [The bake script](scripts/animate.mjs) derives the portable clips from the same motion.
+4. Keep the pouch a world object. For the existing Take and Return gestures, contact is at 54% (1.215 s) between the hook and `Grip_R`. The simulation commits ownership once. The viewer shows the recorded result even after a seek. Check contact, cancellation, feet, gaze, cuffs and hem in motion.
+5. Reuse measured palace modules. Check the face in close-up and the action across the courtyard, in sun and shade. Benchmark one, five and ten animated figures on the Mac, then repeat with the distinct cast. The initial target is 30 fps at 1080p with five.
+
+## Simulation and verification
+
+- Keep simulation time, geometry, senses and ownership independent of rendering. Camera cuts, hidden roofs and spectator inspection must never change an agent’s evidence. Use the perception tests in [PLAN.md](PLAN.md) before connecting hosted decisions.
+- Run `npm test` for the current headless checks. For viewer or animation changes, use the relevant [build, browser and performance checks](README.md#local-development-and-verification). Review tracked exports before committing. Rebuilding the Blender master can overwrite manual edits.
+- Keep inference in the local Pi-based wrapper. Only the protagonist keeps personal memories across deaths. Preserve first-life wins and replay without model calls. Model training is outside the pilot.

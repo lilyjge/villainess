@@ -1,5 +1,7 @@
 # The Crimson Sachet
 
+[Pilot plan and perception tests](PLAN.md) · [Project and animation workflow](AGENTS.md)
+
 [Open the standalone gallery](output/protagonist/The-Crimson-Sachet.html) · [Watch the 28-second film](output/protagonist/Through-the-Moon-Gate.mp4) · [Inspect the portrait](output/protagonist/Portrait.png) · [See the reference sheets](references/README.md)
 
 ![The young consort beside the plum screen in the interactive browser gallery](output/protagonist/Gallery.png)
