@@ -88,6 +88,16 @@ Use the [measured gallery](src/core/plan.ts), two stand-ins, two destinations, a
 
 ## 3. Give every agent an actual view and local hearing
 
+### Keep sensory updates independent of model calls
+
+From milestone 2 onward, time-stamp physical changes on the simulation clock. In milestone 3, derive a private stream of observations for each character. Let each sense update at its own pace, even while the model is idle or a reply is pending. A touch can arrive between visual samples without forcing a new image or a decision.
+
+1. **Sensors** record the time, sense and available evidence, such as a first-person frame, an audible phrase or the location, direction and strength of a tug. Keep hidden causes and world identifiers out of this stream.
+2. **Attention** selects evidence from a short private history and decides when to request a decision. Keep that selection separate from what the character later remembers or infers.
+3. **The model adapter** packages the selection and personal context for the chosen model. Only this layer turns a touch into words like “a light pull on my left cuff.” A future adapter could use native audio or learned sensory embeddings if supported. The pilot requires neither custom training nor a shared embedding.
+
+### First model input
+
 The proposed input to a vision-capable model combines a first-person image, a transcript of audible words, sound cues, the character’s own state and a few relevant personal memories. The simulation computes what could reach the senses. Each agent decides what it noticed, what it means and what to do. Think of a slight bow that might be respect, mockery or an attempt to hide a smile.
 
 - **Images.** Render from the eyes using the head pose, field of view, lighting and occluders at the observation time. Keep walls, screens, sleeves and people in the way. Exclude spectator cutaways, nameplates, selections, debug layers and hidden object labels. Use one shared offscreen renderer for all actors, sampling separate views.
@@ -104,6 +114,7 @@ The proposed input to a vision-capable model combines a first-person image, a tr
 
 | Change just one thing | Expected result |
 | --- | --- |
+| Replay a recorded private stream through the initial adapter and a test adapter that retains structured touch data. | With fixed actions, both select the same frames and sensations at the same decision times. Only the encoding changes. Neither adapter needs access to the world or a live model. |
 | An attendant says “This way” and points left or right. | The private images differ. The words, available actions, target order and timing stay the same. |
 | Repeat behind an opaque screen with identical sound. | Images, text, target references, attachment metadata, frame count and decision triggers match. No answer leaks. |
 | She gives a brief signal between two decisions. | A witness facing her can receive the earlier image. A person looking away receives no image of that signal. |
