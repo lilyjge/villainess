@@ -4,11 +4,26 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **Long-term goal.** Give a character the freedom to attempt anything a person in her circumstances could try in real life. Success depends on her body, skills, tools, time, physical surroundings and other people’s choices. The pilot starts with a few versatile capabilities and tests how far they carry across situations.
 
-**Next up is milestone 2.** Run the existing gallery with two independent bodies, no plot and no hosted model. Then test the private images, sounds and choices each would receive. The design below is proposed. The current gallery is still a single-character study.
+**Project status lives here.** Only milestone 1 is complete. The [working gallery](README.md) is a single-character study with recorded commands and direct controls. The remaining milestones and the design below are proposals. The Codex Pages linked below are background references.
+
+| Milestone | Evidence of success |
+| --- | --- |
+| 1 · Complete | A rigged consort walks through the gallery and takes a pouch. |
+| 2 · Next | Two bodies can act at once, interrupt a reach and compete for one object without a story or model calls. |
+| 3 · Planned | Each character gets private sights and sounds. Hidden changes leave her input identical. |
+| 4 · Planned | Two autonomous characters act on their own evidence at a measured cost. |
+| 5 · Planned | A court with independent duties and relationships runs on an ordinary day. |
+| 6 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
+
+Start with the [agent design](#how-a-character-experiences-the-palace) for the reasoning behind the tests. For the next implementation session, go to [milestone 2](#2-build-a-world-that-runs-without-a-story--next).
 
 [Project brief](https://chatgpt.com/space/page_ba98674736a88191b25773f36f8cdce4) · [Research and technology](https://chatgpt.com/space/page_6acaec8a2500819197a752e835381c40) · [Art and animation](https://chatgpt.com/space/page_3346e838e9e4819193a32babb4ae7063) · [Working instructions](AGENTS.md)
 
-## What belongs where
+## How a character experiences the palace
+
+A character can hear a sound without identifying it, see a gesture without attending to it and remember a claim without believing it. The viewer can inspect all three distinctions.
+
+### What belongs where
 
 | Part | Responsibility | Example |
 | --- | --- | --- |
@@ -33,6 +48,30 @@ Give objects properties that allow surprising uses. A portable item has a size, 
 
 **Adding something new.** A new fan needs art and data for an existing portable object. A new room needs geometry, entries, sight barriers and sound transmission. A genuinely new ability, such as writing, needs one reusable rule, its observable effects, a motion and a test. Invitations, orders and forged notes can then use that same ability. Keep the core free of special cases for named people and props.
 
+### From a picture to a reach
+
+Suppose she sees a corner of paper under a table. Let her point anywhere in the picture, including at empty space. [RoboPoint](https://arxiv.org/abs/2406.10721) demonstrates image points for spatial tasks. [MolmoAct](https://arxiv.org/abs/2508.07917) explores depth and motion paths. Neither establishes the precision of our chosen model. Try a single point first.
+
+1. The model requests an attempt such as `{"action":"reach","frame":42,"uv":[0.62,0.78],"hand":"right"}`. Coordinates run from the top left to the bottom right of that private frame. No catalog of recognized objects is required.
+2. Use the recorded camera and visible depth to locate the first surface at that pixel. Keep geometry IDs private. A point on the table edge hits the edge. Never snap through it to the paper. A point can also guide a closer look or a placement.
+3. A controller chooses a feasible posture and approach. Check occupied hands, reach, grip, obstacles and current contact. If the paper moved, she may miss or look again. A remembered point gives no tracking through walls. A blind reach can discover something by touch.
+4. Return what she sees and feels, such as fingertips brushing wood. She may crouch for a clearer angle. Record aiming error, blocked motion and failed grip separately for developers.
+
+### How much of the body to model
+
+Give the character control over goals, gaze, stance, hands and tools. Let a motion controller coordinate joints and retain the simulator's authority over contact. [SayCan](https://arxiv.org/abs/2204.01691) is a precedent for separating a planner's preferences from what a skill can actually execute. Start with the smallest physical detail that changes a meaningful choice.
+
+**Knitting and crochet are a design test beyond the pilot.** A hand animation can convey routine work. If she needs to drop a stitch, lend a needle or undo a row, persist the yarn path, live loops, tool occupancy and tension at a useful resolution. Try operations such as catching yarn, drawing it through a loop and transferring a loop. A hook and needles support different operations. Learned routines can sequence them and pause between stitches. [Machine knitting research](https://csd.cs.cmu.edu/sites/default/files/phd-thesis/CMU-CS-21-140.pdf) offers a way to think about loops. Whether one representation works for both crafts needs testing. New material behavior still needs programming.
+
+### Attention between decisions
+
+Keep the body moving and local senses sampling while the reasoning model is idle. [VideoLLM-online](https://arxiv.org/abs/2406.11816) studies deciding when to respond to streaming video. Our cheaper approach to test uses local checks and a short buffer of private frames. Rendering locally still costs GPU time. Only selected frames go to the model.
+
+- Track changes in the actor's own view, audible onsets, touch, discomfort and progress toward her goal. Account for camera motion so walking does not trigger constant calls. Keep a periodic look for quiet or stationary details. A character can deliberately watch a doorway or inspect her sleeve.
+- Let repeated sensations fade in priority. Cloth resting on a wrist can recede while a snag interrupts. Cold can build slowly until she shivers or has time to notice it. A focused task can raise the threshold for peripheral motion. Keep physical consequences running even when she pays no attention. These are design hypotheses inspired by [habituation](https://pubmed.ncbi.nlm.nih.gov/18854219/) and [inattentional blindness](https://pubmed.ncbi.nlm.nih.gov/10694957/).
+- Combine simultaneous cues into one decision. Use short first-person descriptions for felt changes, such as “a tug at my left cuff”. Leave the cause open. Keep raw sensor history separate from what she reports noticing. A full image may still reveal an unattended detail. Test peripheral resolution if this proves important.
+- Save the current goal, unfinished step, last confirmed effect and reason for pausing. A greeting can interrupt a delivery. After answering, she can check her hands and resume, change plans or abandon it. Revalidate late replies against the current action and life. [Inner Monologue](https://arxiv.org/abs/2207.05608) explores replanning with feedback. [Human interruption experiments](https://pubmed.ncbi.nlm.nih.gov/19102614/) suggest testing how long or demanding interruptions affect recall.
+
 ## 1. Consort and gallery · complete
 
 Commit `74a122a` contains the [approved sheets](references/README.md), [editable character](character/README.md), [interactive gallery](README.md) and eight portable clips. Run `npm test` and open the [offline gallery](output/protagonist/The-Crimson-Sachet.html). Keep the saved rehearsal for art review.
@@ -54,7 +93,7 @@ The proposed input to a vision-capable model combines a first-person image, a tr
 - **Images.** Render from the eyes using the head pose, field of view, lighting and occluders at the observation time. Keep walls, screens, sleeves and people in the way. Exclude spectator cutaways, nameplates, selections, debug layers and hidden object labels. Use one shared offscreen renderer for all actors, sampling separate views.
 - **Timing.** Start with one small current image per substantive decision. Retain a second time-stamped view when a brief visible gesture would otherwise be lost. Sample from the actor’s own observable changes and periodic attention checks. Group repeated cues. Looking more closely can require turning, approaching or taking time.
 - **Hearing.** Derive sounds from world actions. Apply distance, loudness and barriers. Separate hearing a voice, understanding words and recognizing a speaker. A noise behind a wall gives at most a rough bearing.
-- **Context.** Supply known places, personal goals, carried objects, current activity and nearby targets the actor can distinguish. Use private references or image locations. Never supply a global object list, exact unseen positions, a pointing target, someone else’s intent or an omniscient summary.
+- **Context.** Supply known places, personal goals, carried objects, current activity and the current private image. Accept image points without requiring object names. Keep any remembered references local to the character. Never supply a global object list, exact unseen positions, a pointing target, someone else’s intent or an omniscient summary.
 - **Memory.** Keep the original evidence separate from interpretation. Record time, source and uncertainty for observations, testimony, guesses and past lives. A suspicion can be wrong. Remembering yesterday’s location cannot establish today’s contents.
 - **Headless operation.** Run the world without a viewer. Visual agents still need images, so a local worker can draw selected world snapshots offscreen. Fully graphics-free tests use fixed actions or recorded observations. A missing visual feed must be explicit. Never silently substitute world truth.
 - **Replay.** Save time-stamped decisions, effects, witnesses and the private evidence supplied to each model, including the selected frames or a reference to them. The viewer can inspect that historical view and the wider scene without new inference. Keep raw prompts and credentials out of the replay.
@@ -72,6 +111,15 @@ The proposed input to a vision-capable model combines a first-person image, a tr
 | A witness later describes what happened. | The listener can remember a claim without acquiring the witness’s view. |
 | Move the spectator, hide the roof, close the browser or replay. | Under the same timed inputs the agent evidence and world events agree. |
 
+**Additional checks with recorded inputs**
+
+| Situation | Check |
+| --- | --- |
+| Aim at paper, the table edge and empty floor. Move the paper during the reach. | Test projection separately from grasping. Repeat with an unfamiliar object and a moving camera. Check for invisible tracking. |
+| Keep a sleeve resting on the wrist, then tug it. Let cold increase during focused work. | Record which cues interrupt, which accumulate and what remains available on deliberate inspection. |
+| Interrupt a delivery before and after contact. Move the recipient while the actor is speaking. | Check resumption, cancellation, stale replies and exactly one transfer across save and replay. |
+| Lower the eyes briefly during a bow. Hide the face while keeping hands and speech fixed. | Only visible evidence changes. A late arrival may see the result alone. |
+
 Also test blind action requests, failed paths and hidden identities. Changing an unobservable fact must not change any agent-facing output. Compare decoded pixels in matched renders and the rest of the serialized input. Keep the simulator’s audit log separate.
 
 ## 4. Connect two autonomous characters and measure vision
@@ -84,11 +132,13 @@ Compare three forms of input on matched scenes with the same model and decision 
 
 Score recognition separately from the resulting choice. Repeat both directions with and without a screen. A missed signal is different from noticing it and choosing to disobey. Allow uncertainty. One correct guess through the screen is inconclusive. Repeated accuracy above chance calls for an investigation.
 
+Measure aiming accuracy on the paper task before scoring successful pickup. For the bow, score visible motion, interpretation and response separately. [Mind the Motions](https://arxiv.org/abs/2511.15887) reports both missed cues and overinterpretation. Reward uncertainty when several motives fit. Compare periodic sampling with local triggers at equal image budgets. Count missed signals, needless interruptions, time to respond and successful resumptions alongside local render time.
+
 Request an action, optional speech or gesture, a short intention and supporting evidence references. Advance ordinary movement between decisions. Allow one pending decision per actor and check freshness before applying a response. Log image count, latency, retries, usage where available, stale replies and viewer frame times. Compare quality and cost before changing sampling frequency.
 
 As an initial estimate, five people making 10–20 decisions each would use 50–100 current images per life, plus any earlier frames. One frame per person every second would give 1,500 images over five minutes. Count images and requests separately.
 
-**Research behind the proposal.** [Ella](https://arxiv.org/html/2506.24019) builds individual memories from sensor data. [ALIVE-World](https://arxiv.org/html/2611.20956v1) combines images with dialogue and spatial context. [ENCOUNTER](https://arxiv.org/html/2612.21536) samples gestures over time. [AgentViSS](https://arxiv.org/html/2606.15152v2) and [VS-Bench](https://arxiv.org/html/2506.02387) motivate comparing what each input reveals. [SimWorld](https://arxiv.org/html/2512.01078) and [AI2-THOR](https://ai2thor.allenai.org/ithor/documentation/objects/object-types/) illustrate reusable actions and object properties.
+**Further reading.** [Ella](https://arxiv.org/html/2506.24019) builds individual memories from sensor data. [ALIVE-World](https://arxiv.org/html/2611.20956v1) combines images with dialogue and spatial context. [ENCOUNTER](https://arxiv.org/html/2612.21536) samples gestures over time. [AgentViSS](https://arxiv.org/html/2606.15152v2) and [VS-Bench](https://arxiv.org/html/2506.02387) motivate comparing what each input reveals. [SimWorld](https://arxiv.org/html/2512.01078) and [AI2-THOR](https://ai2thor.allenai.org/ithor/documentation/objects/object-types/) illustrate reusable actions and object properties.
 
 ## 5. Demonstrate an ordinary day at court
 
@@ -105,5 +155,7 @@ In *The Crimson Sachet*, a senior consort has bribed a maid, the inspector has a
 On death restore the opening world. Discard stale replies and carry forward only the protagonist’s personal experiences. Compare a choice with and without a remembered clue. Target 4–6 minutes per lifetime at normal speed for this pilot alone.
 
 End on victory or pause at a configurable lifetime or request limit. Start with three lives and 300 requests as adjustable estimates. Count retries and reserve available calls before dispatch. Save and continue mid-action and at death. Reopen twice to check for duplicate transfers, memories or calls. Victory on the final allowed action counts.
+
+Show the stopping reason and cumulative usage. Allow raising limits on Continue. A fresh run starts without inherited memories.
 
 Deliver a local launcher, a headless runner, a live Mac browser viewer and a free-camera replay of a saved run. Follow any person, inspect their memories and intentions and trace a changed choice across lives. Training and reinforcement learning remain outside the pilot.

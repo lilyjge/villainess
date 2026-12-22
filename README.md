@@ -1,8 +1,6 @@
 # A living palace
 
-[World plan and perception tests](PLAN.md) · [Two-gate illustration](docs/two-gates.html) · [Project and animation workflow](AGENTS.md)
-
-The goal is a palace where autonomous characters go about their day, pursue their own goals and sometimes get caught up in intrigue. *The Crimson Sachet* is the first planned scenario. The gallery below is the current art and motion study. The two-gate illustration shows the proposed agent view without running a model.
+**[Start with PLAN.md](PLAN.md)** for the vision, current milestone, agent design and next tests. This guide covers the working gallery. See [AGENTS.md](AGENTS.md) for contributor instructions.
 
 ## The Crimson Sachet · gallery study
 
