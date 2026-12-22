@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two gates and a private view</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --background: Canvas;
+  --foreground: CanvasText;
+  --muted-foreground: color-mix(in srgb, CanvasText 73%, Canvas);
+  --viz-series-1: light-dark(#26776f,#70c5b6);
+  --viz-series-2: light-dark(#ae472e,#f4a279);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--background);color:var(--foreground);
+}
+*{box-sizing:border-box}
+body {margin:0 auto;padding:12px;max-width:780px}
+.text-small {font-size:12px}
+.btn {
+  cursor:pointer; font:inherit; border-radius:7px; padding:5px 11px;
+  background:var(--background);color:var(--foreground);
+  border:1px solid color-mix(in srgb, CanvasText 25%, Canvas);
+}
+.btn[aria-pressed=true] {background:var(--foreground);color:var(--background)}
+@media (pointer:coarse) { .btn { min-height:44px } }
+</style>
+</head>
+<body>
+<div id="court-two-gates">
+<style>
+#court-two-gates {
+  --ink: color-mix(in srgb, var(--foreground) 78%, var(--background));
+  --line: color-mix(in srgb, var(--foreground) 36%, var(--background));
+  --stone: color-mix(in srgb, var(--foreground) 9%, var(--background));
+  --jade: color-mix(in srgb, var(--viz-series-1) 78%, var(--foreground));
+  --silk: color-mix(in srgb, var(--viz-series-1) 15%, var(--background));
+  --wood: color-mix(in srgb, var(--viz-series-2) 68%, var(--foreground));
+  --paper: color-mix(in srgb, var(--viz-series-2) 8%, var(--background));
+  --bronze: color-mix(in srgb, var(--viz-series-2) 46%, var(--background));
+  display:grid; gap:12px; color:var(--foreground); min-width:0;
+}
+#court-two-gates .ct-choices, #court-two-gates .ct-labels {display:flex;gap:10px 24px;align-items:center;flex-wrap:wrap}
+#court-two-gates .ct-field {display:grid;gap:5px}
+#court-two-gates .ct-pair {display:flex;gap:5px;flex-wrap:wrap}
+#court-two-gates .ct-window {width:100%;height:auto;display:block}
+#court-two-gates .ct-muted {color:var(--muted-foreground)}
+#court-two-gates .ct-view {display:grid;gap:6px}
+#court-two-gates .ct-labels {justify-content:space-between;gap:4px 10px}
+#court-two-gates [hidden] {display:none}
+</style>
+<div class="ct-choices">
+  <div class="ct-field" role="group" aria-labelledby="ct-point">
+    <span id="ct-point" class="text-small ct-muted">Attendant’s gesture</span>
+    <div class="ct-pair">
+      <button type="button" class="btn" data-ct-point="left" aria-pressed="false">Point left</button>
+      <button type="button" class="btn" data-ct-point="right" aria-pressed="true">Point right</button>
+    </div>
+  </div>
+  <div class="ct-field" role="group" aria-labelledby="ct-screen">
+    <span id="ct-screen" class="text-small ct-muted">Consort’s sight line</span>
+    <div class="ct-pair">
+      <button type="button" class="btn" data-ct-screen="open" aria-pressed="true">Clear</button>
+      <button type="button" class="btn" data-ct-screen="closed" aria-pressed="false">Behind silk screen</button>
+    </div>
+  </div>
+</div>
+<div class="ct-view">
+  <div class="ct-labels"><strong>Consort’s view</strong><span class="text-small ct-muted">Illustration of model input</span></div>
+  <svg class="ct-window" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 265" role="img" aria-labelledby="ct-visible-scene" stroke-linejoin="round" stroke-linecap="round">
+    <title id="ct-visible-scene">An attendant points toward the right gate.</title>
+    <defs>
+      <pattern id="ct-tiles" width="13" height="10" patternUnits="userSpaceOnUse">
+        <path d="M0 0q6.5 9 13 0M0 5q6.5 9 13 0" fill="none" stroke="var(--line)" stroke-width="1"/>
+      </pattern>
+      <pattern id="ct-lattice" width="22" height="22" patternUnits="userSpaceOnUse">
+        <rect width="22" height="22" fill="var(--paper)"/>
+        <path d="M0 0H22V22H0ZM11 0L22 11 11 22 0 11Z" fill="none" stroke="var(--bronze)" stroke-width="1.3"/>
+      </pattern>
+      <g id="ct-gate">
+        <circle r="84" fill="var(--background)" stroke="var(--stone)" stroke-width="17"/>
+        <path d="M-79 5Q-52-8-33-31L-19-23 4-42 20-23 28-28 76 6V36H-75Z" fill="var(--silk)"/>
+        <path d="M-78 14Q-40 6-25-7L-3 1 21-16 51 3 78-5V38H-77Z" fill="var(--stone)"/>
+        <path d="M-73 31H-23M-71 37H-23M-58 28V49M-25 28V54M73 31H24M71 37H24M58 28V49M24 28V54" stroke="var(--wood)" stroke-width="2.8" fill="none"/>
+        <path d="M-19 35L-44 61H44L19 35Z" fill="var(--stone)"/>
+        <path d="M-19 35L-44 61M44 61L19 35M-26 43H26M-35 53H35" fill="none" stroke="var(--line)"/>
+        <path d="M-52 32Q-60-15-26-53M-55 3Q-19-3-9-25M-49-14Q-65-28-63-43" fill="none" stroke="var(--line)" stroke-width="2.5"/>
+        <g fill="var(--jade)">
+          <path d="M-42-31q-1-20 16-27-2 19-16 27M-47-20q11-18 30-16-13 13-30 16M-58-24q-18-12-11-28 12 9 11 28M-31-4q8-16 28-16-12 13-28 16M-54 7q-22-6-22-23 17 2 22 23"/>
+          <path d="M-25-6q20-5 29 10-18 1-29-10M-50-10q13-11 28-4-18 9-28 4M-36-41q-17-7-18-20 17 3 18 20"/>
+        </g>
+        <circle r="83" fill="none" stroke="var(--ink)" stroke-width="3"/>
+        <circle r="92" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+      </g>
+      <g id="ct-post" fill="var(--wood)">
+        <rect x="-8" y="4" width="16" height="196"/>
+        <path d="M-12 24H12V32H-12ZM-10 44H10V50H-10ZM-11 182H11V188H-11Z" fill="var(--bronze)"/>
+        <path d="M-10 191H10L14 204H-14Z" fill="var(--ink)"/>
+        <path d="M-4 51V180" stroke="var(--bronze)" stroke-width="1.5"/>
+      </g>
+      <g id="ct-lantern" stroke="var(--wood)" fill="var(--paper)" stroke-width="1.5">
+        <path d="M0 0V20M0 53V66M-2 61V71M2 61V71"/>
+        <rect x="-14" y="19" width="28" height="33" rx="11" fill="var(--bronze)"/>
+        <path d="M-6 20Q-13 36-6 51M6 20Q13 36 6 51M0 20V51" fill="none"/>
+        <path d="M-8 18H8M-8 53H8" stroke-width="4"/>
+      </g>
+      <g id="ct-flower" fill="var(--paper)" stroke="var(--wood)" stroke-width="1">
+        <circle cx="-5" cy="-2" r="4"/><circle cy="-6" r="4"/><circle cx="5" cy="-2" r="4"/><circle cx="3" cy="4" r="4"/><circle cx="-3" cy="4" r="4"/><circle r="2.8" fill="var(--wood)"/>
+      </g>
+      <clipPath id="ct-frame"><rect width="720" height="265" rx="11"/></clipPath>
+    </defs>
+    <g clip-path="url(#ct-frame)">
+      <rect width="720" height="265" fill="var(--paper)"/>
+      <use href="#ct-gate" x="128" y="135"/>
+      <use href="#ct-gate" transform="translate(592 135) scale(-1 1)"/>
+      <rect x="266" y="36" width="188" height="160" stroke="var(--bronze)" stroke-width="5" fill="url(#ct-lattice)"/>
+      <path d="M267 139H453V197H267Z" fill="var(--paper)" stroke="var(--bronze)" stroke-width="4"/>
+      <path d="M360 35V196" stroke="var(--wood)" stroke-width="5"/>
+      <path d="M0 196H720V265H0Z" fill="var(--stone)"/>
+      <path d="M0 196H720M0 216H720M0 246H720M91 196L-11 265M215 196L157 265M315 196L296 265M405 196L424 265M505 196L563 265M629 196L731 265" stroke="var(--line)" fill="none"/>
+      <path d="M0 0H720V20H0Z" fill="var(--stone)"/>
+      <path d="M0 0H720V20H0Z" fill="url(#ct-tiles)"/>
+      <path d="M0 23H720M0 33H720" stroke="var(--wood)" stroke-width="6"/>
+      <use href="#ct-post" x="12"/><use href="#ct-post" x="708"/>
+      <use href="#ct-post" x="240"/><use href="#ct-post" x="480"/>
+      <use href="#ct-lantern" x="60" y="26"/><use href="#ct-lantern" x="660" y="26"/>
+      <g id="ct-attendant">
+        <ellipse cx="360" cy="248" rx="56" ry="6" fill="var(--line)" opacity=".42"/>
+        <path d="M339 230L338 245Q340 249 354 246L355 229M381 230L383 245Q381 249 365 246L364 229" fill="var(--ink)"/>
+        <path d="M350 89L351 75H369L370 89L379 92 372 122H348L341 92Z" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.4"/>
+        <g fill="var(--ink)"><ellipse cx="360" cy="47" rx="15" ry="12"/><path d="M339 69Q333 45 358 42Q382 41 381 69L378 89L363 84L344 91Z"/></g>
+        <path d="M342 62Q355 61 363 51Q368 59 378 61L376 74Q373 83 360 86Q347 82 344 74Z" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/>
+        <path d="M348 66q4-2 7 0m10 0q4-2 7 0M350 69h4M366 69h4M357 78q3 2 6 0" stroke="var(--ink)" stroke-width="1.4" fill="none"/>
+        <path d="M339 45L373 39M342 65V82M378 65V82" stroke="var(--wood)" stroke-width="2"/>
+        <use href="#ct-flower" transform="translate(344 48) scale(.77)"/>
+        <path d="M344 88L350 85L362 99L370 85L376 90L389 94L385 142Q393 183 402 236Q360 243 318 236Q326 181 335 142L331 94Z" fill="var(--silk)" stroke="var(--jade)" stroke-width="2"/>
+        <path d="M345 89L359 104L337 132M375 89L339 134M347 153L338 227M357 155V231M370 154L380 228M324 225Q360 232 396 225" stroke="var(--jade)" stroke-width="2" fill="none"/>
+        <path d="M334 132Q360 136 386 132L387 145Q360 150 333 145Z" fill="var(--jade)"/>
+        <path d="M358 142L352 183L359 179L364 149L371 179L376 181L367 141Z" fill="var(--bronze)" stroke="var(--wood)"/>
+        <g id="ct-arm" stroke-linejoin="round" stroke-width="1.9">
+          <path d="M336 94Q325 92 318 110L302 163Q299 175 312 178L329 181L353 149L334 138L332 123" fill="var(--silk)" stroke="var(--jade)"/>
+          <path d="M337 143l12-9 12 4-3 5-14 6" fill="var(--paper)" stroke="var(--ink)"/>
+          <path d="M319 161L334 137L348 152L336 171" fill="var(--silk)" stroke="var(--jade)"/>
+          <path d="M428 96L444 91L455 83L461 84L459 88L483 85Q490 85 487 89L464 96L463 101L454 107L445 105L429 113Z" fill="var(--paper)" stroke="var(--ink)"/>
+          <path d="M464 96L456 98M463 101L456 103" fill="none" stroke="var(--line)"/>
+          <path d="M381 93Q394 93 404 102L432 91L445 117L434 158Q412 160 398 144L386 123" fill="var(--silk)" stroke="var(--jade)"/>
+          <path d="M429 93L435 116L426 156M404 103L417 102M388 118Q404 141 418 142" fill="none" stroke="var(--jade)"/>
+        </g>
+      </g>
+      <g id="ct-divider" style="display:none">
+        <path d="M193 6H527V265H193Z" fill="var(--wood)"/>
+        <path d="M203 17H517V241H203Z" fill="var(--paper)" stroke="var(--bronze)" stroke-width="5"/>
+        <path d="M207 159L258 123L286 135L324 110L377 153L410 139L462 103L513 143V225H207Z" fill="var(--silk)"/>
+        <path d="M207 186Q248 152 287 167T369 172T448 162T513 163V222H207Z" fill="var(--stone)"/>
+        <circle cx="418" cy="87" r="26" fill="var(--bronze)"/>
+        <g stroke="var(--ink)" fill="none">
+          <path d="M207 218Q253 202 277 150Q291 122 336 107L366 78L381 75" stroke-width="5"/>
+          <path d="M302 125L308 91L295 67M309 89L329 72M241 194L238 140L247 118M327 111L372 111L390 94M349 94L347 66L358 43M262 175L297 171L328 145" stroke-width="2.5"/>
+          <path d="M440 103q9 0 13 6q5-6 13-6M458 81q8 1 11 6q5-5 13-6" stroke-width="1.6"/>
+        </g>
+        <use href="#ct-flower" x="296" y="67"/><use href="#ct-flower" x="306" y="99"/>
+        <use href="#ct-flower" x="333" y="69"/><use href="#ct-flower" x="248" y="122"/>
+        <use href="#ct-flower" x="282" y="146"/><use href="#ct-flower" x="353" y="59"/>
+        <use href="#ct-flower" x="329" y="144"/><use href="#ct-flower" x="366" y="110"/>
+        <use href="#ct-flower" x="374" y="75"/>
+        <path d="M301 17V240M419 17V240" stroke="var(--wood)" stroke-width="6"/>
+        <path d="M206 226H514M206 29H514" stroke="var(--bronze)" stroke-width="2"/>
+      </g>
+    </g>
+  </svg>
+  <div class="ct-labels"><span><span class="ct-muted">Heard</span> &nbsp;“This way.”</span><span class="text-small ct-muted">Same words in all four cases</span></div>
+</div>
+<div aria-live="polite"><strong>Expected evidence</strong> &nbsp;<span id="ct-result">The gesture is visible. Only the image gives the direction.</span></div>
+<script>
+(() => {
+  const root = document.getElementById('court-two-gates');
+  const choices = [...root.querySelectorAll('button')];
+  const byId = id => root.querySelector('#ct-' + id);
+  let point = 'right', screen = 'open';
+  function draw() {
+    const clear = screen === 'open';
+    byId('attendant').style.display = clear ? '' : 'none';
+    byId('arm').setAttribute('transform', point === 'left' ? 'translate(720 0) scale(-1 1)' : '');
+    byId('divider').style.display = clear ? 'none' : '';
+    byId('visible-scene').textContent = clear ? 'An attendant points toward the ' + point + ' gate.' : 'A silk screen hides the attendant between two gates.';
+    byId('result').textContent = clear ? 'The gesture is visible. Only the image gives the direction.' : 'Both gestures give the same view. The direction remains unknown.';
+    for (const button of choices) {
+      const pressed = button.dataset.ctPoint === point || button.dataset.ctScreen === screen;
+      button.setAttribute('aria-pressed', String(pressed));
+    }
+  }
+  function restore(data) {
+    const state = data?.privateContent || data;
+    point = state?.point === 'left' ? 'left' : 'right';
+    screen = state?.screen === 'closed' ? 'closed' : 'open';
+    draw();
+  }
+  for (const button of choices) button.addEventListener('click', () => {
+    point = button.dataset.ctPoint || point;
+    screen = button.dataset.ctScreen || screen;
+    draw();
+  });
+  restore(null);
+})();
+</script>
+</div>
+</body>
+</html>

@@ -1,78 +1,99 @@
-# The Crimson Sachet implementation plan
+# A living palace
 
-**Next up is milestone 2.** Give the consort and a stand-in maid separate senses in the existing gallery. Prove what each can learn before making a hosted model call.
+Build a persistent 3D world where people can notice each other, pursue their own business and improvise together. A visitor can watch anyone from anywhere without affecting them. The first proof is an ordinary day at court. *The Crimson Sachet* is one optional story to run in that world.
 
-[Project brief](https://chatgpt.com/space/page_ba98674736a88191b25773f36f8cdce4) · [Art and animation](https://chatgpt.com/space/page_3346e838e9e4819193a32babb4ae7063) · [Technology choices](https://chatgpt.com/space/page_6acaec8a2500819197a752e835381c40) · [Working instructions](AGENTS.md)
+**Next up is milestone 2.** Run the existing gallery with two independent bodies, no plot and no hosted model. Then test the private images, sounds and choices each would receive. The design below is proposed. The current gallery is still a single-character study.
+
+[Project brief](https://chatgpt.com/space/page_ba98674736a88191b25773f36f8cdce4) · [Research and technology](https://chatgpt.com/space/page_6acaec8a2500819197a752e835381c40) · [Art and animation](https://chatgpt.com/space/page_3346e838e9e4819193a32babb4ae7063) · [Working instructions](AGENTS.md)
+
+## What belongs where
+
+| Part | Responsibility | Example |
+| --- | --- | --- |
+| World | Track time, spaces, bodies, movement, contact, sound and consequences. | A door can block a view and muffle a voice. |
+| Places and objects | Define geometry, possible interactions, state and attachment points in reusable data. | A case can open and hold a fan, a seal or a letter. |
+| Characters | Keep separate dispositions, needs, commitments, relationships, observations, beliefs and memories. | An attendant knows a shortcut and may lie about it. |
+| Actions | Turn a free-form intention into interruptible, validated acts. | “Speak privately” might mean waiting for someone to leave, closing a door or inviting a friend to walk. |
+| Scenario | Optionally supply starting conditions, motives, pressures and endings. | An upcoming inspection can create urgency. It does not prescribe a culprit’s next move. |
+| Run and viewer | Record actions and evidence. Enable inspection, replay, saves and optional regression. | A spectator may learn a secret the protagonist never discovers. |
+
+### How far can agents improvise?
+
+Let them invent plans, alliances, lies, etiquette and uses for objects. Start with a small set of reusable actions such as moving, turning, pointing, speaking, whispering, examining, opening, taking, placing, offering, accepting and waiting. A character can combine them, abandon a plan or interrupt another action. No script has to predict the combination.
+
+An object describes what it supports. A portable item has a grip. A container has space, an opening and visibility rules. A door changes routes, sight and sound. Validate the attempt against position, elapsed time, access and current state at contact. Give the actor only a perceptible result. A character can claim to have opened a locked box without making it true.
+
+**Adding something new.** A new fan needs art and data for an existing portable object. A new room needs geometry, entries, sight barriers and sound transmission. A genuinely new ability, such as writing, needs one reusable rule, its observable effects, a motion and a test. Invitations, orders and forged notes can then use that same ability. Keep the core free of special cases for named people and props.
+
+**Open design question.** Suppose a character wants to prop a door open with a bronze incense burner. If the door already collides with heavy objects, this works without a special rule. If the effect is missing, the proposed default is to execute only the supported steps, log the gap for the developer and let the character try another tactic. A separate model could judge novel effects, at the cost of extra calls and more consistency checks. Record any accepted effect as a validated world event.
 
 ## 1. Consort and gallery · complete
 
-The user approved the [reference sheets](references/README.md). Commit `74a122a` contains the [editable character](character/README.md), a playable [browser gallery](README.md) and eight portable motion clips. Run `npm test` and open the [offline gallery](output/protagonist/The-Crimson-Sachet.html) to check the baseline. Keep the rehearsal for art review.
+Commit `74a122a` contains the [approved sheets](references/README.md), [editable character](character/README.md), [interactive gallery](README.md) and eight portable clips. Run `npm test` and open the [offline gallery](output/protagonist/The-Crimson-Sachet.html). Keep the saved rehearsal for art review.
 
-[Current sight](src/core/senses.ts) checks four landmarks against head direction, distance, the screen, walls, columns and moon gate. Listen is a gesture. The extra performers test rendering. They have no independent social knowledge. The [demo controller](src/core/actor.ts) can take the consort straight to the stand even if she has never seen the pouch. Keep that shortcut out of the agent interface.
+[Current sight](src/core/senses.ts) checks four landmarks. Listen is a gesture. The extra figures test rendering. The [demo controller](src/core/actor.ts) knows a fixed stand location. The [spectator view](src/art/set.ts) hides scenery to keep the subject visible. Agent vision and controls need their own paths.
 
-## 2. Who witnessed the planting?
+## 2. Build a world that runs without a story · next
 
-Run a repeatable two-person scene with fixed commands and a simulated clock. Start the maid with the sachet. Vary the consort’s position, gaze and arrival time while the maid places it. Inspect the two private accounts beside the full event log. This is a test fixture. In the pilot either character can choose a different action.
+Use the [measured gallery](src/core/plan.ts), two stand-ins, two destinations, a movable prop, a surface and an openable container. Give each actor a body, gaze, hands and its own command queue. Allow simultaneous movement and interrupted actions. Keep time, collision and possession authoritative in one headless process. A fixed controller is sufficient to test the mechanics.
 
-### How an event becomes a memory
+**Proof of reuse.** With no story loaded, have one actor put away a fan and another look for it later. Repeat with a different object and room layout by changing content alone. A closed case hides its contents. A canceled reach changes nothing. Two actors taking the same item yield one owner. Replaying a save across contact preserves that result.
 
-1. **World.** Start from the [gallery measurements](src/core/plan.ts), walking speed and contact times. Use one authoritative headless simulation for every room. Share geometry and timings with Three.js. Record actions, poses, speech and object transfers on the simulation clock.
-2. **Sight.** Cast rays from each character’s eye height, accounting for head direction, range and field of view. Test the face, hands, object and contact point separately. A familiar face at the edge of the screen can identify a visitor while the planting remains hidden. Check visibility at the instant of contact, even during a walk or a pending decision.
-3. **Hearing.** Emit sounds for actions that actually happen, such as a footfall, rustle or whisper. Use loudness, distance and barriers to distinguish silence, an approximate direction and intelligible words. Check voice recognition separately. A rustle through silk reveals no name, exact coordinates or object.
-4. **Private evidence.** Record what this character saw, heard, was told or inferred, with time, place as known and source. Keep suspicions fallible. Remembering a previous life gives a lead to investigate. It cannot confirm the current location of a person or prop.
-5. **Decision.** Give each character their own personality, goals, relationships, recent observations, relevant memories and actions they can attempt. Use local references for known targets. A character can investigate a sound or search a room. Recheck reach and ownership at contact. Report only failures the character can perceive.
-6. **Observer.** Keep the full event log, camera and inspection panel separate from agent inputs. Show what each character knew at the selected instant. Replay recorded evidence and actions without calling a model.
+## 3. Give every agent an actual view and local hearing
 
-**Example of a private observation.** The viewer can see the maid and the sachet on the other side of the screen. The consort hears repeated footfalls. A test controller should receive one observation for that sequence.
+The proposed input to a vision-capable model combines a first-person image, a transcript of audible words, sound cues, the character’s own state and a few relevant personal memories. The simulation computes what could reach the senses. Each agent decides what it noticed, what it means and what to do. Think of a slight bow that might be respect, mockery or an attempt to hide a smile.
 
-```json
-{
-  "action": "walking toward the chamber",
-  "observations": [
-    { "source": "heard", "sound": "footsteps", "direction": "near the screen" }
-  ],
-  "choices": ["continue", "turn toward the sound", "walk around the screen", "call out"]
-}
-```
+- **Images.** Render from the eyes using the head pose, field of view, lighting and occluders at the observation time. Keep walls, screens, sleeves and people in the way. Exclude spectator cutaways, nameplates, selections, debug layers and hidden object labels. Use one shared offscreen renderer for all actors, sampling separate views.
+- **Timing.** Start with one small current image per substantive decision. Retain a second time-stamped view when a brief visible gesture would otherwise be lost. Sample from the actor’s own observable changes and periodic attention checks. Group repeated cues. Looking more closely can require turning, approaching or taking time.
+- **Hearing.** Derive sounds from world actions. Apply distance, loudness and barriers. Separate hearing a voice, understanding words and recognizing a speaker. A noise behind a wall gives at most a rough bearing.
+- **Context.** Supply known places, personal goals, carried objects, current activity and nearby targets the actor can distinguish. Use private references or image locations. Never supply a global object list, exact unseen positions, a pointing target, someone else’s intent or an omniscient summary.
+- **Memory.** Keep the original evidence separate from interpretation. Record time, source and uncertainty for observations, testimony, guesses and past lives. A suspicion can be wrong. Remembering yesterday’s location cannot establish today’s contents.
+- **Headless operation.** Run the world without a viewer. Visual agents still need images, so a local worker can draw selected world snapshots offscreen. Fully graphics-free tests use fixed actions or recorded observations. A missing visual feed must be explicit. Never silently substitute world truth.
+- **Replay.** Save time-stamped decisions, effects, witnesses and the private evidence supplied to each model, including the selected frames or a reference to them. The viewer can inspect that historical view and the wider scene without new inference. Keep raw prompts and credentials out of the replay.
 
-The example shows the changing part of one character’s input. The model can also propose other valid actions. Keep sensing on the simulation clock and send compact changes when a decision is needed. This avoids sending rendered frames or asking the model to control each step.
+### Tests before inference
 
-### Acceptance tests
+[Try the two-gate illustration](docs/two-gates.html) to compare four views without running a model or simulation.
 
-| What happens | What the consort can learn |
+| Change just one thing | Expected result |
 | --- | --- |
-| She recognizes the maid and sees the hand, pouch and placement together. | She witnessed the maid place it. The bribe and motive remain private. |
-| She sees the maid pass, then a screen hides the exchange. | She saw the maid nearby. Any accusation is an inference. |
-| An opaque screen blocks the view but she hears fabric rustle. | She hears a rustle near the screen. She can turn or investigate. |
-| She is out of sight and earshot. | No observation, new target or decision is triggered by the planting. |
-| She enters later and finds the pouch. | She knows where she found it. Who put it there is still an open question. |
-| A witness accuses the maid. | She remembers who made the claim and can question it. |
-| The maid whispers at the gate. | At close range the consort may hear the words. Farther away she may hear a voice alone. |
+| An attendant says “This way” and points left or right. | The private images differ. The words, available actions, target order and timing stay the same. |
+| Repeat behind an opaque screen with identical sound. | Images, text, target references, attachment metadata, frame count and decision triggers match. No answer leaks. |
+| She gives a brief signal between two decisions. | A witness facing her can receive the earlier image. A person looking away receives no image of that signal. |
+| An actor opens a door or lowers their voice. | Different listeners may hear the words, a voice alone or nothing. |
+| A witness later describes what happened. | The listener can remember a claim without acquiring the witness’s view. |
+| Move the spectator, hide the roof, close the browser or replay. | Under the same timed inputs the agent evidence and world events agree. |
 
-**Check for leaks.** Repeat a run with identical sensory evidence and private history, changing only the hidden culprit. Compare the consort’s serialized decision inputs, available actions, target identifiers, failure messages and decision times. They must match. A blind request to take an unseen pouch must never reveal its location. Then let her step around the screen before contact and verify that the new evidence changes her account.
+Also test blind action requests, failed paths and hidden identities. Changing an unobservable fact must not change any agent-facing output. Compare decoded pixels in matched renders and the rest of the serialized input. Keep the simulator’s audit log separate.
 
-**Check physical consequences.** Interrupt a reach before contact, then have both actors reach simultaneously. An interruption preserves the owner and a contested transfer has one winner. Replay across contact. With the same commands and timing, headless, live and replay views must agree on witnesses and possession regardless of camera movement.
+## 4. Connect two autonomous characters and measure vision
 
-## 3. Connect two independent agents
+The proposed host uses Python, SQLite and a local FastAPI event stream. Use Three.js for the viewer and offscreen views, with the existing motion and rig code. Reuse one layout and action timing definition. Check movement and contact against recorded TypeScript fixtures before transferring any world authority. Use a single simulation clock for the scene.
 
-The proposed pilot uses Python for the headless world and the Pi-based wrapper in `~/dev/openai-subscription-wrapper`, SQLite for saves and FastAPI events for the Three.js viewer. The current gallery runs in TypeScript. Reuse its measured layout and verify matching movement and contact with recorded fixtures before handing authority to another process. Keep a single source of world state.
+First check one known image through the Pi-based wrapper in `~/dev/openai-subscription-wrapper`, then simultaneous requests with different private evidence. The installed SDK supports image inputs and the wrapper forwards arguments. Its existing live test covers text only. Confirm image support with the configured model. Do not switch billing routes automatically.
 
-After milestone 2 passes, verify one supported model action, then two concurrent decisions with different private clues. Request an action, optional speech, a brief intention and references to supporting memories. Validate responses and reject stale requests. Allow one pending decision per character. Others keep moving. Wake agents on a meaningful observation or completed task. Count retries and measure latency.
+Compare three forms of input on matched scenes with the same model and decision budget. Try dialogue and local facts alone, then add the actor’s image, then test the image with a short account of visible cues. Keep any description grounded in that view and count its cost. Only the image may carry the direction in the two-gate test. In the separate description trial, label what extra information the caption gives away.
 
-## 4. Animate the maid and verify the exchange
+Score recognition separately from the resulting choice. Repeat both directions with and without a screen. A missed signal is different from noticing it and choosing to disobey. Allow uncertainty. One correct guess through the screen is inconclusive. Repeated accuracy above chance calls for an investigation.
 
-Follow the [character workflow](AGENTS.md#character-and-animation-workflow) with the maid’s own sheets. Compare a completed and interrupted handoff from both sides of the screen. Rewind across contact with inference disconnected. Check both hands, the pouch, possession and each witness’s memory. Benchmark the scene before expanding the cast.
+Request an action, optional speech or gesture, a short intention and supporting evidence references. Advance ordinary movement between decisions. Allow one pending decision per actor and check freshness before applying a response. Log image count, latency, retries, usage where available, stale replies and viewer frame times. Compare quality and cost before changing sampling frequency.
 
-## 5. Run the five-character conspiracy
+As an initial estimate, five people making 10–20 decisions each would use 50–100 current images per life, plus any earlier frames. One frame per person every second would give 1,500 images over five minutes. Count images and requests separately.
 
-A senior consort has bribed the maid, the inspector has a tip and the protagonist knows only that a search is coming. The Empress wants order. Put starting facts, relationships, goals and the dusk hearing in scenario data. Let agents choose tactics, testimony and alliances. The Empress can act only on what reaches her. A first-life victory is valid.
+**Research behind the proposal.** [Ella](https://arxiv.org/html/2506.24019) builds individual memories from sensor data. [ALIVE-World](https://arxiv.org/html/2611.20956v1) combines images with dialogue and spatial context. [ENCOUNTER](https://arxiv.org/html/2612.21536) samples gestures over time. [AgentViSS](https://arxiv.org/html/2606.15152v2) and [VS-Bench](https://arxiv.org/html/2506.02387) motivate comparing what each input reveals. [SimWorld](https://arxiv.org/html/2512.01078) and [AI2-THOR](https://ai2thor.allenai.org/ithor/documentation/objects/object-types/) illustrate reusable actions and object properties.
 
-Expand the modular gallery into a small courtyard, chamber and hearing room. Watch live on the Mac, fly anywhere or follow anyone, and inspect intentions, relationships and memories while everyone continues off camera. Test the same world with the bribe and hearing removed.
+## 5. Demonstrate an ordinary day at court
 
-## 6. Regression, continuation and delivery
+Give people independent duties, preferences and relationships, with room to explore, lose interest or change plans. Try arranging a private meeting and returning a borrowed fan with the same engine. Change the cast, object or setting through data. A promise updates the participants’ expectations. A third person learns of it only by overhearing it or being told. Remove all goals tied to a plot and verify that people still act. Use small test situations, with no extra full story production.
 
-On death restore the opening state, invalidate pending replies and carry forward only the consort’s own memories. Compare a choice with and without a remembered clue. Target 4–6 minutes per life at normal speed. Tune travel and pressure without forcing a verdict.
+Follow the [animation workflow](AGENTS.md#character-and-animation-workflow) for the next original character. Verify gestures and handoffs in first person and across the courtyard, including interrupted contact. Add the remaining cast for the pilot and the small chamber and hearing room where they meet. Reuse measured bays and modest architectural detail. Benchmark five distinct moving figures, sensor renders and a roaming camera together on the Mac.
 
-End on victory or pause at a configurable lifetime or request limit. Start with three lifetimes and 300 requests as adjustable estimates. Save and continue mid-action and at death. Reopen twice to check for duplicated transfers, memories or charges. Victory on the last allowed action counts.
+## 6. Add one optional scenario and regression
 
-Deliver a local launcher, headless runner, live viewer and a saved run with free-camera 3D replay. A viewer should be able to trace a changed choice to a clue from an earlier life. Reinforcement learning and model training stay out of scope.
+In *The Crimson Sachet*, a senior consort has bribed a maid, the inspector has a tip and the protagonist knows only that a search is coming. The Empress wants order. Agents can choose whom to trust and how to act. A hearing can consider only what reaches it. A genuine first-life victory counts. Removing the scenario must leave a functioning palace.
+
+On death restore the opening world. Discard stale replies and carry forward only the protagonist’s personal experiences. Compare a choice with and without a remembered clue. Target 4–6 minutes per lifetime at normal speed for this pilot alone.
+
+End on victory or pause at a configurable lifetime or request limit. Start with three lives and 300 requests as adjustable estimates. Count retries and reserve available calls before dispatch. Save and continue mid-action and at death. Reopen twice to check for duplicate transfers, memories or calls. Victory on the final allowed action counts.
+
+Deliver a local launcher, a headless runner, a live Mac browser viewer and a free-camera replay of a saved run. Follow any person, inspect their memories and intentions and trace a changed choice across lives. Training and reinforcement learning remain outside the pilot.

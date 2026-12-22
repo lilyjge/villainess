@@ -1,6 +1,10 @@
-# The Crimson Sachet
+# A living palace
 
-[Pilot plan and perception tests](PLAN.md) · [Project and animation workflow](AGENTS.md)
+[World plan and perception tests](PLAN.md) · [Two-gate illustration](docs/two-gates.html) · [Project and animation workflow](AGENTS.md)
+
+The goal is a palace where autonomous characters go about their day, pursue their own goals and sometimes get caught up in intrigue. *The Crimson Sachet* is the first planned scenario. The gallery below is the current art and motion study. The two-gate illustration shows the proposed agent view without running a model.
+
+## The Crimson Sachet · gallery study
 
 [Open the standalone gallery](output/protagonist/The-Crimson-Sachet.html) · [Watch the 28-second film](output/protagonist/Through-the-Moon-Gate.mp4) · [Inspect the portrait](output/protagonist/Portrait.png) · [See the reference sheets](references/README.md)
 
