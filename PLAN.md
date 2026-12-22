@@ -2,6 +2,8 @@
 
 Build a persistent 3D world where people can notice each other, pursue their own business and improvise together. A visitor can watch anyone from anywhere without affecting them. The first proof is an ordinary day at court. *The Crimson Sachet* is one optional story to run in that world.
 
+**Long-term goal.** Give a character the freedom to attempt anything a person in her circumstances could try in real life. Success depends on her body, skills, tools, time, physical surroundings and other people’s choices. The pilot starts with a few versatile capabilities and tests how far they carry across situations.
+
 **Next up is milestone 2.** Run the existing gallery with two independent bodies, no plot and no hosted model. Then test the private images, sounds and choices each would receive. The design below is proposed. The current gallery is still a single-character study.
 
 [Project brief](https://chatgpt.com/space/page_ba98674736a88191b25773f36f8cdce4) · [Research and technology](https://chatgpt.com/space/page_6acaec8a2500819197a752e835381c40) · [Art and animation](https://chatgpt.com/space/page_3346e838e9e4819193a32babb4ae7063) · [Working instructions](AGENTS.md)
@@ -17,15 +19,19 @@ Build a persistent 3D world where people can notice each other, pursue their own
 | Scenario | Optionally supply starting conditions, motives, pressures and endings. | An upcoming inspection can create urgency. It does not prescribe a culprit’s next move. |
 | Run and viewer | Record actions and evidence. Enable inspection, replay, saves and optional regression. | A spectator may learn a secret the protagonist never discovers. |
 
-### How far can agents improvise?
+### How agents improvise
 
 Let them invent plans, alliances, lies, etiquette and uses for objects. Start with a small set of reusable actions such as moving, turning, pointing, speaking, whispering, examining, opening, taking, placing, offering, accepting and waiting. A character can combine them, abandon a plan or interrupt another action. No script has to predict the combination.
 
-An object describes what it supports. A portable item has a grip. A container has space, an opening and visibility rules. A door changes routes, sight and sound. Validate the attempt against position, elapsed time, access and current state at contact. Give the actor only a perceptible result. A character can claim to have opened a locked box without making it true.
+**Combine existing physical capabilities.** Agents can propose any intention in their own words. The agent translates it into actions with targets, positions and timing. The simulator validates each step as it happens. Only the simulation’s rules can change physical state. No model referee invents an outcome.
+
+Give objects properties that allow surprising uses. A portable item has a size, weight and grip. A container has space, an opening and visibility rules. A door changes routes, sight and sound. A character might place a bronze incense burner in the arc of a closing door. If the door meets it and cannot push it aside, the door stays ajar. Moving the burner lets the door close again. The same rule applies to other obstructions.
+
+**Social freedom.** Let people ask, bargain, lie, refuse, teach, cooperate and break promises in their own words. A character can choose to violate etiquette and risk consequences. A command or a promise never forces another character to obey.
+
+**Missing capabilities.** Distinguish a physical failure from an effect the engine cannot yet simulate. Preserve completed actions, stop at the unsupported step and let the agent replan using only available evidence. Record the gap for developers. Avoid turning a missing rule into a false memory about the world.
 
 **Adding something new.** A new fan needs art and data for an existing portable object. A new room needs geometry, entries, sight barriers and sound transmission. A genuinely new ability, such as writing, needs one reusable rule, its observable effects, a motion and a test. Invitations, orders and forged notes can then use that same ability. Keep the core free of special cases for named people and props.
-
-**Open design question.** Suppose a character wants to prop a door open with a bronze incense burner. If the door already collides with heavy objects, this works without a special rule. If the effect is missing, the proposed default is to execute only the supported steps, log the gap for the developer and let the character try another tactic. A separate model could judge novel effects, at the cost of extra calls and more consistency checks. Record any accepted effect as a validated world event.
 
 ## 1. Consort and gallery · complete
 
@@ -38,6 +44,8 @@ Commit `74a122a` contains the [approved sheets](references/README.md), [editable
 Use the [measured gallery](src/core/plan.ts), two stand-ins, two destinations, a movable prop, a surface and an openable container. Give each actor a body, gaze, hands and its own command queue. Allow simultaneous movement and interrupted actions. Keep time, collision and possession authoritative in one headless process. A fixed controller is sufficient to test the mechanics.
 
 **Proof of reuse.** With no story loaded, have one actor put away a fan and another look for it later. Repeat with a different object and room layout by changing content alone. A closed case hides its contents. A canceled reach changes nothing. Two actors taking the same item yield one owner. Replaying a save across contact preserves that result.
+
+**Test a use nobody scripted.** Place a rigid object across the rim of the case. Its lid should stop at the obstruction. Move the object clear and try again. Change its name or appearance while keeping its physical properties fixed. The result should stay the same. No special action for jamming a case is needed.
 
 ## 3. Give every agent an actual view and local hearing
 
@@ -85,6 +93,8 @@ As an initial estimate, five people making 10–20 decisions each would use 50�
 ## 5. Demonstrate an ordinary day at court
 
 Give people independent duties, preferences and relationships, with room to explore, lose interest or change plans. Try arranging a private meeting and returning a borrowed fan with the same engine. Change the cast, object or setting through data. A promise updates the participants’ expectations. A third person learns of it only by overhearing it or being told. Remove all goals tied to a plot and verify that people still act. Use small test situations, with no extra full story production.
+
+Give agents an ordinary goal without a suggested solution. Move a useful object or have a potential helper decline. Check whether the agent can adapt, ask for help or abandon the goal. Review blocked attempts to choose the next reusable capability to add.
 
 Follow the [animation workflow](AGENTS.md#character-and-animation-workflow) for the next original character. Verify gestures and handoffs in first person and across the courtyard, including interrupted contact. Add the remaining cast for the pilot and the small chamber and hearing room where they meet. Reuse measured bays and modest architectural detail. Benchmark five distinct moving figures, sensor renders and a roaming camera together on the Mac.
 

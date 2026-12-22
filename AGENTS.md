@@ -5,7 +5,9 @@ Read [PLAN.md](PLAN.md) for the world and [README.md](README.md) for the working
 ## World and agent design
 
 - Build for an ordinary day at court. The world must run with no story loaded. Keep named characters, props, conspiracies, deadlines and endings in optional content. Avoid plot-specific actions, prompt hints and branches in shared code.
-- Let agents invent tactics and combine reusable actions. Model what objects support and validate physical changes in the world. Keep observed evidence, testimony, interpretation and private motives separate. Only people who actually learn something can act on it.
+- Aim for the freedom to attempt anything a person in the setting could try. Let agents invent tactics, speak freely and combine existing physical capabilities. Other characters choose how to respond. Social rules can be broken.
+- Only the simulator resolves physical effects. Use shared properties such as size, reach and grip. Avoid model referees and special cases for a named prop. Test a new use with a different object and no scenario code.
+- If a step is unsupported, preserve completed effects, log the missing capability for developers and let the actor replan. Keep implementation gaps out of character memories. Separate evidence, testimony, interpretation and private motives.
 - Give each decision model real first-person images as well as local speech, sound cues and personal context. Use a separate sensor view with intact occluders. The spectator may move anywhere. A headless visual run renders offscreen. A graphics-free fixture can substitute recorded evidence.
 - Exercise new capabilities outside the pilot. Change a visible cue with words fixed, then repeat with that cue hidden. Check the complete agent input, including images, action targets and timing. Start with the [two-gate example](docs/two-gates.html).
 
