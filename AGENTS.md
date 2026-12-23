@@ -1,6 +1,6 @@
 # Working on the palace simulation
 
-Read [PLAN.md](PLAN.md) for the world and [README.md](README.md) for the working gallery. When the user asks to execute the whole plan, resume at the first unfinished milestone and carry the work through the pilot. A question about the plan leaves implementation pending. Respect any narrower scope or review stop the user sets.
+Read [PLAN.md](PLAN.md) for the world and [README.md](README.md) for the working gallery. When the user asks to execute the whole plan, resume at the first unfinished milestone and work through the pilot one milestone at a time, pausing for review at each milestone. A question about the plan leaves implementation pending. Respect any narrower scope or review stop the user sets.
 
 ## World and agent design
 
@@ -14,9 +14,12 @@ Read [PLAN.md](PLAN.md) for the world and [README.md](README.md) for the working
 ## Git and handoff
 
 - Start with `git status --short --branch`, recent history and the staged and unstaged diffs. Preserve the user's changes, commits and existing assets.
+- Use one branch per milestone. Create `codex/milestone-<number>` from `main` when starting a milestone, or switch back to its existing branch when resuming. Keep implementation and review fixes on that branch.
 - Make small local commits for coherent, verified changes. Stage only your own changes, review the staged diff and run `git diff --cached --check`. Keep credentials, raw model traffic, local saves and transient renders out of Git.
 - Check the working tree after each commit. Report the commit and what was tested. Push or rewrite history only on explicit request.
 - When a milestone changes, update [PLAN.md](PLAN.md) with what works, a reproducible check and what remains. Keep one editor per source file when work is split across sessions.
+- At the end of each milestone, review the full diff against `main`, run the relevant checks and present the results and remaining limitations to the user. Wait for the user's approval before merging or starting the next milestone.
+- After approval, switch to `main` and use `git merge --squash codex/milestone-<number>`. Review the staged diff, run `git diff --cached --check` and commit once with the milestone number and outcome. Verify the merged result and retain the milestone branch with its detailed history.
 
 ## Character and animation workflow
 
