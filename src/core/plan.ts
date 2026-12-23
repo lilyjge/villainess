@@ -10,15 +10,10 @@ export const hall = {
   end: -4.8,
   arch: { x: 1.68, z: -10.7, radius: 1.43, center: 1.18 },
   bounds: { left: -6.1, right: 6.1, far: -14.5, near: 6.2 },
-  screen: { x: -1.38, z: 0.45, width: 1.5, height: 1.96 },
-  stand: { x: 1.6, z: 0.44, width: 0.69, depth: 0.5, height: 0.82 },
-  start: { x: 0, z: 1.19 },
 } as const
-export const hook = { x: hall.stand.x, y: 1.137, z: hall.stand.z + 0.115 }
-export const atStand = { x: hook.x - 0.244, z: hook.z + 0.48 }
 export const clearance = 0.325
 
-const { wall, rail, end, bounds: b, arch, screen, stand } = hall
+const { wall, rail, end, bounds: b, arch } = hall
 const extend = (r: Rect, d: number): Rect => ({
   left: r.left - d,
   right: r.right + d,
@@ -44,11 +39,6 @@ export const architecture = {
   peonyBed: rect(3.94, -10.04, 1.37, 1.02),
   westGrove: rect(-0.98, -13.32, 2.84, 2.27),
   eastGrove: rect(5.13, -13.32, 1.9, 2.27),
-}
-export const barriers = {
-  ...architecture,
-  screen: rect(screen.x, screen.z, screen.width, 0.48),
-  stand: rect(stand.x, stand.z, stand.width, stand.depth),
 }
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -152,5 +142,3 @@ export function navigation(obstacles: Rect[], radius = clearance) {
 
   return { walkable, clearPath, route }
 }
-
-export const { walkable, clearPath, route } = navigation(Object.values(barriers))

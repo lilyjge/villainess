@@ -4,18 +4,18 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **Long-term goal.** Give a character the freedom to attempt anything a person in her circumstances could try in real life. Success depends on her body, skills, tools, time, physical surroundings and other people’s choices. The pilot starts with a few versatile capabilities and tests how far they carry across situations.
 
-**Project status lives here.** Milestones 1 and 2 are complete. The [headless world](src/world/world.ts) runs fixed commands in the measured gallery. Private sensing is next. The Codex Pages linked below are background references.
+**Project status lives here.** Milestones 1–3 are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. Paused for review before connecting any models. The Codex Pages linked below are background references.
 
 | Milestone | Evidence of success |
 | --- | --- |
 | 1 · Complete | A rigged consort walks through the gallery and takes a pouch. |
 | 2 · Complete | Two bodies can act at once, interrupt a reach and compete for one object without a story or model calls. |
-| 3 · Next | Each character gets private sights and sounds. Hidden changes leave her input identical. |
+| 3 · Complete | Private images, hearing, touch and body state feed a local attention filter. The hidden variants tested produce identical inputs. |
 | 4 · Planned | Two autonomous characters act on their own evidence at a measured cost. |
 | 5 · Planned | A court with independent duties and relationships runs on an ordinary day. |
 | 6 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
 
-Start with the [agent design](#how-a-character-experiences-the-palace) for the reasoning behind the tests. For the next implementation session, go to [milestone 3](#3-give-every-agent-an-actual-view-and-local-hearing).
+Start with the [agent design](#how-a-character-experiences-the-palace) for the reasoning behind the tests. Review [milestone 3](#3-give-every-agent-an-actual-view-and-local-hearing--complete) with recorded commands. [Milestone 4](#4-connect-two-autonomous-characters-and-measure-vision) remains pending.
 
 [Project brief](https://chatgpt.com/space/page_ba98674736a88191b25773f36f8cdce4) · [Research and technology](https://chatgpt.com/space/page_6acaec8a2500819197a752e835381c40) · [Art and animation](https://chatgpt.com/space/page_3346e838e9e4819193a32babb4ae7063) · [Working instructions](AGENTS.md)
 
@@ -74,15 +74,15 @@ Keep the body moving and local senses sampling while the reasoning model is idle
 
 ## 1. Consort and gallery · complete
 
-Commit `74a122a` contains the [approved sheets](references/README.md), [editable character](character/README.md), [interactive gallery](README.md) and eight portable clips. Run `npm test` and open the [offline gallery](output/protagonist/The-Crimson-Sachet.html). Keep the saved rehearsal for art review.
+Commit `74a122a` contains the [approved sheets](references/README.md), [editable character](character/README.md), [interactive gallery](README.md) and eight portable clips. Run `npm test` and open the [offline gallery](output/protagonist/The-Crimson-Sachet.html). The saved rehearsal remains available for art review.
 
-[Current sight](src/core/senses.ts) checks four landmarks. Listen is a gesture. The extra figures test rendering. The [demo controller](src/core/actor.ts) knows a fixed stand location. The [spectator view](src/art/set.ts) hides scenery to keep the subject visible. Agent vision and controls need their own paths.
+The [four-landmark sight check](src/study/senses.ts), [fixed stand](src/study/plan.ts) and [original controller](src/study/actor.ts) belong to the art study and its regression tests. The default gallery starts with empty queues. Room layouts and optional command sequences live in [content](src/content/recordings.ts).
 
 ## 2. Build a world that runs without a story · complete
 
 **Verified with recorded commands.** Run `node --test tests/geometry.test.ts tests/world.test.ts` or `npm test`. The [two rooms](src/content/storage.ts) supply different furniture positions, a folded fan and a jade seal. The [same world](src/world/world.ts) runs both at 60 ticks per second with independent queues. [Contact](src/world/contact.ts) resolves on the first tick reaching the grip phase (tick 73 for a 2.25 s reach). The item location is the sole record of ownership. Ties use the order of bodies in the setup. JSON restores on both sides of contact agree with the uninterrupted run.
 
-The [geometry tests](tests/geometry.test.ts) cover support and the swept lid. The [world tests](tests/world.test.ts) also cover collisions, cancellation, simultaneous grabs, sliding doors, interrupted delivery, stale responses and unsupported steps. Shapes are rigid, axis-aligned envelopes. Walking uses a fixed floor plan with local checks for doors and people. A blocked actor can stop and replan. Flexible objects and full cloth dynamics are outside this milestone. The next check for a closed case is image privacy.
+The [geometry tests](tests/geometry.test.ts) cover support and the swept lid. The [world tests](tests/world.test.ts) also cover collisions, cancellation, simultaneous grabs, sliding doors, interrupted delivery, stale responses and unsupported steps. Shapes are rigid, axis-aligned envelopes. Walking uses a fixed floor plan with local checks for doors and people. A blocked actor can stop and replan. Flexible objects and full cloth dynamics are outside this milestone. The [rig tests](tests/body.test.ts) verify both loads at contact and the moving grip on the lid. The [visual tests](tests/privacy.mjs) compare the second actor’s images of an empty case and a full one. Both rooms passed.
 
 Use the [measured gallery](src/core/plan.ts), two stand-ins, two destinations, a movable prop, a surface and an openable container. Give each actor a body, gaze, hands and its own command queue. Allow simultaneous movement and interrupted actions. Keep time, collision and possession authoritative in one headless process. A fixed controller is sufficient to test the mechanics.
 
@@ -90,7 +90,15 @@ Use the [measured gallery](src/core/plan.ts), two stand-ins, two destinations, a
 
 **Test a use nobody scripted.** Place a rigid object across the rim of the case. Its lid should stop at the obstruction. Move the object clear and try again. Change its name or appearance while keeping its physical properties fixed. The result should stay the same. No special action for jamming a case is needed.
 
-## 3. Give every agent an actual view and local hearing
+## 3. Give every agent an actual view and local hearing · complete
+
+**Verified locally.** Run `npm test`, then `npm run test:perception`. Open `test-results/senses/review.html` for the paired views and `test-results/senses/comparison.json` for decoded pixel counts, decision times and projection errors. For manual inspection run `npm run bundle` and open `dist/Palace.html`. The [browser checks](tests/browser.mjs) exercise the same controls and JSON replay with networking disabled via `npm run test:browser -- --offline`.
+
+- [Each observer](src/perception/run.ts) has a separate history. [Eyes](src/perception/eyes.ts) renders 448 × 280 images from the animated head in a shared offscreen renderer. [Private aiming](src/perception/actions.ts) uses the recorded visible depth. The table edge, sleeves and the other person obstruct the ray. The two moving trials preserve the original point, so removing the object causes a miss.
+- [Sensors](src/perception/sensors.ts) collect local speech, other sounds, touch, body state and temperature. [Attention](src/perception/attention.ts) selects evidence even when decisions are infrequent. The [adapter](src/perception/adapter.ts) can change how a tug is expressed without changing the selection. [Evidence and testimony](src/perception/evidence.ts) retain separate sources.
+- In the two-gate trial, the decision at tick 50 includes the gesture at tick 20. Reversing the gesture changes only that earlier image. Behind silk or facing away, raw streams and full inputs match. The masked bow, late arrival, hidden identity and closed cases also match. The [door trial](tests/hearing.mjs) distinguishes words, a voice alone, silence and speaker recognition. Spectator cutaways, closing the gallery and reopening a recording preserve the evidence.
+
+**Review boundary.** These are recorded actions and deterministic sensory checks. Hearing uses attenuation thresholds, attention uses image changes and cue timing, and touch uses discrete signals. The results establish what the input contains. They leave model interpretation, autonomous decisions and hosted cost measurement for milestone 4. No inference or training ran.
 
 ### Keep sensory updates independent of model calls
 

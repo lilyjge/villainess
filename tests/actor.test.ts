@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Actor } from '../src/core/actor.ts'
-import { perceive } from '../src/core/senses.ts'
-import { angle, atStand, clearPath, distance, hall, route, walkable } from '../src/core/plan.ts'
+import { Actor } from '../src/study/actor.ts'
+import { perceive } from '../src/study/senses.ts'
+import { angle, atStand, clearPath, distance, hall, route, walkable } from '../src/study/plan.ts'
 
 function run(actor: Actor, seconds: number) {
   for (let i = 0; i < Math.round(seconds * 60); ++i) {

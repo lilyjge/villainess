@@ -1,138 +1,197 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#2e1918" />
-    <title>The Crimson Sachet · The young consort</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#f8f4eb" />
     <link rel="icon" href="data:," />
+    <title>Palace gallery</title>
   </head>
   <body>
-    <main id="app" aria-label="The young consort in the palace gallery">
-      <canvas
-        id="court"
-        tabindex="0"
-        aria-label="3D gallery. Drag to orbit, scroll to zoom, click to walk or use the arrow keys."
-      ></canvas>
-      <div class="vignette" aria-hidden="true"></div>
+    <div id="load" role="status">Opening the gallery…</div>
+    <main id="app">
       <header>
-        <div class="title">
-          <span class="seal" lang="zh-Hans">绯色<br />香囊</span>
-          <div>
-            <h1>The Crimson Sachet</h1>
-            <p>THE YOUNG CONSORT</p>
-          </div>
-        </div>
-        <div class="views">
-          <div class="glass segment" role="group" aria-label="Camera">
-            <button data-view="portrait" title="Portrait (1)">Portrait</button>
-            <button data-view="figure" title="Full figure (2)" aria-pressed="true">
-              Full figure
-            </button>
-            <button data-view="gallery" title="Gallery (3) · Shift-drag to explore the court">
-              Gallery
-            </button>
-          </div>
-          <button
-            class="glass cast"
-            id="cast"
-            aria-label="Animated characters and performance"
-            aria-expanded="false"
-            aria-controls="population"
-            title="Characters and performance"
-          >
-            <i data-icon="users"></i><span id="number">1</span><i data-icon="chevron-down"></i>
+        <h1>
+          <span class="seal"><i data-icon="flower-2"></i></span>Palace gallery
+        </h1>
+        <label id="rooms" class="select">
+          <select id="trial" aria-label="Choose a room or recording"></select>
+          <i data-icon="chevron-down"></i>
+        </label>
+        <div class="tools">
+          <button id="save" title="Save this run and all private views" aria-label="Save recording">
+            <i data-icon="download"></i><span>Save</span>
           </button>
-          <button
-            class="glass icon"
-            id="clean"
-            aria-label="Hide controls"
-            title="Hide controls (H)"
-          >
-            <i data-icon="scan"></i>
+          <button id="open" title="Open a saved recording" aria-label="Open recording">
+            <i data-icon="folder-open"></i><span>Open</span>
+          </button>
+          <input type="file" accept=".json,application/json" hidden id="file" />
+          <button id="help" title="Gallery controls" aria-label="Gallery controls">
+            <i data-icon="circle-help"></i>
           </button>
         </div>
       </header>
-      <section id="population" class="glass panel" hidden aria-label="Cast settings">
-        <h2>Animated figures</h2>
-        <div class="segment counts" role="group" aria-label="Number of animated figures">
-          <button data-count="1" aria-pressed="true">1</button>
-          <button data-count="5">5</button>
-          <button data-count="10">10</button>
-        </div>
-        <p>Compare the same character with independent poses and timing.</p>
-        <label><input type="checkbox" id="show-stats" /> Show frame rate</label>
-      </section>
-      <output id="performance" class="glass" hidden></output>
-      <div id="message" role="status" aria-live="polite"></div>
-      <footer>
-        <div class="glass controls" aria-label="Character controls" role="group">
-          <button
-            id="scene"
-            aria-pressed="false"
-            title="Start the saved scene at the moon gate (R)"
-          >
-            <i data-icon="clapperboard"></i><span>Watch scene</span>
+      <section id="stage" aria-label="Spectator">
+        <canvas
+          id="court"
+          aria-label="Palace spectator camera. Drag to orbit, scroll to zoom."
+        ></canvas>
+        <nav class="glass" aria-label="Camera views">
+          <button data-view="gallery" title="Wide view (3)">
+            <i data-icon="landmark"></i>Court
           </button>
-          <button id="pause" class="icon" title="Pause (Space)" aria-label="Pause">
-            <span id="pause-icon"><i data-icon="pause"></i></span
-            ><span id="play-icon" hidden><i data-icon="play"></i></span>
+          <button data-view="figure" title="Follow the selected person (2)">
+            <i data-icon="person-standing"></i>Follow
           </button>
-          <span class="rule"></span>
-          <button data-action="idle" aria-pressed="true"><i data-icon="flower-2"></i>Rest</button>
-          <button data-action="stroll"><i data-icon="footprints"></i>Walk</button>
-          <button data-action="listen"><i data-icon="ear"></i>Listen</button>
-          <button data-action="bow"><i data-icon="hand-heart"></i>Bow</button>
-          <button id="sachet" data-action="take">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path
-                d="M9.5 6.5C7 0 17 0 14.5 6.5M8 7h8M9 7c-1 2-4 4-4 7 0 5.8 14 5.8 14 0 0-3-3-5-4-7M12 18.5v3m-1.2.5h2.4"
-              />
-              <path d="m12 10.5 2.5 2.5-2.5 2.5L9.5 13Z" /></svg
-            ><span>Take sachet</span>
+          <button data-view="portrait" title="See the selected face (1)">
+            <i data-icon="scan-face"></i>Portrait
           </button>
-          <span class="rule"></span>
-          <button
-            class="icon"
-            id="spin"
-            aria-pressed="false"
-            aria-label="Orbit camera"
-            title="Orbit camera (O)"
-          >
+        </nav>
+        <div class="glass controls">
+          <button id="spin" title="Orbit (O)" aria-label="Orbit">
             <i data-icon="rotate-3d"></i>
           </button>
+          <button id="hide" title="Hide controls (H)" aria-label="Hide controls">
+            <i data-icon="maximize-2"></i>
+          </button>
         </div>
-        <div class="tips">
-          <span><i data-icon="move"></i> Drag to orbit</span>
-          <span class="desktop">Shift-drag to pan</span>
-          <span class="desktop"><i data-icon="mouse"></i> Scroll to zoom</span>
-          <span class="touch">Pinch to zoom</span>
-          <span
-            ><i data-icon="mouse-pointer-2"></i><b class="desktop">Click to walk</b
-            ><b class="touch">Tap to walk</b></span
-          >
+        <div id="notice" hidden role="status"></div>
+        <div class="hint">
+          <i data-icon="mouse"></i>Drag to orbit &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp;
+          Shift-drag to pan
+        </div>
+      </section>
+      <aside id="inspector">
+        <div class="witness">
+          <div class="kicker"><i data-icon="eye"></i>Private view</div>
+          <label class="select"
+            ><select id="person" aria-label="Whose view"></select
+            ><i data-icon="chevron-down"></i
+          ></label>
+        </div>
+        <button id="aim" title="Choose an action below and aim at a point in this image">
+          <img id="picture" alt="Selected first-person view" draggable="false" />
+          <span id="reticle" hidden></span>
+        </button>
+        <div id="images" aria-label="Selected images"></div>
+        <div class="inset">
+          <div class="row">
+            <h2>Evidence</h2>
+            <button id="packet" class="link" title="Inspect the private input">
+              <i data-icon="braces"></i>Input
+            </button>
+          </div>
+          <div id="goal"></div>
+          <div id="cues"></div>
+          <dl>
+            <div>
+              <dt>Activity</dt>
+              <dd id="activity"></dd>
+            </div>
+            <div>
+              <dt>Left hand</dt>
+              <dd id="left"></dd>
+            </div>
+            <div>
+              <dt>Right hand</dt>
+              <dd id="right"></dd>
+            </div>
+          </dl>
+          <div id="actions">
+            <div class="row">
+              <h2>Try an action</h2>
+              <button class="link" id="inspect"><i data-icon="scan-eye"></i>Inspect</button>
+            </div>
+            <div class="pick">
+              <label class="select"
+                ><select id="action" aria-label="Action">
+                  <option value="reach">Reach</option>
+                  <option value="look">Look</option>
+                  <option value="walk">Walk</option>
+                  <option value="place">Place</option>
+                  <option value="open">Open</option>
+                  <option value="close">Close</option>
+                  <option value="offer">Offer</option>
+                  <option value="accept">Accept</option></select
+                ><i data-icon="chevron-down"></i
+              ></label>
+              <label class="select"
+                ><select id="hand" aria-label="Hand">
+                  <option value="right">Right hand</option>
+                  <option value="left">Left hand</option></select
+                ><i data-icon="chevron-down"></i
+              ></label>
+            </div>
+            <p id="instruction">Click a point in the private view to aim.</p>
+            <button class="link" id="cancel"><i data-icon="circle-stop"></i>Cancel action</button>
+          </div>
+        </div>
+      </aside>
+      <footer>
+        <button id="restart" title="Restart room (R)" aria-label="Restart">
+          <i data-icon="rotate-ccw"></i>
+        </button>
+        <button class="primary" id="play" title="Play or pause (Space)">
+          <span id="go"><i data-icon="play"></i>Play</span
+          ><span id="hold" hidden><i data-icon="pause"></i>Pause</span>
+        </button>
+        <button id="step" title="Advance one second" aria-label="Advance one second">+1s</button>
+        <output id="clock" aria-label="Scene time"></output>
+        <div class="timeline">
+          <button id="previous" title="Previous decision" aria-label="Previous decision">
+            <i data-icon="chevron-left"></i>
+          </button>
+          <input
+            id="history"
+            aria-label="Recorded decisions"
+            type="range"
+            min="0"
+            max="0"
+            value="0"
+          />
+          <button id="next" title="Next decision" aria-label="Next decision">
+            <i data-icon="chevron-right"></i>
+          </button>
+          <span id="counter"></span>
+          <button id="live" class="link">Latest</button>
         </div>
       </footer>
-      <button
-        id="restore"
-        hidden
-        class="glass icon"
-        title="Show controls"
-        aria-label="Show controls"
-      >
-        <i data-icon="panels-top-left"></i>
-      </button>
-      <aside id="load" role="status">
-        <span class="seal" lang="zh-Hans">绯色<br />香囊</span><span>Opening the gallery</span>
-      </aside>
     </main>
+    <button id="restore" class="glass" title="Show controls (H)" aria-label="Show controls" hidden>
+      <i data-icon="minimize-2"></i>
+    </button>
+    <dialog id="info">
+      <form method="dialog">
+        <h2 id="title"></h2>
+        <button aria-label="Close"><i data-icon="x"></i></button>
+      </form>
+      <div id="guide">
+        <p>
+          Choose a room, then press <b>Play</b> to run its recorded commands. Free play starts with
+          empty queues. Press <b>+1s</b> to advance while paused.
+        </p>
+        <p>
+          Use the menu above the private image to switch witnesses. Inspect requests a fresh view.
+          To aim, select an action and click the image. Cancel stops the current queue and keeps
+          completed effects.
+        </p>
+        <p>
+          The lower slider visits the selected witness’s decisions. Choose an earlier image to see
+          the court at that instant. <b>Latest</b> returns to the present. The spectator camera
+          stays independent.
+        </p>
+        <p>
+          <b>Save</b> writes a local JSON file with all private images, scene snapshots and the
+          audit log. Open it here to review without running the simulation.
+        </p>
+        <p>
+          Drag to orbit, wheel to zoom, shift-drag to pan. Use 1–3 for framing, O to orbit, H to
+          hide controls, Space to pause and R to restart.
+        </p>
+        <p id="budget"></p>
+      </div>
+      <pre id="json" hidden></pre>
+    </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

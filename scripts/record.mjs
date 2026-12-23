@@ -7,13 +7,11 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 const stills = process.argv.includes('--stills')
-const live = process.argv.includes('--dev')
 const width = stills ? 960 : 1920,
   height = stills ? 540 : 1080
 const fps = 30
-const url = live
-  ? 'http://127.0.0.1:5173/'
-  : pathToFileURL('output/protagonist/The-Crimson-Sachet.html').href
+// This historical art capture uses the saved study in output/.
+const url = pathToFileURL('output/protagonist/The-Crimson-Sachet.html').href
 const browser = await chromium.launch({
   channel: 'chromium',
   headless: true,
@@ -30,7 +28,7 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text().slice(0, 250))
   })
-  if (!live) await page.context().setOffline(true)
+  await page.context().setOffline(true)
   await page.goto(url)
   await page.waitForFunction(() => document.body.dataset.ready === 'true')
   await page.waitForTimeout(420)

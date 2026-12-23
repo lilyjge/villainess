@@ -35,6 +35,7 @@ type Influence = { weights: number[]; index: number }
 export class Rig {
   private readonly joints = new Map<string, Joint>()
   private readonly morphs = new Map<string, Influence[]>()
+  private readonly fabrics = new Map<MeshStandardMaterial, MeshStandardMaterial>()
   readonly group = new Group()
   readonly grip = v()
   readonly pieces: SkinnedMesh[] = []
@@ -58,6 +59,15 @@ export class Rig {
       }
       if (o instanceof SkinnedMesh) {
         this.pieces.push(o)
+        const source = o.material
+        if (source instanceof MeshStandardMaterial && source.name === 'Fabric') {
+          if (!this.fabrics.has(source)) {
+            const tint = source.clone()
+            lightFigure(tint)
+            this.fabrics.set(source, tint)
+          }
+          o.material = this.fabrics.get(source)!
+        }
         o.castShadow = shadow
         o.receiveShadow = false
         o.boundingSphere = new Sphere(v(0, 0.93, 0), 1.25)
@@ -82,6 +92,9 @@ export class Rig {
     }
     for (const n of ['Head', 'Chest', 'Spine', 'Skirt', 'Grip_R', 'Hips'])
       if (!this.joints.has(n)) throw new Error('Missing joint in character export: ' + n)
+  }
+  dye(color: number) {
+    for (const [source, fabric] of this.fabrics) fabric.color.setHex(color).multiply(source.color)
   }
   // Rotations are absolute changes from the bind pose in the actor's axes.
   // Apply the inverse parent frame once, so bone roll and mirrored chains work alike.
@@ -152,6 +165,12 @@ export class Rig {
     this.set(a, turn)
     turn.setFromUnitVectors(bc.normalize(), fore.normalize())
     this.set(b, turn)
+  }
+  // World transform for a bind-space offset from a joint, independent of
+  // Blender bone roll. Used for the midpoint between the eyes.
+  socket(name: string, offset: Vector3, orientation: Quaternion) {
+    orientation.copy(this.group.quaternion).multiply(this.joints.get(name)!.rotation)
+    return offset.applyQuaternion(orientation).add(this.world(name, v()))
   }
   world(name: string, result: Vector3) {
     return result

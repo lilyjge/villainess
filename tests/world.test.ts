@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { gallery, outerCourt, storage } from '../src/content/storage.ts'
 import { clearance, distance, hall } from '../src/core/plan.ts'
-import { enclosed, held, resting, top } from '../src/world/geometry.ts'
+import { enclosed, held, lidPoint, resting, top } from '../src/world/geometry.ts'
 import { World } from '../src/world/world.ts'
 import { contactTick, exchangeTicks } from '../src/world/types.ts'
 import type { Command, Setup, XYZ } from '../src/world/types.ts'
@@ -147,7 +147,7 @@ test('a rigid bridge limits lid travel by geometry alone and can be moved clear'
     ['ruler', 0xb9aa84],
     ['lacquer strip', 0x761e17],
   ] as const) {
-    const { setup, handle } = storage(gallery)
+    const { setup } = storage(gallery)
     const c = setup.cases[0]
     c.angle = Math.PI / 2
     setup.people = [{ id: 'a', x: c.x - 0.123, z: c.z + 0.48, yaw: Math.PI }]
@@ -163,7 +163,8 @@ test('a rigid bridge limits lid travel by geometry alone and can be moved clear'
     }
     setup.items = [bridge]
     const across = { x: c.x, y: top(c), z: c.z }
-    const close: Command = { action: 'close', hand: 'left', at: handle }
+    const edge = { x: -0.11, y: 0, z: c.depth }
+    const close: Command = { action: 'close', hand: 'left', at: lidPoint(c, edge) }
     const w = new World(setup)
     w.enqueue('a', { action: 'place', hand: 'right', at: across }, close)
     w.advance(2 * exchangeTicks)
@@ -172,7 +173,14 @@ test('a rigid bridge limits lid travel by geometry alone and can be moved clear'
     const expected = Math.atan2(bridge.height, (c.depth - bridge.depth) / 2)
     assert(Math.abs(w.state.cases[0].angle - expected) < 1e-8)
     const again = reopen(w)
-    again.enqueue('a', { ...reach, at: { ...across, x: c.x + 0.235 } }, close)
+    again.enqueue(
+      'a',
+      { ...reach, at: { ...across, x: c.x + 0.235 } },
+      {
+        ...close,
+        at: lidPoint(again.state.cases[0], edge),
+      },
+    )
     again.advance(2 * exchangeTicks)
     assert.equal(transfers(again).length, 2)
     assert.equal(again.state.cases[0].angle, 0)
@@ -290,4 +298,18 @@ test('a closed sliding panel stops a walk and a reach, an open one permits passa
   w.enqueue('a', { action: 'open', hand: 'right', at: aim }, walk)
   w.advance(360)
   assert.equal(w.body('a').z, -1)
+})
+
+test('after opening, the old point cannot close the lid through empty space', () => {
+  const { setup, handle } = storage(gallery)
+  setup.people = [{ id: 'a', x: handle.x, z: handle.z + 0.37, yaw: Math.PI }]
+  const w = new World(setup)
+  w.enqueue(
+    'a',
+    { action: 'open', hand: 'left', at: handle },
+    { action: 'close', hand: 'left', at: handle },
+  )
+  w.advance(exchangeTicks * 2)
+  assert.deepEqual(failures(w), ['miss'])
+  assert.equal(w.state.cases[0].angle, Math.PI / 2)
 })

@@ -1,5 +1,5 @@
-import { advanceGait, contact, durations } from './gait.ts'
-import { angle, atStand, clamp, clearPath, distance, ease, hall, mix, route } from './plan.ts'
+import { advanceGait, contact, durations } from '../core/gait.ts'
+import { angle, atStand, clamp, clearPath, distance, ease, hall, hook, mix, route } from './plan.ts'
 import type { Point } from './plan.ts'
 
 export type Command =
@@ -8,7 +8,7 @@ export type Command =
   | { action: 'listen' | 'bow' | 'take' | 'return' | 'idle' | 'stroll' }
 export type Action = Command['action']
 export type Cue = 'bow' | 'listen' | 'take' | 'return'
-export { durations, speed, stanceLength, tau } from './gait.ts'
+export { durations, speed, stanceLength, tau } from '../core/gait.ts'
 const patrol: Point[] = [
   { x: 0.17, z: -2.8 },
   { x: 0.88, z: -6.05 },
@@ -30,6 +30,7 @@ type Weights = {
 // Renderer-independent control surface. click, keyboard and programmatic requests
 // enter the same state machine. Only the midpoint of an exchange changes possession.
 export class Actor {
+  readonly gripTarget = hook
   x: number = hall.start.x
   z: number = hall.start.z
   yaw = 0.48

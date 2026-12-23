@@ -12,8 +12,8 @@ import {
   TubeGeometry,
   Vector3,
 } from 'three'
-import { hook, clamp } from '../core/plan.ts'
-import { Batch, gilt, solid, inks } from './paint.ts'
+import { hook, clamp } from './plan.ts'
+import { Batch, gilt, solid, inks } from '../art/paint.ts'
 import sachetSheet from '../../references/props/08-crimson-sachet.png?url'
 
 const silk = new TextureLoader().load(sachetSheet)

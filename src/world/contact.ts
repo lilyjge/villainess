@@ -4,6 +4,8 @@ import {
   footprint,
   held,
   inFront,
+  lidPoint,
+  onLid,
   obstructs,
   resting,
   spaceFree,
@@ -89,7 +91,7 @@ function operate(s: State, body: Body, cmd: Manipulation, emit: Emit): Failure |
   const { at, hand } = cmd,
     open = cmd.action === 'open'
   const door = s.panels.find((p) => p.open !== undefined && contains(p, at, tolerance))
-  const box = s.cases.find((c) => contains({ ...c, height: c.height + c.rim }, at, tolerance))
+  const box = s.cases.find((c) => onLid(c, at, tolerance))
   if (!door && !box) return 'miss'
   touch(body, hand, emit, 0.32)
   body.last = 'contact'
@@ -104,6 +106,7 @@ function operate(s: State, body: Body, cmd: Manipulation, emit: Emit): Failure |
     const index = s.cases.indexOf(box)
     if (s.people.some((p) => p.active?.hinge === index)) return 'obstruction'
     body.active!.hinge = index
+    body.active!.grip = onLid(box, at, tolerance)!
   }
   return null
 }
@@ -124,10 +127,12 @@ export function moveLid(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
       if (b) limit = Math.max(limit, stopAngle(c, b))
     }
   c.angle = open ? Math.min(goal, c.angle + step) : Math.max(limit, c.angle - step)
-  emit(body, { kind: 'lid', angle: c.angle, at: cmd.at })
+  const at = lidPoint(c, active.grip!)
+  active.contactAt = at
+  emit(body, { kind: 'lid', angle: c.angle, at })
   if (c.angle === goal || (!open && c.angle === limit)) {
     delete active.hinge
-    emit(body, { kind: 'noise', sound: 'knock', at: cmd.at })
+    emit(body, { kind: 'noise', sound: 'knock', at })
     if (c.angle !== goal) {
       touch(body, cmd.hand, emit, 0.65)
       return 'obstruction'
@@ -178,11 +183,19 @@ export function contact(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
     return 'no offer'
   }
   if (action === 'place' && load) {
-    const b = { ...load, ...at }
-    if (covered(s, at, b.depth, b.height) || !spaceFree(s, b, load)) return 'blocked motion'
+    // Accept depth-buffer roundoff on a horizontal support. Keep the
+    // recorded horizontal point and never seek a different surface.
+    const planes = [
+      ...s.tables.filter((t) => contains(t, at, tolerance)).map(top),
+      ...s.cases.filter((c) => contains(c, at, tolerance)).flatMap((c) => [c.y + c.rim, top(c)]),
+    ]
+    const base = { ...at, y: planes.find((y) => Math.abs(at.y - y) <= tolerance) ?? at.y }
+    const b = { ...load, ...base }
+    if (covered(s, base, b.depth, b.height) || !spaceFree(s, b, load)) return 'blocked motion'
     if (!supported(s, b)) return 'no support'
-    transfer(body, load, { at }, emit)
-    emit(body, { kind: 'noise', sound: 'knock', at })
+    body.active!.grip = load.anchor ?? { x: 0, y: load.height, z: 0 }
+    transfer(body, load, { at: base }, emit)
+    emit(body, { kind: 'noise', sound: 'knock', at: base })
     return null
   }
   if (covered(s, at, 0, 0)) {
@@ -208,6 +221,7 @@ export function contact(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
     touch(body, hand, emit, 0.38)
     return 'grip'
   }
+  item.anchor = { x: at.x - b.x, y: at.y - b.y, z: at.z - b.z }
   transfer(body, item, { owner: body.id, hand }, emit)
   return null
 }

@@ -1,32 +1,73 @@
 # A living palace
 
-**[Start with PLAN.md](PLAN.md)** for the vision, current milestone, agent design and next tests. This guide covers the working gallery. See [AGENTS.md](AGENTS.md) for contributor instructions.
+The gallery opens on an ordinary day with two independently controlled stand-ins, two tables, a folded fan and a case. Nothing is scripted in **Gallery · free play**. The other rooms and recordings are optional. Everything through [milestone 3](PLAN.md) runs locally without model calls. See [AGENTS.md](AGENTS.md) for contributor instructions.
 
-## The Crimson Sachet · gallery study
+Run `npm run dev` or build with `npm run bundle` and double-click `dist/Palace.html` in a WebGL 2 browser. The standalone file embeds the model and artwork. To compare the actual witness images without running the viewer, run `npm run test:perception` and open `test-results/senses/review.html`.
 
-[Open the standalone gallery](output/protagonist/The-Crimson-Sachet.html) · [Watch the 28-second film](output/protagonist/Through-the-Moon-Gate.mp4) · [Inspect the portrait](output/protagonist/Portrait.png) · [See the reference sheets](references/README.md)
+## Review the simulation
 
-![The young consort beside the plum screen in the interactive browser gallery](output/protagonist/Gallery.png)
-
-This first character study brings the young consort into one covered gallery and courtyard. **Watch scene** follows her through the moon gate, catches a glance toward the screen and shows her lifting the red sachet off its peg. The route, listening gesture and pickup use saved commands for a repeatable art review. She can also walk and interact under direct control.
-
-Double-click the [standalone HTML](output/protagonist/The-Crimson-Sachet.html) to run the gallery locally in a WebGL 2 browser. Its code, character and surface artwork are embedded. It works offline and makes no inference calls. The film is a silent recording of the same 3D scene at 1920 × 1080 and 30 fps.
-
-## Explore
-
-| Control | Result |
+| Choose a recording | What to try |
 | --- | --- |
-| Watch scene or R | Restart at the moon gate, or stop the current rehearsal. This resets the sachet and selects one performer. |
-| 1, 2, 3 | Select portrait, full figure or gallery. A preset reattaches the camera. |
-| Drag, scroll or pinch | Orbit and zoom. Taking over the camera leaves the rehearsal running. |
-| Shift-drag or right-drag | Adjust the framing. In Gallery view, move freely across the court while the consort goes about her action. Two-finger panning also works in wide views. |
-| Click the paving, use WASD or arrow keys | Take control and walk. Clicks plan a path around furniture and walls. Keyboard movement follows the camera heading. |
-| Click the stand or use the sachet button | Approach, take the cord or return it. A gesture interrupted before contact leaves the pouch where it was. |
-| Rest, Walk, Listen, Bow | Choose a gesture or start a continuous walk between the gallery and the gate. |
-| Space, O, H | Pause the world, orbit automatically or hide the interface. Escape restores the interface or stops an action. |
-| People menu | Choose one, five or ten moving copies. Enable the frame-rate display here. |
+| Gallery · free play | Select **Reach** and **Right hand**, then click the fan in the private image. The action starts immediately. Cancel before contact, or let the grasp finish and select **Place** on a clear spot on the table. |
+| Gallery · folded fan or Courtyard · jade seal | Press **Play**. Actor 1 carries the load across the room, puts it away and returns. Switch to Actor 2 and compare the case before and after opening. |
+| Two gates | Compare left and right with the words “This way.” fixed. Choose **Earlier** to see the signal alongside the court at that instant. The screened versions preserve the phrase without the signal. |
+| Bow | Compare the gaze with the face visible and behind silk. |
+| Table | Try reaching for paper or watch two simultaneous attempts on a different object. |
+| Gallery · three listeners | After **+1s**, compare Actor 1 across the door, Actor 2 near the speaker and Actor 3 far away. The speaker repeats the words after opening the door. |
 
-The extra performers are a rendering test. They share geometry and materials, with separate skeletons, expressions and action clocks. They do not perceive, negotiate with or physically block one another. The multi-agent story, private memories, regressions and hosted decisions belong to the later simulation.
+The private panel shows the **latest selected evidence**. Its image time can precede the live clock. **Inspect** requests another sample. **Input** shows the packet with the PNG bytes represented by the displayed images. Clicks in that image aim the selected actor. Dragging the spectator camera never aims an action.
+
+- Use **Space** to play or pause, **+1s** to step, **R** to restart, **1–3** to frame the face, body or court, **O** to orbit and **H** to hide the controls. Drag to orbit, scroll or pinch to zoom and shift-drag to pan.
+- Use the arrows or slider to review one actor’s decisions. Selecting an earlier image also moves the spectator to that saved moment. **Latest** returns to the live world.
+- **Save** downloads a local JSON review file containing every witness’s selected images and personal context, scene snapshots, sensory cues and the simulator audit. Treat it as privileged. **Open** inspects that file read-only. Replaying a decision requires no new eye render or inference. Physical saves for continuing a simulation use `World.save()` and `new World(save)`.
+
+## Extend a room
+
+[Room data](src/world/types.ts) describes people, surfaces, cases, sliding or fixed barriers and portable items. The [measured architecture](src/core/plan.ts) supplies the gallery and court boundaries. Coordinates are metres, +Y is up, +Z is forward at yaw zero and positive angles turn toward +X. Boxes use their horizontal centre and bottom height. The [same storage sequence](src/content/storage.ts) derives its marks from two arrangements. Add an entry in [recordings.ts](src/content/recordings.ts) or load data from the browser console.
+
+```js
+window.court.load({
+  title: 'A quiet room',
+  setup: {
+    people: [{ id: 'visitor', x: 0, z: 1, yaw: Math.PI }],
+    tables: [], cases: [], panels: [], items: []
+  }
+})
+const actor = window.court.actor(0)
+actor.attempt({ action: 'look', gaze: { yaw: 0.4, pitch: 0.25 } })
+actor.inspect()
+window.court.advance(0.5)
+actor.input()
+```
+
+The [actor interface](src/perception/actions.ts) exposes `input`, `attempt`, `inspect`, `interrupt`, `resume` and `cancel`. Supply a frame from that actor’s packet and normalized coordinates from its top left, for example `{ action: 'reach', frame: 1, uv: [0.51, 0.52], hand: 'right' }`. A blind attempt can use `offset: [left, heightAboveFloor, forward]` in metres. A queued attempt can still miss. Image depth is available for three seconds. A resolved point stays fixed as the camera or object moves. Observer functions such as `court.observe()`, `court.archive()` and `court.camera()` are reserved for debugging and review.
+
+- [World](src/world/world.ts) owns the 60 Hz clock, walkable space, hands, queues and effects. Each item has one location. [Contact](src/world/contact.ts) checks the current reach, load, grip and obstructions. Simultaneous attempts resolve in setup order. An unsupported step leaves prior effects intact and records a developer gap.
+- [Motion](src/motion/body.ts) poses the neutral rig from each saved tick. [Stage](src/art/stage.ts) builds the same furniture and actors for the spectator and a separate [offscreen camera](src/perception/eyes.ts). The spectator alone may hide walls and roofs. The stand-ins share geometry with independent skeletons, expressions and fabric tints.
+- [Run](src/perception/run.ts) samples [private evidence](src/perception/sensors.ts) while actions continue. The default camera cadence is every ten ticks, with optional fixed offsets per observer. Temperature samples every fifteen ticks. Touch and hearing follow physical events. [Attention](src/perception/attention.ts) keeps a three-second history and selects one current image and occasionally an earlier one. [Encoding](src/perception/adapter.ts) combines that evidence with personal context. A missing visual feed is an error.
+- Shapes are rigid envelopes, doors retract into pockets and hearing uses distance and barrier loss. Repeated sensations and camera motion influence selection heuristically. The tests check the information delivered to each actor. Autonomous interpretation and decisions remain pending.
+
+## Local development and verification
+
+Use Node 24, npm and the pinned dependencies. On a fresh checkout run `npm ci` and install Playwright’s Chromium with `npx playwright install chromium`. Visual checks use a local loopback server and WebGL 2. The graphics-free tests use recorded evidence.
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Test navigation, interrupted contact, handoffs, lid obstruction, rig alignment, sensory timing, testimony and replay. |
+| `npm run test:perception` | Run the headless visual worker. Compare decoded pixels, complete packet metadata, raw streams and viewer independence. Write a review sheet and `comparison.json` under `test-results/senses/`. |
+| `npm run build` | Type-check and rebuild the web app in `dist/`. |
+| `npm run bundle` | Build the app and add the self-contained `dist/Palace.html`. Rebuild this after running `build` alone. |
+| `npm run test:browser -- --production` | Exercise the built viewer, private actions, camera independence, replay and small screens. |
+| `npm run test:browser -- --offline` | Check the standalone file with networking disabled. |
+| `npm run benchmark` | Measure one, five and ten moving stand-ins and a five-person follow view at 1080p. Read `test-results/performance.json` for drawn frames, callback intervals, GPU fences and simulated time. |
+
+The benchmark spreads private camera samples across fixed tick offsets. The gallery’s paired comparisons use synchronized samples. The help dialog reports eye renders, decisions, selected images, calls and retries. The browser retains the current recording in memory until the room is replaced.
+
+## Original art study
+
+[Standalone rehearsal](output/protagonist/The-Crimson-Sachet.html) · [28-second film](output/protagonist/Through-the-Moon-Gate.mp4) · [Portrait](output/protagonist/Portrait.png) · [References](references/README.md)
+
+The saved first study follows a consort through the moon gate and shows her taking the red sachet from a peg. The [study controller](src/study/actor.ts) and [marks](src/study/plan.ts) support the original rig checks and clip export. The live gallery uses the shared world. `npm run bake` rewrites the portable clips. `npm run record` uses the saved rehearsal and FFmpeg to recreate the original stills and film. Both commands can overwrite tracked art exports.
 
 ## Character handoff
 
@@ -37,7 +78,7 @@ The extra performers are a rendering test. They share geometry and materials, wi
 | [Turnaround](character/views/Turnaround.jpg) and [portrait](character/views/Portrait.jpg) | Studio views of the model from Blender |
 | [consort.glb](public/models/consort.glb) | Neutral skin for live posing. One 51-joint skeleton, nine mesh primitives, 85,632 triangles and three embedded maps |
 | [Consort-animated.glb](output/protagonist/Consort-animated.glb) | Portable version with eight reusable, in-place clips. All clips were opened again in Blender and sampled in Three.js. |
-| [Frame timing](output/protagonist/performance.json) | Local Chromium results, GPU completion checks, resolution, draw calls and triangles |
+| [Frame timing](output/protagonist/performance.json) | Original art study timings. See the benchmark above for the current world. |
 
 The character faces +Z, with +Y up and +X to her left. Units are metres. Her updo reaches 1.809 m. The browser uses the neutral skin and computes the hands, feet, face, cuffs and skirt from the current world state. Her layered fabric has fitted weights. Deep squats and overhead reaches may require further garment work.
 
@@ -52,44 +93,4 @@ The character faces +Z, with +Y up and +X to her left. Units are metres. Her upd
 | WalkCarrying | 0.789 | Walk with the right hand holding the cord |
 | Return | 2.25 | Place the loop on the peg and release |
 
-The portable file contains the consort. The sachet is a separate world object. In either exchange, switch its anchor between the hook and the **Grip_R** marker at 1.215 seconds, 54% of the way through the gesture. At the stand the consort faces π radians at (1.356, 1.035) on the XZ plane. The hook is at (1.600, 1.137, 0.555) in XYZ. The browser simulates the suspended pouch and tassel.
-
-## Character control
-
-The browser exposes `window.court`. A controller can read `perceive()` and submit `act(command)`. The observer has separate `observe()`, `camera()`, `stats()` and `frame('gallery')` methods. Keep observer state out of a future agent prompt. The character observation uses her position, facing, range, the screen, columns, walls and gate opening. It is a lightweight sight test for four landmarks. Foliage, other performers and full mesh-level occlusion are outside this study.
-
-This example looks toward the stand and acts on a visible object from the starting position.
-
-```js
-const court = window.court
-court.pause()
-court.act({ action: 'face', yaw: 1.95 })
-court.advance(1)
-if (court.perceive().visible.some(item => item.id === 'sachet')) {
-  court.act({ action: 'take' })
-}
-court.resume()
-```
-
-Other commands include `{ action: 'walk', x: 1.68, z: -12.35 }`, `listen`, `bow`, `idle`, `return` and `stroll`. Each request returns whether it was accepted. The stage runs at 60 fixed simulation steps per second. While paused, `advance(seconds)` runs up to 60 seconds in one call. `rehearse(false)` starts the saved actions with the camera under manual control.
-
-- [Layout and navigation](src/core/plan.ts) share measurements with the 3D gallery. The screen, stand, planting beds and moon gate participate in path planning.
-- [Actor state](src/core/actor.ts), [character senses](src/core/senses.ts) and [review commands](src/core/rehearsal.ts) run without WebGL or a browser. The [camera track](src/shots.ts) reads the state without changing it.
-- [Rig](src/motion/rig.ts) and [motion](src/motion/animate.ts) handle two-link inverse kinematics, expression weights, walk cycles and pose transitions. The [bake script](scripts/animate.mjs) records these poses into the portable GLB.
-- [Gallery](src/art/gallery.ts) repeats a 2.75 m bay with instanced architecture. The painted screen and pouch panels sample artwork from the approved reference sheets. All surrounding geometry is built in 3D. Camera cutaways affect rendering alone.
-
-## Local development and verification
-
-The working setup uses Node 24.20, npm, Vite, TypeScript and Three.js. The lockfile pins the dependencies. On a fresh checkout, run `npm ci`. Playwright's full Chromium browser is needed for the browser checks. The film recorder also uses FFmpeg.
-
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Serve the project on the loopback address |
-| `npm test` | Run the headless navigation, perception, possession and deformation tests |
-| `npm run bundle` | Type-check, build the viewer, validate the eight clips and write the offline HTML |
-| `npm run test:browser -- --production` | Exercise the built viewer, touch-sized layouts, manual intervention and camera independence |
-| `npm run test:browser -- --offline` | Run the same checks on the standalone file with networking disabled |
-| `npm run benchmark` | Sample one, five and ten figures and the five-figure follow view. Writes to `test-results/performance.json`. |
-| `npm run record` | Recreate the two browser stills and the film from the offline build |
-
-The single-figure close views use depth of field when supported. Wide and multi-figure views skip it. Only the lead casts a full dynamic figure shadow. The other copies have contact shadows. The browser caps the drawing buffer near 2.43 million pixels and stops redrawing a settled, paused camera. Performance results describe this gallery on one Mac. A larger palace, unique wardrobes, separate model textures and agent inference will have different costs.
+The portable file contains the consort. The sachet is a separate world object. In either exchange, switch its anchor between the hook and the **Grip_R** marker at 1.215 seconds, 54% of the way through the gesture. At the stand the consort faces π radians at (1.356, 1.035) on the XZ plane. The hook is at (1.600, 1.137, 0.555) in XYZ. The saved art study simulates the suspended pouch and tassel.

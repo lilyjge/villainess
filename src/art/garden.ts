@@ -14,7 +14,7 @@ import {
   Vector3,
 } from 'three'
 import { Batch, random, solid } from './paint.ts'
-import { tau } from '../core/actor.ts'
+import { tau } from '../core/gait.ts'
 
 function blade(petal: boolean) {
   const g = new BufferGeometry()

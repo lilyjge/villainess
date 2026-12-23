@@ -59,6 +59,34 @@ export function caseParts(c: Chest): Box[] {
   return parts
 }
 
+// Hinge at the back lip, local +Z towards the free edge when closed.
+export function lidPoint(c: Chest, local: XYZ): XYZ {
+  const cos = Math.cos(c.angle),
+    sin = Math.sin(c.angle)
+  return {
+    x: c.x + local.x,
+    y: top(c) + cos * local.y + sin * local.z,
+    z: c.z - c.depth / 2 - sin * local.y + cos * local.z,
+  }
+}
+
+export function onLid(c: Chest, at: XYZ, tolerance: number) {
+  const cos = Math.cos(c.angle),
+    sin = Math.sin(c.angle)
+  const dy = at.y - top(c),
+    dz = at.z - (c.z - c.depth / 2)
+  const local = { x: at.x - c.x, y: dy * cos - dz * sin, z: dy * sin + dz * cos }
+  if (
+    Math.abs(local.x) > c.width / 2 + tolerance ||
+    local.y < -tolerance ||
+    local.y > c.rim + tolerance ||
+    local.z < -tolerance ||
+    local.z > c.depth + tolerance
+  )
+    return null
+  return local
+}
+
 // In a YZ section the underside swings on a radius equal to the case depth.
 // The highest, nearest corner in the sweep fixes the minimum closing angle.
 // This is continuous contact, even for an obstruction thinner than one tick.

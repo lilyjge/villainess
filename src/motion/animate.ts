@@ -1,17 +1,36 @@
 import { Quaternion, Vector3 } from 'three'
-import { Actor, tau } from '../core/actor.ts'
-import { clamp, ease, hook, mix } from '../core/plan.ts'
+import { tau, type Gait } from '../core/gait.ts'
+import { clamp, ease, mix } from '../core/plan.ts'
 import { Rig, rotation, v } from './rig.ts'
 
 const up = v(0, 1, 0)
 const lateral = v(1, 0, 0)
 const sleeves = ['_L', '_R'] as const
 const bell = (phase: number, duration: number) => Math.sin(Math.PI * clamp(phase / duration)) ** 1.6
-type Pose = ReturnType<Actor['pose']>
+type Pose = {
+  bow: number
+  hands: number
+  glance: number
+  eyes: number
+  reach: number
+  hold: number
+  lift: number
+  withdraw: number
+}
+type Arm = { target: Vector3; weight: number; pinch: number; point: boolean }
+export type Motion = Gait & {
+  time: number
+  carrying: boolean
+  pose(): Pose
+  headTurn(t: number, p: Pose): { drift: number; rest: number; aside: number; yaw: number }
+  gripTarget?: { x: number; y: number; z: number }
+  arms?: Partial<Record<'_L' | '_R', Arm>>
+  gaze?: { pitch: number; lower: number; speaking: boolean }
+}
 
 // One time base feeds all pose channels. A saved motion can be revisited by
 // evaluating the same state, independent of the camera or animation frame rate.
-export function animate(r: Rig, a: Actor, offset = 0) {
+export function animate(r: Rig, a: Motion, offset = 0) {
   const t = a.time + offset,
     p = a.pose()
   const walk = a.motion,
@@ -50,9 +69,10 @@ export function animate(r: Rig, a: Actor, offset = 0) {
   )
   r.rotate(
     'Head',
-    0.645 * p.bow - 0.038 * p.glance + 0.28 * p.reach + 0.016 * breath + 0.015 * drift,
+    0.645 * p.bow +
+      (a.gaze ? a.gaze.pitch : -0.038 * p.glance + 0.28 * p.reach + 0.016 * breath + 0.015 * drift),
     yaw,
-    0.017 * breath + 0.017 * drift + 0.052 * p.glance + 0.035 * rest,
+    a.gaze ? 0 : 0.017 * breath + 0.017 * drift + 0.052 * p.glance + 0.035 * rest,
   )
   r.rotate(
     'Skirt',
@@ -97,22 +117,25 @@ export function animate(r: Rig, a: Actor, offset = 0) {
   // Neural decisions never need to drive micro-movements such as breathing or blinking.
   const blink = Math.max(bell((t + 1.27) % 4.98, 0.188), bell((t + 3.58) % 7.68, 0.158))
   const gaze = 0.765 * p.eyes + 0.11 * Math.sin(t * 0.94) - 0.145 * turn + 0.58 * aside
-  r.expression('Blink', Math.max(blink, p.bow * 0.99))
+  r.expression('Blink', Math.max(blink, a.gaze ? a.gaze.lower * 0.83 : p.bow * 0.99))
   r.expression('LookRight', Math.max(gaze, 0))
   r.expression('LookLeft', Math.max(-gaze, 0))
-  r.expression('LookDown', 0.08 + 0.5 * p.reach + 0.18 * p.bow)
+  r.expression(
+    'LookDown',
+    a.gaze ? a.gaze.lower + 0.35 * a.gaze.pitch : 0.08 + 0.5 * p.reach + 0.18 * p.bow,
+  )
   r.expression('Smile', 0.09 + 0.32 * p.bow)
   r.expression('Worry', 0.47 * p.glance)
   r.expression('Surprise', 0.41 * p.eyes)
-  r.expression('MouthOpen', 0.16 * p.eyes)
+  r.expression('MouthOpen', a.gaze?.speaking ? 0.32 + 0.2 * Math.sin(21 * t) : 0.16 * p.eyes)
   return r.world('Grip_R', r.grip)
 }
 
 function arms(
   r: Rig,
-  a: Actor,
+  a: Motion,
   p: Pose,
-  suffix: string,
+  suffix: (typeof sleeves)[number],
   breath: number,
   stride: number,
   turn: number,
@@ -121,9 +144,10 @@ function arms(
   const sign = suffix === '_L' ? 1 : -1,
     right = sign < 0
   const palm = 'Hand' + suffix
-  const carry = right ? p.hold : 0,
-    reach = right ? p.reach : 0
-  const fold = p.hands * (a.carrying ? 0.47 : 1)
+  const control = a.arms?.[suffix]
+  const carry = right && a.gripTarget ? p.hold : 0,
+    reach = right && a.gripTarget ? p.reach : 0
+  const fold = p.hands * (a.carrying && !a.arms ? 0.47 : 1)
   const shoulder = r.at('UpperArm' + suffix)
   const wrist = v(sign * (0.177 + 0.004 * breath), -0.449 + 0.004 * breath, 0.078)
     .applyAxisAngle(lateral, 0.225 * stride)
@@ -170,7 +194,8 @@ function arms(
       ),
       hold,
     )
-  if (right && hold > 0) {
+  if (right && hold > 0 && a.gripTarget) {
+    const hook = a.gripTarget
     const handle = v(-0.224, 1.004, 0.354 - 0.042 * stride)
     const pickup = v(hook.x - a.x, hook.y, hook.z - a.z).applyAxisAngle(up, -a.yaw)
     handle.lerp(pickup, reach)
@@ -178,7 +203,18 @@ function arms(
     handle.z -= 0.058 * p.withdraw
     wrist.lerp(handle.sub(fingerAxis.applyQuaternion(handTurn)), hold)
   }
-  const bend = Math.max(fold, hold)
+  if (control) {
+    // Rotate the bind-pose pinch axis before solving for the wrist. The
+    // attachment stays on the actual finger pads for either hand.
+    const dir = control.point ? v(sign, 0.15, 0.05) : control.target.clone().sub(shoulder)
+    const turn = new Quaternion().setFromUnitVectors(
+      fingerAxis.clone().normalize(),
+      dir.normalize(),
+    )
+    wrist.lerp(control.target.clone().sub(fingerAxis.applyQuaternion(turn)), control.weight)
+    handTurn.slerp(turn, control.weight)
+  }
+  const bend = Math.max(fold, hold, control?.weight ?? 0)
   const pole = new Vector3(
     sign * mix(-0.16, 0.69, bend),
     mix(-0.1, -0.89, bend),
@@ -189,8 +225,20 @@ function arms(
   r.rotate(
     'Cuff' + suffix,
     0.115 * stride - 0.064 * bend + 0.019 * breath,
-    -1.09 * sign * fold + 0.11 * turn,
+    -1.09 * sign * fold * (1 - (control?.weight ?? 0)) + 0.11 * turn,
     0.045 * sign * fold + 0.06 * turn + 0.021 * Math.sin(a.time * 1.6 + sign),
   )
-  r.expression('Pinch' + suffix, Math.max(carry, fold * 0.16))
+  r.expression('Pinch' + suffix, control?.pinch ?? Math.max(carry, fold * 0.16))
+  if (a.arms) {
+    // Reset the pointing pose as well as applying it. Seeking a recording
+    // should give identical fingers from either side of a gesture.
+    const curl = control?.point ? control.weight : 0
+    for (const finger of ['Middle', 'Ring', 'Little']) {
+      r.orient(finger + suffix, handTurn.clone().multiply(rotation(0, 0, -sign * 0.9 * curl)))
+      r.orient(
+        finger + 'Tip' + suffix,
+        handTurn.clone().multiply(rotation(0, 0, -sign * 1.8 * curl)),
+      )
+    }
+  }
 }

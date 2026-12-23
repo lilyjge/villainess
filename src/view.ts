@@ -30,7 +30,6 @@ export class Lens {
   private anchor: Point | null = null
   private fingers = new Map<number, Pointer>()
   private drag = 0
-  private frameAll = false
   private clickedAt = 0
   spin = false
   get heading() {
@@ -79,12 +78,12 @@ export class Lens {
           const old = Math.hypot(prev.x - p.x, prev.y - p.y),
             now = Math.hypot(e.clientX - p.x, e.clientY - p.y)
           if (old > 20 && now > 20) {
-            if (this.targetH > 3.3) this.panCourt(dx * 0.5, dy * 0.5)
+            if (this.shot === 'gallery' || this.targetH > 3.3) this.panCourt(dx * 0.5, dy * 0.5)
             this.zoom(old / now)
           }
         }
       } else if (e.shiftKey || e.buttons === 2 || e.buttons === 4) {
-        if (this.targetH > 3.3 || this.anchor) this.panCourt(dx, dy)
+        if (this.shot === 'gallery' || this.targetH > 3.3 || this.anchor) this.panCourt(dx, dy)
         else {
           const s = this.height / this.canvas.clientHeight
           this.pan.x -= Math.cos(this.yaw) * s * dx
@@ -142,19 +141,17 @@ export class Lens {
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
   }
-  frame(mode: Shot, actorYaw = 0, group = false) {
+  frame(mode: Shot, actorYaw = 0) {
     this.anchor = null
     this.shot = mode
-    this.frameAll = group && mode === 'gallery'
-    this.targetH = this.frameAll ? 7.46 : frames[mode].h
+    this.targetH = frames[mode].h
     this.targetYaw = mode === 'gallery' ? 0 : actorYaw - (mode === 'portrait' ? 0.48 : 0.405)
-    this.targetEl = this.frameAll ? 0.55 : frames[mode].el
+    this.targetEl = frames[mode].el
     this.pan.set(0, 0, 0)
     this.spin = false
   }
   follow() {
     this.anchor = null
-    this.frameAll = false
     this.pan.set(0, 0, 0)
   }
   direct(height: number, yaw: number, tilt: number, x = 0, y = 0, z = 0) {
@@ -171,23 +168,16 @@ export class Lens {
     this.height = mix(this.height, this.targetH, k)
     this.offset.lerp(this.pan, k)
     const narrow = clamp((0.88 - this.camera.aspect) * 1.95)
-    const h = this.height * (1 + (this.frameAll ? 0.52 : 0.23) * narrow)
+    const h = this.height * (1 + (this.shot === 'gallery' ? 0.48 : 0.23) * narrow)
     const body = ease((this.height - 0.72) / 1.92)
-    const headTarget =
-      frames.portrait.focus + (head && !this.anchor && !this.frameAll ? head.y - 1.52 : 0)
+    const headTarget = frames.portrait.focus + (head && !this.anchor ? head.y - 1.52 : 0)
     const y = mix(
       mix(headTarget, frames.figure.focus, body),
       frames.gallery.focus,
       ease((this.height - 2.64) / 2.76),
     )
-    this.aim
-      .set(
-        this.anchor?.x ?? (this.frameAll ? 0 : point.x),
-        y,
-        this.anchor?.z ?? (this.frameAll ? -1.37 : point.z),
-      )
-      .add(this.offset)
-    if (head && !this.frameAll && !this.anchor) {
+    this.aim.set(this.anchor?.x ?? point.x, y, this.anchor?.z ?? point.z).add(this.offset)
+    if (head && !this.anchor) {
       this.aim.x += (head.x - point.x) * (1 - body)
       this.aim.z += (head.z - point.z) * (1 - body)
     }

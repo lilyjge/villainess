@@ -17,7 +17,7 @@ const server = offline
     : await createServer({ server: { port, host } })
 if (!production && server) await server.listen()
 const url = offline
-  ? pathToFileURL('output/protagonist/The-Crimson-Sachet.html').href
+  ? pathToFileURL('dist/Palace.html').href
   : 'http://' + host + ':' + server.httpServer.address().port + '/'
 let browser
 try {
@@ -61,14 +61,51 @@ try {
       window.court.pause()
       return window.court.advance(sec)
     }, s)
-  const perform = (cmd) => page.evaluate((c) => window.court.act(c), cmd)
-  const count = async (n) => {
-    await click('#cast')
-    await click('[data-count="' + n + '"]')
-    assert.equal(await page.locator('#number').textContent(), String(n))
-    assert.equal(await page.evaluate(() => window.court.stats().casts), n)
+  const populate = async (n, view) => {
+    await page.evaluate(
+      ({ count, view }) => {
+        const people = Array.from({ length: count }, (_, i) => ({
+          id: 'person-' + i,
+          x: count === 1 ? 0 : i % 2 === 0 ? -0.97 : 0.97,
+          yaw: i % 2 === 0 ? 0.27 : -0.27,
+          z: count === 1 ? 1.2 : 3.08 - Math.floor(i / 2) * 2.09,
+          fabric: i % 2 === 0 ? 0xffffff : 0xffa89d,
+        }))
+        const inputs = people.map((p, seat) => ({
+          seat,
+          steps: [
+            { action: 'wait', ticks: 5 + seat * 6 },
+            { action: 'bow', lowerEyes: seat % 2 === 0 },
+            { action: 'point', hand: 'left', ticks: 85 },
+            { action: 'walk', to: { x: p.x, z: p.z + 0.85 } },
+            { action: 'bow', lowerEyes: seat % 2 !== 0 },
+          ],
+        }))
+        const phases = [0, 2, 4, 6, 8, 1, 3, 5, 7, 9]
+        const profiles = new Map(
+          people.map((p, i) => [
+            p.id,
+            {
+              context: { goal: '', memories: [], places: [] },
+              visualPhase: phases[i],
+            },
+          ]),
+        )
+        window.court.load({
+          title: 'Frame timing',
+          setup: { people, items: [], panels: [], tables: [], cases: [] },
+          inputs,
+          profiles,
+          view: { height: 7.46, yaw: 0, tilt: 0.55 },
+        })
+        if (view !== 'gallery') window.court.frame('figure')
+        window.court.play()
+      },
+      { count: n, view },
+    )
   }
   if (benchmark) {
+    await click('#hide')
     const info = await page.evaluate(() => {
       const gl = document.querySelector('canvas').getContext('webgl2')
       const ext = gl.getExtension('WEBGL_debug_renderer_info')
@@ -92,17 +129,16 @@ try {
       [10, 'gallery'],
       [5, 'follow'],
     ]) {
-      if (n > 1) await count(n)
-      if (view === 'follow') await click('[data-view="figure"]')
+      await populate(n, view)
       await page.waitForTimeout(1500)
       await snap('bench-' + n + '-' + view)
-      if (view === 'follow') assert(await perform({ action: 'walk', x: 0.04, z: -4.97 }))
       const stats = await page.evaluate(async (sample) => {
         const raf = () => new Promise((resolve) => requestAnimationFrame(resolve))
         const gl = document.querySelector('canvas').getContext('webgl2')
         const intervals = [],
           pending = [],
           latency = []
+        const { tick: startTick, draws: startDraws } = window.court.stats()
         let maxBacklog = 0
         let prev = await raf(),
           start = prev
@@ -136,7 +172,8 @@ try {
           ...budget,
           frames: intervals.length,
           elapsedMs: Math.round(prev - start),
-          meanFps: +((intervals.length * 1000) / (prev - start)).toFixed(1),
+          simulatedSeconds: +((budget.tick - startTick) / 60).toFixed(2),
+          meanFps: +(((budget.draws - startDraws) * 1000) / (prev - start)).toFixed(1),
           medianFrameMs: q(0.5),
           p95FrameMs: q(0.95),
           worstFrameMs: q(1),
@@ -149,155 +186,206 @@ try {
       results.cases.push(stats)
       console.log(stats)
       assert.equal(stats.casts, n)
+      assert.equal(stats.width, 1920)
+      assert.equal(stats.height, 1080)
+      assert(stats.counts.draws > n && stats.counts.images >= n)
+      assert.equal(stats.counts.calls + stats.counts.retries, 0)
       if (view !== 'follow') assert(stats.triangles >= stats.trianglesPerModel * n)
       assert(stats.gpuFencesCompleted > stats.frames * 0.9)
     }
     await writeFile('test-results/performance.json', JSON.stringify(results, null, 2) + '\n')
   } else {
-    assert.equal((await observe()).action, 'idle')
-    await click('#pause')
-    const paused = await observe()
-    assert(paused.paused)
-    const firstSight = await page.evaluate(() => window.court.perceive())
-    await page.waitForTimeout(160)
-    assert.deepEqual(await observe(), paused)
-    await click('[data-view="portrait"]')
-    await page.waitForTimeout(640)
-    assert.deepEqual(
-      await page.evaluate(() => window.court.perceive()),
-      firstSight,
-      'Camera changes never reveal character information',
-    )
-    await advance(1)
-    await snap('portrait')
-    await click('[data-action="listen"]')
-    await advance(0.94)
-    assert.equal((await observe()).phase, 'listen')
-    await snap('listen')
-    await click('[data-view="figure"]')
-    await click('[data-action="bow"]')
-    await advance(1.46)
-    assert.equal((await observe()).phase, 'bow')
-    await snap('bow')
-    await advance(1.8)
-    assert.equal((await observe()).phase, 'idle')
-    await click('#sachet')
-    await advance(5.7)
-    const held = await observe()
-    assert(held.carrying)
-    assert.equal(held.hook, null)
-    await snap('carrying')
-    await click('#sachet')
-    await advance(5)
-    const returned = await observe()
-    assert(!returned.carrying)
-    assert(returned.hook.y > 1)
-    assert.equal(await perform({ action: 'walk', x: -1.38, z: 0.45 }), false)
-    assert(await perform({ action: 'walk', x: 1.68, z: -12.35 }))
-    await advance(18)
-    assert(Math.abs((await observe()).z + 12.35) < 0.001)
-    await snap('through-the-gate')
-    assert(await perform({ action: 'take' }))
-    await advance(21)
-    assert((await observe()).carrying)
-    await click('[data-view="gallery"]')
-    await advance(1.3)
-    const start = await observe()
-    await page.mouse.click(960, 730)
-    await advance(3)
-    const end = await observe()
-    assert(Math.hypot(end.x - start.x, end.z - start.z) > 0.2, 'Floor picking')
-    await page.keyboard.down('a')
-    await page.waitForTimeout(920)
-    await page.keyboard.up('a')
-    assert((await observe()).x < end.x - 0.04, 'Camera-relative keyboard input')
-    await page.keyboard.press('h')
-    assert(await page.locator('header').isHidden())
-    await page.keyboard.press('Escape')
-    assert(await page.locator('header').isVisible())
-    await click('#spin')
-    assert.equal(await page.locator('#spin').getAttribute('aria-pressed'), 'true')
-    await page.mouse.move(555, 500)
-    await page.mouse.down()
-    await page.mouse.move(477, 460, { steps: 4 })
-    await page.mouse.up()
-    assert.equal(await page.locator('#spin').getAttribute('aria-pressed'), 'false')
-    await click('#cast')
-    await click('#show-stats')
-    await page.waitForFunction(() =>
-      document.querySelector('#performance').textContent.includes('fps'),
-    )
-    await page.keyboard.press('Escape')
-    for (const n of [5, 10, 1]) await count(n)
-    await click('#scene')
-    await advance(1.5)
-    assert((await observe()).rehearsing)
-    await click('[data-view="portrait"]')
-    await advance(1)
-    assert((await observe()).rehearsing, 'Changing the camera left the rehearsal alone')
-    await click('[data-action="bow"]')
-    await advance(1)
-    assert(!(await observe()).rehearsing, 'Input interrupts the rehearsal')
-    await click('#scene')
-    await advance(27.5)
-    const done = await observe()
-    assert(!done.rehearsing && done.carrying && done.phase === 'idle')
-    await click('[data-view="gallery"]')
-    await advance(1.22)
-    await page.keyboard.down('Shift')
-    await page.mouse.move(900, 397)
-    await page.mouse.down()
-    await page.mouse.move(958, 735, { steps: 5 })
-    await page.mouse.up()
-    await page.keyboard.up('Shift')
-    await advance(1.4)
-    const detached = await page.evaluate(() => window.court.camera())
-    assert(detached.detached)
-    assert(await perform({ action: 'walk', x: 0.2, z: -3.5 }))
-    await advance(3.7)
-    const after = await page.evaluate(() => window.court.camera())
-    assert(Math.abs(detached.focus[2] - after.focus[2]) < 0.004)
-    assert(Math.abs(done.z - (await observe()).z) > 1)
-    await click('[data-view="figure"]')
-    assert(!(await page.evaluate(() => window.court.camera())).detached)
-    await page.setViewportSize({ width: 393, height: 852 })
-    await page.reload()
-    await page.waitForFunction(() => document.body.dataset.ready === 'true')
-    await advance(0.44)
-    await snap('mobile')
-    const check = () =>
-      page.evaluate(() =>
-        Array.from(document.querySelectorAll('header button,footer button')).every((b) => {
-          const r = b.getBoundingClientRect()
-          return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight
-        }),
-      )
-    assert(await check(), 'Phone controls fit')
-    for (const [width, height] of [
-      [375, 667],
-      [510, 705],
-      [565, 721],
-      [662, 725],
-      [812, 730],
-    ]) {
-      await page.setViewportSize({ width, height })
-      await advance(0.09)
-      await snap('panel-' + width)
-      assert(await check(), 'Controls fit panel width ' + width)
-    }
-    await page.setViewportSize({ width: 393, height: 852 })
-    await click('#sachet')
-    await advance(6)
-    assert(await check(), 'Return label fits')
-    await page.setViewportSize({ width: 844, height: 390 })
-    await advance(0.1)
-    await snap('landscape')
-    assert(await check(), 'Landscape controls fit')
-    console.log('Browser controls, locomotion, handoff, gate, crowd, phone and landscape passed.')
+    await checkGallery({ page, click, snap, observe, advance })
   }
   assert.deepEqual(outside, [], 'No requests outside the local app')
   assert.deepEqual(errors, [], 'No browser errors')
 } finally {
   if (browser) await browser.close()
   if (server) await server.close()
+}
+
+async function checkGallery({ page, click, snap, observe, advance }) {
+  const select = async (keyword) => {
+    const index = await page.evaluate(
+      (k) => window.court.rooms.findIndex((s) => s.includes(k)),
+      keyword,
+    )
+    assert(index >= 0, keyword)
+    await page.selectOption('#trial', String(index))
+  }
+  const packet = async (seat = 0) => page.evaluate((i) => window.court.actor(i).input(), seat)
+  const stats = () => page.evaluate(() => window.court.stats())
+  const first = await observe()
+  assert.equal(first.people.length, 2)
+  assert(first.people.every((p) => !p.active && !p.queue.length))
+  assert((await stats()).paused)
+  const seen = await packet()
+  assert(seen.images[0].png.startsWith('data:image/png;base64,'))
+  assert.notEqual((await packet(1)).images[0].png, seen.images[0].png)
+  await snap('gallery')
+  await click('[data-view="portrait"]')
+  await page.waitForTimeout(850)
+  await snap('portrait')
+  const from = await page.evaluate(() => window.court.camera())
+  await page.mouse.move(400, 360)
+  await page.mouse.down()
+  await page.mouse.move(260, 530, { steps: 6 })
+  await page.mouse.up()
+  await page.mouse.wheel(0, 300)
+  await page.waitForTimeout(420)
+  assert.notDeepEqual(await page.evaluate(() => window.court.camera()), from)
+  assert.deepEqual(await observe(), first)
+  assert((await packet()).images[0].png === seen.images[0].png)
+  await click('#hide')
+  await click('#restore')
+  await click('#step')
+  assert.equal((await observe()).tick, 60)
+  await click('#inspect')
+  assert.equal((await packet()).tick, 70)
+  await click('#restart')
+  assert.deepEqual(await observe(), first)
+  await click('#packet')
+  const text = await page.textContent('#json')
+  assert(text.includes('uv from top left') && !/bamboo|cases|command|location/.test(text))
+  await page.keyboard.press('Escape')
+
+  // A real click, cancellation before contact and a second attempt.
+  await select('reach for paper')
+  const image = page.locator('#picture')
+  const hit = async () => {
+    const box = await image.boundingBox()
+    await page.mouse.click(box.x + box.width * 0.51, box.y + box.height * 0.515)
+    await page.evaluate(() => window.court.pause())
+  }
+  await hit()
+  assert((await observe()).tick < 73)
+  await click('#cancel')
+  await advance(2)
+  assert('at' in (await observe()).items[0].location)
+  await click('#inspect')
+  await hit()
+  await advance(2.5)
+  assert.deepEqual((await observe()).items[0].location, { owner: 'reader', hand: 'right' })
+  await click('#inspect')
+  assert.equal((await packet()).self.hands.right, 'light load')
+  await snap('grip')
+  await select('simultaneous')
+  await advance(2.5)
+  assert.equal(
+    await page.evaluate(
+      () => window.court.archive().effects.filter((e) => e.kind === 'transfer').length,
+    ),
+    1,
+  )
+
+  await select('left in view')
+  await click('#play')
+  await page.waitForFunction(() => window.court.stats().paused && window.court.stats().tick === 70)
+  const signal = await packet()
+  assert.deepEqual(
+    signal.images.map((im) => im.tick),
+    [20, 50],
+  )
+  assert.equal(signal.sensations[0].words, 'This way.')
+  const saved = await observe()
+  await click('#images button:first-child')
+  assert.equal((await observe()).tick, 20)
+  assert.equal((await observe()).people[1].active.command.action, 'point')
+  assert((await page.getAttribute('#picture', 'src')) === signal.images[0].png)
+  await snap('pointing')
+  await click('#previous')
+  assert.equal((await observe()).tick, 0)
+  await click('#next')
+  assert.equal((await observe()).tick, 50)
+  await click('#live')
+  assert.deepEqual(await observe(), saved)
+  await page.selectOption('#person', '1')
+  assert((await page.getAttribute('#picture', 'src')) === (await packet(1)).images.at(-1).png)
+  await page.selectOption('#person', '0')
+  const [download] = await Promise.all([page.waitForEvent('download'), click('#save')])
+  const path = await download.path()
+  await select('right behind silk')
+  await advance(70 / 60)
+  const hidden = await packet()
+  assert.deepEqual(
+    hidden.images.map((im) => im.tick),
+    [50],
+  )
+  assert.equal(hidden.sensations[0].words, 'This way.')
+  await snap('behind-silk')
+  await page.setInputFiles('#file', path)
+  await page.waitForFunction(() => window.court.stats().reviewing)
+  await click('#next')
+  await click('#images button:first-child')
+  assert.equal((await observe()).tick, 20)
+  assert((await page.getAttribute('#picture', 'src')) === signal.images[0].png)
+  assert.equal((await stats()).counts, null)
+  assert(await page.locator('#play').isDisabled())
+  assert(await page.locator('#aim').isDisabled())
+
+  await select('three listeners')
+  await advance(1)
+  assert.equal((await packet()).sensations[0].sound, 'voice')
+  assert.equal((await packet()).sensations[0].words, undefined)
+  assert.equal((await packet(1)).sensations[0].speaker, 'my neighbour')
+  assert.equal((await packet(2)).sensations.length, 0)
+  await advance(4)
+  assert.equal((await observe()).panels[0].open, true)
+  assert((await packet()).sensations.some((e) => e.words === 'The bell has rung.'))
+  await snap('listeners')
+  await select('folded fan')
+  await advance(21.5)
+  let state = await observe()
+  assert.equal(state.cases[0].angle, 0)
+  assert('at' in state.items[0].location)
+  assert(state.items[0].location.at.y > state.cases[0].y)
+  await page.selectOption('#person', '1')
+  await advance(13.5)
+  state = await observe()
+  assert.equal(state.cases[0].angle, Math.PI / 2)
+  await snap('reopened')
+  await select('jade seal')
+  await advance(35)
+  assert.equal((await observe()).cases[0].angle, Math.PI / 2)
+  await page.selectOption('#person', '1')
+  await snap('courtyard')
+  const { counts } = await stats()
+  assert.equal(counts.calls + counts.retries, 0)
+  console.log('Courtyard', counts)
+
+  await select('free play')
+  for (const [width, height] of [
+    [320, 680],
+    [375, 667],
+    [390, 844],
+    [510, 705],
+    [662, 725],
+    [812, 730],
+    [844, 390],
+    [1024, 768],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(100)
+    const overflow = await page.evaluate(() => {
+      const elements = [
+        ...document.querySelectorAll('header,footer,nav,#inspector,button,select,.timeline'),
+      ]
+      return elements
+        .filter((el) => {
+          const b = el.getBoundingClientRect()
+          return (
+            b.width &&
+            (b.left < -1 ||
+              b.right > innerWidth + 1 ||
+              (el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 1))
+          )
+        })
+        .map((el) => el.id || el.className || el.textContent)
+    })
+    assert.deepEqual(overflow, [], 'overflow at ' + width + ': ' + overflow)
+    if (width === 390 || height === 390) await snap(height === 390 ? 'landscape' : 'phone')
+  }
+  console.log(
+    'Camera, live actions, contested reach, private view, JSON replay, rooms and small screens passed.',
+  )
 }

@@ -2,7 +2,7 @@ import { clamp, distance } from '../core/plan.ts'
 import { advanceGait, durations } from '../core/gait.ts'
 import { blocksStep, held, navigationFor, resting, spaceFree, supported } from './geometry.ts'
 import { contact, moveLid } from './contact.ts'
-import { contactTick, exchangeTicks, hz } from './types.ts'
+import { contactTick, exchangeTicks, hz, releaseTicks } from './types.ts'
 import type { Body, Command, Emit, Event, Failure, Setup, State, Touch, Voice } from './types.ts'
 
 export type Ticket = { life: number; actor: string; revision: number }
@@ -57,6 +57,8 @@ function initial(data: Setup, life: number): State {
     reach: 0.68,
     span: 0.085,
     lift: 3,
+    voice: '',
+    fabric: 0xffffff,
     ...p,
     revision: 0,
     stride: 0,
@@ -161,6 +163,11 @@ export class World {
     p.revision++
     return true
   }
+  private release(p: Body) {
+    if (p.active && ('hand' in p.active.command || p.active.command.action === 'bow'))
+      p.recovery = { tick: this.state.tick, active: p.active }
+    p.active = null
+  }
   // Pause only the unfinished portion. An extended offer can still be resumed
   // until it has actually left the hand.
   interrupt(id: string, reason: string) {
@@ -175,13 +182,14 @@ export class World {
         (a.command.action === 'offer' && held(this.state, p, a.command.hand)))
     ) {
       const c = a.command
-      remaining.unshift(
-        c.action === 'wait' ? { ...c, ticks: c.ticks - (this.state.tick - a.start) } : c,
-      )
+      if (c.action === 'wait')
+        remaining.unshift({ ...c, ticks: c.ticks - (this.state.tick - a.start) })
+      else if ('at' in c && a.contactAt) remaining.unshift({ ...c, at: a.contactAt })
+      else remaining.unshift(c)
     }
     p.paused = { remaining, reason, last: p.last }
     p.queue = []
-    p.active = null
+    this.release(p)
     p.revision++
     this.emit(p, { kind: 'pause' })
     return true
@@ -199,7 +207,7 @@ export class World {
     const p = this.body(id)
     p.queue = []
     p.paused = null
-    p.active = null
+    this.release(p)
     p.revision++
     this.emit(p, { kind: 'cancel' })
   }
@@ -215,7 +223,7 @@ export class World {
   }
   private fail(p: Body, why: Failure) {
     this.emit(p, { kind: 'fail', why })
-    p.active = null
+    this.release(p)
     p.queue = []
     p.revision++
   }
@@ -313,6 +321,7 @@ export class World {
   step() {
     this.state.tick++
     for (const p of this.state.people) {
+      if (p.recovery && this.state.tick - p.recovery.tick >= releaseTicks) delete p.recovery
       p.cold = clamp(p.cold + (this.state.coldPerSecond ?? 0) / hz)
       if (!p.active && p.queue.length) this.begin(p, p.queue.shift()!)
       const action = p.active?.command.action

@@ -1,0 +1,78 @@
+import { Group, InstancedMesh, type Object3D, type PerspectiveCamera, type Vector3 } from 'three'
+import { hz } from '../core/gait.ts'
+import { Rig } from '../motion/rig.ts'
+import { itemBase, lookFromEyes, poseBody } from '../motion/body.ts'
+import type { Body, Panel, State, XYZ } from '../world/types.ts'
+import { obstructs } from '../world/geometry.ts'
+import { Architecture } from './set.ts'
+import { shade } from './paint.ts'
+import { chest, panel, portable, table } from './props.ts'
+
+// Each scene owns its layers, animated skeletons and fixtures. The spectator
+// can cut away the roof in its own scene, even during a sensor capture.
+export class Stage extends Architecture {
+  readonly rigs = new Map<string, Rig>()
+  readonly furniture = new Group()
+  private lower = new Map<string, number>()
+  private pool: Rig[] = []
+  private model: Object3D
+  private spectator: boolean
+  private lids: Group[] = []
+  private screens: Group[] = []
+  private panels: Panel[] = []
+  private loads: Group[] = []
+  constructor(model: Object3D, spectator = false) {
+    super()
+    this.model = model
+    this.spectator = spectator
+    this.scene.add(this.furniture)
+  }
+  arrange(s: State) {
+    this.furniture.traverse((o) => {
+      if (o instanceof InstancedMesh) o.dispose()
+    })
+    this.furniture.clear()
+    const cases = s.cases.map(chest)
+    this.lids = cases.map((c) => c.lid)
+    this.screens = s.panels.map(panel)
+    this.panels = s.panels
+    this.loads = s.items.map(portable)
+    for (const group of [
+      ...s.tables.map(table),
+      ...cases.flatMap((c) => [c.base, c.lid]),
+      ...this.screens,
+      ...this.loads,
+    ])
+      this.furniture.add(group)
+    this.rigs.clear()
+    this.lower.clear()
+    while (this.pool.length < s.people.length) {
+      const rig = new Rig(this.model, this.spectator && !this.pool.length)
+      rig.group.add(shade(0.92, 0.74, 0.42))
+      this.pool.push(rig)
+      this.scene.add(rig.group)
+    }
+    this.pool.forEach((r, i) => {
+      r.group.visible = i < s.people.length
+      if (r.group.visible) {
+        r.dye(s.people[i].fabric)
+        this.rigs.set(s.people[i].id, r)
+      }
+    })
+  }
+  pose(s: State) {
+    for (const p of s.people) this.lower.set(p.id, poseBody(this.rigs.get(p.id)!, s, p).lower)
+    s.cases.forEach((c, i) => (this.lids[i].rotation.x = -c.angle))
+    s.panels.forEach((panel, i) => (this.screens[i].visible = !panel.open))
+    s.items.forEach((item, i) => this.loads[i].position.copy(itemBase(item, this.rigs)))
+    this.petals.tick(s.tick / hz)
+  }
+  eyes(camera: PerspectiveCamera, p: Body) {
+    lookFromEyes(camera, this.rigs.get(p.id)!, p, this.lower.get(p.id)!)
+  }
+  override tick(t: number, eye: Vector3, focus: XYZ) {
+    if (!this.spectator) return
+    super.tick(t, eye, focus)
+    this.panels.forEach((p, i) => this.cut(this.screens[i], obstructs(eye, focus, p)))
+  }
+}

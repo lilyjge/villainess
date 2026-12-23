@@ -76,11 +76,16 @@ export const solid = new MeshStandardMaterial({ roughness: 0.82 })
 export const timber = new MeshStandardMaterial({ map: grain(), roughness: 0.56, metalness: 0.04 })
 export const gilt = new MeshStandardMaterial({ metalness: 0.32, roughness: 0.4 })
 export const painting = new MeshStandardMaterial({
-  map: new TextureLoader().load(fittings),
   roughness: 0.9,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -3,
 })
-painting.map!.colorSpace = SRGBColorSpace
-painting.map!.anisotropy = 6
+export const artworkReady = new Promise<void>((resolve, reject) => {
+  painting.map = new TextureLoader().load(fittings, () => resolve(), undefined, reject)
+  painting.map.colorSpace = SRGBColorSpace
+  painting.map.anisotropy = 6
+})
 
 const shadeMap = textureCanvas(128, 128, (c) => {
   const g = c.createRadialGradient(64, 64, 1, 64, 64, 64)

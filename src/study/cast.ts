@@ -1,8 +1,8 @@
 import { Group, Object3D, Vector3 } from 'three'
-import { Actor } from './core/actor.ts'
-import { Rig } from './motion/rig.ts'
-import { animate } from './motion/animate.ts'
-import { shade } from './art/paint.ts'
+import { Actor } from './actor.ts'
+import { Rig } from '../motion/rig.ts'
+import { animate } from '../motion/animate.ts'
+import { shade } from '../art/paint.ts'
 
 // Additional performers only exercise the renderer. They are deliberately
 // absent from the protagonist's world state and share her geometry and maps.

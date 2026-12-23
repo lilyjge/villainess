@@ -1,0 +1,121 @@
+import { Quaternion, type PerspectiveCamera } from 'three'
+import { durations, hz } from '../core/gait.ts'
+import { clamp, ease } from '../core/plan.ts'
+import { held } from '../world/geometry.ts'
+import {
+  contactTick,
+  releaseTicks,
+  exchangeTicks,
+  type Body,
+  type Hand,
+  type Item,
+  type State,
+} from '../world/types.ts'
+import { animate, type Motion } from './animate.ts'
+import { Rig, rotation, v } from './rig.ts'
+
+const up = v(0, 1, 0)
+const hands = ['left', 'right'] as const
+const suffix = (hand: Hand) => (hand === 'left' ? '_L' : '_R')
+const side = (hand: Hand) => (hand === 'left' ? 1 : -1)
+const anchor = (item: Item) => item.anchor ?? { x: 0, y: item.height, z: 0 }
+const bell = (t: number, lead: number, release: number) =>
+  ease(t / lead) * ease((1 - t) / (1 - release))
+
+// Pure pose at a saved tick. An attachment reads the authoritative grip, and
+// drawing or seeking a frame never performs a second exchange.
+export function poseBody(rig: Rig, s: State, p: Body) {
+  const time = s.tick / hz,
+    recovery = p.recovery,
+    a = recovery?.active ?? p.active,
+    c = a?.command
+  const age = a ? (recovery?.tick ?? s.tick) - a.start : 0
+  const fade = recovery ? 1 - ease((s.tick - recovery.tick) / releaseTicks) : 1
+  const bowPhase = c?.action === 'bow' ? age / (durations.bow * hz) : 0
+  const bow = bell(bowPhase, 0.42, 0.56) * fade
+  const lower = c?.action === 'bow' && c.lowerEyes ? bell(bowPhase / 0.4, 0.38, 0.72) * fade : 0
+  const arms: Motion['arms'] = {}
+  let carrying = false,
+    lean = 0
+  for (const hand of hands) {
+    const item = held(s, p, hand)
+    carrying ||= !!item
+    const key = suffix(hand)
+    const rest = v(side(hand) * 0.24, 1.22, 0.275)
+    if (item) arms[key] = { target: rest, weight: 1, pinch: 1, point: false }
+    if (!c || !('hand' in c) || c.hand !== hand) continue
+    if (c.action === 'point') {
+      if (!item)
+        arms[key] = {
+          target: v(side(hand) * 0.678, 1.36, 0.115),
+          weight: bell(age / c.ticks, 0.28, 0.72) * fade,
+          pinch: 0,
+          point: true,
+        }
+      continue
+    }
+    const duration = c.action === 'offer' ? 2 * exchangeTicks : exchangeTicks
+    const withdraw =
+      c.action === 'open' || c.action === 'close' ? 25 : duration === exchangeTicks ? 44 : 55
+    const reach = fade * ease(age / (contactTick - 5)) * ease((duration - age) / withdraw)
+    const at = a?.contactAt ?? c.at
+    const goal = v(at.x, at.y, at.z)
+    if (c.action === 'place') {
+      const grip = a?.grip ?? (item ? anchor(item) : null)
+      if (grip) goal.add(v(grip.x, grip.y, grip.z))
+    }
+    goal.sub(v(p.x, 0, p.z)).applyAxisAngle(up, -p.yaw)
+    // Clear a rim on the approach and lift, with no change at the exact grip.
+    goal.y += 0.12 * Math.sin(reach * Math.PI)
+    const target = item ? rest.lerp(goal, reach) : goal
+    lean = Math.max(lean, reach * clamp((goal.z - 0.29) * 6))
+    arms[key] = { target, weight: item ? 1 : reach, pinch: item ? 1 : 0, point: false }
+  }
+  const motion: Motion = {
+    x: p.x,
+    z: p.z,
+    yaw: p.yaw,
+    motion: p.motion,
+    stride: p.stride,
+    turn: p.turn,
+    time,
+    carrying,
+    arms,
+    gaze: { pitch: p.gaze.pitch * 0.76, lower, speaking: c?.action === 'speak' },
+    pose: () => ({
+      bow,
+      hands: 1 - p.motion,
+      glance: 0,
+      eyes: 0,
+      reach: lean,
+      hold: 0,
+      lift: 0,
+      withdraw: 0,
+    }),
+    headTurn: () => ({ yaw: p.gaze.yaw, drift: 0, rest: 0, aside: 0 }),
+  }
+  animate(rig, motion)
+  return { lower }
+}
+
+export function itemBase(item: Item, rigs: Map<string, Rig>) {
+  const l = item.location
+  if ('at' in l) return v(l.at.x, l.at.y, l.at.z)
+  const grip = anchor(item)
+  return rigs
+    .get(l.owner)!
+    .world('Grip' + suffix(l.hand), v())
+    .sub(v(grip.x, grip.y, grip.z))
+}
+
+// In the neutral GLB the mid-eye is at (0, 1.596, 0.105). Follow the
+// animated head bone and add the part of pitch carried by the eyes.
+export function lookFromEyes(camera: PerspectiveCamera, rig: Rig, p: Body, lower: number) {
+  const q = new Quaternion()
+  camera.position.copy(rig.socket('Head', v(0, 0.076, 0.089), q))
+  camera.quaternion
+    .copy(q)
+    .multiply(rotation(p.gaze.pitch * 0.24 + 0.18 * lower))
+    .multiply(rotation(0, Math.PI))
+  camera.updateMatrixWorld()
+}

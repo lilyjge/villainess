@@ -1,16 +1,13 @@
 import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, Scene, Vector3 } from 'three'
-import { barriers, crosses, hall } from '../core/plan.ts'
+import { hall } from '../core/plan.ts'
 import type { Point } from '../core/plan.ts'
 import { stoneFloor } from './floor.ts'
 import { doors, railing, roof } from './gallery.ts'
-import { offeringStand, privacyScreen } from './furniture.ts'
 import { moonGate, border } from './courtyard.ts'
 import { garden, Petals } from './garden.ts'
-import { Sachet } from './sachet.ts'
 
-export class Gallery {
+export class Architecture {
   scene = new Scene()
-  sachet = new Sachet()
   petals = new Petals()
   floor = stoneFloor()
   private arch = moonGate()
@@ -18,9 +15,7 @@ export class Gallery {
   private doors = doors()
   private rail = railing()
   private outside = border()
-  private screen = privacyScreen()
   private trees = garden()
-  private stand = offeringStand()
   private key = new DirectionalLight(0xffe3b9, 4.28)
   constructor() {
     this.scene.background = new Color(0xffeccf)
@@ -61,9 +56,6 @@ export class Gallery {
       this.outside.right,
       this.outside.hall,
       this.outside.back,
-      this.screen,
-      this.stand,
-      this.sachet.root,
       sun,
       sun.target,
       fill,
@@ -74,7 +66,7 @@ export class Gallery {
   }
 
   // Cut away the near side of the gallery without changing the logical obstacles.
-  private cut(group: Group, hidden: boolean) {
+  protected cut(group: Group, hidden: boolean) {
     if (group.userData.cut === hidden) return
     group.userData.cut = hidden
     group.traverse((o) => o.layers.set(hidden ? 1 : 0))
@@ -89,15 +81,11 @@ export class Gallery {
     this.cut(this.outside.left, eye.x < -6)
     this.cut(this.outside.right, eye.x > 6)
     this.cut(this.outside.hall, eye.z < -14.5)
-    this.cut(this.trees.side, eye.x > 3.3 && eye.z > hall.end - 1 && eye.y < 6)
+    this.cut(this.trees.side, eye.x > hall.rail && eye.z > hall.end - 1 && eye.y < 6)
     // Keep the gate in frame when looking through its actual opening.
     const k = (hall.arch.z - eye.z) / (focus.z - eye.z)
     const dx = eye.x + k * (focus.x - eye.x) - hall.arch.x
     const dy = eye.y + k * (focus.y - eye.y) - hall.arch.center
     this.cut(this.arch, k > 0 && k < 1 && Math.hypot(dx, dy) > hall.arch.radius - 0.46)
-    this.cut(this.screen, eye.y < 3.65 && crosses(eye, focus, barriers.screen))
-    // Keep the hook visible together with the pouch, even if the line of
-    // sight to the hand runs directly through the stand's footprint.
-    this.cut(this.stand, eye.y < 0.84 && crosses(eye, eye, barriers.stand))
   }
 }

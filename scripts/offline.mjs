@@ -1,9 +1,9 @@
 // Assemble one double-clickable Mac review file from Vite's production build.
 // Keep the Blender master, textures, and normal browser build untouched.
-import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises'
+import { readFile, readdir, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
-const out = 'output/protagonist/The-Crimson-Sachet.html'
+const out = 'dist/Palace.html'
 let html = await readFile('dist/index.html', 'utf8')
 const script = html.match(/<script type="module"[^>]* src="(\/assets\/[^"]+\.js)"><\/script>/)
 const style = html.match(/<link rel="stylesheet"[^>]* href="(\/assets\/[^"]+\.css)">/)
@@ -29,6 +29,5 @@ html = html.replace(
   '</body>',
   () => '<script type="text/plain" id="third-party-licenses">' + licenses + '</script></body>',
 )
-await mkdir('output/protagonist', { recursive: true })
 await writeFile(out, html)
 console.log('Standalone browser review written to ' + out)

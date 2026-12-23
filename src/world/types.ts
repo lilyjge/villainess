@@ -4,6 +4,7 @@ import { contact, durations, hz, type Gait } from '../core/gait.ts'
 // All deadlines, including contacts and sensor samples, are integer ticks.
 export { hz }
 export const exchangeTicks = durations.take * hz
+export const releaseTicks = Math.round(0.24 * hz)
 export const contactTick = Math.ceil(exchangeTicks * contact)
 export type XYZ = Point & { y: number }
 export type Size = { width: number; depth: number; height: number }
@@ -17,6 +18,7 @@ export type Item = Size & {
   finish?: 'pleated' | 'polished'
   kg: number
   grip: number // grip span in metres
+  anchor?: XYZ // offset from base centre to the grip
   location: Location
 }
 export type Chest = Box & { rim: number; angle: number } // hinge on the -Z edge
@@ -40,6 +42,8 @@ export type Spawn = Point & {
   reach?: number
   span?: number
   lift?: number
+  voice?: string
+  fabric?: number
 }
 export type Setup = Room & { people: Spawn[] }
 export type Gaze = { yaw: number; pitch: number }
@@ -67,12 +71,15 @@ export type Active = {
   path: Point[]
   blocked: number
   hinge?: number
+  grip?: XYZ
+  contactAt?: XYZ // hand position after a contacted surface moved
 }
 export type Effect = 'grasp' | 'release' | 'contact' | 'arrive' | 'speak'
 export type Body = Required<Spawn> &
   Gait & {
     revision: number
     active: Active | null
+    recovery?: { tick: number; active: Active }
     queue: Command[]
     paused: { remaining: Command[]; reason: string; last: Effect | null } | null
     last: Effect | null

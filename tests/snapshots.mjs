@@ -21,17 +21,14 @@ try {
   let i = 0
   for (const shot of view.length ? view : ['figure']) {
     if (['gallery', 'portrait', 'figure'].includes(shot)) {
-      if (i || shot !== 'figure') await page.locator('[data-view="' + shot + '"]').click()
+      await page.locator('[data-view="' + shot + '"]').click()
     } else if (shot === 'clean') await page.keyboard.press('h')
-    else if (shot === 'start')
-      await page.evaluate(() => {
-        window.court.rehearse()
-        window.court.pause()
-      })
-    else if (shot === 'scene') await page.locator('#scene').click()
-    else if (['5', '10', '1'].includes(shot)) {
-      await page.locator('#cast').click()
-      await page.locator('[data-count="' + shot + '"]').click()
+    else if (shot === 'start') await page.locator('#restart').click()
+    else if (shot === 'play') await page.locator('#play').click()
+    else if (shot.startsWith('room')) {
+      await page.selectOption('#trial', shot.slice(4))
+    } else if (shot.startsWith('actor')) {
+      await page.selectOption('#person', shot.slice(5))
     } else if (shot.startsWith('yaw')) {
       await page.mouse.move(width * 0.74, height * 0.4)
       await page.mouse.down()
@@ -57,14 +54,9 @@ try {
         },
         Number(shot.slice(4)),
       )
-    } else if (shot.startsWith('do')) {
-      await page.evaluate((action) => {
-        window.court.pause()
-        window.court.act({ action })
-      }, shot.slice(2))
-    } else if (['stroll', 'take', 'return', 'listen', 'bow', 'idle'].includes(shot)) {
-      await page.locator('[data-action="' + shot + '"]').click()
-    }
+    } else if (shot.startsWith('decision')) {
+      await page.evaluate((i) => window.court.seek(i), Number(shot.slice(8)))
+    } else if (!shot.startsWith('wait')) throw new Error('Unknown capture argument ' + shot)
     await page.waitForTimeout(shot.startsWith('wait') ? parseInt(shot.slice(4)) : 930)
     await page.screenshot({
       path: 'test-results/' + String(i++).padStart(2, '0') + '-' + shot + '.png',

@@ -1,0 +1,135 @@
+import {
+  DepthTexture,
+  HalfFloatType,
+  NeutralToneMapping,
+  PCFShadowMap,
+  PerspectiveCamera,
+  ShaderMaterial,
+  UnsignedByteType,
+  UnsignedIntType,
+  WebGLRenderer,
+  WebGLRenderTarget,
+  type Object3D,
+} from 'three'
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { Stage } from '../art/stage.ts'
+import type { State } from '../world/types.ts'
+import type { Vision } from './sensors.ts'
+import { Projections } from './projection.ts'
+
+function pass(name: string, texture: unknown, operation: string) {
+  return new FullScreenQuad(
+    new ShaderMaterial({
+      uniforms: { [name]: { value: texture } },
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: `varying vec2 vUv;
+      void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+      fragmentShader: `varying vec2 vUv;
+      uniform sampler2D ${name};
+      #include <packing>
+      void main(){${operation}
+      }`,
+    }),
+  )
+}
+
+// Average patches of the same rendered RGB image. Tiny lighting changes and
+// individual flower petals should not look like someone raising an arm.
+function luminance(pixels: Uint8Array, w: number, h: number) {
+  const samples: number[] = []
+  for (let y = 0; y < h; y += 8)
+    for (let x = 0; x < w; x += 8) {
+      let sum = 0,
+        count = 0
+      for (let j = y; j < Math.min(y + 8, h); j += 2)
+        for (let i = x; i < Math.min(x + 8, w); i += 2) {
+          const k = (j * w + i) * 4
+          sum += pixels[k] * 0.299 + pixels[k + 1] * 0.587 + pixels[k + 2] * 0.114
+          count++
+        }
+      samples.push(Math.round(sum / count))
+    }
+  return samples
+}
+
+// One detached WebGL context draws all eye cameras. No DOM overlay, orbit lens,
+// spectator layers, post-process blur or truth labels enter this scene.
+export class Eyes {
+  readonly projections = new Projections()
+  readonly stage: Stage
+  readonly camera: PerspectiveCamera
+  readonly renderer: WebGLRenderer
+  private target: WebGLRenderTarget
+  private packed: WebGLRenderTarget
+  private display: FullScreenQuad
+  private pack: FullScreenQuad
+  private pixels: Uint8Array
+  private posed = -1
+  constructor(model: Object3D, width = 448, height = 280) {
+    this.stage = new Stage(model)
+    this.camera = new PerspectiveCamera(57, width / height, 0.036, 54)
+    const renderer = (this.renderer = new WebGLRenderer({
+      canvas: document.createElement('canvas'),
+      powerPreference: 'high-performance',
+    }))
+    renderer.setSize(width, height, false)
+    renderer.toneMapping = NeutralToneMapping
+    renderer.toneMappingExposure = 1.06
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = PCFShadowMap
+    renderer.shadowMap.autoUpdate = false
+    const depth = new DepthTexture(width, height, UnsignedIntType)
+    this.target = new WebGLRenderTarget(width, height, {
+      type: renderer.extensions.has('EXT_color_buffer_float') ? HalfFloatType : UnsignedByteType,
+      depthTexture: depth,
+      samples: 4,
+    })
+    this.packed = new WebGLRenderTarget(width, height, { depthBuffer: false })
+    this.pixels = new Uint8Array(width * height * 4)
+    this.display = pass(
+      'rgbMap',
+      this.target.texture,
+      `
+      gl_FragColor=texture2D(rgbMap,vUv);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>`,
+    )
+    this.pack = pass(
+      'distanceMap',
+      depth,
+      'gl_FragColor=packDepthToRGBA(texture2D(distanceMap,vUv).x);',
+    )
+  }
+  arrange(s: State) {
+    this.stage.arrange(s)
+    this.projections.clear()
+    this.posed = -1
+    this.renderer.shadowMap.needsUpdate = true
+  }
+  read: Vision = (s, p, frame) => {
+    const { stage, renderer, camera, target } = this
+    const { width, height } = target
+    const gl = renderer.getContext()
+    if (gl.isContextLost()) throw new Error('First-person WebGL context lost')
+    if (this.posed !== s.tick) {
+      stage.pose(s)
+      this.posed = s.tick
+    }
+    stage.eyes(camera, p)
+    renderer.setRenderTarget(target)
+    renderer.render(stage.scene, camera)
+    renderer.setRenderTarget(this.packed)
+    this.pack.render(renderer)
+    const depth = new Uint8Array(width * height * 4)
+    renderer.readRenderTargetPixels(this.packed, 0, 0, width, height, depth)
+    this.projections.record(p.id, frame, s.tick, camera, width, height, depth)
+    renderer.setRenderTarget(null)
+    this.display.render(renderer)
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels)
+    const png = renderer.domElement.toDataURL('image/png')
+    if (!png.startsWith('data:image/png;') || gl.getError() !== gl.NO_ERROR)
+      throw new Error('First-person capture failed')
+    return { width, height, png, luma: luminance(this.pixels, width, height) }
+  }
+}

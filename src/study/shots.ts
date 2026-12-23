@@ -1,6 +1,6 @@
-import { clamp, ease, mix } from './core/plan.ts'
-import type { Actor } from './core/actor.ts'
-import type { Lens } from './view.ts'
+import { clamp, ease, mix } from './plan.ts'
+import type { Actor } from './actor.ts'
+import type { Lens } from '../view.ts'
 
 // The review sequence has its own camera track. It only reads actor time and
 // position. Orbit, pan, zoom or a view preset release it for the rest of the take.
