@@ -1,0 +1,331 @@
+import { clamp, distance } from '../core/plan.ts'
+import { advanceGait, durations } from '../core/gait.ts'
+import { blocksStep, held, navigationFor, resting, spaceFree, supported } from './geometry.ts'
+import { contact, moveLid } from './contact.ts'
+import { contactTick, exchangeTicks, hz } from './types.ts'
+import type { Body, Command, Emit, Event, Failure, Setup, State, Touch, Voice } from './types.ts'
+
+export type Ticket = { life: number; actor: string; revision: number }
+export type Save = { state: State; events: Event[] }
+
+const validPoint = (p: { x: number; z: number }) =>
+  !!p && Number.isFinite(p.x) && Number.isFinite(p.z)
+function validate(cmd: Command) {
+  if (!cmd || typeof cmd !== 'object') return false
+  if ('ticks' in cmd && (!Number.isSafeInteger(cmd.ticks) || cmd.ticks <= 0)) return false
+  if ('hand' in cmd && !['left', 'right'].includes(cmd.hand)) return false
+  switch (cmd.action) {
+    case 'walk':
+      return validPoint(cmd.to)
+    case 'turn':
+      return Number.isFinite(cmd.yaw)
+    case 'look':
+      return !!cmd.gaze && Number.isFinite(cmd.gaze.yaw) && Number.isFinite(cmd.gaze.pitch)
+    case 'point':
+      return !!cmd.ticks && !!cmd.hand
+    case 'bow':
+      return typeof cmd.lowerEyes === 'boolean'
+    case 'wait':
+      return !!cmd.ticks
+    case 'unsupported':
+      return typeof cmd.capability === 'string'
+    case 'speak':
+      return !!cmd.ticks && validVoice(cmd.voice)
+    case 'reach':
+    case 'place':
+    case 'open':
+    case 'close':
+    case 'offer':
+    case 'accept':
+      return !!cmd.hand && validPoint(cmd.at) && Number.isFinite(cmd.at.y)
+    default:
+      return false
+  }
+}
+function validVoice(voice: Voice) {
+  return (
+    !!voice &&
+    typeof voice.text === 'string' &&
+    ['whisper', 'normal', 'call'].includes(voice.volume)
+  )
+}
+
+function initial(data: Setup, life: number): State {
+  const { people, ...room } = structuredClone(data)
+  const bodies = people.map((p) => ({
+    gaze: { yaw: 0, pitch: 0 },
+    reach: 0.68,
+    span: 0.085,
+    lift: 3,
+    ...p,
+    revision: 0,
+    stride: 0,
+    motion: 0,
+    turn: 0,
+    queue: [],
+    active: null,
+    paused: null,
+    last: null,
+    cold: 0,
+  }))
+  return { ...room, people: bodies, tick: 0, life }
+}
+
+export class World {
+  readonly state: State
+  readonly events: Event[]
+  private readonly nav: ReturnType<typeof navigationFor>
+  constructor(source: Setup | Save, life = 1) {
+    const saved =
+      'state' in source ? structuredClone(source) : { state: initial(source, life), events: [] }
+    this.state = saved.state
+    this.events = saved.events
+    this.nav = navigationFor(this.state)
+    this.check()
+  }
+  save(): Save {
+    return structuredClone({ state: this.state, events: this.events })
+  }
+  body(id: string) {
+    const body = this.state.people.find((p) => p.id === id)
+    if (!body) throw new Error('Unknown actor')
+    return body
+  }
+  private check() {
+    const s = this.state
+    const ids = new Set<string>()
+    for (const p of s.people) {
+      if (
+        ![p.reach, p.span, p.lift].every((x) => Number.isFinite(x) && x > 0) ||
+        ![p.gaze.pitch, p.gaze.yaw].every(Number.isFinite)
+      )
+        throw new Error('Invalid body properties')
+      if (ids.has(p.id) || !this.nav.walkable(p) || !Number.isFinite(p.yaw) || blocksStep(s, p, p))
+        throw new Error('Invalid body placement or duplicate actor')
+      ids.add(p.id)
+    }
+    if (
+      !Number.isFinite(s.coldPerSecond ?? 0) ||
+      s.panels.some((p) => !Number.isFinite(p.loss) || p.loss < 0)
+    )
+      throw new Error('Invalid room properties')
+    for (const b of [...s.tables, ...s.cases, ...s.panels])
+      if (!validPoint(b) || !Number.isFinite(b.y)) throw new Error('Invalid position')
+    for (const b of [...s.tables, ...s.cases, ...s.panels, ...s.items])
+      if (![b.width, b.height, b.depth].every((n) => Number.isFinite(n) && n > 0))
+        throw new Error('Invalid size')
+    for (const c of s.cases)
+      if (
+        !Number.isFinite(c.rim) ||
+        !Number.isFinite(c.angle) ||
+        c.rim <= 0 ||
+        c.rim * 2 >= Math.min(c.width, c.depth) ||
+        c.rim >= c.height ||
+        c.angle < 0 ||
+        c.angle > Math.PI / 2
+      )
+        throw new Error('Invalid case')
+    for (const item of s.items) {
+      const l = item.location,
+        b = resting(item)
+      if (
+        ids.has(item.id) ||
+        !Number.isFinite(item.kg) ||
+        !Number.isFinite(item.grip) ||
+        item.kg <= 0 ||
+        item.grip <= 0 ||
+        ('owner' in l && held(s, this.body(l.owner), l.hand) !== item) ||
+        (b && (!supported(s, b) || !spaceFree(s, b, item)))
+      )
+        throw new Error('Invalid item or location')
+      ids.add(item.id)
+    }
+  }
+  private emit: Emit = (body, change) => {
+    this.events.push({ tick: this.state.tick, actor: body.id, ...structuredClone(change) })
+  }
+  ticket(id: string): Ticket {
+    return { actor: id, life: this.state.life, revision: this.body(id).revision }
+  }
+  reply(ticket: Ticket, ...steps: Command[]) {
+    return (
+      ticket.life === this.state.life &&
+      this.body(ticket.actor).revision === ticket.revision &&
+      this.enqueue(ticket.actor, ...steps)
+    )
+  }
+  enqueue(id: string, ...steps: Command[]) {
+    if (!steps.length || !steps.every(validate)) return false
+    const p = this.body(id)
+    p.queue.push(...structuredClone(steps))
+    p.revision++
+    return true
+  }
+  // Pause only the unfinished portion. An extended offer can still be resumed
+  // until it has actually left the hand.
+  interrupt(id: string, reason: string) {
+    const p = this.body(id)
+    if (p.paused || (!p.active && !p.queue.length)) return false
+    const a = p.active
+    const remaining = p.queue
+    if (
+      a &&
+      (!a.committed ||
+        a.hinge !== undefined ||
+        (a.command.action === 'offer' && held(this.state, p, a.command.hand)))
+    ) {
+      const c = a.command
+      remaining.unshift(
+        c.action === 'wait' ? { ...c, ticks: c.ticks - (this.state.tick - a.start) } : c,
+      )
+    }
+    p.paused = { remaining, reason, last: p.last }
+    p.queue = []
+    p.active = null
+    p.revision++
+    this.emit(p, { kind: 'pause' })
+    return true
+  }
+  resume(id: string) {
+    const p = this.body(id)
+    if (!p.paused || p.active || p.queue.length) return false
+    p.queue = p.paused.remaining
+    p.paused = null
+    p.revision++
+    this.emit(p, { kind: 'resume' })
+    return true
+  }
+  cancel(id: string) {
+    const p = this.body(id)
+    p.queue = []
+    p.paused = null
+    p.active = null
+    p.revision++
+    this.emit(p, { kind: 'cancel' })
+  }
+  // Independent vocal and tactile onsets can coincide with a movement.
+  say(id: string, voice: Voice) {
+    if (!validVoice(voice)) return false
+    const p = this.body(id)
+    this.emit(p, { kind: 'voice', voice, at: { x: p.x, y: 1.53, z: p.z } })
+    return true
+  }
+  stimulate(id: string, touch: Touch) {
+    this.emit(this.body(id), { kind: 'touch', touch })
+  }
+  private fail(p: Body, why: Failure) {
+    this.emit(p, { kind: 'fail', why })
+    p.active = null
+    p.queue = []
+    p.revision++
+  }
+  private begin(p: Body, command: Command) {
+    this.emit(p, { kind: 'start', command })
+    p.revision++
+    if (command.action === 'unsupported') {
+      this.emit(p, { kind: 'gap', capability: command.capability })
+      p.queue = []
+      return
+    }
+    const path = command.action === 'walk' ? this.nav.route(p, command.to) : []
+    if (!path) return this.fail(p, 'blocked path')
+    p.active = { command, start: this.state.tick - 1, committed: false, path, blocked: 0 }
+    if (command.action === 'speak') {
+      this.say(p.id, command.voice)
+      p.active.committed = true
+      p.last = 'speak'
+    }
+  }
+  private travel(p: Body, yaw: number) {
+    const a = p.active!,
+      dest = a.path[0]
+    const { blocked, arrived, footfall, diff } = advanceGait(p, 1 / hz, yaw, {
+      dest,
+      last: a.path.length === 1,
+      obstructed: (to) => blocksStep(this.state, p, to),
+    })
+    const to = { x: p.x, z: p.z }
+    this.emit(p, { kind: 'move', to, yaw: p.yaw })
+    if (blocked) {
+      if (!a.blocked) this.stimulate(p.id, { site: 'feet', direction: 'against', strength: 0.48 })
+      if (++a.blocked >= hz) this.fail(p, 'blocked path')
+      return false
+    }
+    a.blocked = 0
+    if (footfall) this.emit(p, { kind: 'noise', sound: 'step', at: { ...to, y: 0.01 } })
+    if (arrived) a.path.shift()
+    if (dest && !a.path.length) p.last = 'arrive'
+    return dest ? !a.path.length : Math.abs(diff) < 0.02
+  }
+  private act(p: Body) {
+    const a = p.active!
+    const c = a.command,
+      age = this.state.tick - a.start
+    switch (c.action) {
+      case 'walk': {
+        const dest = a.path[0]
+        return this.travel(
+          p,
+          distance(p, dest) > 1e-6 ? Math.atan2(dest.x - p.x, dest.z - p.z) : p.yaw,
+        )
+      }
+      case 'turn':
+        return this.travel(p, c.yaw)
+      case 'look': {
+        const yaw = clamp(c.gaze.yaw, -1.25, 1.25),
+          pitch = clamp(c.gaze.pitch, -0.85, 1.35)
+        const dx = yaw - p.gaze.yaw,
+          dy = pitch - p.gaze.pitch
+        const k = Math.min(1, 0.095 / (Math.hypot(dx, dy) || 0.095))
+        p.gaze = { yaw: p.gaze.yaw + k * dx, pitch: p.gaze.pitch + k * dy }
+        this.emit(p, { kind: 'gaze', gaze: p.gaze })
+        return k === 1
+      }
+      case 'point':
+      case 'speak':
+      case 'wait':
+        return age >= c.ticks
+      case 'bow':
+        return age >= durations.bow * hz
+      case 'unsupported':
+        return true
+      default: {
+        if (!a.committed && age >= contactTick) {
+          const failure = contact(this.state, p, c, this.emit)
+          if (failure) {
+            this.fail(p, failure)
+            return false
+          }
+          a.committed = true
+          p.revision++
+        }
+        if (a.hinge !== undefined) {
+          const failure = moveLid(this.state, p, c, this.emit)
+          if (failure) {
+            this.fail(p, failure)
+            return false
+          }
+        }
+        return age >= (c.action === 'offer' ? 2 : 1) * exchangeTicks
+      }
+    }
+  }
+  step() {
+    this.state.tick++
+    for (const p of this.state.people) {
+      p.cold = clamp(p.cold + (this.state.coldPerSecond ?? 0) / hz)
+      if (!p.active && p.queue.length) this.begin(p, p.queue.shift()!)
+      const action = p.active?.command.action
+      if (action !== 'walk' && action !== 'turn') advanceGait(p, 1 / hz, p.yaw)
+      if (p.active && this.act(p)) {
+        p.active = null
+        p.revision++
+        this.emit(p, { kind: 'finish' })
+      }
+    }
+  }
+  advance(ticks: number) {
+    if (!Number.isSafeInteger(ticks) || ticks < 0) throw new Error('Expected a count of ticks')
+    for (let i = 0; i < ticks; i++) this.step()
+  }
+}

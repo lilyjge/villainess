@@ -1,3 +1,4 @@
+import { advanceGait, contact, durations } from './gait.ts'
 import { angle, atStand, clamp, clearPath, distance, ease, hall, mix, route } from './plan.ts'
 import type { Point } from './plan.ts'
 
@@ -7,10 +8,7 @@ export type Command =
   | { action: 'listen' | 'bow' | 'take' | 'return' | 'idle' | 'stroll' }
 export type Action = Command['action']
 export type Cue = 'bow' | 'listen' | 'take' | 'return'
-export const durations = { bow: 3, listen: 2.85, take: 2.25, return: 2.25 }
-export const speed = 1.06
-export const stanceLength = 0.418
-export const tau = 2 * Math.PI
+export { durations, speed, stanceLength, tau } from './gait.ts'
 const patrol: Point[] = [
   { x: 0.17, z: -2.8 },
   { x: 0.88, z: -6.05 },
@@ -18,7 +16,6 @@ const patrol: Point[] = [
   { x: 0.07, z: -4.23 },
   hall.start,
 ]
-const contact = 0.54
 type Weights = {
   bow: number
   hands: number
@@ -148,42 +145,19 @@ export class Actor {
     if (dest && dist > 1e-6) this.targetYaw = Math.atan2(dest.x - this.x, dest.z - this.z)
     if (!dest && this.faceThen) this.targetYaw = Math.PI
     if (!dest && this.resumeYaw !== null) this.targetYaw = this.resumeYaw
-    const diff = angle(this.targetYaw - this.yaw)
-    const maxTurn = 4.05 * dt
-    const step = clamp(diff, -maxTurn, maxTurn)
-    this.yaw = angle(this.yaw + step)
-    this.turn += (step / Math.max(dt, 1e-5) - this.turn) * (1 - Math.exp(-14 * dt))
-    const ready = Math.abs(diff) < 0.43
-    const moving = !!dest || this.manual
-    if (moving && ready) {
-      const dx = dest ? dest.x - this.x : dir!.x,
-        dz = dest ? dest.z - this.z : dir!.z
-      const unit = dest ? dist : Math.hypot(dx, dz)
-      const rate = dest && this.path.length === 1 ? Math.min(1, 0.31 + dist * 2) : 1
-      const len = Math.min(unit, dt * speed * rate * (0.62 + 0.38 * this.motion))
-      let x = this.x + (len * dx) / (unit || 1),
-        z = this.z + (len * dz) / (unit || 1)
-      if (this.manual && !clearPath(this, { x, z })) {
-        if (clearPath(this, { x, z: this.z })) z = this.z
-        else if (clearPath(this, { x: this.x, z })) x = this.x
-        else {
-          x = this.x
-          z = this.z
-        }
-      }
-      const travel = Math.hypot(this.x - x, this.z - z)
-      this.stride = (this.stride + (travel * Math.PI) / stanceLength) % tau
-      this.x = x
-      this.z = z
-      if (dest && dist - len < 1e-6) {
-        this.path.shift()
-        if (!this.path.length && this.isStroll) {
-          this.leg = (this.leg + 1) % patrol.length
-          this.path = route(this, patrol[this.leg]) ?? []
-        } else if (!this.path.length && !this.faceThen) this.action = 'idle'
-      }
-      this.motion += ((travel > 1e-8 ? rate : 0) - this.motion) * (1 - Math.exp(-16 * dt))
-    } else this.motion *= Math.exp(-13 * dt)
+    const { moving, diff, arrived } = advanceGait(this, dt, this.targetYaw, {
+      dest,
+      last: this.path.length === 1,
+      dir: this.manual ? dir : undefined,
+      obstructed: this.manual ? (p) => !clearPath(this, p) : undefined,
+    })
+    if (arrived) {
+      this.path.shift()
+      if (!this.path.length && this.isStroll) {
+        this.leg = (this.leg + 1) % patrol.length
+        this.path = route(this, patrol[this.leg]) ?? []
+      } else if (!this.path.length && !this.faceThen) this.action = 'idle'
+    }
     if (!moving && this.faceThen && Math.abs(diff) < 0.025 && this.motion < 0.05) {
       this.beginCue(this.faceThen)
       this.faceThen = null

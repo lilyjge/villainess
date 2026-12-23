@@ -1,0 +1,113 @@
+import type { Point } from '../core/plan.ts'
+import { contact, durations, hz, type Gait } from '../core/gait.ts'
+
+// All deadlines, including contacts and sensor samples, are integer ticks.
+export { hz }
+export const exchangeTicks = durations.take * hz
+export const contactTick = Math.ceil(exchangeTicks * contact)
+export type XYZ = Point & { y: number }
+export type Size = { width: number; depth: number; height: number }
+export type Box = XYZ & Size // horizontal centre, y at the bottom
+export type Hand = 'left' | 'right'
+export type Location = { at: XYZ } | { owner: string; hand: Hand }
+export type Item = Size & {
+  id: string
+  label: string
+  color: number
+  finish?: 'pleated' | 'polished'
+  kg: number
+  grip: number // grip span in metres
+  location: Location
+}
+export type Chest = Box & { rim: number; angle: number } // hinge on the -Z edge
+export type Panel = Box & {
+  loss: number
+  finish?: 'silk' | 'lattice' | 'plaster'
+  // Sliding doors retract into a pocket. A fixed partition has no open state.
+  open?: boolean
+}
+export type Room = {
+  coldPerSecond?: number
+  tables: Box[]
+  cases: Chest[]
+  panels: Panel[]
+  items: Item[]
+}
+export type Spawn = Point & {
+  id: string
+  yaw: number
+  gaze?: Gaze
+  reach?: number
+  span?: number
+  lift?: number
+}
+export type Setup = Room & { people: Spawn[] }
+export type Gaze = { yaw: number; pitch: number }
+export type Voice = { text: string; volume: 'whisper' | 'normal' | 'call' }
+export type Manipulation = {
+  action: 'reach' | 'place' | 'open' | 'close' | 'offer' | 'accept'
+  hand: Hand
+  at: XYZ
+}
+export type Command =
+  | Manipulation
+  | { action: 'walk'; to: Point }
+  | { action: 'turn'; yaw: number }
+  | { action: 'look'; gaze: Gaze }
+  | { action: 'point'; hand: Hand; ticks: number }
+  | { action: 'bow'; lowerEyes: boolean }
+  | { action: 'speak'; voice: Voice; ticks: number }
+  | { action: 'wait'; ticks: number }
+  | { action: 'unsupported'; capability: string }
+
+export type Active = {
+  command: Command
+  start: number
+  committed: boolean
+  path: Point[]
+  blocked: number
+  hinge?: number
+}
+export type Effect = 'grasp' | 'release' | 'contact' | 'arrive' | 'speak'
+export type Body = Required<Spawn> &
+  Gait & {
+    revision: number
+    active: Active | null
+    queue: Command[]
+    paused: { remaining: Command[]; reason: string; last: Effect | null } | null
+    last: Effect | null
+    cold: number
+  }
+export type State = Room & { tick: number; life: number; people: Body[] }
+export type Touch = {
+  site: 'left hand' | 'right hand' | 'left cuff' | 'right cuff' | 'feet'
+  direction: 'down' | 'outward' | 'inward' | 'against'
+  strength: number
+}
+export type Failure =
+  | 'blocked path'
+  | 'out of reach'
+  | 'occupied'
+  | 'empty hand'
+  | 'blocked motion'
+  | 'no support'
+  | 'miss'
+  | 'grip'
+  | 'obstruction'
+  | 'no offer'
+
+export type Change =
+  | { kind: 'start'; command: Command }
+  | { kind: 'finish' | 'pause' | 'resume' | 'cancel' }
+  | { kind: 'move'; to: Point; yaw: number }
+  | { kind: 'gaze'; gaze: Gaze }
+  | { kind: 'transfer'; item: string; from: Location; to: Location }
+  | { kind: 'lid'; angle: number; at: XYZ }
+  | { kind: 'door'; open: boolean; at: XYZ }
+  | { kind: 'noise'; sound: 'step' | 'knock' | 'slide'; at: XYZ }
+  | { kind: 'voice'; voice: Voice; at: XYZ }
+  | { kind: 'touch'; touch: Touch }
+  | { kind: 'fail'; why: Failure }
+  | { kind: 'gap'; capability: string }
+export type Event = Change & { actor: string; tick: number }
+export type Emit = (body: Body, change: Change) => void

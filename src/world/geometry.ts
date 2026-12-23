@@ -1,0 +1,153 @@
+import { architecture, clearance, crosses, distance, hall, navigation, rect } from '../core/plan.ts'
+import type { Point } from '../core/plan.ts'
+import type { Body, Box, Chest, Hand, Item, Room, State, XYZ } from './types.ts'
+
+const eps = 1e-6
+export const top = (b: Box) => b.y + b.height
+export const footprint = (b: Box, padding = 0) =>
+  rect(b.x, b.z, b.width + 2 * padding, b.depth + 2 * padding)
+export const contains = (b: Box, p: XYZ, tolerance = 0) =>
+  Math.abs(p.x - b.x) <= b.width / 2 + tolerance &&
+  Math.abs(p.z - b.z) <= b.depth / 2 + tolerance &&
+  p.y >= b.y - tolerance &&
+  p.y <= top(b) + tolerance
+
+export function navigationFor(room: Room) {
+  const fixed = [...room.tables, ...room.cases, ...room.panels.filter((p) => p.open === undefined)]
+  return navigation([...Object.values(architecture), ...fixed.map((b) => footprint(b))])
+}
+
+export function blocksStep(s: State, actor: Body, to: Point) {
+  if (s.panels.some((p) => p.open === false && crosses(actor, to, footprint(p, clearance))))
+    return true
+  // Sweep the leg of this tick against each occupied disc. Earlier moves have
+  // already committed in stable seat order. Never tunnel through a waiting body.
+  const dx = to.x - actor.x,
+    dz = to.z - actor.z
+  return s.people.some((other) => {
+    if (other === actor) return false
+    const along = ((other.x - actor.x) * dx + (other.z - actor.z) * dz) / (dx * dx + dz * dz || 1)
+    const t = Math.min(1, Math.max(0, along))
+    return distance(other, { x: actor.x + t * dx, z: actor.z + t * dz }) < clearance * 2
+  })
+}
+
+export function inFront(body: Body, lateral: number, y: number, forward: number): XYZ {
+  const c = Math.cos(body.yaw),
+    s = Math.sin(body.yaw)
+  return { x: body.x + c * lateral + s * forward, y, z: body.z - s * lateral + c * forward }
+}
+
+export function held(room: Room, body: Body, hand: Hand) {
+  return room.items.find(
+    ({ location: l }) => 'owner' in l && l.owner === body.id && l.hand === hand,
+  )
+}
+
+export function resting(item: Item): Box | null {
+  const { width, depth, height, location } = item
+  return 'at' in location ? { width, depth, height, ...location.at } : null
+}
+
+export function caseParts(c: Chest): Box[] {
+  const r = c.rim
+  const parts: Box[] = [{ ...c, height: r }]
+  for (const side of [-1, 1]) {
+    parts.push({ ...c, x: c.x + (side * (c.width - r)) / 2, width: r })
+    parts.push({ ...c, z: c.z + (side * (c.depth - r)) / 2, depth: r, width: c.width - 2 * r })
+  }
+  return parts
+}
+
+// In a YZ section the underside swings on a radius equal to the case depth.
+// The highest, nearest corner in the sweep fixes the minimum closing angle.
+// This is continuous contact, even for an obstruction thinner than one tick.
+export function stopAngle(c: Chest, b: Box) {
+  const rise = top(b) - top(c)
+  const run = Math.max(0, b.z - b.depth / 2 - (c.z - c.depth / 2))
+  if (
+    rise <= eps ||
+    Math.abs(c.x - b.x) >= (c.width + b.width) / 2 ||
+    b.z + b.depth / 2 <= c.z - c.depth / 2 ||
+    run >= c.depth
+  )
+    return 0
+  const arc = Math.acos(run / c.depth)
+  if (b.y > top(c) + Math.sin(arc) * c.depth) return 0
+  return Math.min(arc, Math.atan2(rise, run))
+}
+
+function fitsOpening(c: Chest, b: Box) {
+  return (
+    Math.abs(c.x - b.x) + b.width / 2 <= c.width / 2 - c.rim + eps &&
+    Math.abs(c.z - b.z) + b.depth / 2 <= c.depth / 2 - c.rim + eps
+  )
+}
+export function enclosed(c: Chest, b: Box) {
+  return fitsOpening(c, b) && b.y >= c.y + c.rim - eps && top(b) <= top(c) + eps
+}
+
+function overlaps(a: Box, b: Box) {
+  return (
+    Math.abs(a.x - b.x) < (a.width + b.width) / 2 - eps &&
+    Math.abs(a.z - b.z) < (a.depth + b.depth) / 2 - eps &&
+    top(a) > b.y + eps &&
+    top(b) > a.y + eps
+  )
+}
+
+// A rigid load needs support under its centre or a bridge spanning both lips.
+export function supported(room: Room, b: Box) {
+  const solid = [
+    ...room.tables,
+    ...room.panels.filter((p) => !p.open),
+    ...room.cases.flatMap(caseParts),
+  ]
+  if (solid.some((part) => overlaps(b, part))) return false
+  if (room.cases.some((c) => stopAngle(c, b) > c.angle + eps)) return false
+  if (room.tables.some((t) => Math.abs(top(t) - b.y) < eps && contains(t, b, eps))) return true
+  return room.cases.some((c) => {
+    if (Math.abs(c.y + c.rim - b.y) < eps) return fitsOpening(c, b)
+    if (Math.abs(top(c) - b.y) > eps || !contains(c, b, eps)) return false
+    const dx = Math.abs(b.x - c.x),
+      dz = Math.abs(b.z - c.z)
+    return (
+      dx >= c.width / 2 - c.rim ||
+      dz >= c.depth / 2 - c.rim ||
+      b.width / 2 - dx > c.width / 2 - c.rim ||
+      b.depth / 2 - dz > c.depth / 2 - c.rim
+    )
+  })
+}
+
+export function spaceFree(room: Room, b: Box, except: Item) {
+  return !room.items.some((i) => {
+    const other = resting(i)
+    return i !== except && other && overlaps(b, other)
+  })
+}
+
+export function throughWall(a: Point, b: Point) {
+  if (crosses(a, b, architecture.rooms)) return true
+  const { arch } = hall
+  const t = (arch.z - a.z) / (b.z - a.z)
+  return (
+    t > 0 &&
+    t < 1 &&
+    Math.abs(a.x + (b.x - a.x) * t - arch.x) >
+      Math.sqrt(arch.radius ** 2 - (1.55 - arch.center) ** 2)
+  )
+}
+
+// Segment against the actual vertical extent of a barrier. A sleeve can reach
+// over a low wall without reaching through a standing screen.
+export function obstructs(a: XYZ, b: XYZ, box: Box) {
+  const dy = b.y - a.y
+  if (Math.abs(dy) < eps) return a.y >= box.y && a.y <= top(box) && crosses(a, b, footprint(box))
+  const u = (box.y - a.y) / dy,
+    v = (top(box) - a.y) / dy
+  const lo = Math.max(0, Math.min(u, v)),
+    hi = Math.min(1, Math.max(u, v))
+  const at = (t: number) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t })
+  return lo <= hi && crosses(at(lo), at(hi), footprint(box))
+}
