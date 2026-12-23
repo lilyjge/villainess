@@ -11,11 +11,13 @@ Build a persistent 3D world where people can notice each other, pursue their own
 | 1 · Complete | A rigged consort walks through the gallery and takes a pouch. |
 | 2 · Complete | Two bodies can act at once, interrupt a reach and compete for one object without a story or model calls. |
 | 3 · Complete | Private images, hearing, touch and body state feed a local attention filter. The hidden variants tested produce identical inputs. |
-| 4 · Planned | Two autonomous characters act on their own evidence at a measured cost. |
-| 5 · Planned | A court with independent duties and relationships runs on an ordinary day. |
-| 6 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
+| 4 · Next | One autonomous character interprets private evidence and acts through her own body. |
+| 5 · Planned | She maintains an intention and responds to interruptions while the world keeps moving. |
+| 6 · Planned | Multiple autonomous characters interact from different perspectives and can disagree. |
+| 7 · Planned | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
+| 8 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
 
-Start with the [agent design](#how-a-character-experiences-the-palace) for the reasoning behind the tests. Review [milestone 3](#3-give-every-agent-an-actual-view-and-local-hearing--complete) with recorded commands. [Milestone 4](#4-connect-two-autonomous-characters-and-measure-vision) remains pending.
+Start with the [agent design](#how-a-character-experiences-the-palace) for the reasoning behind the tests. Review [milestone 3](#3-give-every-agent-an-actual-view-and-local-hearing--complete) with recorded commands. Next, [test one autonomous character](#4-test-one-autonomous-character).
 
 [Project brief](https://chatgpt.com/space/page_ba98674736a88191b25773f36f8cdce4) · [Research and technology](https://chatgpt.com/space/page_6acaec8a2500819197a752e835381c40) · [Art and animation](https://chatgpt.com/space/page_3346e838e9e4819193a32babb4ae7063) · [Working instructions](AGENTS.md)
 
@@ -145,33 +147,51 @@ The proposed input to a vision-capable model combines a first-person image, a tr
 
 Also test blind action requests, failed paths and hidden identities. Changing an unobservable fact must not change any agent-facing output. Compare decoded pixels in matched renders and the rest of the serialized input. Keep the simulator’s audit log separate.
 
-## 4. Connect two autonomous characters and measure vision
+## 4. Test one autonomous character
+
+**Can she notice something and act on it?** Start with generous private evidence. Use recorded commands for everyone else. Pause the simulation clock during inference initially to isolate perception and action from response delays. Request an action, optional speech or gesture, a short intention and supporting evidence references. Record images, calls, retries, latency and reported usage from the first trial.
 
 The proposed host uses Python, SQLite and a local FastAPI event stream. Use Three.js for the viewer and offscreen views, with the existing motion and rig code. Reuse one layout and action timing definition. Check movement and contact against recorded TypeScript fixtures before transferring any world authority. Use a single simulation clock for the scene.
 
-First check one known image through the Pi-based wrapper in `~/dev/openai-subscription-wrapper`, then simultaneous requests with different private evidence. The installed SDK supports image inputs and the wrapper forwards arguments. Its existing live test covers text only. Confirm image support with the configured model. Do not switch billing routes automatically.
+First check one known image through the Pi-based wrapper in `~/dev/openai-subscription-wrapper`. Change only a visual cue and verify the answer follows it. The installed SDK supports image inputs and the wrapper forwards arguments. Its existing live test covers text only. Confirm image support with the configured model. Do not switch billing routes automatically.
 
 Compare three forms of input on matched scenes with the same model and decision budget. Try dialogue and local facts alone, then add the actor’s image, then test the image with a short account of visible cues. Keep any description grounded in that view and count its cost. Only the image may carry the direction in the two-gate test. In the separate description trial, label what extra information the caption gives away.
 
 Score recognition separately from the resulting choice. Repeat both directions with and without a screen. A missed signal is different from noticing it and choosing to disobey. Allow uncertainty. One correct guess through the screen is inconclusive. Repeated accuracy above chance calls for an investigation.
 
-Measure aiming accuracy on the paper task before scoring successful pickup. For the bow, score visible motion, interpretation and response separately. [Mind the Motions](https://arxiv.org/abs/2511.15887) reports both missed cues and overinterpretation. Reward uncertainty when several motives fit. Compare periodic sampling with local triggers at equal image budgets. Count missed signals, needless interruptions, time to respond and successful resumptions alongside local render time.
+- **Walking and attention.** Repeat the pointing trial while walking. Include frames before, during and after the gesture from her own view. Compare a deliberate point with incidental motion. Record whether the cue was present in the input, reported by the character and acted on.
+- **Looking and listening.** Try a sound behind her and a partly concealed object. Can she turn toward the sound or choose to inspect a detail? Compare the ordinary image with a higher-resolution view from her chosen gaze, preserving occlusion.
+- **Acting.** Let her find and move an unfamiliar object without supplying its name or coordinates. Score where she aimed on the paper task separately from whether the hand reached it and the grip succeeded.
 
-Request an action, optional speech or gesture, a short intention and supporting evidence references. Advance ordinary movement between decisions. Allow one pending decision per actor and check freshness before applying a response. Log image count, latency, retries, usage where available, stale replies and viewer frame times. Compare quality and cost before changing sampling frequency.
+**Review.** Save matched trials with the inputs, decisions and physical outcomes. Use these results as the baseline for milestone 5. If she misses a gesture even with the relevant frames supplied, investigate image quality and recognition before tuning attention.
 
-As an initial estimate, five people making 10–20 decisions each would use 50–100 current images per life, plus any earlier frames. One frame per person every second would give 1,500 images over five minutes. Count images and requests separately.
+## 5. Sustain attention and intentions over time
+
+**What changes when the world keeps moving while she thinks?** Replay the milestone 4 tasks with recorded delays, then measured model latency. Compare simulation speeds. Keep sensory sampling, local attention updates and hosted reasoning requests separately scheduled and counted. A periodic observation need not cause a call.
+
+- Let her set attention priorities, continue a task, remember an obligation and reconsider a goal without an external prompt. Use only private evidence to detect relevant changes. Test motion compensation and newly revealed areas against the walking baseline.
+- Allow one outstanding request per actor. Retain its image projections until resolution and preserve important intervening evidence for reconsideration. Check freshness before applying replies. Aim at the original point even if the object has moved.
+- Delay a reply beyond the current three-second history. Speak during the delay and move the target. Check that the words remain available and stale actions cannot transfer an item. Interrupt a delivery before and after contact. Verify that she can resume, revise or abandon it without repeating completed effects.
+
+**Review.** Compare periodic sampling and local triggers at equal image budgets in quiet, busy and conversational scenes. Measure missed cues, unnecessary interruptions, response time, resumptions, stale replies, render time and cost against milestone 4. Five people making 10–20 decisions each would use 50–100 current images per life, plus earlier frames. Treat this as an estimate. Measure what believable behavior requires.
+
+## 6. Connect multiple autonomous characters
+
+Start with two simultaneous requests using different private evidence. Repeat the two-gate and bow trials with an autonomous partner. For the bow, score visible motion, interpretation and response separately. [Mind the Motions](https://arxiv.org/abs/2511.15887) reports both missed cues and overinterpretation. Allow uncertainty when several motives fit.
+
+**Review.** Try a handoff, a refusal and a misleading account. Let each person choose how to respond. A promise changes the participants’ expectations. Compare a third person who overhears it, one who hears a later account and one who hears neither. Inspect each person’s evidence and beliefs for leaks.
 
 **Further reading.** [Ella](https://arxiv.org/html/2506.24019) builds individual memories from sensor data. [ALIVE-World](https://arxiv.org/html/2611.20956v1) combines images with dialogue and spatial context. [ENCOUNTER](https://arxiv.org/html/2612.21536) samples gestures over time. [AgentViSS](https://arxiv.org/html/2606.15152v2) and [VS-Bench](https://arxiv.org/html/2506.02387) motivate comparing what each input reveals. [SimWorld](https://arxiv.org/html/2512.01078) and [AI2-THOR](https://ai2thor.allenai.org/ithor/documentation/objects/object-types/) illustrate reusable actions and object properties.
 
-## 5. Demonstrate an ordinary day at court
+## 7. Demonstrate an ordinary day at court and improve visual quality
 
-Give people independent duties, preferences and relationships, with room to explore, lose interest or change plans. Try arranging a private meeting and returning a borrowed fan with the same engine. Change the cast, object or setting through data. A promise updates the participants’ expectations. A third person learns of it only by overhearing it or being told. Remove all goals tied to a plot and verify that people still act. Use small test situations, with no extra full story production.
+Give people independent duties, preferences and relationships, with room to explore, lose interest or change plans. Try arranging a private meeting and returning a borrowed fan with the same engine. Change the cast, object or setting through data. Remove all goals tied to a plot and verify that people still act. Use small test situations, with no extra full story production.
 
 Give agents an ordinary goal without a suggested solution. Move a useful object or have a potential helper decline. Check whether the agent can adapt, ask for help or abandon the goal. Review blocked attempts to choose the next reusable capability to add.
 
-Follow the [animation workflow](AGENTS.md#character-and-animation-workflow) for the next original character. Verify gestures and handoffs in first person and across the courtyard, including interrupted contact. Add the remaining cast for the pilot and the small chamber and hearing room where they meet. Reuse measured bays and modest architectural detail. Benchmark five distinct moving figures, sensor renders and a roaming camera together on the Mac.
+Follow the [animation workflow](AGENTS.md#character-and-animation-workflow) for the next original character. Verify gestures and handoffs in first person and across the courtyard, including interrupted contact. Add the remaining cast for the pilot and the small chamber and hearing room where they meet. Reuse measured bays and modest architectural detail. Improve expressions, gestures, lighting and environment detail. Compare higher-resolution private views with the spectator view in sun and shade. Benchmark five distinct moving figures, sensor renders and a roaming camera together on the Mac.
 
-## 6. Add one optional scenario and regression
+## 8. Add one optional scenario and regression
 
 In *The Crimson Sachet*, a senior consort has bribed a maid, the inspector has a tip and the protagonist knows only that a search is coming. The Empress wants order. Agents can choose whom to trust and how to act. A hearing can consider only what reaches it. A genuine first-life victory counts. Removing the scenario must leave a functioning palace.
 
