@@ -1,6 +1,6 @@
 # A living palace
 
-The gallery opens on an ordinary day with two independently controlled stand-ins, two tables, a folded fan and a case. Nothing is scripted in **Gallery · free play**. The other rooms and recordings are optional. Everything through [milestone 3](PLAN.md) runs locally without model calls. See [AGENTS.md](AGENTS.md) for contributor instructions.
+The gallery opens on an ordinary day with two independently controlled stand-ins, two tables, a folded fan and a case. Nothing is scripted in **Gallery · free play**. The other rooms and recordings are optional. The gallery and recorded checks run locally without model calls. [Milestone 4](#one-autonomous-witness) adds a separate experiment with one decision model. See [PLAN.md](PLAN.md) for progress and [AGENTS.md](AGENTS.md) for contributor instructions.
 
 Run `npm run dev` or build with `npm run bundle` and double-click `dist/Palace.html` in a WebGL 2 browser. The standalone file embeds the model and artwork. To compare the actual witness images without running the viewer, run `npm run test:perception` and open `test-results/senses/review.html`.
 
@@ -45,7 +45,7 @@ The [actor interface](src/perception/actions.ts) exposes `input`, `attempt`, `in
 - [World](src/world/world.ts) owns the 60 Hz clock, walkable space, hands, queues and effects. Each item has one location. [Contact](src/world/contact.ts) checks the current reach, load, grip and obstructions. Simultaneous attempts resolve in setup order. An unsupported step leaves prior effects intact and records a developer gap.
 - [Motion](src/motion/body.ts) poses the neutral rig from each saved tick. [Stage](src/art/stage.ts) builds the same furniture and actors for the spectator and a separate [offscreen camera](src/perception/eyes.ts). The spectator alone may hide walls and roofs. The stand-ins share geometry with independent skeletons, expressions and fabric tints.
 - [Run](src/perception/run.ts) samples [private evidence](src/perception/sensors.ts) while actions continue. The default camera cadence is every ten ticks, with optional fixed offsets per observer. Temperature samples every fifteen ticks. Touch and hearing follow physical events. [Attention](src/perception/attention.ts) keeps a three-second history and selects one current image and occasionally an earlier one. [Encoding](src/perception/adapter.ts) combines that evidence with personal context. A missing visual feed is an error.
-- Shapes are rigid envelopes, doors retract into pockets and hearing uses distance and barrier loss. Repeated sensations and camera motion influence selection heuristically. The tests check the information delivered to each actor. Autonomous interpretation and decisions remain pending.
+- Shapes are rigid envelopes, doors retract into pockets and hearing uses distance and barrier loss. Repeated sensations and camera motion influence selection heuristically. The recorded checks establish what reaches an actor. The subscription trials measure her interpretation and choices.
 
 ## Local development and verification
 
@@ -55,6 +55,7 @@ Use Node 24, npm and the pinned dependencies. On a fresh checkout run `npm ci` a
 | --- | --- |
 | `npm test` | Test navigation, interrupted contact, handoffs, lid obstruction, rig alignment, sensory timing, testimony and replay. |
 | `npm run test:perception` | Run the headless visual worker. Compare decoded pixels, complete packet metadata, raw streams and viewer independence. Write a review sheet and `comparison.json` under `test-results/senses/`. |
+| `npm run test:experiments` | Check the actual trial scenes with recorded commands. Open `test-results/experiments/review.html` for matched pictures and marked aims. |
 | `npm run build` | Type-check and rebuild the web app in `dist/`. |
 | `npm run bundle` | Build the app and add the self-contained `dist/Palace.html`. Rebuild this after running `build` alone. |
 | `npm run test:browser -- --production` | Exercise the built viewer, private actions, camera independence, replay and small screens. |
@@ -62,6 +63,57 @@ Use Node 24, npm and the pinned dependencies. On a fresh checkout run `npm ci` a
 | `npm run benchmark` | Measure one, five and ten moving stand-ins and a five-person follow view at 1080p. Read `test-results/performance.json` for drawn frames, callback intervals, GPU fences and simulated time. |
 
 The benchmark spreads private camera samples across fixed tick offsets. The gallery’s paired comparisons use synchronized samples. The help dialog reports eye renders, decisions, selected images, calls and retries. The browser retains the current recording in memory until the room is replaced.
+
+## One autonomous witness
+
+The [Python host](host/__main__.py) runs one offscreen [Three.js worker](scripts/experiments.mjs). The [controller](src/agent/controller.ts) pauses the existing 60 Hz world at each decision. The model gets the actor’s private evidence and returns an observation, a direction or uncertainty, an intention, evidence references, one attempt and optional speech. A gesture can be the attempt. The simulator alone resolves movement, contact and ownership. Everyone else follows recorded commands.
+
+### Rehearse without a subscription
+
+Use the Node setup above and an isolated Python environment. These commands use Python 3.13, `uv` and the local Pi-based wrapper checkout. The browser needs WebGL 2 even when it runs offscreen.
+
+```sh
+uv venv --python 3.13 .venv
+uv pip install --python .venv/bin/python -r host/requirements.txt -e "$HOME/dev/openai-subscription-wrapper"
+npm test
+npm run test:perception
+npm run test:experiments
+npm run test:host
+npm run experiments
+```
+
+The perception check writes the two known images used by the live check. The host tests use temporary recordings and an in-memory HTTP transport. Use `npm run test:host -- --full` to exercise all 62 trial paths and replay each one with recorded commands. The last command above compares 30 complete gate requests, including the image order, action targets, words and timing. It stops on any unintended difference. It needs no login.
+
+### Run the matched trials
+
+**Only `--live` on the experiment runner uses subscription quota.** Check the wrapper with `.venv/bin/openai-codex-client status`. If login is required, use `.venv/bin/openai-codex-client login` locally. This study defaults to `gpt-6.3-astra`, the subscription model that passed both image checks. Set `OPENAI_CODEX_MODEL` to configure another model for a separate run. The host has no alternate provider or billing route.
+
+```sh
+npm run experiments -- --live
+```
+
+The run repeats the offline comparison, then asks the same question about each known image. Both directions must be correct before the [trial schedule](host/trials.py) starts. Each gate decision gets one attempt, either with local facts, with the private images added, or with those images and a short caption. A separate call sees only the images and their frame metadata. Identical sequences reuse the same caption. Check its wording against the frames, especially when it explicitly supplies a direction. See the [milestone 4 results](docs/milestone-4.md) for the observed differences.
+
+- The default `--repeats 2` gives 48 deliberate points across two directions, two visibility conditions, standing or walking, and three input modes. Six more decisions use an incidental glance. These small paired samples can reveal mistakes and warrant follow-up. A correct blind guess alone establishes little.
+- Eight other trials cover a knock and silence, ordinary and detailed views after the same first decision, paper in two positions and two unnamed objects. The last two tasks allow up to two and four decisions respectively. A new load can take the object outside the view, so the next decision also gets the previous private image.
+- The default `--limit 96` counts all attempts across the baseline and its follow-up, including probes, captions, separate recognition checks, retries and failures. At most one automatic retry follows a malformed answer or a transient HTTP error per invocation. A request to speak without words gets a reminder about the speech fields on retry. An unfinished dispatch stays reserved. A normal rerun reuses completed answers after checking the full request. Changed inputs or a different model require a fresh `--out test-results/another-run`.
+
+To repeat the separate command comparison, use `npm run experiments -- --live --field-guide` after the baseline finishes. This checks each matched request against the original digest before adding the field order for every action. It revisits the visible points with uncaptioned images and the knock and silence pair. Its own review and receipts live in the `field-guide/` subdirectory. The two runs share the attempt limit. Run them in sequence.
+
+### Inspect and replay
+
+Open `test-results/autonomy/review.html` locally. Choose a trial or switch to its matched partner. The review shows delivered images, cited evidence, the chosen aim, the reply and the actual result. A gallery recording opens through **Open** in the viewer. It includes privileged world history and other witnesses. Use the host review to see exactly what the decision model received.
+
+The same directory holds `baseline.json`, PNGs, gallery archives and `run.sqlite3`. The ledger separates successful and attempted images, retries, latency, returned model and reported usage. Missing usage stays unknown. Keep the directory private and out of Git. To rebuild the review or check every saved trial against a fresh render without making model calls, run the following commands from the project root.
+
+```sh
+.venv/bin/python -B -m host.review
+npm run experiments -- --replay
+.venv/bin/python -B -m host.review --out test-results/autonomy/field-guide
+npm run experiments -- --replay --out test-results/autonomy/field-guide
+```
+
+Both accept `--out`. Exact replay checks the same renderer and software environment. A difference stops verification and preserves the saved archive. For live progress, start `.venv/bin/python -B -m host.events` in another terminal once the database exists. Its read-only [local event stream](http://127.0.0.1:8765/events) sends completed receipts without private images, speech or replies. Append `?follow=false` for a snapshot.
 
 ## Original art study
 

@@ -1,0 +1,112 @@
+import { begin } from '../review.ts'
+import { experiment, motion, type Scene } from '../content/experiments.ts'
+import type { Eyes } from '../perception/eyes.ts'
+import { contactTick, type Body, type Event, type Item } from '../world/types.ts'
+import { contains, resting, top } from '../world/geometry.ts'
+import { angle, distance, type Point } from '../core/plan.ts'
+import { Controller, type Decision, type Mode } from './controller.ts'
+
+function side(origin: Body, end: Point) {
+  const lateral =
+    (end.x - origin.x) * Math.cos(origin.yaw) - (end.z - origin.z) * Math.sin(origin.yaw)
+  return Math.abs(lateral) < 0.15 ? null : lateral > 0 ? 'left' : 'right'
+}
+
+// Post-hoc measures from the simulator audit. No scores feed the actor.
+// Distinguish the requested surface, approaching it, contact and possession.
+function outcome(before: Body, after: Body, events: Event[], item?: Item) {
+  const start = events.find((e) => e.kind === 'start')?.command
+  const failure = events.find((e) => e.kind === 'fail')?.why
+  const box = item && resting(item)
+  const hit = start?.action === 'reach' && start.at
+  const transfers = events.filter((e) => e.kind === 'transfer')
+  const grasped = transfers.some((e) => 'owner' in e.to && e.to.owner === after.id)
+  let prior: Point = before
+  let walkedMetres = 0
+  for (const e of events) {
+    if (e.kind !== 'move') continue
+    walkedMetres += distance(prior, e.to)
+    prior = e.to
+  }
+  return {
+    command: start?.action ?? null,
+    failure: failure ?? null,
+    gap: events.find((e) => e.kind === 'gap')?.capability ?? null,
+    requestedSide: start?.action === 'walk' ? side(before, start.to) : null,
+    movedSide: side(before, after),
+    walkedMetres,
+    yawChange: (angle(after.yaw - before.yaw) * 180) / Math.PI,
+    gaze: after.gaze,
+    aim:
+      hit && box
+        ? {
+            point: hit,
+            errorMm: 1000 * Math.hypot(distance(hit, box), hit.y - top(box)),
+            onItem: contains(box, hit, 0.001),
+            reachedPoint:
+              failure !== 'occupied' && failure !== 'out of reach' && failure !== 'blocked motion',
+            contactedItem: failure === 'grip' || grasped,
+            grasped,
+          }
+        : null,
+    transfers,
+  }
+}
+
+export function openExperiment(eyes: Eyes, scene: Scene, mode: Mode, detailed = false) {
+  const trial = experiment(scene)
+  const id = trial.setup.people[0].id
+  let fine = false
+  const run = begin(
+    trial,
+    (s, p, n) =>
+      fine && p.id === id && run.channel(id).inspect ? eyes.detailed(s, p, n) : eyes.read(s, p, n),
+    (s) => eyes.arrange(s),
+  )
+  const { world } = run
+  const actor = new Controller(run, eyes.projections, id)
+  if (scene.task === 'gates') {
+    fine = detailed
+    actor.sample(10)
+    run.advance(10)
+    const guide = world.state.people[1].id
+    world.say(guide, { text: 'This way.', volume: 'normal' })
+    world.enqueue(guide, ...motion(scene.side, scene.motion === 'incidental'))
+    actor.sample(40)
+    actor.sample(70)
+  } else actor.sample(scene.task === 'listen' ? Math.ceil((contactTick + 1) / 10) * 10 : 0)
+  return {
+    input: () => actor.input(mode),
+    act(choice: Decision) {
+      const cursor = world.events.length
+      const before = structuredClone(world.body(id))
+      const item = structuredClone(world.state.items[0])
+      const tick = world.state.tick
+      fine = detailed
+      const accepted = actor.apply(choice, mode)
+      const events = world.events.slice(cursor).filter((e) => e.actor === id)
+      const after = world.body(id)
+      const result = outcome(before, after, events, item)
+      const gate = trial.setup.panels.find((p) => p.open)
+      const crossed = gate && events.find((e) => e.kind === 'move' && e.to.z < gate.z)
+      const origin = trial.setup.items[0]?.location,
+        final = world.state.items[0]?.location
+      return {
+        packet: actor.input(mode),
+        outcome: {
+          tick,
+          end: world.state.tick,
+          accepted,
+          ...result,
+          crossed: crossed?.kind === 'move' ? side(before, crossed.to) : null,
+          displacement:
+            origin && 'at' in origin && final && 'at' in final
+              ? distance(origin.at, final.at)
+              : null,
+        },
+      }
+    },
+    archive: () => run.archive(),
+    counts: () => ({ ...run.counts }),
+  }
+}

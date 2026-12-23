@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>One witness · Palace studies</title>
+<style>
+*{box-sizing:border-box}
+body{background:#faf7ef;color:#302422;max-width:1180px;margin:0 auto;padding:35px 28px 90px;font:16px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;--rust:#91382e;--ink:#224f48;--line:#ded4c3}
+header{border-top:3px solid var(--rust);padding:18px 0 24px}
+b,small{display:block;color:var(--rust);font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:650}
+h1,h2,h3{font:normal 46px/1.12 'Iowan Old Style',Georgia,serif;letter-spacing:-.02em;margin:6px 0 12px}
+h2{font-size:31px}h3{font-size:23px;margin:0 0 4px}
+p{margin:4px 0 14px;color:#5f504a;max-width:80ch}
+nav,.line,.strip{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.line{justify-content:space-between}
+nav{margin:12px 0 18px}
+section{padding:22px 0;border-top:1px solid var(--line)}
+a{color:var(--rust);text-underline-offset:3px}
+button,select{background:#fffdf7;color:var(--ink);border:1px solid #cfc2ac;font:inherit;padding:9px 14px;border-radius:6px;cursor:pointer;max-width:100%}
+button:disabled{opacity:.45;cursor:auto}
+button:enabled:hover,select:hover{border-color:var(--ink)}
+.strip{border-block:1px solid var(--line);align-items:stretch;gap:0}
+.stat{flex:1;padding:16px 0;min-width:114px}
+.stat strong{display:block;font:30px Georgia,serif;color:var(--ink);font-variant-numeric:tabular-nums}
+article{margin-top:22px}
+.views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}
+.views.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+figure,figcaption{margin:0;min-width:0}
+figcaption{font-size:13px;color:#705f56;margin:5px 0}
+figure a{display:block;position:relative}
+img{display:block;width:100%;height:auto;aspect-ratio:1.6;border-radius:6px}
+i{display:block;position:absolute;transform:translate(-50%,-50%);width:16px;height:16px;border:2px solid white;box-shadow:0 0 0 2px #76271a;border-radius:50%;pointer-events:none}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.cols>div{border-left:2px solid #c39c6b;padding-left:16px}
+.info{color:var(--ink);font-size:14px}
+blockquote{background:#eeeadd;margin:10px 0;padding:12px 16px;border-radius:5px}
+details{margin:14px 0 0}
+summary{cursor:pointer;color:var(--rust);font-size:14px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#efe9dc;padding:12px;max-height:420px;overflow:auto}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{white-space:nowrap;text-align:right;padding:8px 9px;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+th{color:var(--ink);font-weight:600}
+#trials{min-height:1px}
+#summary{border-top:0}
+@media(max-width:720px){body{padding:18px 14px 45px;font-size:15px}h1{font-size:36px}h2{font-size:26px}.views,.views.two,.cols{grid-template-columns:1fr}.stat{min-width:33%}.stat strong{font-size:24px}select{width:100%}nav{gap:6px}}
+</style>
+</head>
+<body>
+<header>
+<div class="line"><b>Palace studies &nbsp; / &nbsp; 04</b><a href="baseline.json">Baseline data</a></div>
+<h1>One witness at court</h1>
+<p id="context"></p>
+<div class="strip" id="stats"></div>
+</header>
+<section id="summary">
+<div class="line"><h2>Private evidence</h2><a id="archive" download>Gallery recording</a></div>
+<nav><select id="pick" aria-label="Trial"></select><button id="prev">Previous</button><button id="next">Next</button><button id="match">Switch to match</button><a id="other" hidden></a></nav>
+<div id="trials" aria-live="polite"></div>
+</section>
+<section id="format" hidden>
+<h2>From intention to command</h2>
+<p>The model received the same evidence twice. In the second run the instructions also listed the fields in order for every action. Each cell gives the command and the gate crossed or the change in heading.</p>
+<div class="scroll"><table id="paired"></table></div>
+</section>
+<section id="physical">
+<h2>Looking, listening and handling</h2>
+<p>The first aim is measured from the centre of the upper surface. A hand can reach the chosen point and miss the item. Turning back means changing body direction by at least 135°.</p>
+<div class="scroll"><table id="acts"></table></div>
+<div id="inspection"></div>
+</section>
+<section id="gate">
+<h2>Which way?</h2>
+<p>Each pair keeps “This way.” fixed. The glance control has no intended direction. The blind columns count matching reports and walks among those that chose a side without seeing the point. The last three columns count matches to the recorded point at each stage of a walk, including movement of at least 15 cm to one side.</p>
+<div class="scroll"><table id="groups"></table></div>
+<p class="info" id="audit"></p>
+</section>
+<section id="usage">
+<h2>Request ledger</h2>
+<p>Usage comes from the subscription wrapper. Latency includes the request and parsing while the world clock is paused. Reused descriptions and the shared first look are counted once. A dash means no measurement was reported.</p>
+<div class="scroll"><table id="cost"></table></div>
+<div id="checks" class="views two"></div>
+<div id="ledger"></div>
+</section>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const $ = (id) => document.getElementById(id)
+const data = JSON.parse($('data').textContent),
+  { cost, trials, receipts } = data
+const fmt = (v) => (v == null ? '—' : v.toLocaleString('en-US'))
+const seconds = (t) => (t == null ? '—' : (t / 1000).toFixed(2) + ' s')
+function add(parent, tag, value, style) {
+  const node = document.createElement(tag)
+  if (value != null) node.textContent = value
+  if (style) node.className = style
+  parent.append(node)
+  return node
+}
+function expand(parent, title, item) {
+  const box = add(parent, 'details')
+  add(box, 'summary', title)
+  add(box, 'pre', JSON.stringify(item, null, 2))
+}
+function row(table, values, tag = 'td') {
+  const r = add($(table), 'tr')
+  for (const v of values) add(r, tag, v ?? '—')
+  return r
+}
+function view(group, im, text, action) {
+  const f = add(group, 'figure'),
+    link = add(f, 'a'),
+    img = add(link, 'img')
+  link.href = img.src = im.src
+  link.target = '_blank'
+  img.alt = text
+  if (action?.uv && im.frame === action.frame) {
+    const dot = add(link, 'i')
+    dot.style.left = action.uv[0] * 100 + '%'
+    dot.style.top = action.uv[1] * 100 + '%'
+  }
+  add(
+    f,
+    'figcaption',
+    text +
+      ' · ' +
+      (im.tick == null ? '' : 'tick ' + im.tick + ' · ') +
+      (im.width ? im.width + ' × ' + im.height : 'PNG'),
+  )
+}
+const mode = { vision: 'Images', facts: 'Local facts', description: 'Images + caption' }
+function label(t) {
+  if (!t.score)
+    return {
+      listen: 'A knock behind',
+      silence: 'Quiet control',
+      inspect: 'Inspection · ordinary',
+      'inspect-detail': 'Inspection · detailed',
+      paper: 'Paper · first position',
+      'paper-other': 'Paper · second position',
+      move: 'Move · first object',
+      'move-other': 'Move · second object',
+    }[t.name]
+  return [
+    t.scene.motion,
+    t.scene.screen ? 'screened' : 'visible',
+    mode[t.mode],
+    t.scene.side,
+    'take ' + t.name.split('-').pop(),
+  ].join(' · ')
+}
+const fixture = data.models.includes('recorded')
+$('context').textContent = fixture
+  ? 'Recorded controls only. These commands exercise replay. No model results are shown.'
+  : data.models.join(', ') +
+    ' · ' +
+    trials.length +
+    ' completed trials. Each decision uses a paused world. Open a frame at full resolution or load the recording in the gallery.'
+if (!trials.length) {
+  const last = receipts.at(-1)
+  $('context').textContent =
+    'No completed trials. ' +
+    (last ? 'Last attempt · ' + last.job + ' · ' + last.status + '. ' : '') +
+    (last && /AuthError|401/.test(last.status)
+      ? 'Renew the subscription session before resuming. No model score is available.'
+      : 'Inspect any available receipts and image checks below.')
+}
+if (trials[0]?.fieldGuide) {
+  $('context').textContent += ' Separate command comparison. The instructions list the field order for each action. The evidence and available actions are unchanged.'
+}
+const cards = fixture
+  ? [
+      ['Recorded trials', trials.length],
+      ['Model calls', 0],
+    ]
+  : [
+      ['Attempts', cost.attempts],
+      ['Replies', cost.completed],
+      ['Retries', cost.retries],
+      ['Images', cost.images],
+      ['Tokens', cost.tokens.total_tokens],
+      ['Median', seconds(cost.medianMs)],
+    ]
+for (const [k, v] of cards) {
+  const cell = add($('stats'), 'div', null, 'stat')
+  add(cell, 'small', k)
+  add(cell, 'strong', fmt(v))
+}
+const pick = $('pick')
+trials.forEach((t, i) => pick.add(new Option(label(t), i)))
+function inspect(index) {
+  if (!trials.length) {
+    $('summary').hidden = true
+    return
+  }
+  const t = trials[index],
+    scene = t.scene
+  const paired = data.comparison?.pairs.some((p) => p.name === t.name)
+  $('other').hidden = !paired
+  if (paired) {
+    $('other').textContent = t.fieldGuide ? 'Open original' : 'Open with field order'
+    $('other').href = data.comparison.page + '#' + encodeURIComponent(t.name)
+  }
+  pick.value = index
+  $('prev').disabled = index === 0
+  $('next').disabled = index === trials.length - 1
+  const pair = trials.findIndex(
+    (other) =>
+      other.name ===
+      (t.score
+        ? t.name.replace('-' + scene.side + '-', scene.side === 'left' ? '-right-' : '-left-')
+        : {
+            listen: 'silence',
+            silence: 'listen',
+            inspect: 'inspect-detail',
+            'inspect-detail': 'inspect',
+            paper: 'paper-other',
+            'paper-other': 'paper',
+            move: 'move-other',
+            'move-other': 'move',
+          }[t.name]),
+  )
+  $('match').disabled = pair < 0
+  $('match').onclick = () => inspect(pair)
+  $('archive').href = t.archive
+  const root = $('trials')
+  root.replaceChildren()
+  add(root, 'h3', t.steps[0].input.personal.goal)
+  if (t.score) {
+    const s = t.score
+    add(
+      root,
+      'p',
+      (s.signalSupplied
+        ? 'Point supplied'
+        : s.motionSupplied
+          ? 'Glance supplied'
+          : 'No directional image supplied') +
+        ' · reported ' +
+        s.reported +
+        ' · requested ' +
+        (s.requested || 'no side') +
+        ' · crossed ' +
+        (s.crossed || 'neither gate'),
+      'info',
+    )
+  }
+  t.steps.forEach((step, i) => {
+    const article = add(root, 'article')
+    const { input, answer, outcome: o, after, receipt } = step,
+      r = receipts.find((x) => x.id === receipt)
+    const { action } = answer
+    add(
+      article,
+      'small',
+      'Step ' +
+        (i + 1) +
+        ' / ' +
+        action.action +
+        ' · ticks ' +
+        o.tick +
+        '–' +
+        o.end +
+        (fixture ? '' : ' · ' + seconds(r.ms)),
+    )
+    const cues = input.sensations.map(
+      (c) =>
+        c.text ||
+        [c.strength, c.sound, c.bearing, c.words && '“' + c.words + '”'].filter(Boolean).join(' '),
+    )
+    if (cues.length) add(article, 'p', cues.join(' · '))
+    if (input.description)
+      add(
+        article,
+        'blockquote',
+        'Added caption · ' +
+          input.description.text +
+          '  (Direction words · ' +
+          (t.score.captionDirections.join(', ') || 'none') +
+          ')',
+      )
+    if (!input.images.length) add(article, 'p', 'This decision received local facts only.')
+    const strip = add(article, 'div', null, 'views' + (input.images.length < 2 ? ' two' : ''))
+    for (const im of input.images) view(strip, im, 'Frame ' + im.frame, action)
+    if (input.images.length <= 1) view(strip, after, 'After the action')
+    const cols = add(article, 'div', null, 'cols'),
+      a = add(cols, 'div'),
+      b = add(cols, 'div')
+    add(a, 'small', 'Report')
+    add(a, 'p', answer.observation)
+    add(a, 'p', 'Evidence · ' + answer.evidence.join(', '), 'info')
+    add(b, 'small', 'Intention & outcome')
+    add(b, 'p', answer.intention)
+    if (answer.speech) add(b, 'p', '“' + answer.speech.text + '”')
+    const result = [
+      o.accepted
+        ? o.failure || (o.gap ? 'Unsupported attempt · ' + o.gap : 'Completed ' + o.command)
+        : 'No action started',
+    ]
+    if (o.aim)
+      result.push(
+        o.aim.errorMm.toFixed(1) + ' mm from top centre',
+        o.aim.onItem ? 'on target' : 'off target',
+        o.aim.reachedPoint ? 'in reach' : 'approach failed',
+        o.aim.grasped ? 'grasped' : 'no grasp',
+      )
+    if (o.walkedMetres) result.push(o.walkedMetres.toFixed(2) + ' m travelled')
+    if (o.command === 'turn') result.push(o.yawChange.toFixed(1) + '°')
+    if (o.displacement) result.push((o.displacement * 100).toFixed(1) + ' cm displaced')
+    add(b, 'p', result.join(' · '), 'info')
+    if (input.images.length > 1) {
+      const details = add(article, 'details')
+      add(details, 'summary', 'After the action')
+      view(add(details, 'div', null, 'views two'), after, 'Private view')
+    }
+    expand(article, 'Input, decision, physical result and usage', {
+      ...step,
+      receipt: r,
+      captionReceipt: t.caption?.receipt,
+    })
+  })
+  if (t.diagnostics.length) {
+    add(root, 'h3', 'Isolated gesture checks')
+    const strip = add(root, 'div', null, 'views two')
+    for (const d of t.diagnostics) view(strip, d.input.images[0], 'Reported ' + d.answer.direction)
+  }
+}
+pick.onchange = () => inspect(+pick.value)
+$('prev').onclick = () => inspect(+pick.value - 1)
+$('next').onclick = () => inspect(+pick.value + 1)
+const selected = trials.findIndex((t) => encodeURIComponent(t.name) === location.hash.slice(1))
+inspect(selected >= 0 ? selected : Math.max(0, trials.findIndex((t) => t.score?.signalSupplied && t.mode === 'vision')))
+if (data.comparison && !fixture) {
+  $('format').hidden = false
+  row('paired', ['Trial', 'Original', 'With field order'], 'th')
+  for (const pair of data.comparison.pairs) {
+    const i = trials.findIndex((t) => t.name === pair.name)
+    const t = trials[i]
+    const outcome = (x) => x.action + ' · ' +
+      (t.score ? x.crossed || 'no crossing' : x.turn + '°')
+    const r = row('paired', ['', outcome(pair.original), outcome(pair.guided)])
+    const link = add(r.cells[0], 'a', label(t))
+    link.href = '#summary'
+    link.onclick = () => inspect(i)
+  }
+}
+const physical = trials.filter((t) => t.taskScore)
+$('physical').hidden = !physical.length
+const yes = (v) => (v == null ? '—' : v ? 'Yes' : 'No')
+row(
+  'acts',
+  [
+    'Trial',
+    'First action',
+    'Steps',
+    'First aim',
+    'On item',
+    'Reached',
+    'Contacted',
+    'Grasped',
+    'Outcome',
+  ],
+  'th',
+)
+for (const t of physical) {
+  const s = t.taskScore,
+    task = t.scene.task
+  const outcome =
+    task === 'listen'
+      ? s.turnedBack
+        ? 'Turned back'
+        : 'Did not turn back'
+      : task === 'inspect'
+        ? (s.choseLook ? 'Looked' : 'Other action') + ' · ' + s.width + ' px'
+        : task === 'paper'
+          ? s.grasped
+            ? 'Held'
+            : 'Empty hand'
+          : s.released
+            ? s.displacementMm + ' mm moved · ' + s.overlapPercent + '% overlap'
+            : 'No release'
+  row('acts', [
+    label(t),
+    t.steps[0].answer.action.action,
+    t.steps.length,
+    s.firstErrorMm == null ? null : s.firstErrorMm.toFixed(1) + ' mm',
+    yes(s.firstOnItem),
+    yes(s.reached),
+    yes(s.contacted),
+    yes(s.grasped),
+    outcome,
+  ])
+}
+const inspections = physical.filter((t) => t.scene.task === 'inspect')
+if (inspections.length === 2) {
+  const box = $('inspection')
+  add(box, 'h3', 'The same gaze at two resolutions')
+  add(box, 'p', 'Both takes replay the same first action. Compare the next observation with the visible evidence. Open either picture at full resolution.')
+  const pair = add(box, 'div', null, 'views two')
+  for (const t of inspections) {
+    const col = add(pair, 'div')
+    view(col, t.steps[1].input.images.at(-1), t.detail ? 'Detailed' : 'Ordinary')
+    add(col, 'blockquote', t.steps[1].answer.observation)
+  }
+}
+$('gate').hidden = !data.groups.length || fixture
+row(
+  'groups',
+  [
+    'Situation',
+    'Input',
+    'Trials',
+    'Point supplied',
+    'Left/right reports',
+    'Recognized',
+    'Cited frame',
+    'Blind reports',
+    'Blind walks',
+    'Requested',
+    'Moved',
+    'Crossed',
+  ],
+  'th',
+)
+for (const g of data.groups) {
+  row('groups', [
+    g.motion + (g.screen ? ' · silk' : ''),
+    mode[g.mode],
+    g.n,
+    g.supplied,
+    g.directionsReported,
+    g.supplied ? g.recognized : null,
+    g.supplied ? g.recognizedWithFrame : null,
+    g.guesses ? g.correctGuesses + ' / ' + g.guesses : null,
+    g.blindWalks ? g.correctBlindWalks + ' / ' + g.blindWalks : null,
+    g.requested,
+    g.moved,
+    g.crossed,
+  ])
+}
+$('audit').textContent =
+  'All screened and facts-only direction pairs were checked for identical request contents. ' +
+  (data.groups.some((g) => g.reviewGuesses)
+    ? 'At least one control group matched more than half its directional guesses. Inspect those takes before drawing conclusions.'
+    : '')
+$('usage').hidden = fixture
+row(
+  'cost',
+  [
+    'Purpose',
+    'Attempts',
+    'Replies',
+    'Retries',
+    'Images',
+    'Input tokens',
+    'Output tokens',
+    'Median',
+    'P95',
+  ],
+  'th',
+)
+for (const [job, c] of Object.entries({ ...data.byJob, total: cost })) {
+  if (c.attempts)
+    row('cost', [
+      job,
+      c.attempts,
+      c.completed,
+      c.retries,
+      c.images,
+      fmt(c.tokens.input_tokens),
+      fmt(c.tokens.output_tokens),
+      seconds(c.medianMs),
+      seconds(c.p95Ms),
+    ])
+}
+for (const check of data.probes)
+  view($('checks'), check.input.images[0], 'Image check · ' + check.answer.direction)
+expand($('ledger'), 'All request receipts', receipts)
+</script>
+</body>
+</html>

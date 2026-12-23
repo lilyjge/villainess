@@ -66,7 +66,11 @@ export class Eyes {
   private pack: FullScreenQuad
   private pixels: Uint8Array
   private posed = -1
+  private width: number
+  private height: number
   constructor(model: Object3D, width = 448, height = 280) {
+    this.width = width
+    this.height = height
     this.stage = new Stage(model)
     this.camera = new PerspectiveCamera(57, width / height, 0.036, 54)
     const renderer = (this.renderer = new WebGLRenderer({
@@ -107,8 +111,20 @@ export class Eyes {
     this.posed = -1
     this.renderer.shadowMap.needsUpdate = true
   }
-  read: Vision = (s, p, frame) => {
+  // Re-render a deliberate inspection with the same head, lens, lights and
+  // occluders. Record depth at the actual resolution of the supplied image.
+  read: Vision = (s, p, frame) => this.draw(s, p, frame, 1)
+  detailed: Vision = (s, p, frame) => this.draw(s, p, frame, 2)
+  private draw(s: State, p: State['people'][number], frame: number, scale: 1 | 2) {
     const { stage, renderer, camera, target } = this
+    if (target.width !== this.width * scale) {
+      const w = this.width * scale,
+        h = this.height * scale
+      target.setSize(w, h)
+      this.packed.setSize(w, h)
+      renderer.setSize(w, h, false)
+      this.pixels = new Uint8Array(w * h * 4)
+    }
     const { width, height } = target
     const gl = renderer.getContext()
     if (gl.isContextLost()) throw new Error('First-person WebGL context lost')

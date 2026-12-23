@@ -4,20 +4,20 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **Long-term goal.** Give a character the freedom to attempt anything a person in her circumstances could try in real life. Success depends on her body, skills, tools, time, physical surroundings and other people’s choices. The pilot starts with a few versatile capabilities and tests how far they carry across situations.
 
-**Project status lives here.** Milestones 1–3 are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. Paused for review before connecting any models. The Codex Pages linked below are background references.
+**Project status lives here.** Milestones 1–4 are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. Next is [5A, working memory](#5a-working-memory-and-continuity). Implementation is pending. The Codex Pages linked below are background references.
 
 | Milestone | Evidence of success |
 | --- | --- |
 | 1 · Complete | A rigged consort walks through the gallery and takes a pouch. |
 | 2 · Complete | Two bodies can act at once, interrupt a reach and compete for one object without a story or model calls. |
 | 3 · Complete | Private images, hearing, touch and body state feed a local attention filter. The hidden variants tested produce identical inputs. |
-| 4 · Next | One autonomous character interprets private evidence and acts through her own body. |
-| 5 · Planned | She maintains an intention and responds to interruptions while the world keeps moving. |
+| 4 · Complete | One autonomous character interprets private evidence and acts through her own body. |
+| 5 · Next | She maintains an intention and responds to interruptions while the world keeps moving. |
 | 6 · Planned | Multiple autonomous characters interact from different perspectives and can disagree. |
 | 7 · Planned | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
 | 8 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
 
-Start with the [agent design](#how-a-character-experiences-the-palace) for the reasoning behind the tests. Review [milestone 3](#3-give-every-agent-an-actual-view-and-local-hearing--complete) with recorded commands. Next, [test one autonomous character](#4-test-one-autonomous-character).
+Start with the [agent design](#how-a-character-experiences-the-palace) for the reasoning behind the tests. Review [milestone 3](#3-give-every-agent-an-actual-view-and-local-hearing--complete) with recorded commands and [milestone 4](#4-test-one-autonomous-character) with the matched trials below.
 
 [Project brief](https://chatgpt.com/space/page_ba98674736a88191b25773f36f8cdce4) · [Research and technology](https://chatgpt.com/space/page_6acaec8a2500819197a752e835381c40) · [Art and animation](https://chatgpt.com/space/page_3346e838e9e4819193a32babb4ae7063) · [Working instructions](AGENTS.md)
 
@@ -149,6 +149,17 @@ Also test blind action requests, failed paths and hidden identities. Changing an
 
 ## 4. Test one autonomous character
 
+### Implementation and checks
+
+- The [host](host/__main__.py) pauses one offscreen TypeScript world while a [decision](host/decision.py) is pending. The [controller](src/agent/controller.ts) accepts body-relative movement and points on delivered frames. The same world handles contact, unsupported actions, ownership and timing. SQLite records requests by digest, private inputs, validated replies and measured usage. The optional [local stream](host/events.py) exposes completed receipts.
+- Follow the [setup and commands](README.md#one-autonomous-witness). Run `npm run test:perception`, `npm run test:experiments`, `npm run test:host -- --full` and `npm run experiments` before using the subscription. Open `test-results/experiments/review.html` to compare the recorded controls. The provider input check covers 30 gate requests. The offline replay check reconstructs the inputs, physical outcomes and witness archives from saved decisions.
+- **Recorded perception.** The witness received images at ticks 10, 40 and 70. Reversing the point changed only the middle image. On the test Mac this changed 4,320 pixels while standing and 3,248 while walking. The glance changed 735. Behind silk, reversing either motion left every input field and pixel identical. A knock behind the listener at tick 73 left the front image unchanged. With the same recorded gaze, changing a partly concealed object’s colour affected 360 pixels at 448 × 280 and 1,360 at 896 × 560. Fully covering it reduced both counts to zero.
+- **Recorded action.** Known image aims reached the sheet within 1.7 mm of its top centre in both positions. Changing only reach or lifting capacity separated failure to approach from failure to grip. Two different unnamed objects were each grasped and moved more than 15 cm. These are calibration results from supplied commands.
+- **Real model.** Through the local subscription wrapper, `gpt-6.3-astra` passed both known images. In the [baseline and comparison](docs/milestone-4.md), it reported and cited all 16 visible points but crossed the indicated gate in only six baseline trials. With the same eight uncaptioned inputs, listing action fields in order raised crossings from three to eight. The model also turned toward a knock with this instruction. It grasped both sheets and moved two unfamiliar objects by 18 mm and 238 mm.
+- **Review boundary.** The character inferred a direction from every visible incidental glance. One correct guess through silk was inconclusive. The smaller move left 71.5% of the original footprint covered. The experiments isolate paused decisions and leave sustained attention and interruptions for milestone 5. Review `test-results/autonomy/review.html` and verify the existing baseline with `npm run experiments -- --replay`. The [run guide](README.md#one-autonomous-witness) covers the follow-up, new live runs and their quota.
+
+### Experiment design
+
 **Can she notice something and act on it?** Start with generous private evidence. Use recorded commands for everyone else. Pause the simulation clock during inference initially to isolate perception and action from response delays. Request an action, optional speech or gesture, a short intention and supporting evidence references. Record images, calls, retries, latency and reported usage from the first trial.
 
 The proposed host uses Python, SQLite and a local FastAPI event stream. Use Three.js for the viewer and offscreen views, with the existing motion and rig code. Reuse one layout and action timing definition. Check movement and contact against recorded TypeScript fixtures before transferring any world authority. Use a single simulation clock for the scene.
@@ -167,11 +178,29 @@ Score recognition separately from the resulting choice. Repeat both directions w
 
 ## 5. Sustain attention and intentions over time
 
+### 5A. Working memory and continuity
+
+Keep the clock paused during inference. Start new autonomous runs with the [schema-derived action field order](host/decision.py) enabled by default. Keep the original milestone 4 baseline and its separate field-guide comparison reproducible with their original instructions.
+
+Carry forward a short private record of the character’s own intention, relevant observations and earlier views, attempted actions and perceived outcomes. Let her remember where she saw an item and what she meant to do with it even after it leaves view. Keep guesses about identity distinct from observations. Let her revise a plan when circumstances change.
+
+**Check.** Repeat the green box task with and without working memory. Hold the action instructions, starting scene, goal and decision budget fixed. Give no suggested destination. Compare the chosen destination across turns, final displacement, overlap with the original footprint and whether she recognizes completion. Then try a longer errand. Save the evidence and decisions for offline review.
+
+**Optional later comparison.** Try tool calls alongside the current structured action replies. Keep the same private evidence, capabilities and simulator checks. Compare invalid requests, intention and action agreement, task completion and cost. Keep the interface fixed during the memory experiment.
+
+### 5B. Persistent intentions and interruptions
+
+Keep the simulation paused during inference. Interrupt a delivery with a second obligation before and after contact. Let her save unfinished work, pursue a temporary goal and decide when to return. Repeat with the destination blocked or the recipient gone.
+
+**Check.** Can she recall the original obligation without a reminder, distinguish completed steps from pending ones and resume, revise or abandon the errand without repeating a transfer?
+
+### 5C. Continuous attention and inference
+
 **What changes when the world keeps moving while she thinks?** Replay the milestone 4 tasks with recorded delays, then measured model latency. Compare simulation speeds. Keep sensory sampling, local attention updates and hosted reasoning requests separately scheduled and counted. A periodic observation need not cause a call.
 
 - Let her set attention priorities, continue a task, remember an obligation and reconsider a goal without an external prompt. Use only private evidence to detect relevant changes. Test motion compensation and newly revealed areas against the walking baseline.
 - Allow one outstanding request per actor. Retain its image projections until resolution and preserve important intervening evidence for reconsideration. Check freshness before applying replies. Aim at the original point even if the object has moved.
-- Delay a reply beyond the current three-second history. Speak during the delay and move the target. Check that the words remain available and stale actions cannot transfer an item. Interrupt a delivery before and after contact. Verify that she can resume, revise or abandon it without repeating completed effects.
+- Delay a reply beyond the current three-second history. Speak during the delay and move the target. Check that the words remain available and stale actions cannot transfer an item. Repeat the 5B interruptions while inference is pending.
 
 **Review.** Compare periodic sampling and local triggers at equal image budgets in quiet, busy and conversational scenes. Measure missed cues, unnecessary interruptions, response time, resumptions, stale replies, render time and cost against milestone 4. Five people making 10–20 decisions each would use 50–100 current images per life, plus earlier frames. Treat this as an estimate. Measure what believable behavior requires.
 

@@ -8,3 +8,6 @@ dist/
 /tmp/
 /test-results/
 /playwright-report/
+__pycache__/
+.venv/
+*.sqlite3*

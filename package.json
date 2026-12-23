@@ -13,7 +13,10 @@
     "test:browser": "node tests/browser.mjs",
     "test:perception": "node tests/perception.mjs",
     "benchmark": "node tests/browser.mjs --production --benchmark",
-    "record": "node scripts/record.mjs"
+    "record": "node scripts/record.mjs",
+    "test:experiments": "node tests/experiments.mjs",
+    "test:host": ".venv/bin/python -B -m unittest discover -s tests && .venv/bin/python -B -m tests.host_integration",
+    "experiments": ".venv/bin/python -B -m host"
   },
   "dependencies": {
     "lucide": "0.555.0",
