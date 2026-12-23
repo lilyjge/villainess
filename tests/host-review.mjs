@@ -54,7 +54,34 @@ try {
       !!baseline.comparison?.pairs.some((p) => p.name === trial.name),
     )
     assert((await readFile(join(directory, trial.archive), 'utf8')).includes('"witnesses"'))
-    if (await page.locator('#match').isEnabled()) {
+    if (trial.context) {
+      assert.equal(await page.locator('#results a').count(), baseline.trials.length)
+      assert.equal(
+        await page.locator('article img').count(),
+        trial.steps.reduce((n, s) => n + s.input.images.length + 1, 0),
+      )
+      const table = page.locator('#trials .records')
+      await page.locator('#trials > details > summary').click()
+      assert.equal(await table.locator('tr').count(), trial.steps.length + 1)
+      await checkView()
+      await table.locator('td.active a').last().click()
+      assert.equal(new URL(page.url()).hash, '#turn-' + (trial.steps.length - 1))
+      assert.equal(await page.locator('#pick').inputValue(), String(i))
+      const alternatives = page.locator('#trials nav button:enabled')
+      assert.equal(
+        await alternatives.count(),
+        baseline.trials.filter((t) => t.group === trial.group).length - 1,
+      )
+      if (await alternatives.count()) {
+        await alternatives.first().click()
+        const match = baseline.trials[+(await page.locator('#pick').inputValue())]
+        assert.equal(match.group, trial.group)
+        assert.notEqual(match.context, trial.context)
+        assert.deepEqual(match.steps[0], trial.steps[0])
+        await page.locator(`#results a[data-index="${i}"]`).click()
+        assert.equal(await page.locator('#pick').inputValue(), String(i))
+      }
+    } else if (await page.locator('#match').isEnabled()) {
       await page.click('#match')
       assert.notEqual(await page.locator('#pick').inputValue(), String(i))
       await page.click('#match')
@@ -81,6 +108,12 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 830 })
   await checkView()
+  if (baseline.trials[0]?.context) {
+    for (const [i] of baseline.trials.entries()) {
+      await page.selectOption('#pick', String(i))
+      await checkView()
+    }
+  }
   await page.screenshot({ path: 'test-results/experiments/phone.png', fullPage: true })
   assert.deepEqual(errors, [])
   console.log('Offline review, full-size images, action points, pairs and narrow layout passed.')

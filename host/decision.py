@@ -76,6 +76,7 @@ class Decision(Reply):
     def check(self, packet):
         refs = {"goal", "self"}
         frames = {i["frame"] for i in packet["images"]}
+        refs.update(f"turn:{t['tick']}" for t in packet.get("history", []))
         refs.update(f"frame:{i}" for i in frames)
         refs.update(f"cue:{i}" for i in range(len(packet["sensations"])))
         refs.update(f"memory:{i}" for i in range(len(packet["personal"]["memories"])))
@@ -86,8 +87,9 @@ class Decision(Reply):
         if not self.intention.strip() or not self.observation.strip():
             raise InvalidReply("Expected an intention and an observation")
         a = self.action
+        targets = {t["frame"] for t in packet["targets"]} if "targets" in packet else frames
         if isinstance(a, (Aim, Manipulate)) and (
-            a.frame not in frames or not all(0 <= v <= 1 for v in a.uv)
+            a.frame not in targets or a.frame not in frames or not all(0 <= v <= 1 for v in a.uv)
         ):
             raise InvalidReply("Invalid private aim")
         if a.action == "speak" and self.speech is None:

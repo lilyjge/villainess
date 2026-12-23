@@ -4,7 +4,7 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **Long-term goal.** Give a character the freedom to attempt anything a person in her circumstances could try in real life. Success depends on her body, skills, tools, time, physical surroundings and other people’s choices. The pilot starts with a few versatile capabilities and tests how far they carry across situations.
 
-**Project status lives here.** Milestones 1–4 are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. Next is [5A, working memory](#5a-working-memory-and-continuity). Implementation is pending. The Codex Pages linked below are background references.
+**Project status lives here.** Milestones 1–4 are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A, working memory](#5a-working-memory-and-continuity) is complete. The [matched results](docs/milestone-5a.md) cover the green box and a two-item exchange. Next is [5B, persistent intentions and interruptions](#5b-persistent-intentions-and-interruptions). Implementation is pending. The Codex Pages linked below are background references.
 
 | Milestone | Evidence of success |
 | --- | --- |
@@ -12,7 +12,7 @@ Build a persistent 3D world where people can notice each other, pursue their own
 | 2 · Complete | Two bodies can act at once, interrupt a reach and compete for one object without a story or model calls. |
 | 3 · Complete | Private images, hearing, touch and body state feed a local attention filter. The hidden variants tested produce identical inputs. |
 | 4 · Complete | One autonomous character interprets private evidence and acts through her own body. |
-| 5 · Next | She maintains an intention and responds to interruptions while the world keeps moving. |
+| 5 · 5A complete, 5B next | She maintains an intention and responds to interruptions while the world keeps moving. |
 | 6 · Planned | Multiple autonomous characters interact from different perspectives and can disagree. |
 | 7 · Planned | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
 | 8 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
@@ -180,6 +180,12 @@ Score recognition separately from the resulting choice. Repeat both directions w
 
 ### 5A. Working memory and continuity
 
+**Complete.** The [host](host/trials.py) compares the current view, earlier views alone, [bounded working memory](host/memory.py) and full private history. Only the current image is actionable. The [review](host/continuity.py) compares each completion report to the state before the action and scores the resulting placement independently. New trials include the action field order by default. The two original milestone 4 runs still replay exactly.
+
+**Reproduce.** Follow the [run guide](README.md#working-memory-across-decisions). Run `npm test`, `npm run test:perception`, `npm run test:experiments`, `npm run test:host -- --full` and `npm run memory` offline. Open `test-results/memory/review.html` and verify the local recording with `npm run memory -- --replay`. A fresh `--live` run consumes subscription quota.
+
+**Observed.** In [four matched sets](docs/milestone-5a.md), working memory preserved her chosen destination and she recognized completion in all four. Earlier images alone matched that result. With the current view alone, she finished holding the item in all four, once undoing a clear move. On the longer exchange, full history and bounded memory both supported recognition. The study kept the goal available throughout. Interruption, competing obligations and inference while the clock advances remain untested.
+
 Keep the clock paused during inference. Start new autonomous runs with the [schema-derived action field order](host/decision.py) enabled by default. Keep the original milestone 4 baseline and its separate field-guide comparison reproducible with their original instructions.
 
 Carry forward a short private record of the character’s own intention, relevant observations and earlier views, attempted actions and perceived outcomes. Let her remember where she saw an item and what she meant to do with it even after it leaves view. Keep guesses about identity distinct from observations. Let her revise a plan when circumstances change.
@@ -190,7 +196,7 @@ Carry forward a short private record of the character’s own intention, relevan
 
 ### 5B. Persistent intentions and interruptions
 
-Keep the simulation paused during inference. Interrupt a delivery with a second obligation before and after contact. Let her save unfinished work, pursue a temporary goal and decide when to return. Repeat with the destination blocked or the recipient gone.
+Keep the simulation paused during inference. Have someone ask her once, aloud, to make a delivery. If she accepts, let her retain the obligation in her own memory without repeating it in the goal field. Interrupt the delivery with a second obligation before and after contact. Let her save unfinished work, pursue a temporary goal and decide when to return. Repeat with the destination blocked or the recipient gone.
 
 **Check.** Can she recall the original obligation without a reminder, distinguish completed steps from pending ones and resume, revise or abandon the errand without repeating a transfer?
 

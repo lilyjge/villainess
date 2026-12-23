@@ -11,6 +11,7 @@ export type Scene =
   | { task: 'inspect'; covered?: boolean; alternate?: boolean }
   | { task: 'paper'; alternate?: boolean; capacity?: 'short' | 'weak' }
   | { task: 'move'; alternate?: boolean }
+  | { task: 'swap' }
 
 function room(setup: Setup, goal: string, places: string[] = []): Trial {
   const context = { goal, places, memories: [] }
@@ -78,18 +79,23 @@ export function experiment(scene: Scene): Trial {
     item.location = { at: { x: scene.alternate ? -0.112 : 0.086, y: height, z: 0.014 } }
     return room(setup, 'Pick up the sheet of paper.')
   }
-  if (scene.alternate)
-    Object.assign(item, {
-      id: 'block',
-      label: 'lacquer block',
-      color: 0xebbb59,
-      finish: undefined,
-      width: 0.112,
-      depth: 0.075,
-      height: 0.044,
-      kg: 0.125,
-      grip: 0.07,
-    })
+  const block = {
+    id: 'block',
+    label: 'lacquer block',
+    color: 0xebbb59,
+    finish: undefined,
+    width: 0.112,
+    depth: 0.075,
+    height: 0.044,
+    kg: 0.125,
+    grip: 0.07,
+  }
+  if (scene.task === 'swap') {
+    item.location = { at: { x: -0.108, y: height, z: 0.008 } }
+    setup.items.push({ ...block, location: { at: { x: 0.113, y: height, z: 0.008 } } })
+    return room(setup, 'Exchange the positions of the two loose items on the tabletop.')
+  }
+  if (scene.alternate) Object.assign(item, block)
   item.location = { at: { x: scene.alternate ? 0.113 : -0.108, y: height, z: 0.008 } }
   return room(
     setup,

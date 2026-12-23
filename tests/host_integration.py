@@ -11,7 +11,16 @@ from types import SimpleNamespace
 from host.model import Model
 from host.review import export
 from host.store import Store
-from host.trials import gates, guide_trials, play, preflight, replay, tasks
+from host.trials import (
+    continuity,
+    gates,
+    guide_trials,
+    memory_controls,
+    play,
+    preflight,
+    replay,
+    tasks,
+)
 from host.worker import worker
 
 
@@ -46,7 +55,77 @@ class Recording:
                 "action": action,
                 "speech": None,
             }
+            if schema == "Reflection":
+                answer.update(guess=None, progress="uncertain")
         return SimpleNamespace(model="recorded", output_text=json.dumps(answer), usage=None)
+
+
+async def check_memory(directory, send, checks):
+    store = Store(directory)
+    recording = Recording()
+    model = Model(store, 46, recording)
+    model.name = "recorded"
+    memory_controls(send, model.name)
+    reach = {"action": "reach", "hand": "left", "uv": [0.398, 0.507]}
+    place = {"action": "place", "hand": "left", "uv": [0.62, 0.5]}
+    wait = {"action": "wait"}
+    seen = set()
+    for trial in continuity(1):
+        if trial.scene["task"] == "swap":
+            actions = [
+                reach,
+                {"action": "reach", "hand": "right", "uv": [0.625, 0.453]},
+                {"action": "place", "hand": "right", "uv": [0.4, 0.567]},
+                place,
+                wait,
+                wait,
+                wait,
+                wait,
+            ]
+        else:
+            actions = [reach, place, wait, {"action": "try", "capability": "write"}, wait]
+        shared = 3 if trial.context == "persistent" else int(trial.group in seen)
+        seen.add(trial.group)
+        recording.actions = actions[shared:]
+        result = await play(model, send, trial, checks)
+        assert not recording.actions
+        assert len(result["steps"]) == trial.steps
+        last = store.decision(result["steps"][-1]["key"])["input"]
+        assert len(last["targets"]) == 1
+        assert (
+            len(last["images"])
+            == {"current": 1, "working": 3, "persistent": 8, "views": 3}[trial.context]
+        )
+        assert "gap" not in str(last["history"])
+        assert last["self"]["last"] == "release"
+        if trial.scene["task"] == "move":
+            assert result["steps"][3]["outcome"]["gap"] == "write"
+        else:
+            assert sum(len(s["outcome"]["transfers"]) for s in result["steps"]) == 4
+        # Reopen the ledger and reconstruct context using the validated prefix.
+        if trial.name == "move-1-working":
+            store.db.close()
+            store = Store(directory)
+            model = Model(store, 46, recording)
+            model.name = "recorded"
+            assert await play(model, send, trial, checks) == result
+    assert recording.count == 46
+    receipts = store.receipts()
+    assert await replay(store, send) == 9
+    assert store.receipts() == receipts
+    data = export(store)
+    for group in ("move-1", "move-2"):
+        variants = {
+            t["context"]: t["steps"][1]["input"] for t in data["trials"] if t["group"] == group
+        }
+        assert variants["working"] | {"history": []} == variants["views"]
+        assert (
+            variants["views"] | {"images": variants["views"]["images"][-1:]} == variants["current"]
+        )
+    assert all(t["continuity"]["final"]["complete"] for t in data["trials"])
+    assert all(not t["continuity"]["recognized"] for t in data["trials"])
+    store.db.close()
+    print("Recorded private history, matched branches and offline replay passed.")
 
 
 async def check(directory, full):
@@ -138,6 +217,7 @@ async def check(directory, full):
             assert await replay(extra, send) == 6
             assert all(t["fieldGuide"] for t in export(extra)["trials"])
             extra.db.close()
+        await check_memory(directory / "memory", send, checks)
         assert store.receipts() == receipts
         print(
             "Recorded decision, diagnostics, matched caption, gaze fork, contact and replay passed."
@@ -171,4 +251,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         asyncio.run(check(Path(tmp), args.full))
-        subprocess.run(["node", "tests/host-review.mjs", tmp], check=True)
+        for folder in (Path(tmp), Path(tmp) / "memory"):
+            subprocess.run(["node", "tests/host-review.mjs", folder], check=True)

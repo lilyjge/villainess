@@ -9,14 +9,26 @@ from .model import Model, configured_model
 from .review import export
 from .smoke import smoke
 from .store import Store
-from .trials import gates, guide_trials, play, preflight, replay, tasks
+from .trials import (
+    continuity,
+    gates,
+    guide_trials,
+    memory_controls,
+    play,
+    preflight,
+    replay,
+    tasks,
+)
 from .worker import worker
 
 
 async def main(args):
+    study = getattr(args, "memory", False)
     if not args.live and not args.replay:
         with worker() as send:
             checks = preflight(send, configured_model())
+            if study:
+                memory_controls(send, configured_model())
             print(f"Verified {len(checks)} gate inputs offline.")
         return
     if (args.replay or args.field_guide) and not (args.out / "run.sqlite3").is_file():
@@ -28,9 +40,15 @@ async def main(args):
             count = await replay(store, send)
             print(f"Matched {count} private trials and archives offline.")
             return
+        if any(("context" in trial) != study for trial in store.trials().values()):
+            raise ValueError("Different experiment suite. Use a new run directory.")
         checks = preflight(send, configured_model())
         print(f"Checked {len(checks)} gate inputs before inference.", flush=True)
-        if args.field_guide:
+        if study:
+            memory_controls(send, configured_model())
+            trials = continuity(args.repeats)
+            used = 0
+        elif args.field_guide:
             baseline = Store(args.out)
             resources.callback(baseline.db.close)
             trials = guide_trials(baseline, args.repeats)
@@ -61,21 +79,25 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--live", action="store_true", help="Use subscription quota after preflight")
     mode.add_argument("--replay", action="store_true", help="Verify stored trials offline")
-    parser.add_argument(
+    suite = parser.add_mutually_exclusive_group()
+    suite.add_argument("--memory", action="store_true", help="Compare private history policies")
+    suite.add_argument(
         "--field-guide",
         action="store_true",
         help="Compare command syntax against the live baseline",
     )
-    parser.add_argument("--out", type=Path, default=Path("test-results/autonomy"))
+    parser.add_argument("--out", type=Path)
     parser.add_argument(
         "--limit",
         type=int,
         default=96,
-        help="Total attempts across the baseline and its field-guide comparison",
+        help="Total attempts for the study including retries and any field-guide comparison",
     )
     parser.add_argument("--repeats", type=int, choices=range(1, 11), default=2)
     try:
         args = parser.parse_args()
+        if args.out is None:
+            args.out = Path("test-results/memory" if args.memory else "test-results/autonomy")
         if args.field_guide and not args.live:
             parser.error(
                 "The comparison requires --live. To replay, set --out to the field-guide directory."

@@ -1,6 +1,6 @@
 # A living palace
 
-The gallery opens on an ordinary day with two independently controlled stand-ins, two tables, a folded fan and a case. Nothing is scripted in **Gallery · free play**. The other rooms and recordings are optional. The gallery and recorded checks run locally without model calls. [Milestone 4](#one-autonomous-witness) adds a separate experiment with one decision model. See [PLAN.md](PLAN.md) for progress and [AGENTS.md](AGENTS.md) for contributor instructions.
+The gallery opens on an ordinary day with two independently controlled stand-ins, two tables, a folded fan and a case. Nothing is scripted in **Gallery · free play**. The other rooms and recordings are optional. The gallery and recorded checks run locally without model calls. [Milestone 4](#one-autonomous-witness) adds a separate experiment with one decision model. [Milestone 5A](#working-memory-across-decisions) compares how that character acts over successive decisions. See [PLAN.md](PLAN.md) for progress and [AGENTS.md](AGENTS.md) for contributor instructions.
 
 Run `npm run dev` or build with `npm run bundle` and double-click `dist/Palace.html` in a WebGL 2 browser. The standalone file embeds the model and artwork. To compare the actual witness images without running the viewer, run `npm run test:perception` and open `test-results/senses/review.html`.
 
@@ -114,6 +114,36 @@ npm run experiments -- --replay --out test-results/autonomy/field-guide
 ```
 
 Both accept `--out`. Exact replay checks the same renderer and software environment. A difference stops verification and preserves the saved archive. For live progress, start `.venv/bin/python -B -m host.events` in another terminal once the database exists. Its read-only [local event stream](http://127.0.0.1:8765/events) sends completed receipts without private images, speech or replies. Append `?follow=false` for a snapshot.
+
+## Working memory across decisions
+
+Use the [same Python and Chromium setup](#rehearse-without-a-subscription). The new study runs one actor at a time and pauses the world during inference. The original `npm run experiments` commands still reproduce the milestone 4 baseline and field-order comparison. See the [5A findings](docs/milestone-5a.md) for the matched results and limits.
+
+```sh
+npm run test:perception
+npm run test:experiments
+npm run test:host -- --full
+npm run memory
+```
+
+These run offline. The host rehearses nine memory trials with recorded commands, reopens a database, rebuilds history, verifies replay and opens the review at two screen sizes. The last command checks 30 gate inputs and a visible or covered colour change. After a recorded look away, only policies retaining the earlier view can see the change. With the item fully covered, the complete requests must match.
+
+**Only the live command uses subscription quota.** Run after the checks above.
+
+```sh
+npm run memory -- --live
+```
+
+- The default `--repeats 2` runs four five-decision sets for the green box and two eight-decision sets for the exchange. Each set starts with one shared choice. The box compares current view, working memory and a follow-up with earlier images alone. The exchange compares current view, working memory and full history. The two history policies share their first three replies because the inputs match through that point.
+- Each repetition requires 46 distinct decisions. Two image probes bring the default to 94 requests before retries. The default `--limit 96` includes failures and retries. The host stops at the cap. Set `--repeats 1` for a smaller study or `--out test-results/another-study` for an independent ledger. Rerunning the same command checks the saved request digests, reuses valid replies and reconstructs private context from the beginning. A pending receipt stays reserved.
+- Open `test-results/memory/review.html`. Select a trial and expand **Compare intentions and results turn by turn**. Each turn shows the actual images sent, body cues, guesses, action and physical result. **Recalled turns** shows the written record. A held item has no resting footprint. The review compares the actor’s assessment with the world before her action, then checks where each item ended up.
+- All records, private frames, receipts and gallery archives stay under the ignored output directory. Rebuild and verify a saved study offline with the following commands. For another directory, change the path on the first and last commands and add `--out` with that path to the middle one.
+
+```sh
+.venv/bin/python -B -m host.review --out test-results/memory
+npm run memory -- --replay
+node tests/host-review.mjs test-results/memory
+```
 
 ## Original art study
 

@@ -10,6 +10,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
+from .continuity import evaluate, verify_groups
 from .store import Store, compact
 
 
@@ -184,7 +185,7 @@ def frame(directory, image):
 def comparison(root, trials, models):
     """Link matching first decisions in the two reviews. Recheck all private
     fields and the content-addressed PNGs before grouping their outcomes."""
-    if not trials:
+    if not trials or "context" in trials[0]:
         return None
     guided = trials[0].get("fieldGuide", False)
     relative = "../" if guided else "field-guide/"
@@ -249,7 +250,9 @@ def export(store):
             result = private[step["outcome"]["end"]]
             step["after"] = frame(root, result["images"][-1])
             step["bodyAfter"] = result["self"]
-        if trial["scene"]["task"] == "gates":
+        if "context" in trial:
+            trial["continuity"] = evaluate(trial, tape)
+        elif trial["scene"]["task"] == "gates":
             trial["score"] = gate_score(trial["scene"], trial["steps"][0])
         else:
             trial["taskScore"] = task_score(trial, tape)
@@ -258,6 +261,8 @@ def export(store):
         trial["diagnostics"] = [read(k) for k in trial.get("diagnostics", [])]
         trials.append({"name": name, "archive": path, **trial})
 
+    if trials and "context" in trials[0]:
+        verify_groups(trials)
     rows = list(receipts.values())
     probes = [
         read((r["trial"], r["step"], r["job"]))

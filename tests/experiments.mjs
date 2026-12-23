@@ -256,6 +256,36 @@ await visualWorker(async (page) => {
       }
       metrics[name] = { center, placement, outcomes, final }
     }
+  // Exchange the two loads using only current image aims, then verify the
+  // recorded ownership changes and final positions independently.
+  const swap = await page.evaluate(() => {
+    let packet = openStudy({ task: 'swap' })
+    const images = [packet.images[0]]
+    const outcomes = []
+    for (const [action, hand, uv] of [
+      ['reach', 'left', [0.398, 0.507]],
+      ['reach', 'right', [0.625, 0.453]],
+      ['place', 'right', [0.4, 0.567]],
+      ['place', 'left', [0.62, 0.5]],
+    ]) {
+      const result = act({ action, hand, frame: packet.images.at(-1).frame, uv })
+      packet = result.packet
+      images.push(packet.images.at(-1))
+      outcomes.push(result.outcome)
+    }
+    return { images, outcomes, final: replayStudy().items.map((i) => i.location) }
+  })
+  for (const [i, im] of swap.images.entries()) await save('swap-' + i, im)
+  delete swap.images
+  console.log(
+    'Swap',
+    swap.outcomes.map((o) => o.failure),
+    swap.final,
+  )
+  assert(swap.outcomes.every((o) => o.transfers.length === 1))
+  assert(swap.outcomes.slice(0, 2).every((o) => o.aim.onItem && o.aim.grasped))
+  assert(swap.final[0].at.x > 0.09 && swap.final[1].at.x < -0.09)
+  metrics.swap = swap
   const calibration = await page.evaluate(
     async ({ center, placement }) => {
       const original = openStudy({ task: 'paper' })

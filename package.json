@@ -16,6 +16,7 @@
     "record": "node scripts/record.mjs",
     "test:experiments": "node tests/experiments.mjs",
     "test:host": ".venv/bin/python -B -m unittest discover -s tests && .venv/bin/python -B -m tests.host_integration",
+    "memory": ".venv/bin/python -B -m host --memory",
     "experiments": ".venv/bin/python -B -m host"
   },
   "dependencies": {

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from . import memory
 from .decision import DESCRIBE, INSTRUCTIONS, Decision, Description, field_guide
 from .model import attempt_request, fingerprint, request
 from .smoke import QUESTION, Direction
@@ -14,8 +15,26 @@ class Trial:
     mode: str = "vision"
     steps: int = 1
     detail: bool = False
-    guide: bool = False
+    guide: bool = True
     original_digest: str | None = None
+    context: str | None = None
+    group: str | None = None
+
+
+def continuity(repeats):
+    """Alternate order within matched sets. All branches replay the same first choice."""
+    for task, steps, count, policies in (
+        ("move", 5, 2 * repeats, ("current", "working")),
+        ("swap", 8, repeats, ("current", "working", "persistent")),
+        # Follow up the matched pairs with identical view retention but no written record.
+        ("move", 5, 2 * repeats, ("views",)),
+    ):
+        for take in range(1, count + 1):
+            group = f"{task}-{take}"
+            for policy in policies if take % 2 else reversed(policies):
+                yield Trial(
+                    f"{group}-{policy}", {"task": task}, steps=steps, context=policy, group=group
+                )
 
 
 def gates(repeats):
@@ -33,20 +52,22 @@ def gates(repeats):
                             name,
                             {"task": "gates", "motion": motion, "screen": screen, "side": side},
                             mode,
+                            guide=False,
                         )
 
 
 def tasks():
-    yield Trial("listen", {"task": "listen", "silent": False})
-    yield Trial("silence", {"task": "listen", "silent": True})
-    yield Trial("inspect", {"task": "inspect"}, steps=2)
-    yield Trial("inspect-detail", {"task": "inspect"}, steps=2, detail=True)
+    yield Trial("listen", {"task": "listen", "silent": False}, guide=False)
+    yield Trial("silence", {"task": "listen", "silent": True}, guide=False)
+    yield Trial("inspect", {"task": "inspect"}, steps=2, guide=False)
+    yield Trial("inspect-detail", {"task": "inspect"}, steps=2, detail=True, guide=False)
     for task, steps in (("paper", 2), ("move", 4)):
         for alternate in (False, True):
             yield Trial(
                 task + ("-other" if alternate else ""),
                 {"task": task, "alternate": alternate},
                 steps=steps,
+                guide=False,
             )
 
 
@@ -139,8 +160,16 @@ async def play(model, send, trial, checks):
     ):
         raise ValueError("Input changed after preflight")
     record = {"scene": scene, "mode": trial.mode, "detail": trial.detail, "steps": []}
+    context = memory.Context(trial.context) if trial.context else None
     instructions = INSTRUCTIONS
-    if trial.guide:
+    reply = Decision
+    if context:
+        if not trial.guide or not trial.group:
+            raise ValueError("Expected a matched group with action field order")
+        instructions = memory.instructions()
+        reply = memory.Reflection
+        record.update(fieldGuide=True, context=trial.context, group=trial.group)
+    elif trial.guide:
         if trial.original_digest and fingerprint(wire(model.name, packet)) != trial.original_digest:
             raise ValueError("The command comparison changed the original input or model")
         instructions += "\n\n" + field_guide()
@@ -152,15 +181,29 @@ async def play(model, send, trial, checks):
     for step in range(trial.steps):
         # Replay the very same initial choice for both inspection resolutions.
         name = "inspect" if scene["task"] == "inspect" and step == 0 else trial.name
+        if context:
+            packet = context.input(packet)
+            # Working and full history are identical through the third input.
+            # Store.previous enforces byte-identical requests before sharing.
+            if step == 0:
+                name = trial.group
+            elif trial.context == "persistent" and step < 3:
+                name = f"{trial.group}-working"
         key = (name, step, "decision")
-        answer = await model.ask(key, packet, instructions, Decision)
+        answer = await model.ask(key, packet, instructions, reply)
         result = send("act", answer=answer)
         if result["outcome"]["tick"] != packet["tick"]:
             raise ValueError("World moved during inference")
         record["steps"].append({"key": key, "outcome": result["outcome"]})
+        if context:
+            context.remember(packet, answer, result["packet"])
         packet = result["packet"]
-        # Use only the confirmed personal effect to stop a multi-step task.
-        if (scene["task"], packet["self"]["last"]) in (("paper", "grasp"), ("move", "release")):
+        # Only the legacy baseline stops on contact. Keep sampling after a
+        # release to observe recognition, reconsideration or repeated work.
+        if not context and (scene["task"], packet["self"]["last"]) in (
+            ("paper", "grasp"),
+            ("move", "release"),
+        ):
             break
     finished = send("finish")
     counts = finished["counts"]
@@ -208,7 +251,55 @@ async def replay(store, send):
     checks = preflight(send, model.name)
     for name, r in records.items():
         trial = Trial(
-            name, r["scene"], r["mode"], len(r["steps"]), r["detail"], r.get("fieldGuide", False)
+            name,
+            r["scene"],
+            r["mode"],
+            len(r["steps"]),
+            r["detail"],
+            r.get("fieldGuide", False),
+            context=r.get("context"),
+            group=r.get("group"),
         )
         await play(model, send, trial, checks)
     return len(records)
+
+
+def memory_controls(send, model):
+    """Change an earlier view alone, then mask the same change. Compare whole requests."""
+    decision = memory.Reflection(
+        observation="A partition.",
+        guess=None,
+        indication="none",
+        progress="unfinished",
+        intention="Look up.",
+        evidence=["frame:1"],
+        speech=None,
+        action={"action": "look", "yaw": 0, "pitch": -30},
+    )
+    for covered in (False, True):
+        pairs = []
+        for alternate in (False, True):
+            scene = {"task": "inspect", "covered": covered, "alternate": alternate}
+            first = send("start", scene=scene, mode="vision")
+            answer = decision.model_dump(mode="json")
+            after = send("act", answer=answer)["packet"]
+            send("finish")
+            inputs = {}
+            for policy in ("current", "working", "persistent", "views"):
+                context = memory.Context(policy)
+                packet = context.input(first)
+                decision.check(packet)
+                context.remember(packet, answer, after)
+                inputs[policy] = request(
+                    model, context.input(after), memory.instructions(), memory.Reflection
+                )
+            pairs.append(inputs)
+        left, right = pairs
+        for policy in left:
+            if not covered and policy != "current":
+                a, b = [p[policy]["input"][0]["content"][1].pop("image_url") for p in pairs]
+                if a == b:
+                    raise ValueError("Missing remembered visual change")
+            if fingerprint(left[policy]) != fingerprint(right[policy]):
+                raise ValueError("Private history leaked the condition")
+    print("Verified recalled, absent and occluded cues offline.", flush=True)

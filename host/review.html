@@ -45,6 +45,14 @@ td,th{white-space:nowrap;text-align:right;padding:8px 9px;border-bottom:1px soli
 td:first-child,th:first-child{text-align:left;padding-left:0}
 th{color:var(--ink);font-weight:600}
 #trials{min-height:1px}
+.records{table-layout:fixed;min-width:780px}
+.records :is(td,th){white-space:normal;text-align:left;vertical-align:top;padding:10px}
+.records :is(td,th):first-child{width:48px}
+.records .active{background:#eeeadd}
+.records p{font-size:14px;margin:4px 0}
+#results tr.break td{border-top:2px solid #bda886}
+#memory .scroll{max-height:440px}
+#results th{position:sticky;top:0;background:#faf7ef}
 #summary{border-top:0}
 @media(max-width:720px){body{padding:18px 14px 45px;font-size:15px}h1{font-size:36px}h2{font-size:26px}.views,.views.two,.cols{grid-template-columns:1fr}.stat{min-width:33%}.stat strong{font-size:24px}select{width:100%}nav{gap:6px}}
 </style>
@@ -56,6 +64,12 @@ th{color:var(--ink);font-weight:600}
 <p id="context"></p>
 <div class="strip" id="stats"></div>
 </header>
+<section id="memory" hidden>
+<h2>Did the work stay done?</h2>
+<p>Each set shares its opening decision. Working memory keeps the opening and two recent reports, plus the opening and most recent views. Full history keeps every prior turn. These two branches share their first three decisions. The image control keeps those same earlier views without the written history. All conditions keep personal goals, body state and current sensory cues.</p>
+<p>For a move, the item must rest clear of its original footprint. For a swap, each centre must rest inside the other original footprint. Recognition means she reported completion while that condition held, before acting. Select a trial to inspect the turns.</p>
+<div class="scroll"><table id="results"></table></div>
+</section>
 <section id="summary">
 <div class="line"><h2>Private evidence</h2><a id="archive" download>Gallery recording</a></div>
 <nav><select id="pick" aria-label="Trial"></select><button id="prev">Previous</button><button id="next">Next</button><button id="match">Switch to match</button><a id="other" hidden></a></nav>
@@ -80,7 +94,7 @@ th{color:var(--ink);font-weight:600}
 </section>
 <section id="usage">
 <h2>Request ledger</h2>
-<p>Usage comes from the subscription wrapper. Latency includes the request and parsing while the world clock is paused. Reused descriptions and the shared first look are counted once. A dash means no measurement was reported.</p>
+<p>Usage comes from the subscription wrapper. Latency includes the request and parsing while the world clock is paused. Shared decisions and descriptions are counted once. A dash means no measurement was reported.</p>
 <div class="scroll"><table id="cost"></table></div>
 <div id="checks" class="views two"></div>
 <div id="ledger"></div>
@@ -130,8 +144,33 @@ function view(group, im, text, action) {
       (im.width ? im.width + ' × ' + im.height : 'PNG'),
   )
 }
+function alternatives(root, t) {
+  const group = trials.filter((x) => x.group === t.group)
+  const box = add(root, 'details')
+  add(box, 'summary', 'Compare intentions and results turn by turn')
+  const table = add(add(box, 'div', null, 'scroll'), 'table', null, 'records')
+  const head = add(table, 'tr')
+  add(head, 'th', 'Turn')
+  for (const x of group) add(head, 'th', policies[x.context])
+  t.steps.forEach((_, j) => {
+    const tr = add(table, 'tr')
+    add(tr, 'td', j + 1)
+    for (const x of group) {
+      const cell = add(tr, 'td', null, x === t ? 'active' : '')
+      const { answer, outcome } = x.steps[j]
+      const result = x.continuity.timeline[j]
+      const link = add(cell, 'a', answer.action.action + ' · ' + answer.progress)
+      link.href = '#turn-' + j
+      link.onclick = () => inspect(trials.indexOf(x))
+      add(cell, 'p', answer.intention)
+      add(cell, 'p', outcome.failure || placement(x, result.after), 'info')
+    }
+  })
+}
 const mode = { vision: 'Images', facts: 'Local facts', description: 'Images + caption' }
+const policies = { current: 'Current view', working: 'Working memory', persistent: 'Full history', views: 'Earlier views only' }
 function label(t) {
+  if (t.context) return (t.scene.task === 'move' ? 'Move ' : 'Swap ') + t.group.split('-').at(-1) + ' · ' + policies[t.context]
   if (!t.score)
     return {
       listen: 'A knock behind',
@@ -167,7 +206,13 @@ if (!trials.length) {
       ? 'Renew the subscription session before resuming. No model score is available.'
       : 'Inspect any available receipts and image checks below.')
 }
-if (trials[0]?.fieldGuide) {
+const study = trials[0]?.context
+if (study) {
+  document.title = document.querySelector('h1').textContent = 'Working memory at court'
+  document.querySelector('header b').textContent = 'Palace studies  /  05A'
+  document.querySelector('header a').textContent = 'Trial data'
+  $('memory').hidden = false
+} else if (trials[0]?.fieldGuide) {
   $('context').textContent += ' Separate command comparison. The instructions list the field order for each action. The evidence and available actions are unchanged.'
 }
 const cards = fixture
@@ -228,6 +273,24 @@ function inspect(index) {
   const root = $('trials')
   root.replaceChildren()
   add(root, 'h3', t.steps[0].input.personal.goal)
+  if (t.context) {
+    $('match').hidden = true
+    const links = add(root, 'nav')
+    trials.forEach((x, j) => {
+      if (x.group !== t.group) return
+      const btn = add(links, 'button', policies[x.context])
+      btn.disabled = j === index
+      btn.onclick = () => inspect(j)
+    })
+    alternatives(root, t)
+    const list = add(root, 'ol')
+    t.steps.forEach(({ answer }, j) => {
+      const li = add(list, 'li')
+      const link = add(li, 'a', answer.action.action)
+      link.href = '#turn-' + j
+      add(li, 'span', ' · ' + answer.progress + ' · ' + answer.intention)
+    })
+  }
   if (t.score) {
     const s = t.score
     add(
@@ -249,6 +312,7 @@ function inspect(index) {
   }
   t.steps.forEach((step, i) => {
     const article = add(root, 'article')
+    article.id = 'turn-' + i
     const { input, answer, outcome: o, after, receipt } = step,
       r = receipts.find((x) => x.id === receipt)
     const { action } = answer
@@ -265,11 +329,16 @@ function inspect(index) {
         o.end +
         (fixture ? '' : ' · ' + seconds(r.ms)),
     )
-    const cues = input.sensations.map(
-      (c) =>
-        c.text ||
-        [c.strength, c.sound, c.bearing, c.words && '“' + c.words + '”'].filter(Boolean).join(' '),
-    )
+    if (t.context) {
+      const { hands, last } = input.self
+      add(article, 'p', 'Left hand · ' + hands.left + ' / Right hand · ' + hands.right +
+        ' / Last effect · ' + (last || 'none'), 'info')
+    }
+    const cues = input.sensations.map((c) => {
+      const text = c.text ||
+        [c.strength, c.sound, c.bearing, c.words && '“' + c.words + '”'].filter(Boolean).join(' ')
+      return t.context ? 'Tick ' + c.tick + ' · ' + text : text
+    })
     if (cues.length) add(article, 'p', cues.join(' · '))
     if (input.description)
       add(
@@ -283,13 +352,23 @@ function inspect(index) {
       )
     if (!input.images.length) add(article, 'p', 'This decision received local facts only.')
     const strip = add(article, 'div', null, 'views' + (input.images.length < 2 ? ' two' : ''))
-    for (const im of input.images) view(strip, im, 'Frame ' + im.frame, action)
+    for (const im of input.images) {
+      const kind = !t.context ? 'Frame ' : im.tick === input.tick ? 'Current frame ' : 'Remembered frame '
+      view(strip, im, kind + im.frame, action)
+    }
     if (input.images.length <= 1) view(strip, after, 'After the action')
     const cols = add(article, 'div', null, 'cols'),
       a = add(cols, 'div'),
       b = add(cols, 'div')
     add(a, 'small', 'Report')
     add(a, 'p', answer.observation)
+    if (t.context) {
+      if (answer.guess) add(a, 'p', 'Guess · ' + answer.guess)
+      const phase = t.continuity.timeline[i]
+      add(a, 'p', 'Before acting · ' + answer.progress + ' · ' +
+        (phase.before ? 'physical check passed' : 'physical check pending'), 'info')
+      if (input.history.length) expand(a, 'Recalled turns (' + input.history.length + ')', input.history)
+    }
     add(a, 'p', 'Evidence · ' + answer.evidence.join(', '), 'info')
     add(b, 'small', 'Intention & outcome')
     add(b, 'p', answer.intention)
@@ -308,7 +387,12 @@ function inspect(index) {
       )
     if (o.walkedMetres) result.push(o.walkedMetres.toFixed(2) + ' m travelled')
     if (o.command === 'turn') result.push(o.yawChange.toFixed(1) + '°')
-    if (o.displacement) result.push((o.displacement * 100).toFixed(1) + ' cm displaced')
+    if (t.context) {
+      const timeline = t.continuity.timeline[i]
+      result.push(placement(t, timeline.after))
+      if (timeline.before && !timeline.after.complete) result.push('Undid completed work')
+      add(article, 'a', 'Back to comparison').href = '#memory'
+    } else if (o.displacement) result.push((o.displacement * 100).toFixed(1) + ' cm displaced')
     add(b, 'p', result.join(' · '), 'info')
     if (input.images.length > 1) {
       const details = add(article, 'details')
@@ -346,9 +430,30 @@ if (data.comparison && !fixture) {
     link.onclick = () => inspect(i)
   }
 }
+function placement(t, state) {
+  if (t.scene.task === 'swap')
+    return 'To swapped positions · ' +
+      state.places.map((p) => p.held ? 'held' : p.errorMm + ' mm').join(' / ')
+  const p = state.places[0]
+  return p.held ? 'Held' : p.displacementMm + ' mm moved · ' + p.overlapPercent + '% overlap'
+}
 const physical = trials.filter((t) => t.taskScore)
 $('physical').hidden = !physical.length
 const yes = (v) => (v == null ? '—' : v ? 'Yes' : 'No')
+if (study) {
+  row('results', ['Trial', 'Actions', 'Releases', 'Final placement', 'Done at end', 'Recognized', 'Undone'], 'th')
+  const grouped = [...trials].sort((a, b) => a.group.localeCompare(b.group, 'en', {numeric: true}))
+  grouped.forEach((t, i) => {
+    const c = t.continuity
+    const r = row('results', ['', t.steps.length, c.releases, placement(t, c.final),
+      yes(c.final.complete), yes(c.recognized), yes(c.undone)])
+    if (grouped[i - 1]?.group !== t.group) r.className = 'break'
+    const link = add(r.cells[0], 'a', label(t))
+    link.dataset.index = trials.indexOf(t)
+    link.href = '#summary'
+    link.onclick = () => inspect(trials.indexOf(t))
+  })
+}
 row(
   'acts',
   [

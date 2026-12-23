@@ -14,11 +14,19 @@ function side(origin: Body, end: Point) {
 
 // Post-hoc measures from the simulator audit. No scores feed the actor.
 // Distinguish the requested surface, approaching it, contact and possession.
-function outcome(before: Body, after: Body, events: Event[], item?: Item) {
+function outcome(before: Body, after: Body, events: Event[], items: Item[]) {
   const start = events.find((e) => e.kind === 'start')?.command
   const failure = events.find((e) => e.kind === 'fail')?.why
-  const box = item && resting(item)
   const hit = start?.action === 'reach' && start.at
+  // Compare against the closest resting top centre when more than one
+  // item is present. This diagnostic never selects a target for contact.
+  const boxes = items.flatMap((i) => resting(i) ?? [])
+  const box =
+    hit &&
+    boxes.sort(
+      (a, b) =>
+        Math.hypot(distance(hit, a), hit.y - top(a)) - Math.hypot(distance(hit, b), hit.y - top(b)),
+    )[0]
   const transfers = events.filter((e) => e.kind === 'transfer')
   const grasped = transfers.some((e) => 'owner' in e.to && e.to.owner === after.id)
   let prior: Point = before
@@ -80,13 +88,13 @@ export function openExperiment(eyes: Eyes, scene: Scene, mode: Mode, detailed = 
     act(choice: Decision) {
       const cursor = world.events.length
       const before = structuredClone(world.body(id))
-      const item = structuredClone(world.state.items[0])
+      const items = structuredClone(world.state.items)
       const tick = world.state.tick
       fine = detailed
       const accepted = actor.apply(choice, mode)
       const events = world.events.slice(cursor).filter((e) => e.actor === id)
       const after = world.body(id)
-      const result = outcome(before, after, events, item)
+      const result = outcome(before, after, events, items)
       const gate = trial.setup.panels.find((p) => p.open)
       const crossed = gate && events.find((e) => e.kind === 'move' && e.to.z < gate.z)
       const origin = trial.setup.items[0]?.location,

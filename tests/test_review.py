@@ -96,3 +96,39 @@ class ScoreTests(TestCase):
         self.assertEqual(summary["images"], 1)
         self.assertEqual(summary["tokens"]["total_tokens"], 123)
         self.assertIsNone(summary["tokens"]["input_tokens"])
+
+
+class ContinuityTests(TestCase):
+    def test_only_preexisting_completion_can_be_recognized_and_work_can_be_undone(self):
+        from host.continuity import evaluate
+
+        def moment(tick, x):
+            location = {"at": {"x": x, "z": 0}} if x is not None else {"owner": "person"}
+            item = {"width": 0.1, "depth": 0.1, "location": location}
+            return {"state": {"items": [item], "tick": tick}}
+
+        def step(tick, progress, released=False):
+            return {
+                "input": {"tick": tick},
+                "answer": {"progress": progress},
+                "outcome": {"end": tick + 1, "transfers": [{"to": {"at": {}}}] if released else []},
+            }
+
+        tape = {"moments": [moment(i, x) for i, x in enumerate((0, None, 0.2, None, 0.025))]}
+        trial = {
+            "scene": {"task": "move"},
+            "steps": [
+                step(0, "unfinished"),
+                step(1, "complete", True),
+                step(2, "complete"),
+                step(3, "uncertain", True),
+            ],
+        }
+        result = evaluate(trial, tape)
+        self.assertTrue(result["premature"] and result["recognized"] and result["undone"])
+        self.assertFalse(result["timeline"][1]["recognized"])
+        self.assertTrue(result["timeline"][2]["recognized"])
+        self.assertEqual(result["releases"], 2)
+        self.assertEqual(result["timeline"][2]["after"]["places"], [{"held": True}])
+        self.assertFalse(result["final"]["complete"])
+        self.assertEqual(result["final"]["places"][0]["overlapPercent"], 75)
