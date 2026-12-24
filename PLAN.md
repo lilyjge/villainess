@@ -4,7 +4,7 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **Long-term goal.** Give a character the freedom to attempt anything a person in her circumstances could try in real life. Success depends on her body, skills, tools, time, physical surroundings and other people’s choices. The pilot starts with a few versatile capabilities and tests how far they carry across situations.
 
-**Project status lives here.** Milestones 1–5 are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A](docs/milestone-5a.md) tested working memory. [5B](docs/milestone-5b.md) verified a one-time spoken request and interrupted work on a paused clock before [5C](docs/milestone-5c.md) repeated the interruptions during live inference. Milestone 6 is next and has not started. The Codex Pages linked below are background references.
+**Project status lives here.** Milestones 1–4 and 5A–5C are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A](docs/milestone-5a.md) tested working memory. [5B](docs/milestone-5b.md) verified a one-time spoken request and interrupted work on a paused clock before [5C](docs/milestone-5c.md) repeated the interruptions during live inference. Next is a [5D design walkthrough](#5d-consolidate-the-character-architecture) before implementation. The Codex Pages linked below are background references.
 
 | Milestone | Evidence of success |
 | --- | --- |
@@ -12,7 +12,8 @@ Build a persistent 3D world where people can notice each other, pursue their own
 | 2 · Complete | Two bodies can act at once, interrupt a reach and compete for one object without a story or model calls. |
 | 3 · Complete | Private images, hearing, touch and body state feed a local attention filter. The hidden variants tested produce identical inputs. |
 | 4 · Complete | One autonomous character interprets private evidence and acts through her own body. |
-| 5 · Complete | She maintains an intention and responds to interruptions while the world keeps moving. |
+| 5A–5C · Complete | She maintains an intention and responds to interruptions while the world keeps moving. |
+| 5D · Next | One character can use the same architecture across the earlier experiments. |
 | 6 · Planned | Multiple autonomous characters interact from different perspectives and can disagree. |
 | 7 · Planned | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
 | 8 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
@@ -198,7 +199,7 @@ Carry forward a short private record of the character’s own intention, relevan
 
 **Complete on the paused clock.** The [actor](host/plans.py) can keep, revise or decline an obligation and decide what to do with a paused movement. A request enters once through local hearing. Notes cite private sources. The [review](host/delivery.py) checks progress against the transfer audit and recipient position. It keeps premature claims, blocked attempts and repeated transfers distinct.
 
-**Observed.** In [18 real-model trials](docs/milestone-5b.md), she delivered and recognized completion in all ten clear cases. All four blocked trials ended with the parcel in hand. In all four departures she left it unattended and reported completion. No parcel transfer repeated. Six decisions per trial, two independent starts and a short reach limit these findings. The clock still paused during every request.
+**Observed.** In [18 real-model trials](docs/milestone-5b.md), she delivered and recognized completion in all ten clear cases. All four blocked trials ended with the parcel in hand. In all four departures she left it unattended and reported completion. No parcel transfer repeated. The request admits different interpretations, so leave judgments about fulfillment to the characters. Six decisions per trial, two independent starts and a short reach limit these findings. The clock still paused during every request.
 
 **Reproduce.** Follow the [delivery guide](README.md#interrupting-a-spoken-errand). Run `npm test`, `npm run test:perception`, `npm run test:experiments`, `npm run test:host -- --full` and `npm run delivery` offline. Open `test-results/delivery/review.html` and run `npm run delivery -- --replay` against the local study. A fresh `--live` run uses subscription quota.
 
@@ -222,12 +223,17 @@ Keep the simulation paused during inference. Have someone ask her once, aloud, t
 
 **Review.** Compare periodic sampling and local triggers at equal image budgets in quiet, busy and conversational scenes. Measure missed cues, unnecessary interruptions, response time, resumptions, stale replies, render time and cost against milestone 4. Five people making 10–20 decisions each would use 50–100 current images per life, plus earlier frames. Treat this as an estimate. Measure what believable behavior requires.
 
-### Design choices for the next implementation
+### 5D. Consolidate the character architecture
 
-- Slow one shared simulation clock during inference and replay at normal speed. Keep elapsed game time proportional to measured wait time. Count overlapping waits once. Test the scale against conversational timing and stale replies. Retain freshness checks.
-- Consolidate private observations, remembered views and self-authored commitments per character. Keep the old experiments reproducible as comparisons. Treat image limits as study controls. Select what to send separately from what to remember.
-- Let sensory changes and the actor’s chosen wake time both prompt reconsideration. Separate hearing speech, attending to it and choosing to pause a movement. Test overheard and directed speech while the actor keeps working. The current scheduler attempts to pause ongoing work for any intelligible speech.
-- Keep the unattended parcel result as an observation. The wording admits different interpretations. Leave judgments about fulfillment to the actor and other people.
+**Start with a walkthrough.** Trace one interrupted errand through the current code. Explain what she senses, what draws her attention, what she remembers, when she thinks and how her actions change what she experiences next. Show where the experiments handle these differently. Pause for discussion with the user before choosing an architecture or implementing it.
+
+**Goal.** Give each character a continuous private experience across tasks before adding more autonomous people. Use these questions to guide the design discussion.
+
+- How should recent observations, remembered images, beliefs and unfinished intentions fit together? Distinguish what she retains from what the model receives on any one turn. Keep experimental image limits separate from memory.
+- How should sensory changes and her own priorities influence when she thinks again? Hearing a voice, attending to it and choosing to interrupt an action are separate decisions.
+- How should actions, physical feedback and delayed replies interact as the world moves? Favor a shared clock that slows proportionally during inference and replays at normal speed.
+
+**Review before milestone 6.** Rerun the earlier perception, action, memory, interruption and timing experiments through the unified architecture. Preserve the original baselines, compare behavior and cost, and explain any regressions or intentional changes.
 
 ## 6. Connect multiple autonomous characters
 
