@@ -3,7 +3,7 @@ import type { Event, State } from '../world/types.ts'
 import { hz } from '../core/gait.ts'
 import { Sensors, type Familiar, type Vision } from './sensors.ts'
 import { Attention, type Focus, type Sample, type Selection } from './attention.ts'
-import type { Context, Cue } from './evidence.ts'
+import type { Context, Cue, Sight } from './evidence.ts'
 import { encode } from './adapter.ts'
 
 export type Profile = {
@@ -24,13 +24,14 @@ export type Archive = {
 
 class Channel {
   sensors: Sensors
-  attention = new Attention()
+  attention: Pick<Attention, 'update'> = new Attention()
   context: Context
   focus?: Focus
   inspect = false
   pending = false
   stream: Sample[] = []
   latest?: Witness
+  sight?: Sight
 
   constructor(vision: Vision, interval: number, profile?: Profile) {
     this.sensors = new Sensors(vision, profile?.familiar, interval, profile?.visualPhase)
@@ -94,7 +95,9 @@ export class Run {
       for (const observed of observations)
         if (observed.sense !== 'sight' && observed.sense !== 'body')
           this.signals.push({ seat, observed })
-      if (observations.some((o) => o.sense === 'sight')) {
+      const sight = observations.find((o) => o.sense === 'sight')
+      if (sight) {
+        c.sight = sight
         this.counts.draws++
         sampled = true
       }

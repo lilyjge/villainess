@@ -60,6 +60,42 @@ await visualWorker(async (page) => {
     Object.assign(window, { openStudy: open, act, compare, replayStudy: replay })
   })
 
+  for (const covered of [false, true]) {
+    const { a, b, pair, paused, matched } = await page.evaluate(async (covered) => {
+      const scene = { task: 'delivery', destination: 'clear', interrupt: 'before-grasp', covered }
+      const attempt = (alternate) => {
+        const packet = openStudy({ ...scene, alternate })
+        const result = act({
+          action: 'reach',
+          frame: packet.images[0].frame,
+          hand: 'right',
+          uv: [0.337, 0.54],
+        })
+        return [packet, result.packet]
+      }
+      const [a, paused] = attempt(false)
+      const [b, other] = attempt(true)
+      return { a, b, pair: await compare(a, b), paused, matched: await compare(paused, other) }
+    }, covered)
+    const name = covered ? 'delivery-covered' : 'delivery'
+    await save(name, a.images[0])
+    await save(name + '-other', b.images[0])
+    await save(name + '-paused', paused.images[0])
+    console.log(name, pair, matched)
+    metrics[name] = { ...pair, paused: matched }
+    assert(pair.metadata)
+    assert.equal(pair.equal, covered)
+    assert.equal(pair.changes[0] === 0, covered)
+    assert.equal(a.sensations.filter((s) => s.words).length, 1)
+    assert.equal(paused.self.paused.unfinished, 'reach')
+    assert.equal(paused.self.hands.right, 'empty')
+    assert.equal(paused.sensations.filter((s) => s.words).length, 1)
+    assert.notEqual(paused.sensations[0].words, a.sensations[0].words)
+    assert(matched.metadata)
+    assert.equal(matched.equal, covered)
+    assert.equal(matched.changes[0] === 0, covered)
+  }
+
   for (const motion of ['standing', 'walking', 'incidental'])
     for (const screen of [false, true]) {
       const name = motion + (screen ? '-screen' : '')

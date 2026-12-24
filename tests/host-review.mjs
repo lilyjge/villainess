@@ -31,6 +31,38 @@ try {
     })
   }
   await checkView()
+  const recorded = baseline.models.includes('recorded')
+  if (baseline.continuous && recorded)
+    assert.match(await page.locator('#context').innerText(), /No model was called/)
+  async function checkPanels() {
+    if (!baseline.continuous) return
+    const tabs = page.locator('#compare button')
+    const count = await tabs.count()
+    assert(count > 0)
+    for (let i = 0; i < count; i++) {
+      await tabs.nth(i).click()
+      assert.equal(await tabs.nth(i).getAttribute('aria-pressed'), 'true')
+      assert((await page.locator('#matrix tr').count()) > 1)
+      if ((await tabs.nth(i).innerText()) === 'Interruptions') {
+        const live = baseline.trials.filter(
+          (t) => t.delivery?.liveInterruption && t.delivery.pending,
+        )
+        const labels = await page.locator('#matrix tr td:nth-child(2)').allTextContents()
+        assert.equal(labels.filter((label) => label === 'Live').length, recorded ? 0 : live.length)
+      }
+      const links = page.locator('#matrix a')
+      if (await links.count()) {
+        const target = links.first()
+        await target.click()
+        assert.equal(
+          await page.locator('#pick').inputValue(),
+          await target.getAttribute('data-index'),
+        )
+      }
+      await checkView()
+    }
+    await tabs.first().click()
+  }
   if (baseline.trials.filter((t) => t.scene.task === 'inspect').length === 2) {
     assert.deepEqual(
       await page
@@ -40,6 +72,7 @@ try {
     )
   }
   await page.screenshot({ path: 'test-results/experiments/desktop.png' })
+  await checkPanels()
   for (const [i, trial] of baseline.trials.entries()) {
     await page.selectOption('#pick', String(i))
     await checkView()
@@ -54,7 +87,43 @@ try {
       !!baseline.comparison?.pairs.some((p) => p.name === trial.name),
     )
     assert((await readFile(join(directory, trial.archive), 'utf8')).includes('"witnesses"'))
-    if (trial.context) {
+    if (trial.continuous) {
+      if (recorded) assert(!(await page.locator('#trials').innerText()).includes('Live request'))
+      const stale = trial.steps.filter((s) => s.outcome.stale).length
+      assert.equal(await page.locator('article.rejected').count(), stale)
+      assert.equal(await page.locator('.intervals a.rejected').count(), stale)
+      assert.equal(await page.locator('.intervals a').count(), trial.steps.length)
+      assert.equal(
+        await page.locator('article img').count(),
+        trial.steps.reduce((n, s) => n + s.input.images.length + 1, 0),
+      )
+      await page.locator('.intervals a').last().click()
+      assert.equal(new URL(page.url()).hash, '#turn-' + (trial.steps.length - 1))
+      if (await page.locator('#match').isEnabled()) {
+        await page.click('#match')
+        const match = baseline.trials[+(await page.locator('#pick').inputValue())]
+        if (trial.scene.task !== 'late')
+          assert.equal(match.steps[0].receipt, trial.steps[0].receipt)
+        await page.click('#match')
+        assert.equal(await page.locator('#pick').inputValue(), String(i))
+      }
+    } else if (trial.delivery) {
+      assert.equal(await page.locator('#deliveries a').count(), baseline.trials.length)
+      assert.equal(await page.locator('#trials nav a').count(), trial.steps.length)
+      assert.equal(
+        await page.locator('article .notes').count(),
+        trial.steps.reduce((n, s) => n + !!s.input.plans.length + !!s.answer.changes.length, 0),
+      )
+      if (await page.locator('#match').isEnabled()) {
+        await page.click('#match')
+        const match = baseline.trials[+(await page.locator('#pick').inputValue())]
+        assert.equal(match.group, trial.group)
+        assert.equal(match.scene.destination, trial.scene.destination)
+        assert.notEqual(match.scene.interrupt, trial.scene.interrupt)
+        await page.locator('#deliveries a').nth(i).click()
+        assert.equal(await page.locator('#pick').inputValue(), String(i))
+      }
+    } else if (trial.context) {
       assert.equal(await page.locator('#results a').count(), baseline.trials.length)
       assert.equal(
         await page.locator('article img').count(),
@@ -108,7 +177,8 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 830 })
   await checkView()
-  if (baseline.trials[0]?.context) {
+  await checkPanels()
+  if (baseline.trials[0]?.context || baseline.trials[0]?.delivery || baseline.continuous) {
     for (const [i] of baseline.trials.entries()) {
       await page.selectOption('#pick', String(i))
       await checkView()

@@ -10,6 +10,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
+from . import delivery
 from .continuity import evaluate, verify_groups
 from .store import Store, compact
 
@@ -185,7 +186,7 @@ def frame(directory, image):
 def comparison(root, trials, models):
     """Link matching first decisions in the two reviews. Recheck all private
     fields and the content-addressed PNGs before grouping their outcomes."""
-    if not trials or "context" in trials[0]:
+    if not trials or "context" in trials[0] or "delivery" in trials[0]:
         return None
     guided = trials[0].get("fieldGuide", False)
     relative = "../" if guided else "field-guide/"
@@ -250,7 +251,26 @@ def export(store):
             result = private[step["outcome"]["end"]]
             step["after"] = frame(root, result["images"][-1])
             step["bodyAfter"] = result["self"]
-        if "context" in trial:
+            # The original aim diagnostic tests for absence of an approach
+            # failure. A reach paused before contact never ran that check.
+            paused = result["self"].get("paused")
+            outcome = step["outcome"]
+            if (
+                outcome.get("interrupted")
+                and outcome["aim"]
+                and paused
+                and paused["unfinished"] == "reach"
+            ):
+                outcome["aim"]["reachedPoint"] = None
+        if "continuous" in trial:
+            from .timing import audit
+
+            audit(trial, tape)
+            if trial["scene"]["task"] == "gates":
+                trial["score"] = gate_score(trial["scene"], trial["steps"][0])
+        elif trial["scene"]["task"] == "delivery":
+            trial["delivery"] = delivery.evaluate(trial, tape)
+        elif "context" in trial:
             trial["continuity"] = evaluate(trial, tape)
         elif trial["scene"]["task"] == "gates":
             trial["score"] = gate_score(trial["scene"], trial["steps"][0])
@@ -263,6 +283,9 @@ def export(store):
 
     if trials and "context" in trials[0]:
         verify_groups(trials)
+    moving = bool(trials and "continuous" in trials[0])
+    if not moving and trials and "delivery" in trials[0]:
+        delivery.verify_groups(trials)
     rows = list(receipts.values())
     probes = [
         read((r["trial"], r["step"], r["job"]))
@@ -277,16 +300,25 @@ def export(store):
             k: costs([r for r in rows if r["job"] == k])
             for k in ("probe", "decision", "caption", "diagnostic")
         },
-        "groups": groups(trials, receipts),
+        "groups": [] if moving else groups(trials, receipts),
         "trials": trials,
         "probes": probes,
         "receipts": rows,
     }
-    data["comparison"] = comparison(root, trials, data["models"])
+    if moving:
+        from .timing import summary
+
+        data["continuous"] = summary(store, trials, receipts)
+    else:
+        data["comparison"] = comparison(root, trials, data["models"])
     (root / "baseline.json").write_text(
         json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     page = Path(__file__).with_name("review.html").read_text(encoding="utf-8")
+    if moving:
+        page = page.replace(
+            "/*__TIMING__*/", Path(__file__).with_name("timing.js").read_text(encoding="utf-8")
+        )
     (root / "review.html").write_text(
         page.replace("__DATA__", compact(data).replace("<", "\\u003c")), encoding="utf-8"
     )

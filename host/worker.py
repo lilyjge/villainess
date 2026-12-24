@@ -1,4 +1,4 @@
-"""No Python physics. A single offscreen worker replies only at paused ticks."""
+"""One offscreen worker. Python sends decisions and elapsed ticks, never physical outcomes."""
 
 import json
 import subprocess

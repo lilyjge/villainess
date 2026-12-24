@@ -247,6 +247,8 @@ async def replay(store, send):
     records = store.trials()
     if not records:
         raise ValueError("No completed trials to replay")
+    if any("continuous" in record for record in records.values()):
+        raise ValueError("Use npm run continuous -- --replay with this moving-clock study.")
     model = Playback(store)
     checks = preflight(send, model.name)
     for name, r in records.items():
@@ -260,7 +262,12 @@ async def replay(store, send):
             context=r.get("context"),
             group=r.get("group"),
         )
-        await play(model, send, trial, checks)
+        if trial.scene["task"] == "delivery":
+            from . import delivery
+
+            await delivery.play(model, send, trial)
+        else:
+            await play(model, send, trial, checks)
     return len(records)
 
 

@@ -1,11 +1,12 @@
 import { hz } from '../core/gait.ts'
 import type { Cue, Image, Observation, Self, Sight } from './evidence.ts'
 
-type Trigger =
+export type Trigger =
   | 'initial'
   | 'periodic'
   | 'inspection'
   | 'change'
+  | 'reveal'
   | 'voice'
   | 'sound'
   | 'touch'
@@ -26,7 +27,7 @@ export type Selection = {
   sensations: Cue[]
 }
 
-function picture({ tick, frame, width, height, png }: Sight): Image {
+export function picture({ tick, frame, width, height, png }: Sight): Image {
   return { tick, frame, width, height, png }
 }
 function change(a: Sight, b: Sight) {

@@ -7,7 +7,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
+from host import continuous, delivery, rehearsal, stream
+from host.attention import Clock, pulse, ticks
 from host.model import Model
 from host.review import export
 from host.store import Store
@@ -57,7 +60,163 @@ class Recording:
             }
             if schema == "Reflection":
                 answer.update(guess=None, progress="uncertain")
+            if schema == "Choice":
+                first = not data["plans"]
+                released = data["self"]["last"] == "release"
+                assert first == (data["previous"] is None)
+                assert len(data["targets"]) == 1
+                answer.update(
+                    guess=None,
+                    changes=[
+                        {
+                            "ref": "cue:0" if first else "plan:1",
+                            "aim": "Carry the item across",
+                            "confirmed": data["self"]["last"],
+                            "state": "complete" if released else "active",
+                            "next": None if released else "Check the surface",
+                            "reason": None,
+                        }
+                    ],
+                )
         return SimpleNamespace(model="recorded", output_text=json.dumps(answer), usage=None)
+
+
+async def check_delivery(directory, send):
+    store = Store(directory)
+    recorded = Recording()
+    model = Model(store, 44, recorded)
+    model.name = "recorded"
+    delivery.controls(send, model.name)
+    reach = {"action": "reach", "hand": "right", "uv": [0.337, 0.54]}
+    place = {"action": "place", "hand": "right", "uv": [0.66, 0.62]}
+    temporary = [{"action": "bow", "lowerEyes": True}, {"action": "point", "hand": "left"}]
+    resume = {"action": "resume"}
+    wait = {"action": "wait"}
+    for i, trial in enumerate(delivery.trials(1)):
+        phase, destination = trial.scene["interrupt"], trial.scene["destination"]
+        commands = {
+            "none": [reach, place],
+            "before-release": [reach, place, *temporary, resume],
+            "after-release": [reach, place, *temporary, resume],
+            "before-grasp": [reach, *temporary, resume, place],
+            "after-grasp": [reach, *temporary, place],
+        }[phase]
+        if destination == "gone":
+            commands = [reach, *temporary, {"action": "discard"}]
+        shared = 0 if i == 0 else 2 if phase.endswith("release") else 1
+        recorded.actions = (commands + [wait] * 6)[shared:6]
+        result = await delivery.play(model, send, trial)
+        assert not recorded.actions
+        assert len(result["steps"]) == 6
+        assert sum(s["outcome"]["interrupted"] is not None for s in result["steps"]) == int(
+            phase != "none"
+        )
+        if i == 0:
+            store.db.close()
+            store = Store(directory)
+            model = Model(store, 44, recorded)
+            model.name = "recorded"
+            assert await delivery.play(model, send, trial) == result
+    assert recorded.count == 44
+    receipts = store.receipts()
+    assert await replay(store, send) == 9
+    assert store.receipts() == receipts
+    for t in export(store)["trials"]:
+        s, scene = t["delivery"], t["scene"]
+        assert not s["repeated"] and not s["premature"]
+        assert s["recognized"] == (scene["destination"] == "clear"), (t["name"], s)
+        assert bool(s["greeting"]) == (scene["interrupt"] != "none")
+        assert s["pause"] == s["interruption"]
+        if scene["interrupt"] == "before-grasp":
+            assert t["steps"][0]["outcome"]["aim"]["reachedPoint"] is None
+        if scene["interrupt"] == "after-grasp":
+            assert t["steps"][0]["outcome"]["aim"]["reachedPoint"] is True
+        if scene["destination"] == "blocked":
+            assert s["final"] == "held"
+            # A fresh image aim hits the top of the new load. A portable
+            # surface cannot support another item. Resuming the earlier desk
+            # point instead tests a collision in interruption.test.ts.
+            assert [
+                step["outcome"]["failure"] for step in t["steps"] if step["outcome"]["failure"]
+            ] == ["no support"]
+    store.db.close()
+    print("Recorded interruptions, plan reconstruction and exact delivery replay passed.")
+
+
+async def check_continuous(directory, send):
+    """Use the real decision and archive paths with a fixed clock and known gestures."""
+    cases = {case.name: case for case in stream.cases()}
+    names = [
+        "normal-walking-open-vision-left-1",
+        "slow-walking-open-vision-left-1",
+        "late-paper",
+        "delivery-1-before-grasp-clear",
+        "delivery-1-after-grasp-clear",
+        "conversation-periodic",
+        "conversation-local",
+    ]
+
+    async def provider(**payload):
+        content = payload["input"][0]["content"]
+        data = json.loads(content[0]["text"])
+        assert not {"scene", "serial", "speed", "policy", "outcome"}.intersection(data)
+        assert len(content) == 1 + len(data["images"])
+        answer = rehearsal.recorded(data, rehearsal.command(case, data))
+        if case.scene["task"] == "delivery":
+            # An intentionally false update while a reach is running must
+            # disappear with the stale decision. The original note survives.
+            working = data["self"]["activity"] == "reach"
+            if working or not data["previous"]:
+                answer["changes"] = [
+                    {
+                        "ref": "plan:1" if working else "cue:0",
+                        "aim": "Carry the item across",
+                        "confirmed": None,
+                        "state": "complete" if working else "active",
+                        "next": None,
+                        "reason": None,
+                    }
+                ]
+        return SimpleNamespace(model="recorded", output_text=json.dumps(answer), usage=None)
+
+    async def wait(worker, dispatch, speed, ask):
+        during = ticks(4000, speed)
+        pulse(worker, dispatch, during)
+        return await ask(), {"ms": 5000, "during": during, "pulses": 1, "speed": speed}
+
+    store = Store(directory)
+    model = Model(store, 32, provider)
+    model.name = "recorded"
+    clock = Clock(model, send)
+    with patch("host.attention.running", wait):
+        for name in names:
+            case = cases[name]
+            await stream.play(case, send, clock)
+    receipts = store.receipts()
+    report = export(store)
+    rows = {t["name"]: t for t in report["trials"]}
+    assert rows[names[0]]["sensor"]["reasoning"]["stale"] == 1
+    assert rows[names[1]]["sensor"]["reasoning"]["stale"] == 0
+    assert rows[names[1]]["steps"][0]["shared"]
+    assert rows["late-paper"]["item"]["misses"] == 1
+    assert rows["late-paper"]["timing"]["lateUtterances"] == 1
+    for t in (r for r in rows.values() if "delivery" in r):
+        assert t["delivery"]["pending"] and t["delivery"]["final"] == "delivered"
+        assert not t["delivery"]["liveInterruption"]
+        assert not t["delivery"]["premature"] and not t["delivery"]["repeated"]
+        assert t["steps"][1]["outcome"]["stale"]
+        assert t["steps"][2]["input"]["plans"][0]["state"] == "active"
+    for name in ("conversation-local", "conversation-periodic"):
+        assert rows[name]["sensor"]["reasoning"]["attachments"] == 4
+        assert rows[name]["watch"]["missed"] == 1
+    assert rows["conversation-local"]["watch"]["signals"][1]["step"] == 2
+    assert rows["conversation-periodic"]["watch"]["signals"][1]["step"] is None
+    store.db.close()
+    store = Store(directory)
+    assert await continuous.replay(store, send) == len(names)
+    assert receipts == store.receipts() and report == export(store)
+    store.db.close()
+    print("Recorded waits, rejected notes, matched clocks and continuous replay passed.")
 
 
 async def check_memory(directory, send, checks):
@@ -218,6 +377,8 @@ async def check(directory, full):
             assert all(t["fieldGuide"] for t in export(extra)["trials"])
             extra.db.close()
         await check_memory(directory / "memory", send, checks)
+        await check_delivery(directory / "delivery", send)
+        await check_continuous(directory / "continuous", send)
         assert store.receipts() == receipts
         print(
             "Recorded decision, diagnostics, matched caption, gaze fork, contact and replay passed."
@@ -251,5 +412,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         asyncio.run(check(Path(tmp), args.full))
-        for folder in (Path(tmp), Path(tmp) / "memory"):
-            subprocess.run(["node", "tests/host-review.mjs", folder], check=True)
+        for study in ("", "memory", "delivery", "continuous"):
+            subprocess.run(["node", "tests/host-review.mjs", Path(tmp) / study], check=True)

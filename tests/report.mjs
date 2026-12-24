@@ -240,10 +240,27 @@ export async function controlReport(root, m) {
       ),
     )
   }
+  for (const [key, title] of [
+    ['delivery', 'A spoken errand'],
+    ['delivery-covered', 'The same request behind silk'],
+  ]) {
+    cards.push(
+      compare(
+        title,
+        `Only the colour changes between takes. The words, timing and aim stay fixed. A second voice pauses the reach before contact. At that decision the two images differ by ${count(m[key].paused.changes[0])} pixels.`,
+        [
+          [key, 'Green take · opening'],
+          [key + '-other', 'Red take · opening'],
+          [key + '-paused', 'Green take · interrupted reach'],
+        ],
+        m[key].changes[0],
+      ),
+    )
+  }
   await sheet(
     root,
     'Recorded controls',
-    `<header><b>Palace gallery &nbsp; / &nbsp; Milestone 4 · Recorded controls</b>
+    `<header><b>Palace gallery &nbsp; / &nbsp; Milestones 4–5 · Recorded controls</b>
 <h1>One witness at the gates</h1>
 <p>These first-person views test what the witness could see and what the simulator allowed. All actions and aims were supplied by the test. No model made these decisions.</p></header>`,
     cards,

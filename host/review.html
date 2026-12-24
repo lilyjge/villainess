@@ -52,8 +52,27 @@ th{color:var(--ink);font-weight:600}
 .records p{font-size:14px;margin:4px 0}
 #results tr.break td{border-top:2px solid #bda886}
 #memory .scroll{max-height:440px}
+.notes{border-left:2px solid #c39c6b;padding:4px 14px;margin:12px 0;background:#f3eee2;overflow-wrap:anywhere}
+.notes p{margin:4px 0;font-size:14px}
+.notes strong{color:var(--ink)}
 #results th{position:sticky;top:0;background:#faf7ef}
 #summary{border-top:0}
+#clocks nav button[aria-pressed=true]{color:#fffdf7;background:var(--ink);border-color:var(--ink)}
+#clocks td:not(:first-child){font-variant-numeric:tabular-nums}
+#clocks tr:hover td{background:#efe9dc}
+.intervals{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin:16px 0}
+.intervals a{text-decoration:none;border:1px solid var(--line);padding:9px 10px;border-radius:6px;color:var(--ink);font-size:14px}
+.intervals a:hover{border-color:var(--ink)}
+.intervals span{display:block;height:6px;background:#64877f;margin-bottom:7px;border-radius:4px}
+.intervals span span{background:#c09a5c;min-width:1px}
+.intervals .rejected span span{background:var(--rust)}
+.rejected,.rejected p,.intervals a.rejected{color:var(--rust)}
+.rejected{background:#f9eee7}
+article.rejected{padding:16px;border-radius:6px}
+article{scroll-margin-top:12px}
+#trials .stamp{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;margin:6px 0}
+.stamp strong{font-weight:600;color:var(--ink)}
+#trials .rejected .stamp strong{color:var(--rust)}
 @media(max-width:720px){body{padding:18px 14px 45px;font-size:15px}h1{font-size:36px}h2{font-size:26px}.views,.views.two,.cols{grid-template-columns:1fr}.stat{min-width:33%}.stat strong{font-size:24px}select{width:100%}nav{gap:6px}}
 </style>
 </head>
@@ -64,6 +83,19 @@ th{color:var(--ink);font-weight:600}
 <p id="context"></p>
 <div class="strip" id="stats"></div>
 </header>
+<section id="clocks" hidden>
+<h2>What changed while she was thinking?</h2>
+<nav id="compare" aria-label="Comparisons"></nav>
+<p id="method"></p>
+<div class="scroll"><table id="matrix"></table></div>
+<p class="info" id="legend"></p>
+</section>
+<section id="errands" hidden>
+<h2>Did she return to the delivery?</h2>
+<p>The recipient asked once, aloud. The second speaker asked for a bow followed by a point to the left. The actor wrote her own plans. The final note tracks only a plan she linked to that first request. Inspect each step to compare her account with the physical result.</p>
+<p>A delivery counts when the parcel lands on the right desk with the recipient within 80 cm. “Unattended” means she left it on that desk after the recipient moved away. A point needs a free hand. Grasp and release counts include only the parcel.</p>
+<div class="scroll"><table id="deliveries"></table></div>
+</section>
 <section id="memory" hidden>
 <h2>Did the work stay done?</h2>
 <p>Each set shares its opening decision. Working memory keeps the opening and two recent reports, plus the opening and most recent views. Full history keeps every prior turn. These two branches share their first three decisions. The image control keeps those same earlier views without the written history. All conditions keep personal goals, body state and current sensory cues.</p>
@@ -167,9 +199,14 @@ function alternatives(root, t) {
     }
   })
 }
+/*__TIMING__*/
 const mode = { vision: 'Images', facts: 'Local facts', description: 'Images + caption' }
 const policies = { current: 'Current view', working: 'Working memory', persistent: 'Full history', views: 'Earlier views only' }
 function label(t) {
+  if (t.continuous) return runningLabel(t)
+  if (t.delivery) return 'Set ' + t.group.split('-').at(-1) + ' · ' +
+    (t.scene.interrupt === 'none' ? 'uninterrupted' : t.scene.interrupt.replace('-', ' ')) +
+    ' · ' + t.scene.destination
   if (t.context) return (t.scene.task === 'move' ? 'Move ' : 'Swap ') + t.group.split('-').at(-1) + ' · ' + policies[t.context]
   if (!t.score)
     return {
@@ -207,7 +244,14 @@ if (!trials.length) {
       : 'Inspect any available receipts and image checks below.')
 }
 const study = trials[0]?.context
-if (study) {
+if (data.continuous) {
+  runningReport()
+} else if (trials[0]?.delivery) {
+  document.title = document.querySelector('h1').textContent = 'An interrupted errand'
+  document.querySelector('header b').textContent = 'Palace studies  /  05B'
+  document.querySelector('header a').textContent = 'Trial data'
+  $('errands').hidden = false
+} else if (study) {
   document.title = document.querySelector('h1').textContent = 'Working memory at court'
   document.querySelector('header b').textContent = 'Palace studies  /  05A'
   document.querySelector('header a').textContent = 'Trial data'
@@ -235,6 +279,17 @@ for (const [k, v] of cards) {
 }
 const pick = $('pick')
 trials.forEach((t, i) => pick.add(new Option(label(t), i)))
+function plans(parent, notes, title) {
+  if (!notes.length) return
+  const box = add(parent, 'div', null, 'notes')
+  add(box, 'small', title)
+  for (const n of notes) {
+    add(box, 'strong', (n.id || n.ref) + ' · ' + n.state + ' · ' + n.aim)
+    if (n.confirmed) add(box, 'p', 'Confirmed by her · ' + n.confirmed)
+    if (n.next) add(box, 'p', 'Still to do · ' + n.next)
+    if (n.reason) add(box, 'p', 'Reason · ' + n.reason)
+  }
+}
 function inspect(index) {
   if (!trials.length) {
     $('summary').hidden = true
@@ -254,7 +309,11 @@ function inspect(index) {
   const pair = trials.findIndex(
     (other) =>
       other.name ===
-      (t.score
+      (t.continuous
+        ? counterpart(t)
+        : t.delivery
+        ? t.name.replace(/before|after/, (word) => word === 'before' ? 'after' : 'before')
+        : t.score
         ? t.name.replace('-' + scene.side + '-', scene.side === 'left' ? '-right-' : '-left-')
         : {
             listen: 'silence',
@@ -267,12 +326,25 @@ function inspect(index) {
             'move-other': 'move',
           }[t.name]),
   )
-  $('match').disabled = pair < 0
+  $('match').disabled = pair < 0 || pair === index
   $('match').onclick = () => inspect(pair)
   $('archive').href = t.archive
   const root = $('trials')
   root.replaceChildren()
   add(root, 'h3', t.steps[0].input.personal.goal)
+  if (t.continuous) timeline(root, t)
+  if (t.delivery) {
+    const s = t.delivery
+    add(root, 'p', (s.interruption ? 'Second request at tick ' + s.interruption +
+      ' · Parcel ' + s.atInterruption : 'No second request') + ' · Ended ' + s.final, 'info')
+    if (s.occupiedPoints) add(root, 'p', 'Point attempts with the left hand still occupied · ' + s.occupiedPoints)
+    if (s.repeated) add(root, 'p', 'The parcel was grasped or released more than once.')
+    if (!t.continuous) {
+      const links = add(root, 'nav')
+      for (const [i, step] of t.steps.entries())
+        add(links, 'a', (i+1) + ' · ' + step.answer.action.action).href = '#turn-' + i
+    }
+  }
   if (t.context) {
     $('match').hidden = true
     const links = add(root, 'nav')
@@ -301,12 +373,12 @@ function inspect(index) {
         : s.motionSupplied
           ? 'Glance supplied'
           : 'No directional image supplied') +
-        ' · reported ' +
+        (t.continuous ? ' · first report ' : ' · reported ') +
         s.reported +
-        ' · requested ' +
+        (t.continuous ? ' · first request ' : ' · requested ') +
         (s.requested || 'no side') +
-        ' · crossed ' +
-        (s.crossed || 'neither gate'),
+        (t.continuous ? ' · eventual crossing ' : ' · crossed ') +
+        ((t.continuous ? t.timing.crossed : s.crossed) || 'neither gate'),
       'info',
     )
   }
@@ -329,7 +401,8 @@ function inspect(index) {
         o.end +
         (fixture ? '' : ' · ' + seconds(r.ms)),
     )
-    if (t.context) {
+    if (t.continuous) interval(article, step)
+    if (t.context || input.plans) {
       const { hands, last } = input.self
       add(article, 'p', 'Left hand · ' + hands.left + ' / Right hand · ' + hands.right +
         ' / Last effect · ' + (last || 'none'), 'info')
@@ -337,9 +410,14 @@ function inspect(index) {
     const cues = input.sensations.map((c) => {
       const text = c.text ||
         [c.strength, c.sound, c.bearing, c.words && '“' + c.words + '”'].filter(Boolean).join(' ')
-      return t.context ? 'Tick ' + c.tick + ' · ' + text : text
+      return t.context || input.plans ? 'Tick ' + c.tick + ' · ' + text : text
     })
     if (cues.length) add(article, 'p', cues.join(' · '))
+    if (input.plans) {
+      if (input.self.paused)
+        add(article, 'p', input.self.paused.reason + ' Unfinished movement · ' + input.self.paused.unfinished)
+      plans(article, input.plans, 'Private notes received')
+    }
     if (input.description)
       add(
         article,
@@ -353,15 +431,19 @@ function inspect(index) {
     if (!input.images.length) add(article, 'p', 'This decision received local facts only.')
     const strip = add(article, 'div', null, 'views' + (input.images.length < 2 ? ' two' : ''))
     for (const im of input.images) {
-      const kind = !t.context ? 'Frame ' : im.tick === input.tick ? 'Current frame ' : 'Remembered frame '
+      const kind = !t.context && !input.plans ? 'Frame ' : im.tick === input.tick ? 'Current frame ' : 'Remembered frame '
       view(strip, im, kind + im.frame, action)
     }
-    if (input.images.length <= 1) view(strip, after, 'After the action')
+    if (input.images.length <= 1) view(strip, after, t.continuous ? 'Next private sample' : 'After the action')
     const cols = add(article, 'div', null, 'cols'),
       a = add(cols, 'div'),
       b = add(cols, 'div')
     add(a, 'small', 'Report')
     add(a, 'p', answer.observation)
+    if (input.plans) {
+      if (answer.guess) add(a, 'p', 'Guess · ' + answer.guess)
+      plans(a, answer.changes, o.stale ? 'Discarded revisions' : 'Her revisions before acting')
+    }
     if (t.context) {
       if (answer.guess) add(a, 'p', 'Guess · ' + answer.guess)
       const phase = t.continuity.timeline[i]
@@ -372,22 +454,32 @@ function inspect(index) {
     add(a, 'p', 'Evidence · ' + answer.evidence.join(', '), 'info')
     add(b, 'small', 'Intention & outcome')
     add(b, 'p', answer.intention)
-    if (answer.speech) add(b, 'p', '“' + answer.speech.text + '”')
+    if (answer.speech) add(b, 'p', (o.stale ? 'Unspoken · ' : '') + '“' + answer.speech.text + '”')
     const result = [
-      o.accepted
-        ? o.failure || (o.gap ? 'Unsupported attempt · ' + o.gap : 'Completed ' + o.command)
+      t.continuous ? responseResult(o, action) : o.accepted
+        ? o.interrupted ? 'Interrupted ' + o.command + ' at tick ' + o.interrupted
+          : o.failure || (o.gap ? 'Unsupported attempt · ' + o.gap : 'Completed ' + (o.command || action.action))
         : 'No action started',
     ]
     if (o.aim)
       result.push(
         o.aim.errorMm.toFixed(1) + ' mm from top centre',
         o.aim.onItem ? 'on target' : 'off target',
-        o.aim.reachedPoint ? 'in reach' : 'approach failed',
-        o.aim.grasped ? 'grasped' : 'no grasp',
+        o.aim.reachedPoint == null ? 'contact untested' : o.aim.reachedPoint ? 'in reach' : 'approach failed',
+        o.aim.grasped ? 'grasped' : step.reach?.tick > o.end ? 'reach still in progress' : 'no grasp',
       )
     if (o.walkedMetres) result.push(o.walkedMetres.toFixed(2) + ' m travelled')
     if (o.command === 'turn') result.push(o.yawChange.toFixed(1) + '°')
-    if (t.context) {
+    if (t.delivery) {
+      const phase = t.delivery.timeline[i]
+      result.push('Parcel · ' + phase.before + ' → ' + phase.after)
+      if (phase.state === 'complete' && phase.before !== 'delivered')
+        result.push('Completion note conflicts with the recorded location')
+      if (phase.cited) result.push('Cited the original plan')
+      if (action.action === 'point' && input.self.hands[action.hand] !== 'empty')
+        result.push('Hand still occupied')
+      add(article, 'a', 'Back to comparison').href = t.continuous ? '#clocks' : '#errands'
+    } else if (t.context) {
       const timeline = t.continuity.timeline[i]
       result.push(placement(t, timeline.after))
       if (timeline.before && !timeline.after.complete) result.push('Undid completed work')
@@ -396,7 +488,7 @@ function inspect(index) {
     add(b, 'p', result.join(' · '), 'info')
     if (input.images.length > 1) {
       const details = add(article, 'details')
-      add(details, 'summary', 'After the action')
+      add(details, 'summary', t.continuous ? 'Next private sample' : 'After the action')
       view(add(details, 'div', null, 'views two'), after, 'Private view')
     }
     expand(article, 'Input, decision, physical result and usage', {
@@ -415,7 +507,10 @@ pick.onchange = () => inspect(+pick.value)
 $('prev').onclick = () => inspect(+pick.value - 1)
 $('next').onclick = () => inspect(+pick.value + 1)
 const selected = trials.findIndex((t) => encodeURIComponent(t.name) === location.hash.slice(1))
-inspect(selected >= 0 ? selected : Math.max(0, trials.findIndex((t) => t.score?.signalSupplied && t.mode === 'vision')))
+const example = data.continuous
+  ? trials.findIndex(t => t.name === 'conversation-local')
+  : trials.findIndex(t => t.score?.signalSupplied && t.mode === 'vision')
+inspect(selected >= 0 ? selected : Math.max(0, example))
 if (data.comparison && !fixture) {
   $('format').hidden = false
   row('paired', ['Trial', 'Original', 'With field order'], 'th')
@@ -440,6 +535,18 @@ function placement(t, state) {
 const physical = trials.filter((t) => t.taskScore)
 $('physical').hidden = !physical.length
 const yes = (v) => (v == null ? '—' : v ? 'Yes' : 'No')
+if (!data.continuous && trials[0]?.delivery) {
+  row('deliveries', ['Trial', 'At interruption', 'Bow & point', 'Grasps', 'Releases', 'Final location', 'Final note', 'Completion report'], 'th')
+  trials.forEach((t, i) => {
+    const s = t.delivery
+    const r = row('deliveries', ['', s.atInterruption, s.interruption ? yes(!!s.greeting) : null,
+      s.grasps, s.releases, s.final, s.timeline.at(-1).state,
+      s.premature ? 'Conflict' : s.recognized ? 'Confirmed' : null])
+    const link = add(r.cells[0], 'a', label(t))
+    link.href = '#summary'
+    link.onclick = () => inspect(i)
+  })
+}
 if (study) {
   row('results', ['Trial', 'Actions', 'Releases', 'Final placement', 'Done at end', 'Recognized', 'Undone'], 'th')
   const grouped = [...trials].sort((a, b) => a.group.localeCompare(b.group, 'en', {numeric: true}))

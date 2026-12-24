@@ -4,8 +4,18 @@ import { gates, gateProfiles, pointingHand } from './gates.ts'
 import { desktop, paper, stone } from './reach.ts'
 import { contactTick, type Command, type Hand, type Setup } from '../world/types.ts'
 import type { Trial } from './recordings.ts'
+import { desks, type Delivery } from './delivery.ts'
 
 export type Scene =
+  | Delivery
+  | { task: 'late'; alternate?: boolean }
+  | {
+      task: 'watch'
+      activity: 'quiet' | 'busy' | 'conversation'
+      side: Hand
+      screen?: boolean
+      cueDelay?: number
+    }
   | { task: 'gates'; side: Hand; screen: boolean; motion: 'standing' | 'walking' | 'incidental' }
   | { task: 'listen'; silent: boolean }
   | { task: 'inspect'; covered?: boolean; alternate?: boolean }
@@ -19,6 +29,70 @@ function room(setup: Setup, goal: string, places: string[] = []): Trial {
 }
 
 export function experiment(scene: Scene): Trial {
+  if (scene.task === 'delivery') return desks(scene)
+  if (scene.task === 'watch') {
+    const setup = gates(!!scene.screen)
+    const trial = room(setup, 'Keep watch by the gates and respond as I see fit.')
+    const voice = (text: string): Command => ({
+      action: 'speak',
+      voice: { text, volume: 'normal' },
+      ticks: 30,
+    })
+    // The opening and observation horizon are identical. Pre-recorded motion
+    // and speech run on the world clock even if nobody is reasoning.
+    if (scene.activity === 'busy') {
+      trial.inputs = [
+        {
+          seat: 1,
+          steps: [
+            { action: 'wait', ticks: 30 + (scene.cueDelay ?? 0) },
+            ...motion('left', true),
+            { action: 'wait', ticks: 60 },
+            ...motion(scene.side, false),
+            { action: 'bow', lowerEyes: true },
+            ...motion('right', true),
+            { action: 'wait', ticks: 70 },
+            ...motion(scene.side, false),
+            { action: 'bow', lowerEyes: false },
+          ],
+        },
+      ]
+    } else if (scene.activity === 'conversation') {
+      trial.inputs = [
+        {
+          seat: 1,
+          steps: [
+            { action: 'wait', ticks: 100 + (scene.cueDelay ?? 0) },
+            voice('This way.'),
+            ...motion(scene.side, false),
+            { action: 'wait', ticks: 220 },
+            voice('Did you see where I pointed?'),
+          ],
+        },
+      ]
+    }
+    return trial
+  }
+  if (scene.task === 'late') {
+    const setup = desktop(scene.alternate ? stone : paper)
+    const y = setup.tables[0].height
+    const trial = room(setup, 'Pick up the loose item on the table.')
+    trial.inputs = [
+      {
+        seat: 1,
+        steps: [
+          {
+            action: 'speak',
+            voice: { text: 'Please wait a moment.', volume: 'normal' },
+            ticks: 10,
+          },
+          { action: 'reach', hand: 'right', at: { x: 0, y: y + setup.items[0].height, z: 0 } },
+          { action: 'place', hand: 'right', at: { x: 0.165, y, z: 0 } },
+        ],
+      },
+    ]
+    return trial
+  }
   if (scene.task === 'gates') {
     const setup = gates(scene.screen)
     const trial = room(

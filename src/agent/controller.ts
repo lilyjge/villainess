@@ -3,6 +3,7 @@ import { controls, type Request } from '../perception/actions.ts'
 import type { Projections, UV } from '../perception/projection.ts'
 import { encode } from '../perception/adapter.ts'
 import type { Run, Witness } from '../perception/run.ts'
+import type { World } from '../world/world.ts'
 
 type Pixel = { frame: number; uv: UV }
 type Act =
@@ -13,7 +14,7 @@ type Act =
   | { action: 'look'; yaw: number; pitch: number }
   | { action: 'point'; hand: Hand }
   | { action: 'bow'; lowerEyes: boolean }
-  | { action: 'wait' | 'speak' }
+  | { action: 'wait' | 'speak' | 'resume' | 'discard' | 'continue' }
   | { action: 'try'; capability: string }
 
 export type Decision = {
@@ -27,6 +28,7 @@ export type Decision = {
 
 export type Mode = 'facts' | 'vision' | 'description'
 export type Packet = ReturnType<typeof encode>
+export type Rehearsal = { beforeStep: (world: World) => void; pauseOnWords: boolean }
 
 // A controlled observation schedule for the paused experiment. Ask for the
 // current view at each mark regardless of motion, then bundle those views.
@@ -58,7 +60,7 @@ const radians = (degrees: number) => (degrees * Math.PI) / 180
 // The model cannot pass a command, an object identifier or a world position.
 function translate(a: Act, packet: Packet, yaw: number, speech: Voice | null): Request | null {
   if ('frame' in a) {
-    if (!packet.images.some((i) => a.frame === i.frame)) return null
+    if (!packet.targets.some((i) => a.frame === i.frame)) return null
     const point = { frame: a.frame, uv: a.uv }
     if ('hand' in a) return { action: a.action, ...point, hand: a.hand }
     return { action: a.action, ...point }
@@ -83,14 +85,39 @@ function translate(a: Act, packet: Packet, yaw: number, speech: Voice | null): R
   }
 }
 
+export function issue(run: Run, depth: Projections, id: string, packet: Packet, choice: Decision) {
+  const { world } = run
+  const body = world.body(id)
+  const actor = controls(run, depth, id)
+  const a = choice.action
+  function attempt() {
+    if (a.action === 'try')
+      return world.enqueue(id, { action: 'unsupported', capability: a.capability })
+    if (a.action === 'resume') return actor.resume()
+    if (a.action === 'continue') return true
+    if (a.action === 'discard') {
+      if (!body.paused || body.active || body.queue.length) return false
+      actor.cancel()
+      return true
+    }
+    const request = translate(a, packet, body.yaw, choice.speech)
+    return !!request && actor.attempt(request)
+  }
+  const accepted = attempt()
+  if (choice.speech && a.action !== 'speak') world.say(id, choice.speech)
+  return accepted
+}
+
 export class Controller {
   private run: Run
   private id: string
   private actor: ReturnType<typeof controls>
+  private depth: Projections
   private marks: Witness[] = []
 
   constructor(run: Run, depth: Projections, id: string) {
     this.run = run
+    this.depth = depth
     this.actor = controls(run, depth, id)
     this.id = id
   }
@@ -117,27 +144,33 @@ export class Controller {
     return observe(this.marks, mode)
   }
 
-  apply(choice: Decision, mode: Mode) {
+  apply(choice: Decision, mode: Mode, rehearsal?: Rehearsal) {
     const { run, id, actor } = this
     const { world } = run
     const body = world.body(id)
     const packet = this.input(mode)
     if (packet.tick !== world.state.tick) throw Error('The experiment clock was not paused')
-    const a = choice.action
-    const request = translate(a, packet, body.yaw, choice.speech)
     const before = this.marks.at(-1)!
     this.marks = []
     if (body.active || body.queue.length) actor.cancel()
-    const accepted =
-      a.action === 'try'
-        ? world.enqueue(id, { action: 'unsupported', capability: a.capability })
-        : !!request && actor.attempt(request)
-    if (choice.speech && a.action !== 'speak') world.say(id, choice.speech)
+    const accepted = issue(run, this.depth, id, packet, choice)
     const channel = run.channel(id)
     channel.pending = true
     while (body.active || body.queue.length) {
       if (world.state.tick - packet.tick >= 40 * hz) throw Error('Action exceeded fixture duration')
+      rehearsal?.beforeStep(world)
+      const cursor = run.signals.length
       run.step()
+      if (
+        rehearsal?.pauseOnWords &&
+        run.signals
+          .slice(cursor)
+          .some(
+            ({ seat, observed }) =>
+              seat === before.seat && observed.sense === 'hearing' && observed.words,
+          )
+      )
+        actor.interrupt('I heard someone speak.')
     }
     const now = world.state.tick
     this.sample(now + channel.sensors.untilNextView(now))

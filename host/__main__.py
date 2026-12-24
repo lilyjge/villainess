@@ -5,6 +5,7 @@ import asyncio
 from contextlib import ExitStack, closing
 from pathlib import Path
 
+from . import delivery
 from .model import Model, configured_model
 from .review import export
 from .smoke import smoke
@@ -24,11 +25,14 @@ from .worker import worker
 
 async def main(args):
     study = getattr(args, "memory", False)
+    errands = getattr(args, "delivery", False)
     if not args.live and not args.replay:
         with worker() as send:
             checks = preflight(send, configured_model())
             if study:
                 memory_controls(send, configured_model())
+            if errands:
+                delivery.controls(send, configured_model())
             print(f"Verified {len(checks)} gate inputs offline.")
         return
     if (args.replay or args.field_guide) and not (args.out / "run.sqlite3").is_file():
@@ -40,11 +44,20 @@ async def main(args):
             count = await replay(store, send)
             print(f"Matched {count} private trials and archives offline.")
             return
-        if any(("context" in trial) != study for trial in store.trials().values()):
+        if any(
+            "continuous" in trial
+            or ("context" in trial) != study
+            or (trial["scene"]["task"] == "delivery") != errands
+            for trial in store.trials().values()
+        ):
             raise ValueError("Different experiment suite. Use a new run directory.")
         checks = preflight(send, configured_model())
         print(f"Checked {len(checks)} gate inputs before inference.", flush=True)
-        if study:
+        if errands:
+            delivery.controls(send, configured_model())
+            trials = delivery.trials(args.repeats)
+            used = 0
+        elif study:
             memory_controls(send, configured_model())
             trials = continuity(args.repeats)
             used = 0
@@ -66,7 +79,10 @@ async def main(args):
             if not args.field_guide:
                 await smoke(model)
             for trial in trials:
-                await play(model, send, trial, checks)
+                if errands:
+                    await delivery.play(model, send, trial)
+                else:
+                    await play(model, send, trial, checks)
         finally:
             export(store)
             if args.field_guide:
@@ -81,6 +97,7 @@ if __name__ == "__main__":
     mode.add_argument("--replay", action="store_true", help="Verify stored trials offline")
     suite = parser.add_mutually_exclusive_group()
     suite.add_argument("--memory", action="store_true", help="Compare private history policies")
+    suite.add_argument("--delivery", action="store_true", help="Interrupt a spoken errand")
     suite.add_argument(
         "--field-guide",
         action="store_true",
@@ -97,7 +114,8 @@ if __name__ == "__main__":
     try:
         args = parser.parse_args()
         if args.out is None:
-            args.out = Path("test-results/memory" if args.memory else "test-results/autonomy")
+            folder = "delivery" if args.delivery else "memory" if args.memory else "autonomy"
+            args.out = Path("test-results") / folder
         if args.field_guide and not args.live:
             parser.error(
                 "The comparison requires --live. To replay, set --out to the field-guide directory."

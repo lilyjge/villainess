@@ -4,7 +4,7 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **Long-term goal.** Give a character the freedom to attempt anything a person in her circumstances could try in real life. Success depends on her body, skills, tools, time, physical surroundings and other people’s choices. The pilot starts with a few versatile capabilities and tests how far they carry across situations.
 
-**Project status lives here.** Milestones 1–4 are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A, working memory](#5a-working-memory-and-continuity) is complete. The [matched results](docs/milestone-5a.md) cover the green box and a two-item exchange. Next is [5B, persistent intentions and interruptions](#5b-persistent-intentions-and-interruptions). Implementation is pending. The Codex Pages linked below are background references.
+**Project status lives here.** Milestones 1–5 are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A](docs/milestone-5a.md) tested working memory. [5B](docs/milestone-5b.md) verified a one-time spoken request and interrupted work on a paused clock before [5C](docs/milestone-5c.md) repeated the interruptions during live inference. Milestone 6 is next and has not started. The Codex Pages linked below are background references.
 
 | Milestone | Evidence of success |
 | --- | --- |
@@ -12,7 +12,7 @@ Build a persistent 3D world where people can notice each other, pursue their own
 | 2 · Complete | Two bodies can act at once, interrupt a reach and compete for one object without a story or model calls. |
 | 3 · Complete | Private images, hearing, touch and body state feed a local attention filter. The hidden variants tested produce identical inputs. |
 | 4 · Complete | One autonomous character interprets private evidence and acts through her own body. |
-| 5 · 5A complete, 5B next | She maintains an intention and responds to interruptions while the world keeps moving. |
+| 5 · Complete | She maintains an intention and responds to interruptions while the world keeps moving. |
 | 6 · Planned | Multiple autonomous characters interact from different perspectives and can disagree. |
 | 7 · Planned | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
 | 8 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
@@ -184,7 +184,7 @@ Score recognition separately from the resulting choice. Repeat both directions w
 
 **Reproduce.** Follow the [run guide](README.md#working-memory-across-decisions). Run `npm test`, `npm run test:perception`, `npm run test:experiments`, `npm run test:host -- --full` and `npm run memory` offline. Open `test-results/memory/review.html` and verify the local recording with `npm run memory -- --replay`. A fresh `--live` run consumes subscription quota.
 
-**Observed.** In [four matched sets](docs/milestone-5a.md), working memory preserved her chosen destination and she recognized completion in all four. Earlier images alone matched that result. With the current view alone, she finished holding the item in all four, once undoing a clear move. On the longer exchange, full history and bounded memory both supported recognition. The study kept the goal available throughout. Interruption, competing obligations and inference while the clock advances remain untested.
+**Observed.** In [four matched sets](docs/milestone-5a.md), working memory preserved her chosen destination and she recognized completion in all four. Earlier images alone matched that result. With the current view alone, she finished holding the item in all four, once undoing a clear move. On the longer exchange, full history and bounded memory both supported recognition. The study kept the goal available throughout. Later studies below cover interruption, competing obligations and inference while the clock advances.
 
 Keep the clock paused during inference. Start new autonomous runs with the [schema-derived action field order](host/decision.py) enabled by default. Keep the original milestone 4 baseline and its separate field-guide comparison reproducible with their original instructions.
 
@@ -196,11 +196,23 @@ Carry forward a short private record of the character’s own intention, relevan
 
 ### 5B. Persistent intentions and interruptions
 
+**Complete on the paused clock.** The [actor](host/plans.py) can keep, revise or decline an obligation and decide what to do with a paused movement. A request enters once through local hearing. Notes cite private sources. The [review](host/delivery.py) checks progress against the transfer audit and recipient position. It keeps premature claims, blocked attempts and repeated transfers distinct.
+
+**Observed.** In [18 real-model trials](docs/milestone-5b.md), she delivered and recognized completion in all ten clear cases. All four blocked trials ended with the parcel in hand. In all four departures she left it unattended and reported completion. No parcel transfer repeated. Six decisions per trial, two independent starts and a short reach limit these findings. The clock still paused during every request.
+
+**Reproduce.** Follow the [delivery guide](README.md#interrupting-a-spoken-errand). Run `npm test`, `npm run test:perception`, `npm run test:experiments`, `npm run test:host -- --full` and `npm run delivery` offline. Open `test-results/delivery/review.html` and run `npm run delivery -- --replay` against the local study. A fresh `--live` run uses subscription quota.
+
 Keep the simulation paused during inference. Have someone ask her once, aloud, to make a delivery. If she accepts, let her retain the obligation in her own memory without repeating it in the goal field. Interrupt the delivery with a second obligation before and after contact. Let her save unfinished work, pursue a temporary goal and decide when to return. Repeat with the destination blocked or the recipient gone.
 
 **Check.** Can she recall the original obligation without a reminder, distinguish completed steps from pending ones and resume, revise or abandon the errand without repeating a transfer?
 
 ### 5C. Continuous attention and inference
+
+**Complete on the moving clock.** The [host](host/attention.py) advances physical time during inference and replays measured waits offline. [Private motion detection](src/perception/watch.ts), [scheduling](src/agent/scheduler.ts) and [pending decisions](src/agent/pending.ts) separate sensing from requests. Intervening speech and a brief view can outlast the rolling history. A reply uses the original projection and must still match its actor’s life and activity.
+
+**Observed.** In [53 real-model trials](docs/milestone-5c.md) 56 of 185 replies were stale. Both moved targets escaped the original reach. All eight interruptions arrived during live inference. She recognized all five clear deliveries, kept both blocked parcels and again claimed both unattended placements were complete. No transfer repeated. At four images per scene local attention supplied three of five cues and periodic sampling supplied two. Local attention spent its budget before the follow-up question. The 68 shifted-cue controls test timing only. This remains one autonomous actor with recorded partners.
+
+**Reproduce.** Follow the [run guide](README.md#reasoning-while-the-clock-runs). Run the 5B checks plus `npm run test:continuous`, `npm run continuous` and `npm run continuous:phases` offline. With saved records, run `npm run continuous:recorded` for the original actions and `npm run continuous -- --replay` for measured decisions. Inspect `test-results/continuous/review.html`. A fresh `--live` study consumes subscription quota.
 
 **What changes when the world keeps moving while she thinks?** Replay the milestone 4 tasks with recorded delays, then measured model latency. Compare simulation speeds. Keep sensory sampling, local attention updates and hosted reasoning requests separately scheduled and counted. A periodic observation need not cause a call.
 
@@ -209,6 +221,13 @@ Keep the simulation paused during inference. Have someone ask her once, aloud, t
 - Delay a reply beyond the current three-second history. Speak during the delay and move the target. Check that the words remain available and stale actions cannot transfer an item. Repeat the 5B interruptions while inference is pending.
 
 **Review.** Compare periodic sampling and local triggers at equal image budgets in quiet, busy and conversational scenes. Measure missed cues, unnecessary interruptions, response time, resumptions, stale replies, render time and cost against milestone 4. Five people making 10–20 decisions each would use 50–100 current images per life, plus earlier frames. Treat this as an estimate. Measure what believable behavior requires.
+
+### Design choices for the next implementation
+
+- Slow one shared simulation clock during inference and replay at normal speed. Keep elapsed game time proportional to measured wait time. Count overlapping waits once. Test the scale against conversational timing and stale replies. Retain freshness checks.
+- Consolidate private observations, remembered views and self-authored commitments per character. Keep the old experiments reproducible as comparisons. Treat image limits as study controls. Select what to send separately from what to remember.
+- Let sensory changes and the actor’s chosen wake time both prompt reconsideration. Separate hearing speech, attending to it and choosing to pause a movement. Test overheard and directed speech while the actor keeps working. The current scheduler attempts to pause ongoing work for any intelligible speech.
+- Keep the unattended parcel result as an observation. The wording admits different interpretations. Leave judgments about fulfillment to the actor and other people.
 
 ## 6. Connect multiple autonomous characters
 

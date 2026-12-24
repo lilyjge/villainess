@@ -15,8 +15,13 @@
     "benchmark": "node tests/browser.mjs --production --benchmark",
     "record": "node scripts/record.mjs",
     "test:experiments": "node tests/experiments.mjs",
+    "test:continuous": "node tests/continuous.mjs",
     "test:host": ".venv/bin/python -B -m unittest discover -s tests && .venv/bin/python -B -m tests.host_integration",
     "memory": ".venv/bin/python -B -m host --memory",
+    "delivery": ".venv/bin/python -B -m host --delivery",
+    "continuous": ".venv/bin/python -B -m host.continuous",
+    "continuous:recorded": ".venv/bin/python -B -m host.recorded",
+    "continuous:phases": ".venv/bin/python -B -m host.phases",
     "experiments": ".venv/bin/python -B -m host"
   },
   "dependencies": {

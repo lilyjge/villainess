@@ -5,8 +5,9 @@ import { contactTick, type Body, type Event, type Item } from '../world/types.ts
 import { contains, resting, top } from '../world/geometry.ts'
 import { angle, distance, type Point } from '../core/plan.ts'
 import { Controller, type Decision, type Mode } from './controller.ts'
+import { interruption } from '../content/delivery.ts'
 
-function side(origin: Body, end: Point) {
+export function side(origin: Point & { yaw: number }, end: Point) {
   const lateral =
     (end.x - origin.x) * Math.cos(origin.yaw) - (end.z - origin.z) * Math.sin(origin.yaw)
   return Math.abs(lateral) < 0.15 ? null : lateral > 0 ? 'left' : 'right'
@@ -14,7 +15,7 @@ function side(origin: Body, end: Point) {
 
 // Post-hoc measures from the simulator audit. No scores feed the actor.
 // Distinguish the requested surface, approaching it, contact and possession.
-function outcome(before: Body, after: Body, events: Event[], items: Item[]) {
+export function outcome(before: Body, after: Body, events: Event[], items: Item[]) {
   const start = events.find((e) => e.kind === 'start')?.command
   const failure = events.find((e) => e.kind === 'fail')?.why
   const hit = start?.action === 'reach' && start.at
@@ -61,18 +62,28 @@ function outcome(before: Body, after: Body, events: Event[], items: Item[]) {
   }
 }
 
-export function openExperiment(eyes: Eyes, scene: Scene, mode: Mode, detailed = false) {
+export function prepare(eyes: Eyes, scene: Scene, detailed = false, continuous = false) {
   const trial = experiment(scene)
   const id = trial.setup.people[0].id
   let fine = false
+  let renderMs = 0
   const run = begin(
     trial,
-    (s, p, n) =>
-      fine && p.id === id && run.channel(id).inspect ? eyes.detailed(s, p, n) : eyes.read(s, p, n),
+    (s, p, n) => {
+      const start = performance.now()
+      const view =
+        fine && p.id === id && (continuous || run.channel(id).inspect)
+          ? eyes.detailed(s, p, n)
+          : eyes.read(s, p, n)
+      renderMs += performance.now() - start
+      return view
+    },
     (s) => eyes.arrange(s),
   )
   const { world } = run
   const actor = new Controller(run, eyes.projections, id)
+  const rehearsal =
+    scene.task === 'delivery' ? { beforeStep: interruption(scene), pauseOnWords: true } : undefined
   if (scene.task === 'gates') {
     fine = detailed
     actor.sample(10)
@@ -82,7 +93,28 @@ export function openExperiment(eyes: Eyes, scene: Scene, mode: Mode, detailed = 
     world.enqueue(guide, ...motion(scene.side, scene.motion === 'incidental'))
     actor.sample(40)
     actor.sample(70)
-  } else actor.sample(scene.task === 'listen' ? Math.ceil((contactTick + 1) / 10) * 10 : 0)
+  } else if (rehearsal) actor.sample(10)
+  else actor.sample(scene.task === 'listen' ? Math.ceil((contactTick + 1) / 10) * 10 : 0)
+  return {
+    trial,
+    run,
+    actor,
+    id,
+    rehearsal,
+    inspectDetail() {
+      fine = detailed
+    },
+    renderTime: () => renderMs,
+  }
+}
+
+export function openExperiment(eyes: Eyes, scene: Scene, mode: Mode, detailed = false) {
+  const { trial, run, actor, id, rehearsal, inspectDetail, renderTime } = prepare(
+    eyes,
+    scene,
+    detailed,
+  )
+  const { world } = run
   return {
     input: () => actor.input(mode),
     act(choice: Decision) {
@@ -90,8 +122,8 @@ export function openExperiment(eyes: Eyes, scene: Scene, mode: Mode, detailed = 
       const before = structuredClone(world.body(id))
       const items = structuredClone(world.state.items)
       const tick = world.state.tick
-      fine = detailed
-      const accepted = actor.apply(choice, mode)
+      inspectDetail()
+      const accepted = actor.apply(choice, mode, rehearsal)
       const events = world.events.slice(cursor).filter((e) => e.actor === id)
       const after = world.body(id)
       const result = outcome(before, after, events, items)
@@ -105,6 +137,7 @@ export function openExperiment(eyes: Eyes, scene: Scene, mode: Mode, detailed = 
           tick,
           end: world.state.tick,
           accepted,
+          ...(rehearsal && { interrupted: events.find((e) => e.kind === 'pause')?.tick ?? null }),
           ...result,
           crossed: crossed?.kind === 'move' ? side(before, crossed.to) : null,
           displacement:
@@ -116,5 +149,6 @@ export function openExperiment(eyes: Eyes, scene: Scene, mode: Mode, detailed = 
     },
     archive: () => run.archive(),
     counts: () => ({ ...run.counts }),
+    renderTime,
   }
 }

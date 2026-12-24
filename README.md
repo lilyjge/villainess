@@ -1,6 +1,8 @@
 # A living palace
 
-The gallery opens on an ordinary day with two independently controlled stand-ins, two tables, a folded fan and a case. Nothing is scripted in **Gallery · free play**. The other rooms and recordings are optional. The gallery and recorded checks run locally without model calls. [Milestone 4](#one-autonomous-witness) adds a separate experiment with one decision model. [Milestone 5A](#working-memory-across-decisions) compares how that character acts over successive decisions. See [PLAN.md](PLAN.md) for progress and [AGENTS.md](AGENTS.md) for contributor instructions.
+The gallery opens on an ordinary day with two independently controlled stand-ins, two tables, a folded fan and a case. Nothing is scripted in **Gallery · free play**. The other rooms and recordings are optional. The gallery and recorded checks run locally without model calls.
+
+The [single-witness experiment](#one-autonomous-witness) adds one decision model. Milestone 5 tests [working memory](#working-memory-across-decisions), [an interrupted errand](#interrupting-a-spoken-errand) and [what happens during a model call](#reasoning-while-the-clock-runs). See [PLAN.md](PLAN.md) for progress and [AGENTS.md](AGENTS.md) for contributor instructions.
 
 Run `npm run dev` or build with `npm run bundle` and double-click `dist/Palace.html` in a WebGL 2 browser. The standalone file embeds the model and artwork. To compare the actual witness images without running the viewer, run `npm run test:perception` and open `test-results/senses/review.html`.
 
@@ -40,7 +42,7 @@ window.court.advance(0.5)
 actor.input()
 ```
 
-The [actor interface](src/perception/actions.ts) exposes `input`, `attempt`, `inspect`, `interrupt`, `resume` and `cancel`. Supply a frame from that actor’s packet and normalized coordinates from its top left, for example `{ action: 'reach', frame: 1, uv: [0.51, 0.52], hand: 'right' }`. A blind attempt can use `offset: [left, heightAboveFloor, forward]` in metres. A queued attempt can still miss. Image depth is available for three seconds. A resolved point stays fixed as the camera or object moves. Observer functions such as `court.observe()`, `court.archive()` and `court.camera()` are reserved for debugging and review.
+The [actor interface](src/perception/actions.ts) exposes `input`, `attempt`, `inspect`, `interrupt`, `resume` and `cancel`. Supply a frame from that actor’s packet and normalized coordinates from its top left, for example `{ action: 'reach', frame: 1, uv: [0.51, 0.52], hand: 'right' }`. A blind attempt can use `offset: [left, heightAboveFloor, forward]` in metres. A queued attempt can still miss. Image depth lasts three seconds. A [pending decision](src/agent/pending.ts) retains its target frames until it resolves. A resolved point stays fixed as the camera or object moves. Observer functions such as `court.observe()`, `court.archive()` and `court.camera()` are reserved for debugging and review.
 
 - [World](src/world/world.ts) owns the 60 Hz clock, walkable space, hands, queues and effects. Each item has one location. [Contact](src/world/contact.ts) checks the current reach, load, grip and obstructions. Simultaneous attempts resolve in setup order. An unsupported step leaves prior effects intact and records a developer gap.
 - [Motion](src/motion/body.ts) poses the neutral rig from each saved tick. [Stage](src/art/stage.ts) builds the same furniture and actors for the spectator and a separate [offscreen camera](src/perception/eyes.ts). The spectator alone may hide walls and roofs. The stand-ins share geometry with independent skeletons, expressions and fabric tints.
@@ -56,6 +58,7 @@ Use Node 24, npm and the pinned dependencies. On a fresh checkout run `npm ci` a
 | `npm test` | Test navigation, interrupted contact, handoffs, lid obstruction, rig alignment, sensory timing, testimony and replay. |
 | `npm run test:perception` | Run the headless visual worker. Compare decoded pixels, complete packet metadata, raw streams and viewer independence. Write a review sheet and `comparison.json` under `test-results/senses/`. |
 | `npm run test:experiments` | Check the actual trial scenes with recorded commands. Open `test-results/experiments/review.html` for matched pictures and marked aims. |
+| `npm run test:continuous` | Test motion compensation, remembered views, hidden points and late aims in the offscreen worker. |
 | `npm run build` | Type-check and rebuild the web app in `dist/`. |
 | `npm run bundle` | Build the app and add the self-contained `dist/Palace.html`. Rebuild this after running `build` alone. |
 | `npm run test:browser -- --production` | Exercise the built viewer, private actions, camera independence, replay and small screens. |
@@ -82,7 +85,7 @@ npm run test:host
 npm run experiments
 ```
 
-The perception check writes the two known images used by the live check. The host tests use temporary recordings and an in-memory HTTP transport. Use `npm run test:host -- --full` to exercise all 62 trial paths and replay each one with recorded commands. The last command above compares 30 complete gate requests, including the image order, action targets, words and timing. It stops on any unintended difference. It needs no login.
+The perception check writes the two known images used by the live check. The host tests use temporary recordings and an in-memory HTTP transport. They also verify nine memory trials, nine interrupted errands and seven moving-clock recordings through the ledger, replay and review pages. Use `npm run test:host -- --full` to exercise all 62 original trial paths with recorded commands. The last command above compares 30 complete gate requests, including the image order, action targets, words and timing. It stops on any unintended difference. It needs no login.
 
 ### Run the matched trials
 
@@ -143,6 +146,71 @@ npm run memory -- --live
 .venv/bin/python -B -m host.review --out test-results/memory
 npm run memory -- --replay
 node tests/host-review.mjs test-results/memory
+```
+
+## Interrupting a spoken errand
+
+Use the [local Python and Chromium setup](#rehearse-without-a-subscription). [Milestone 5B](docs/milestone-5b.md) keeps the clock paused during each model request. The [two desks](src/content/delivery.ts) are within reach. The recipient asks for a delivery once. A second voice can interrupt the movement. The actor can accept, decline or change her mind. Only she writes her [private plans](host/plans.py).
+
+```sh
+npm test
+npm run test:perception
+npm run test:experiments
+npm run test:host -- --full
+npm run delivery
+```
+
+These checks run offline. They compare visible and screened colour changes, exercise both sides of grasp and release, verify a blocked placement and replay all nine recorded variants. The last command checks complete provider inputs.
+
+**The live command uses subscription quota.** Run `npm run delivery -- --live` to start or resume two matched sets. Each set has six decisions per trial. The nine trials share one opening choice. The control and both release interruptions also share the second choice. This takes 44 distinct decisions per set and two initial image probes, or 90 requests before retries. The default limit is 96 attempts. Use `--repeats 1` for one set and `--out test-results/another-delivery` for a fresh ledger.
+
+Open `test-results/delivery/review.html`. Select a trial, then use **Switch to match** to compare before and after contact. Each turn shows her notes as received, her revisions, the actual images, the attempted action and the simulator result. The gallery recording includes other people's private evidence. Keep it local. Rebuild the review, replay the original run and check the review controls without inference with these commands.
+
+```sh
+.venv/bin/python -B -m host.review --out test-results/delivery
+npm run delivery -- --replay
+node tests/host-review.mjs test-results/delivery
+npm run bundle
+node tests/gallery-replay.mjs test-results/delivery
+```
+
+## Reasoning while the clock runs
+
+[Milestone 5C](docs/milestone-5c.md) uses the same offscreen rooms and [subscription setup](#rehearse-without-a-subscription). The [scheduler](src/agent/scheduler.ts) keeps sampling while one decision is outstanding. A [local attention filter](src/perception/watch.ts) compares visible surfaces across camera movements. The actor can continue her activity, choose how closely to watch and set a time to reconsider. The simulator checks the actor’s life and activity before using any reply.
+
+Run the following checks offline. The last command rehearses 53 trials with a fixed five-second delay and writes a local summary. It needs no model credentials or earlier studies.
+
+```sh
+npm test
+npm run test:perception
+npm run test:experiments
+npm run test:continuous
+npm run test:host -- --full
+npm run continuous
+```
+
+Run `npm run continuous:phases` to vary the guide’s timing across a full four-second cycle. These 68 optional offline trials compare four and five images per scene with a fixed observer and delay. Rebuilding the review with `phases.json` present adds **Shifted cues**.
+
+With the original milestone 4 records available, replay their actions at the recorded successful decision latencies. Each command first rechecks the paused inputs and outcomes. It then repeats the commands at one-sixteenth speed and normal speed. The two resulting files add a **Recorded delays** comparison to the review.
+
+```sh
+npm run continuous:recorded
+npm run continuous:recorded -- --source test-results/autonomy/field-guide --out test-results/continuous/recorded-guide.json
+```
+
+**The live command uses subscription quota.** Run `npm run continuous -- --live` to rehearse, check both known images and run the moving-clock study. The default limit of 160 attempts includes probes and retries. Use `--out test-results/another-continuous` for a new study. A restart in the same directory checks the request digests and reuses the saved answers and measured waits. The [host clock](host/attention.py) sends elapsed ticks during inference. The worker never receives credentials.
+
+Open `test-results/continuous/review.html`. Choose **Attention**, **Speeds**, **Interruptions** or **Moved targets** and select a result. The bars jump to each decision. Red marks a discarded reply. Under each step, inspect its private inputs, timing, movement and any earlier action that reached contact during the wait. **Switch to match** compares schedules, speeds or contact phases. Use **Gallery recording** to inspect the wider room in the [standalone viewer](#review-the-simulation).
+
+Verify the saved run without inference. The arm comparison re-renders supplied views at the recorded poses, reverses the guide’s point and counts changed pixels. Rebuilding the review adds these counts. All raw records and views remain local under `test-results/`.
+
+```sh
+npm run continuous -- --replay
+node tests/attention-evidence.mjs test-results/continuous
+.venv/bin/python -B -m host.review --out test-results/continuous
+node tests/host-review.mjs test-results/continuous
+npm run bundle
+node tests/gallery-replay.mjs test-results/continuous
 ```
 
 ## Original art study

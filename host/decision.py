@@ -80,6 +80,7 @@ class Decision(Reply):
         refs.update(f"frame:{i}" for i in frames)
         refs.update(f"cue:{i}" for i in range(len(packet["sensations"])))
         refs.update(f"memory:{i}" for i in range(len(packet["personal"]["memories"])))
+        refs.update(plan["id"] for plan in packet.get("plans", []))
         if "description" in packet:
             refs.add("description")
         if not self.evidence or not set(self.evidence) <= refs:
@@ -118,9 +119,9 @@ Wait or speak lasts one second. You can try an unlisted capability. Only the phy
 world determines what happens. Do not claim an effect just because you requested it."""
 
 
-def field_guide():
+def field_guide(reply=Decision):
     """Expose the existing field order in words, without changing any action."""
-    schema = Decision.model_json_schema()
+    schema = reply.model_json_schema()
     lines = ["Use the following field order inside each kind of action object."]
     for ref in schema["properties"]["action"]["anyOf"]:
         variant = schema["$defs"][ref["$ref"].split("/")[-1]]
