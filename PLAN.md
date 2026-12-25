@@ -4,7 +4,7 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **Long-term goal.** Give a character the freedom to attempt anything a person in her circumstances could try in real life. Success depends on her body, skills, tools, time, physical surroundings and other people’s choices. The pilot starts with a few versatile capabilities and tests how far they carry across situations.
 
-**Project status lives here.** Milestones 1–4 and 5A–5C are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A](docs/milestone-5a.md) tested working memory. [5B](docs/milestone-5b.md) verified a one-time spoken request and interrupted work on a paused clock before [5C](docs/milestone-5c.md) repeated the interruptions during live inference. Next is a [5D design walkthrough](#5d-consolidate-the-character-architecture) before implementation. The Codex Pages linked below are background references.
+**Project status lives here.** Milestones 1–4 and 5A–5C are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A](docs/milestone-5a.md) tested working memory. [5B](docs/milestone-5b.md) verified a one-time spoken request and interrupted work on a paused clock before [5C](docs/milestone-5c.md) repeated the interruptions during live inference. [Milestone 6](docs/milestone-6.md) now includes the consolidation originally discussed as 5D. The design is ready for a first implementation. The Codex Pages linked below are background references.
 
 | Milestone | Evidence of success |
 | --- | --- |
@@ -13,10 +13,10 @@ Build a persistent 3D world where people can notice each other, pursue their own
 | 3 · Complete | Private images, hearing, touch and body state feed a local attention filter. The hidden variants tested produce identical inputs. |
 | 4 · Complete | One autonomous character interprets private evidence and acts through her own body. |
 | 5A–5C · Complete | She maintains an intention and responds to interruptions while the world keeps moving. |
-| 5D · Next | One character can use the same architecture across the earlier experiments. |
-| 6 · Planned | Multiple autonomous characters interact from different perspectives and can disagree. |
-| 7 · Planned | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
-| 8 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
+| [6 · Next](docs/milestone-6.md) | One character uses the same architecture across experiments, recalls earlier experiences and pursues intentions while acting. |
+| 7 · Planned | Explore richer bodily awareness and control, then connect autonomous characters with different perspectives. |
+| 8 · Planned | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
+| 9 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
 
 Start with the [agent design](#how-a-character-experiences-the-palace) for the reasoning behind the tests. Review [milestone 3](#3-give-every-agent-an-actual-view-and-local-hearing--complete) with recorded commands and [milestone 4](#4-test-one-autonomous-character) with the matched trials below.
 
@@ -223,19 +223,35 @@ Keep the simulation paused during inference. Have someone ask her once, aloud, t
 
 **Review.** Compare periodic sampling and local triggers at equal image budgets in quiet, busy and conversational scenes. Measure missed cues, unnecessary interruptions, response time, resumptions, stale replies, render time and cost against milestone 4. Five people making 10–20 decisions each would use 50–100 current images per life, plus earlier frames. Treat this as an estimate. Measure what believable behavior requires.
 
-### 5D. Consolidate the character architecture
+## 6. A continuous private life
 
-**Start with a walkthrough.** Trace one interrupted errand through the current code. Explain what she senses, what draws her attention, what she remembers, when she thinks and how her actions change what she experiences next. Show where the experiments handle these differently. Pause for discussion with the user before choosing an architecture or implementing it.
+**[Read the character architecture and decision record](docs/milestone-6.md)** for the mind interface, evidence from earlier experiments, research, implementation sequence and review criteria. This milestone includes the whole reorganization. There is no separate consolidation milestone.
 
-**Goal.** Give each character a continuous private experience across tasks before adding more autonomous people. Use these questions to guide the design discussion.
+Start with one character who can live for weeks, pursue unrelated goals and return to something she saw on the first morning. If she passed a red box while engrossed in conversation, she may later search the original view for a detail she never described. If silk hid it, she has no such evidence.
 
-- How should recent observations, remembered images, beliefs and unfinished intentions fit together? Distinguish what she retains from what the model receives on any one turn. Keep experimental image limits separate from memory.
-- How should sensory changes and her own priorities influence when she thinks again? Hearing a voice, attending to it and choosing to interrupt an action are separate decisions.
-- How should actions, physical feedback and delayed replies interact as the world moves? Favor a shared clock that slows proportionally during inference and replays at normal speed.
+- **One turn of consciousness.** Assemble fresh context. Allow zero or more private reads and one final response with optional thoughts, notebook changes, speech, a body command and a time to reconsider. Record explicit outputs automatically. Keep internal traces out of her memories.
+- **Memory and intention.** Retain private perceptions and outputs independently of request budgets. Supply rich recent experience and concise personal context. Let her search older experience and expand background or plans herself. Extend the 5B notebook with free-form notes so an unfinished thought or promise can survive unrelated work.
+- **Attention and movement.** Let sensory events, her priorities and occasional quiet checks prompt thought. Keep physical activity running on a shared clock slowed during inference. Hearing speech never forces a stop. A finished walk may make a cancellation obsolete without invalidating her conclusions.
+- **First check.** During a recorded walk, let her hear a voice, recall an earlier encounter and choose whether to stop. Vary when the walk ends. Repeat near contact and compare concealed cues. Preserve the original 5B and 5C speech reflex only in their baseline experiments.
 
-**Review before milestone 6.** Rerun the earlier perception, action, memory, interruption and timing experiments through the unified architecture. Preserve the original baselines, compare behavior and cost, and explain any regressions or intentional changes.
+**Review before milestone 7.** Rerun the earlier perception, action, memory, interruption and timing experiments through the unified architecture. Preserve original replays, compare behavior and cost, and explain regressions or intentional changes. Check long-term recall after unrelated work and a fresh model session. Follow the [implementation and review sequence](docs/milestone-6.md#implementation-and-review).
 
-## 6. Connect multiple autonomous characters
+## 7. Body feedback and multiple autonomous characters
+
+### 7A. Explore richer control and awareness
+
+**When can she act?** Compare milestone 6’s option A (private reads, one final response) with option B (an early command ends the turn) and option C (commands during deliberation). Use the same corridor walk and spoken errand. Vary the timing of contact and the length of recall. Compare reaction distance, missed cues, repeated effects, continuity of intentions and cost. Hold body feedback fixed first, then test how richer awareness changes the result.
+
+**When does she remember to search?** If the [unprompted recognition checks](docs/milestone-6.md#what-would-change-our-minds) expose a problem, compare automatic reminders with agent-led recall. Separate failing to initiate a search from failing to retrieve useful evidence.
+
+Keep the milestone 6 mind interface usable with the existing senses. Compare two optional additions independently before expanding the action vocabulary.
+
+- **Level 1, proprioception.** Try posture, hand position relative to the body, grip, velocity, reach and movement progress. Let the motor controller coordinate joints and handle contact.
+- **Level 2, perceived space.** Try distance to a visible surface, depth and remembered spatial relationships with their original observation times. Test reaching and navigation with and without this information. Move a target after observation and repeat behind an occluder. Check that remembered position never becomes live tracking.
+
+Exclude privileged queries about concealed objects, exact hidden locations, other minds or simulator identities. Compare control, timing and privacy before deciding what to keep. The social trials can proceed with the original body interface.
+
+### 7B. Connect multiple autonomous characters
 
 Start with two simultaneous requests using different private evidence. Repeat the two-gate and bow trials with an autonomous partner. For the bow, score visible motion, interpretation and response separately. [Mind the Motions](https://arxiv.org/abs/2511.15887) reports both missed cues and overinterpretation. Allow uncertainty when several motives fit.
 
@@ -243,7 +259,7 @@ Start with two simultaneous requests using different private evidence. Repeat th
 
 **Further reading.** [Ella](https://arxiv.org/html/2506.24019) builds individual memories from sensor data. [ALIVE-World](https://arxiv.org/html/2611.20956v1) combines images with dialogue and spatial context. [ENCOUNTER](https://arxiv.org/html/2612.21536) samples gestures over time. [AgentViSS](https://arxiv.org/html/2606.15152v2) and [VS-Bench](https://arxiv.org/html/2506.02387) motivate comparing what each input reveals. [SimWorld](https://arxiv.org/html/2512.01078) and [AI2-THOR](https://ai2thor.allenai.org/ithor/documentation/objects/object-types/) illustrate reusable actions and object properties.
 
-## 7. Demonstrate an ordinary day at court and improve visual quality
+## 8. Demonstrate an ordinary day at court and improve visual quality
 
 Give people independent duties, preferences and relationships, with room to explore, lose interest or change plans. Try arranging a private meeting and returning a borrowed fan with the same engine. Change the cast, object or setting through data. Remove all goals tied to a plot and verify that people still act. Use small test situations, with no extra full story production.
 
@@ -251,7 +267,7 @@ Give agents an ordinary goal without a suggested solution. Move a useful object 
 
 Follow the [animation workflow](AGENTS.md#character-and-animation-workflow) for the next original character. Verify gestures and handoffs in first person and across the courtyard, including interrupted contact. Add the remaining cast for the pilot and the small chamber and hearing room where they meet. Reuse measured bays and modest architectural detail. Improve expressions, gestures, lighting and environment detail. Compare higher-resolution private views with the spectator view in sun and shade. Benchmark five distinct moving figures, sensor renders and a roaming camera together on the Mac.
 
-## 8. Add one optional scenario and regression
+## 9. Add one optional scenario and regression
 
 In *The Crimson Sachet*, a senior consort has bribed a maid, the inspector has a tip and the protagonist knows only that a search is coming. The Empress wants order. Agents can choose whom to trust and how to act. A hearing can consider only what reaches it. A genuine first-life victory counts. Removing the scenario must leave a functioning palace.
 
