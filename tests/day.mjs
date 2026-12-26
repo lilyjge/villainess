@@ -35,6 +35,7 @@ for (const file of [
   'detail',
   'first',
   'light',
+  'materials',
   'camera',
   'browser',
   'launcher',

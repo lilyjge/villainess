@@ -8,6 +8,8 @@ Keep the original pale blue crossed robe, raised bun, single white blossom on he
 
 The build, check and review scripts now default to **consort-day** (96,060 triangles). The gallery and old perception recordings keep the original skin. To compare versions, run review twice with the same angles and different output directories, passing `--model character/consort.blend` for the original. The original generation sources are available at `ab1dc8b`. The plates script and clip bake still target the original study.
 
+The palace spectator uses [separate materials](../src/art/costume.ts) to bring out the thread, woven pattern, amber irises and swept hair in the shade. The reflection follows the lengthwise texture direction with smoothed tangents on a shared copy of the original hair geometry. The private camera keeps the original materials so its recorded exposures remain reproducible. Use `node tests/day-materials.mjs` to check front, profile, rear, three-quarter and full-length views in the gallery, garden and room. The test also checks the head, waist, skirt and hem for foreground obstructions. See `test-results/day/views/finish-gallery1.png` and `finish-garden4.png`.
+
 ## Original gallery study
 
 [Editable Blender master](consort.blend) · [Neutral browser skin](../public/models/consort.glb) · [Portrait](views/Portrait.jpg) · [Construction notes](source/design.md)

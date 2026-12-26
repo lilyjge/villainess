@@ -4,6 +4,7 @@ import { Rig } from '../motion/rig.ts'
 import { itemBase, lookFromEyes, poseBody } from '../motion/body.ts'
 import type { Body, Panel, State, XYZ } from '../world/types.ts'
 import { obstructs } from '../world/geometry.ts'
+import { CostumeLight } from './costume.ts'
 import { Architecture } from './set.ts'
 import { shade } from './paint.ts'
 import { markingSurface } from './marks.ts'
@@ -17,6 +18,7 @@ export class Stage extends Architecture {
   readonly furniture = new Group()
   private gaze = new Map<string, ReturnType<typeof poseBody>>()
   private pool: Rig[] = []
+  private finish = new CostumeLight()
   private model: Object3D
   private spectator: boolean
   private lids: Group[] = []
@@ -80,6 +82,7 @@ export class Stage extends Architecture {
       r.group.visible = i < s.people.length
       if (r.group.visible) {
         for (const piece of r.pieces) {
+          if (this.spectator) this.finish.apply(piece, !!s.westRooms || !!s.floor)
           piece.castShadow = this.spectator && (i === 0 || !!s.westRooms || !!s.floor)
           piece.receiveShadow = this.spectator && (!!s.westRooms || !!s.floor)
         }

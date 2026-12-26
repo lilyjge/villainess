@@ -58,6 +58,7 @@ await visualWorker(async (page, { browser }) => {
       if (observe) {
         sensors.arrange(s)
         sensors.projections.enableTracking(s.people.map((p) => p.id))
+        sensors.projections.enableSpeechMotion(s.people.map((p) => p.id))
       }
       viewer.draw(s, 0, 0.01, true)
       if (observe) for (const p of s.people) sensors.read(s, p, 0)

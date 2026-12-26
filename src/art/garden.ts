@@ -244,10 +244,10 @@ export function garden(split = false) {
     bush(3.39 + rand() * 2.19, rand() * 11 - 5, 0.72 + rand() * 0.44, 0.21 + rand() * 0.58)
   const side = finish()
   // Keep the private scene batched exactly as it was. Only a spectator
-  // needs to cut away individual foreground trees.
-  const foreground: { x: number; z: number; group: Group }[] = []
-  const separate = (x: number, z: number) => {
-    if (split) foreground.push({ x, z, group: finish() })
+  // needs to cut away individual foreground trees or stones.
+  const foreground: { x: number; z: number; group: Group; stone?: number }[] = []
+  const separate = (x: number, z: number, stone?: number) => {
+    if (split) foreground.push({ x, z, group: finish(), stone })
   }
   const groveTrees: [number, number, number, boolean?][] = [
     [-4.8, -7.2, 2.21, true],
@@ -263,12 +263,17 @@ export function garden(split = false) {
   separate(-0.88, -9.86)
   limb(new Vector3(4.9, 1.3, -13), new Vector3(4.05, 1.56, -12.98), 0.079, 2, false)
   separate(4.42, -12.94)
-  crag(trees, -4.34, -6, 1.03)
-  crag(trees, 5, -8.2, 1.28)
-  crag(trees, -1.52, -10.07, 0.91)
-  crag(trees, 3.94, -10.02, 0.87)
-  crag(trees, -0.17, -13.01, 0.96)
-  crag(trees, 4.68, -12.93, 0.74)
+  for (const [x, z, size] of [
+    [-4.34, -6, 1.03],
+    [5, -8.2, 1.28],
+    [-1.52, -10.07, 0.91],
+    [3.94, -10.02, 0.87],
+    [-0.17, -13.01, 0.96],
+    [4.68, -12.93, 0.74],
+  ]) {
+    crag(trees, x, z, size)
+    separate(x, z, size)
+  }
   for (let i = 0; i < 5; i++) {
     bush(-1.95 + i * 0.4, -10.15 + rand() * 0.14, 0.6, 0.19 + rand() * 0.32)
     bush(-1.95 + i * 0.49, -12.64 - rand() * 0.31, 0.67, 0.26 + rand() * 0.42)

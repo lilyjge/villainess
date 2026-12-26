@@ -139,19 +139,23 @@ export class Architecture {
   tick(t: number, eye: Vector3, focus: Point & { y: number }, head?: Vector3) {
     if (this.custom) return
     this.petals.tick(t)
-    for (const { x, z, group } of this.trees.foreground) {
+    for (const { x, z, group, stone } of this.trees.foreground) {
       let cut = false
       if (head && !this.exterior) {
         const dx = eye.x - head.x,
           dz = eye.z - head.z
         const along = ((x - head.x) * dx + (z - head.z) * dz) / (dx * dx + dz * dz || 1)
         const k = Math.max(0, Math.min(1, along))
-        const radius = group.userData.cut ? 2.04 : 1.85
+        const radius = (stone ? 0.72 * stone + 0.22 : 1.85) + (group.userData.cut ? 0.19 : 0)
+        // Check low obstacles against the sight line to the hem as well
+        // as the head. A stone near the lens can fill half the picture.
+        const height = stone ? 1.56 * stone : 4
+        const base = stone ? Math.max(0.08, focus.y * 2 - head.y) : head.y
         // Allow an overhang past the trunk, including branches beside
         // the head. Leave the rest of the garden in the shot.
         cut =
-          along * Math.hypot(dx, dz) > -0.76 &&
-          head.y + (eye.y - head.y) * k < 4 &&
+          along * Math.hypot(dx, dz) > (stone ? 0 : -0.76) &&
+          base + (eye.y - base) * k < height &&
           Math.hypot(x - head.x - dx * k, z - head.z - dz * k) < radius
       }
       this.cut(group, cut)
