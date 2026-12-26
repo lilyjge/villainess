@@ -10,13 +10,13 @@ def lock(name,sections,guide=Z,n=14,m=3,loops=4.,roll=0.,tint=1.):
         x,y,d=basis[i]
         t=i/(len(path)-1)
         b=a+roll*t
-        r=1.+.014*sin(5*a+t)+.009*sin(8*a-.7*t)
+        r=1.+.025*sin(5*a+t)+.015*sin(8*a-.7*t)
         p=path[i]+r*(x*(cos(b)*max(pts[i][3],.075))+y*(sin(b)*max(pts[i][4],.075)))
         return H(*p)
     def col(a,i,p):
         t=i/(len(path)-1)
         light=.61+.45*sin(t*pi)**.66+.071*cos(a*4+.5*t)+.32*g(t-.27-.034*sin(a*4),.073)
-        return dye('fff9f6',min(1.,light)*tint)
+        return dye('fff9f6',min(1.,light)*.78*tint)
     hair(name).grid(turn(n),range(len(path)),pos,col,'Head',
        uv=lambda a,i,p:(loops*a/tau,i/(len(path)-1)),loop=True,cap=True,wrap_uv=loops)
 
@@ -47,37 +47,45 @@ def temple_wing(s):
         (99,139,166,115,164,238,33.),
         (78,160,155,91,189,188,28.),
         (59,166,154,59,183,170,14.)]
-    sections=cubic(rails,2)
+    sections=cubic(rails,3)
     axes=[]
     for i,r in enumerate(sections):
         edge1=V(r[:3]);edge2=V(r[3:6])
         center=(edge1+edge2)*.5
         radius=(edge1-edge2)*.5
-        radial=unit((smooth(3,17,i),-1+1.61*smooth(10,27,i),-.076*sin(pi*i/31)))
+        u=i*2/3
+        radial=unit((smooth(3,17,u),-1+1.61*smooth(10,27,u),-.076*sin(pi*u/31)))
         radial=unit(radial-radius*(radius.dot(radial)/radius.length_squared))
         axes.append((center,radius,radial*r[-1]))
     def point(a,i):
         c,w,d=axes[i]
         t=i/(len(axes)-1)
-        k=1.+.012*sin(5*a-3*t)+.007*sin(8*a+5*t)
+        k=1.+.022*sin(5*a-3*t)+.016*sin(9*a+5*t)
         p=c+k*(w*cos(a)+d*sin(a))
-        if i<7:p.x=max(-.26,p.x)
+        # Flatten the low outer roll into a continuous sweep at the ear.
+        fall=smooth(40.,140.,p.x)*smooth(100.,20.,p.y)
+        p.x-=6.*fall
+        p.z-=12.*fall
+        if i<10:p.x=max(-.26,p.x)
         return H(*right(p,s))
     def tint(a,i,p):
         t=i/(len(axes)-1)
         value=.63+.23*sin(pi*t)+.32*g(t-.18+.029*cos(a*2),.074)+.11*cos(5*a-2.4*t)
-        return dye('fffafb',min(1.,value))
-    hair('Temple wing'+side(s)).grid(turn(24),range(len(axes)),point,tint,'Head',
+        return dye('fffafb',min(1.,value)*.73)
+    hair('Temple wing'+side(s)).grid(turn(36),range(len(axes)),point,tint,'Head',
         uv=lambda a,i,p:(4*a/tau,i/(len(axes)-1)),loop=True,wrap_uv=4.,flip=s>0,cap=True)
-    # Fine escaping hairs do not all follow the same contour.
-    for k in [0,1,2]:
+    # Fine strands leave the part, pass in front of the brow and taper
+    # behind the temple. Separate ends prevent a square fringe at the skin.
+    for k in range(5):
         arc=[]
-        for i in range(2,20):
-            u=(i-2)/17
-            a=pi-.072*k-.199*sin(u*pi)
-            pos=point(a,i)
-            pos+=V((-s*(1.55+2.5*k),-2.2,(1.6+2.7*k)))*Q*sin(1.18*u*pi)**2
-            arc.append((*pos,Q*(.04+(.62-.11*k)*sin(pi*u)**.83)))
+        track=[(7,-174,230),(38,-176,246),(57,-171,266),
+               (77,-158,292),(97,-142,318),(115,-109,343),(122,-76,371)]
+        points=cubic(track,5)
+        for i,(x,y,v) in enumerate(points):
+            t=i/(len(points)-1)
+            drift=sin(pi*t)*(.6+sin(3*t+.43*k))
+            pos=H(s*(x+(k-2)*2.01*drift),y-.8*k,v+(k-2)*1.25*drift)
+            arc.append((*pos,Q*(.045+(.56-.064*k)*sin(pi*t)**.73)))
         hair('Fine wisps'+side(s)).thread(arc,'eee0d8','Head',n=4,guide=Z)
 
 def hairdo():
@@ -133,8 +141,8 @@ def plum():
           (-156,160,164,9.2),(-107,118,149,8.7),(-71,88,152,7.8),(-27,65,166,5.7),
           (18,46,175,2.9),(32,41,179,.55)]
     stone('Nephrite hairpin').thread([(*H(x,y,v),w*Q) for x,y,v,w in cubic(path,1)],'b4c9ac','Head',n=12,guide=Z)
-    hub=V((-152.,141.,145.))
-    normal=unit((-.675,-.731,-.11))
+    hub=V((-147.,127.,145.))
+    normal=unit((-.59,-.802,-.11))
     outward=unit(Z.cross(normal))
     vertical=unit(outward.cross(normal))
     if vertical.z>0:vertical=-vertical
@@ -149,7 +157,7 @@ def plum():
             return mount(l*sin(a)+w*cos(a),l*cos(a)-w*sin(a),rise)
         def color(k,t,p):
             return blend('e9c5a7','fff8ef',min(1.,.2+.82*t+.11*cos(3*k)))
-        stone('Carved plum').grid(turn(10),tier(7),petal,color,'Head',loop=True,cap=True,
+        stone('Carved plum').grid(turn(16),tier(10),petal,color,'Head',loop=True,cap=True,
                     flip=outward.cross(normal).dot(vertical)<0)
     for view in [-1,1]:
         for i,a in enumerate(turn(8,.25)):
@@ -169,9 +177,9 @@ def pearls():
         for h,r in [(1.88,.58),(2.84,.74),(3.77,.57)]:
             metal('Hook'+suffix).oval(origin+Z*h,r,'e3ab5d',b,7,4)
         def bead(a,t):
-            w=2.09*cos(t)*(1.+.19*sin(t))
+            w=2.32*cos(t)*(1.+.19*sin(t))
             return origin+V((w*sin(a),-w*cos(a),7.09+3.05*sin(t)))
-        stone('Pearl drop'+suffix).grid(turn(11),span(-1.52,1.52,8),bead,
+        stone('Pearl drop'+suffix).grid(turn(16),span(-1.52,1.52,12),bead,
          lambda a,t,p:blend('fff5e8','dca980',.29-.24*sin(t)),b,loop=True,cap=True)
 
 def build():

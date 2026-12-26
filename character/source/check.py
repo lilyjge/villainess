@@ -129,7 +129,7 @@ def inspect(path,portable=False):
     return tri
 
 if __name__=='__main__':
-    glb=BASE.parent/'public'/'models'/'consort.glb'
-    native=BASE/'consort.blend'
+    glb=BASE.parent/'public'/'models'/'consort-day.glb'
+    native=BASE/'consort-day.blend'
     assert audit_binary(glb)==inspect(native)==inspect(glb,True)
     print('Validated native controls, a reversible plum edit, pose samples and the imported skin.')

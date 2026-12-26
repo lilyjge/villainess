@@ -55,8 +55,8 @@ def build(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('--glb',type=Path,default=BASE.parent/'public'/'models'/'consort.glb')
-    parser.add_argument('--blend',type=Path,default=BASE/'consort.blend')
+    parser.add_argument('--glb',type=Path,default=BASE.parent/'public'/'models'/'consort-day.glb')
+    parser.add_argument('--blend',type=Path,default=BASE/'consort-day.blend')
     parser.add_argument('--blend-only',action='store_true')
     args=parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
     if args.blend_only:args.glb=None

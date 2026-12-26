@@ -22,11 +22,11 @@ def iris_map():
     strokes=np.cos(63*a+.28*np.sin(10*a)+.43*np.sin(r))
     gold=np.exp(-((r-9.85)/2.15)**2)
     base+=((7*strokes+3.5*np.sin(88*a)+4*np.sin(21*a+1.8*np.sin(7*a)))*gold)[...,None]
-    base=lerp(base,rgb('ca8354'),.37*gold*soft((y-5)/4))
+    base=lerp(base,rgb('de9359'),.52*gold*soft((y-5)/4))
     base=lerp(base,rgb('2e1616'),soft((r-11.15)/1.3))
     base=lerp(base,rgb('130f14'),soft((6.85-r)/1.35))
     base=lerp(base,rgb('fff1e8'),soft((r-13.3)/.38))
-    for dx,dy,w,h,t in [(-3.56,-4.11,1.41,1.5,1.),(-1.56,-5.35,.79,.68,.83),(4.98,4.63,.89,.82,.97),(-4.,8.5,1.06,.63,.64),(3.,-4.,.72,.67,.68)]:
+    for dx,dy,w,h,t in [(-3.56,-4.11,1.74,1.8,1.),(-1.56,-5.35,.79,.68,.83),(4.98,4.63,.89,.82,.97),(-4.,8.5,1.06,.63,.64),(3.,-4.,.72,.67,.68)]:
         b=((x-dx)/w)**2+((y-dy)/h)**2
         base=lerp(base,rgb('fffdf6'),t*np.exp(-b**2))
     return base
@@ -39,7 +39,10 @@ def strands():
     a+=6.12*np.maximum(0.,np.sin(34*q+.37*np.sin(3.*q)))**8
     a+=np.cos(4*q)*np.cos(2*tau*v)*1.7
     a+=7.*np.maximum(0.,np.cos(2*q-.8))**3
-    b=np.array([48.,38.,39.])
+    # Broken highlights follow the grain and stay attached while the head turns.
+    glint=np.maximum(0.,np.cos(tau*(v-.28)+.29*np.sin(q*3)+.13*np.sin(q*11)))**16
+    a=1.26*a+glint*(12.+10.*np.cos(17*q)+7.*np.sin(53*q))
+    b=np.array([39.,29.,32.])
     return b+a[...,None]*np.array([1.18,1.04,.98])
 
 def gauze():
@@ -81,7 +84,7 @@ def materials():
         maps[name]=im
     result={}
     for name,r,m,img in [('Skin',.67,0,None),('Face',.61,0,None),('Iris',.54,0,'Amber'),
-                         ('Hair',.621,0,'Glossed locks'),('Fabric',.76,0,'Watered silk'),
+                         ('Hair',.70,0,'Glossed locks'),('Fabric',.76,0,'Watered silk'),
                          ('Gold',.295,.57,None),('Thread',.53,.04,None),('Jade',.264,.105,None)]:
         mat=bpy.data.materials.new(name)
         result[name]=mat

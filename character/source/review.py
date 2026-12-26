@@ -158,7 +158,7 @@ if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('out',type=Path)
     p.add_argument('views',nargs='+')
-    p.add_argument('--model',type=Path,default=BASE/'consort.blend')
+    p.add_argument('--model',type=Path,default=BASE/'consort-day.blend')
     p.add_argument('--mode',default='studio')
     p.add_argument('--samples',type=int,default=4)
     p.add_argument('--scale',type=float,default=1.)

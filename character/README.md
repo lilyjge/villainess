@@ -1,5 +1,15 @@
 # The young consort
 
+## Day at court
+
+[New Blender master](consort-day.blend) · [Neutral export](../public/models/consort-day.glb) · [Imported portrait](views/Day.png)
+
+Keep the original pale blue crossed robe, raised bun, single white blossom on her right, pearl drops and long sleeves. Match the softer continuous jaw, warm cheek planes, dark swept hair and attentive amber eyes in [sheet 02](../references/consort/02-face-and-hair.png). At three quarters the first version had a sharp corner below the cheek and the temple roll covered most of the ear. The revision rounds that transition, lifts the roll, refines the grain and wisps and changes the brow, eyelids and iris. The bun still has larger, simpler sections than the painting. The fitted clothing and rig limits below still apply.
+
+The build, check and review scripts now default to **consort-day** (96,060 triangles). The gallery and old perception recordings keep the original skin. To compare versions, run review twice with the same angles and different output directories, passing `--model character/consort.blend` for the original. The original generation sources are available at `ab1dc8b`. The plates script and clip bake still target the original study.
+
+## Original gallery study
+
 [Editable Blender master](consort.blend) · [Neutral browser skin](../public/models/consort.glb) · [Portrait](views/Portrait.jpg) · [Construction notes](source/design.md)
 
 ![The model at the front, in three-quarter view, in profile and from behind](views/Turnaround.jpg)
@@ -36,7 +46,7 @@ The gown is layered and skinned for walking, bowing, listening and reaching. Its
 
 ## Rebuild and inspect
 
-From the repository root, these commands use Blender’s bundled Python and NumPy. The first command regenerates the master and neutral GLB from the editable sources. Save a copy of direct Blender edits before rebuilding.
+From the repository root, these commands use Blender’s bundled Python and NumPy. The first command regenerates the day master and neutral GLB from the editable sources. Save a copy of direct Blender edits before rebuilding.
 
 ```sh
 BLENDER="/Applications/Blender.app/Contents/MacOS/Blender"
@@ -51,7 +61,7 @@ The review tool accepts a framing name, yaw in degrees, optional elevation, expr
 
 ```sh
 "$BLENDER" -b --factory-startup -t 3 --python-exit-code 1 -P character/source/review.py -- /tmp/consort-review body/0 body/90 body/180 body/0/0/Blink=1/Bow/bow
-"$BLENDER" -b --factory-startup -t 3 --python-exit-code 1 -P character/source/review.py -- /tmp/consort-glb head/0 head/-35 head/90 head/0/0/LookLeft=.8,Blink=1/Closed --model public/models/consort.glb
+"$BLENDER" -b --factory-startup -t 3 --python-exit-code 1 -P character/source/review.py -- /tmp/consort-glb head/0 head/-35 head/90 head/0/0/LookLeft=.8,Blink=1/Closed --model public/models/consort-day.glb
 ```
 
 The fitting poses in [fitting.py](source/fitting.py) are checks for the rig. The interactive actions live in the application. The verification script opens both model files, checks the skin and counts, exercises every expression and grip, closes and reopens the eyes with a retained gaze, samples seven poses and makes a reversible edit to the flower in memory.

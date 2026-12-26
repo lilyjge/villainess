@@ -12,22 +12,22 @@ section=Curve([(141,8,8,18,0.,.98),(147,42,54,61,0.,.98),(161,74,88,101,1.,.98),
   (299,132,168,168,-3.,.80),(319,129.5,168,170,-8.,.75),(338,126.5,165,168,-12.,.72),
   (351,124.,160,166,-15.,.705),(366,122.,156,161,-16.,.66),(383,119.,157,154,-21.,.65),
   (401,113.8,158.8,144,-29.,.669),(418,107.2,158.6,129,-33.,.679),
-  (434,101.9,157.4,104,-39.,.704),(450,95.8,157.7,80.,-45.,.709),
-  (463,89.8,157.5,57.,-54.,.73),(475,80.7,155.6,26.,-64.,.74),
-  (488,66.,151.,-7.,-74.,.76),(499,51.3,147.,-39.,-89.,.78),
-  (511,35.3,149.,-67.,-99.,.81),(520,22.8,147.1,-92.,-114.,.865),
+  (434,101.2,157.4,104,-39.,.704),(450,93.3,157.7,80.,-45.,.709),
+  (463,85.5,157.5,57.,-54.,.73),(475,76.2,155.6,26.,-64.,.74),
+  (488,63.2,151.,-7.,-74.,.76),(499,50.,147.9,-39.,-89.,.78),
+  (511,35.3,149.5,-67.,-99.,.81),(520,22.8,147.1,-92.,-114.,.865),
   (525,13.9,143.7,-110.,-124.,.92),(527.7,5.71,139.5,-122.,-130.,.96),
   (528.,1.8,136.1,-127.,-131.,.99)])
 def planes(x,v):
     a=abs(x)
-    y=10.6*g(a-61.,41.)*g(v-361.+.147*(a-61),18.5)
+    y=8.6*g(a-61.,41.)*g(v-361.+.147*(a-61),18.5)
     y-=3.26*g(a-69.,43.)*g(v-326.+.124*(a-61),18.2)
-    y-=5.4*g(a-67.,37.)*g(v-395.+.073*(a-66),23.)
-    y-=1.6*g(a-56.,23.)*g(v-379.+.088*(a-56),5.5)
+    y-=4.1*g(a-67.,37.)*g(v-395.+.073*(a-66),23.)
+    y-=.94*g(a-56.,23.)*g(v-379.+.088*(a-56),5.5)
     # Soft high bridge, a low projecting tip and the sculpted wings.
     y-=6.7*g(a,19.5)*g(v-371.,38.)
     y-=11.2*g(a,13.9)*g(v-404.,29.)
-    y-=20.7*g(a,15.7)*g(v-422.,17.34)
+    y-=19.6*g(a,15.7)*g(v-422.,17.34)
     y-=9.3*g(a-13.2,8.53)*g(v-430.,11.41)
     y+=4.1*g(a-10.,4.)*g(v-437.,3.9)
     y-=3.7*g(a,5.7)*g(v-438.,5.39)
@@ -37,7 +37,7 @@ def planes(x,v):
     y-=1.32*g(a-4.4,2.93)*g(v-452.,10.)
     y+=1.47*g(a,2.21)*g(v-452.,10.)
     y+=3.01*g(a-31.9,5.88)*g(v-471.,5.74)
-    y+=2.37*g(a,17.)*g(v-493.,6.4)
+    y+=1.82*g(a,17.)*g(v-493.,6.4)
     y-=.97*g(a,15.)*g(v-507.,10.8)
     return y
 def depth(x,v):
@@ -46,12 +46,12 @@ def depth(x,v):
 def M(x,v,d=0.):return H(x,depth(x,v)-d,v)
 def skin_color(x,v):
     a=abs(x)
-    c=blend('ffe0ce','ef8884',.36*g(a-74.,34)*g(v-397,27))
-    c=blend(c,'ffaaa1',.236*g(a-63.,31.)*g(v-409.,24.))
+    c=blend('ffdbc4','ef7069',.53*g(a-74.,39)*g(v-397,29))
+    c=blend(c,'ff9582',.28*g(a-63.,31.)*g(v-409.,24.))
     c=blend(c,'cb5d52',.45*g(a,16.)*g(v-430.,11.))
     c=blend(c,'de725e',.36*g(a-19.,11.)*g(v-435.,9.))
-    c=blend(c,'b65955',.65*g(a-61.,40.)*g(v-352.+.145*(a-62.),14.4))
-    c=blend(c,'c85955',.39*g(a-63.,33.)*g(v-375.+.129*(a-62.),7.87))
+    c=blend(c,'a74836',.78*g(a-61.,40.)*g(v-352.+.145*(a-62.),14.4))
+    c=blend(c,'be4634',.46*g(a-63.,33.)*g(v-375.+.129*(a-62.),7.87))
     c=blend(c,'ee988c',.43*g(a,29.)*g(v-474.,14.))
     c=blend(c,'a94940',.57*g(a-29.,7.)*g(v-471.,5.))
     c=blend(c,'d7846b',.54*g(a-112.,20.)*g(v-368.,69.))
@@ -72,7 +72,7 @@ def sculpt():
     def color(a,v,p):
         x=un(p).x
         return skin_color(x,v) if cos(a)>0. else 'efb7a4'
-    aa=[spow(a,1.39)*pi*.5 for a in span(-1.,1.,68)]+span(pi*.5,pi*1.5,20)[1:-1]
+    aa=[spow(a,1.39)*pi*.5 for a in span(-1.,1.,84)]+span(pi*.5,pi*1.5,20)[1:-1]
     vv=sorted(set(list(section.t)+span(185,318,6)+span(325,400,13)+span(402,486,27)+[492,505,516]))
     skin('Facial planes').grid(aa,vv,point,color,'Head',loop=True,cap=True)
     for s in (1,-1):
@@ -141,8 +141,8 @@ def eyes():
         def lenscolor(a,t,p):
             v=un(p).z;top,bottom=lid(a)
             return blend('fffdf8','874242',.68*g(v-top+1.8,6.73)+.64*g(a-32.,6.54)+.46*g(a-94.,7.16))
-        iris('Iris'+suf).grid(span(29.,98.,25),tier(14),lens,lenscolor,'Head',
-                    uv=lambda u,t,p:(.5+s*(u-58.75)/80.,.5-(un(p).z-363.15)/64.),keys=gaze,flip=s<0)
+        iris('Iris'+suf).grid(span(29.,98.,34),tier(20),lens,lenscolor,'Head',
+                    uv=lambda u,t,p:(.5+s*(u-57.5)/86.,.5-(un(p).z-364.15)/68.8),keys=gaze,flip=s<0)
         for up in [True,False]:
             def cover(a,t,k=None):
                 b=blink_v(a,k,up)
@@ -176,7 +176,7 @@ def eyes():
             def line(a,t,key=None):
                 v=blink_v(a,key,up)
                 w=openness(a)
-                v+=(t*.73-8.88)*w if up else (.43+t*1.43)*w
+                v+=(t*.73-8.88)*w if up else (.43+t*1.14)*w
                 return M(s*a,v,dome(a,v)+3.43)
             face(('Lid fold' if up else 'Lower lashes')+suf).grid(span(32.5,94.5,22),[-.56,.56],line,'a9523e' if up else '752f2b','Head',keys=lambda a,t,p:{k:line(a,t,k) for k in feels},flip=s<0)
         for j,start in enumerate([40,46,51,56,61,66,71,76,80,84,88,91,94]):
@@ -197,10 +197,10 @@ def eyes():
                     (65.,324.6,4.25),(79.,323.1,3.38),(91.,325.1,1.5),(100.,328.2,.08)])
         def brow(a,t,key=None):
             v,w=arch(a)
-            v+=t*w+brow_shift(a,key)+.66*s*sin(a*.038)
+            v+=1.6+t*w*.89+brow_shift(a,key)+.66*s*sin(a*.038)
             return M(s*a,v,2.02-.33*t*t)
         def bcolor(a,t,p):
-            return blend('523732','bf8067',.86*g(a-23.,9.24)+.34*t*t+.09*g(a-40.,14.))
+            return blend('392124','a76b55',.86*g(a-23.,9.24)+.34*t*t+.09*g(a-40.,14.))
         face('Brows'+suf).grid(arch.sample(2),[-1.,-.29,.4,1.],brow,bcolor,'Head',
               keys=lambda a,t,p:{k:brow(a,t,k) for k in feels[:-1]},flip=s<0)
 
@@ -208,7 +208,7 @@ def eyes():
             def filament(k,u,key=None):
                 a=x+(5.3+.23*i+.52*sin(1.14*i))*u-.42*k*sin((.13+.79*u)*pi)
                 v,w=arch(a)
-                z=v+w*(.87-1.95*u+.13*cos(i*2.1))-.88*sin(u*pi)+brow_shift(a,key)+.66*s*sin(a*.038)
+                z=v+1.6+.89*w*(.87-1.95*u+.13*cos(i*2.1))-.88*sin(u*pi)+brow_shift(a,key)+.66*s*sin(a*.038)
                 return M(s*a,z,2.42)
             face('Brow filaments'+suf).grid([-1.,1.],[0.,.37,.71,1.],filament,
               lambda k,u,p:blend('49322c','a9725f',.16*(1.-u)+.34*g(i,4.)+.14*cos(i*5.)), 'Head',
