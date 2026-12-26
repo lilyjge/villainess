@@ -5,6 +5,7 @@ import asyncio
 import json
 import math
 import sqlite3
+import subprocess
 import tempfile
 from contextlib import closing
 from pathlib import Path
@@ -92,6 +93,9 @@ async def trial(root, position, word):
         args.replay = True
         await play(args)
         assert before == json.loads((args.out / "day.json").read_bytes())
+    await asyncio.to_thread(
+        subprocess.run, ["node", "tests/day-audience.mjs", args.out], check=True
+    )
     return control.seen, heard
 
 

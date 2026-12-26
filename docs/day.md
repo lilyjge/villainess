@@ -24,9 +24,9 @@ A subscription run sends first-person images, local speech, background, goals, r
 | Drag, scroll, Shift-drag | Orbit, zoom, pan. **H** hides the controls. |
 | Space, **R**, timeline | Play or pause, restart, seek a recording. Live sessions buffer until the next update. |
 | **I** | Inspect the selected person's evidence. A recording shows the dated decision view. A local routine shows a new first-person render. |
-| **L** | In a recording, search spoken words, roles and object contacts. Select an entry to revisit the moment. Compare a claimed success with what actually changed hands. |
+| **L** | In a recording, search spoken words, roles and object contacts. Select a line for **Within earshot**, then a listener to follow them. Select an object contact to check a claimed success. |
 
-Private images and role details are for the viewer. No other resident gets the inspector, spectator camera, ledger or omniscient timeline. The camera may cut away a wall or tree while every private camera still sees the intact obstruction. Speech appears as timed captions. Hearing and voice familiarity are simulated. There is no recorded voice track.
+Private images and role details are for the viewer. No other resident gets the inspector, spectator camera, ledger or omniscient timeline. The **Within earshot** panel [reconstructs the sound](../src/day/audience.ts) at each listener as a line was spoken. It can show missing words, a faint voice, competing voices or silence. The result describes sensory access. A resident may misunderstand, forget or ignore the words. Older sessions delivered a whole line on its first tick. Use `node tests/day-audience.mjs DIRECTORY` to compare these estimates with the saved sensory signals. The camera may cut away a wall or tree while every private camera still sees the intact obstruction. Speech appears as timed captions. Hearing and voice familiarity are simulated. There is no recorded voice track.
 
 ## Run and save locally
 

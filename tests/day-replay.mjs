@@ -22,6 +22,7 @@ for (const dir of process.argv.slice(2)) {
         error = Math.max(error, Math.abs(other[key] - p[key]))
       assert.deepEqual(other.gaze, p.gaze)
       assert.deepEqual(other.support, p.support)
+      assert.deepEqual(other.ear, p.ear)
       assert.deepEqual(faceAt(other.expression, actual.tick), faceAt(p.expression, state.tick))
     }
   }

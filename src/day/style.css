@@ -687,3 +687,35 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+#earshot {
+  border-left: 1px solid var(--line);
+  margin: 9px 1px 16px 10px;
+  padding-left: 9px;
+}
+#earshot h3 {
+  margin: 4px 7px;
+}
+#earshot button {
+  font-size: 12px;
+  min-height: 35px;
+  padding: 6px 7px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--muted);
+}
+#earshot button[data-delivery='words'] {
+  color: var(--cream);
+}
+#earshot q {
+  width: 100%;
+  font-family: Georgia, serif;
+  font-size: 14px;
+}
+#earshot p {
+  margin: 5px 7px;
+  color: var(--muted);
+  font-size: 11px;
+}

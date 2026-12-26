@@ -4,7 +4,8 @@ import { ActionCamera } from './camera.ts'
 import { receipts } from './usage.ts'
 import { connect } from './live.ts'
 import { library } from './library.ts'
-import { entries, speakingTime } from './journal.ts'
+import { entries, speakingTime, type Line } from './journal.ts'
+import { audience } from './audience.ts'
 import {
   createIcons,
   Flower2,
@@ -231,6 +232,55 @@ async function start() {
     journal.hidden = true
     pressed($('#log'), false)
   }
+  function earshot(line: Line, anchor: HTMLElement) {
+    if (!replay || residents.length < 2) return
+    const section = document.createElement('section')
+    section.id = 'earshot'
+    const heading = document.createElement('h3')
+    heading.textContent = 'Within earshot'
+    section.append(heading)
+    const rows = audience(replay.tape, line)
+    if (!rows) {
+      section.append('Waiting for the end of the line.')
+    } else {
+      const labels = {
+        words: 'All words',
+        part: 'Some words',
+        none: 'Out of range',
+        overlap: 'Voices overlapped',
+        faint: 'Voice only',
+      }
+      for (const row of rows) {
+        const b = document.createElement('button')
+        const role = document.createElement('b')
+        role.style.color = colors[row.seat]
+        role.textContent = residents[row.seat].role
+        b.title = 'Follow ' + role.textContent
+        const note = document.createElement('div')
+        note.textContent = labels[row.sound]
+        b.dataset.delivery = row.sound
+        b.append(role, note)
+        if (row.sound === 'part') {
+          const words = document.createElement('q')
+          words.textContent = row.text
+          b.append(words)
+        }
+        b.onclick = () => {
+          jump(row.at)
+          choose(row.seat)
+          pause(true)
+          closeLog()
+        }
+        section.append(b)
+      }
+      const foot = document.createElement('p')
+      foot.textContent =
+        'Select a listener to follow them. Hearing words does not guarantee understanding.'
+      section.append(foot)
+    }
+    anchor.after(section)
+    anchor.scrollIntoView({ block: 'start' })
+  }
   function listEntries() {
     if (!replay) return
     const needle = filter.value.trim().toLocaleLowerCase()
@@ -254,8 +304,10 @@ async function start() {
         pause(true)
         jump(tick)
         choose(i)
+        list.querySelector('#earshot')?.remove()
         for (const child of list.children) pressed(child as HTMLElement, child === button)
-        if (window.innerWidth <= 640) closeLog()
+        if (kind !== 'contact') earshot(event, button)
+        else if (window.innerWidth <= 640) closeLog()
       }
       buttons.push(button)
     }
