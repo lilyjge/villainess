@@ -71,7 +71,10 @@ export function playLocally(start?: Start) {
   const hall = !!moment.courtBounds && !!moment.canopies?.length
   const seat = hall && moment.tables.some((t) => t.height >= 0.4 && t.height <= 0.51)
   const screens = moment.westRooms === 'screens'
-  const run = new Rounds(residents, 109, setting, hall, seat, screens)
+  // A saved moment can already include part or all of an example.
+  // Resuming it must never start the first movement a second time.
+  const next = residents.map(({ lesson, ...resident }) => resident)
+  const run = new Rounds(next, 109, setting, hall, seat, screens)
   const previous = run.world.state.people
   // An id is meaningful for ownership only inside this particular room.
   if (previous.some((p, i) => p.id !== moment.people[i].id || p.voice !== moment.people[i].voice))

@@ -6,6 +6,7 @@ import { navigationFor } from '../world/geometry.ts'
 import { furnishDoors, type NamedDoorway } from './doorway.ts'
 import { furnishHalls, type Pavilion } from './pavilion.ts'
 import type { Stay, SocialPreference } from '../perception/run.ts'
+import { lesson, type Lesson } from './lesson.ts'
 import type { Trial } from './recordings.ts'
 
 export type Mark = Point & { yaw: number; pitch?: number; rest?: XYZ; passage?: boolean }
@@ -64,6 +65,7 @@ export type Person = {
   routine?: boolean
   joinWalks?: boolean
   localSpeech?: LocalSpeech
+  lesson?: Lesson
 }
 
 function uniqueList<T>(a: T[], valid: (value: T) => boolean) {
@@ -82,6 +84,7 @@ export function profiles(data: Person[], capacity = 5): Person[] {
       throw Error('Expected a short role, background and goal.')
     const result: Person = { role, identity, goal }
     const { callWords, stays } = profile
+    if (profile.lesson !== undefined) result.lesson = lesson(profile.lesson)
     if (profile.localSpeech !== undefined) {
       const speech = localLines(profile.localSpeech)
       if (speech) result.localSpeech = speech
@@ -231,6 +234,13 @@ export function populate(setting: Setting, residents: Person[]): Trial {
         throw Error('Choose a favourite among the places known to ' + person.role + '.')
       if (person.stays?.some((s) => !known.includes(s.place)))
         throw Error('Set local stays only at places known to ' + person.role + '.')
+      if (
+        person.lesson?.some(
+          (step) =>
+            'move' in step && step.move.action === 'walk' && !known.includes(step.move.place),
+        )
+      )
+        throw Error('Use places known to ' + person.role + ' in their demonstration.')
       const familiar = new Map<string, string>()
       people.forEach((other, j) => {
         if (other.voice && (!person.familiar || person.familiar.includes(j)))

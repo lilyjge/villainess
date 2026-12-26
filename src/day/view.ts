@@ -282,7 +282,8 @@ async function start() {
     preview = local
     replay = session
     rounds = habits
-    if (habits && habits.minds.length > 1) habits.observe((localEyes ??= new Eyes(scene)))
+    if (habits && (habits.minds.length > 1 || habits.minds[0].repeat))
+      habits.observe((localEyes ??= new Eyes(scene)))
     practice = habits ? new Practice(habits) : undefined
     $('#guide').hidden = !practice
     $('#saveLocal').hidden = true
@@ -827,6 +828,11 @@ async function start() {
             : 'Similar colours during a greeting',
           focus,
         )
+      }
+      const result = mind.repeat?.result
+      if (result) {
+        heading(focus, 'Demonstration')
+        line(result.tick, result.text, focus)
       }
       const stay = mind.visits.staying(now, body)
       if (stay) {

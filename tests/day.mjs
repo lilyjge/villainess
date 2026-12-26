@@ -46,6 +46,7 @@ for (const file of [
   'correction',
   'correction-local',
   'cues',
+  'lesson',
   'cargo',
   'slide',
   'passing',

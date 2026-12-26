@@ -69,7 +69,7 @@ export function validMedium(i: Item) {
       ))
   )
 }
-export function validLine(c: Lettering) {
+export function validLine(c: Pick<Lettering, 'text' | 'size' | 'lineYaw'>) {
   return (
     typeof c.text === 'string' &&
     !!c.text.trim() &&

@@ -2,6 +2,7 @@ import { distance } from '../core/plan.ts'
 import { hear } from '../perception/sensors.ts'
 import type { Sound } from '../perception/evidence.ts'
 import type { Body, Command, Event, XYZ } from '../world/types.ts'
+import { Repeat } from '../agent/repeat.ts'
 import { Protection } from '../agent/protection.ts'
 import { Company } from '../agent/company.ts'
 import { Address } from '../agent/address.ts'
@@ -54,6 +55,7 @@ export class Habit {
   readonly address: Address
   readonly listening = new Listening()
   readonly encounters = new Encounters()
+  readonly repeat?: Repeat
   readonly response: ListeningPause
   readonly greeting: Greeting
   readonly cadence: Cadence
@@ -67,6 +69,7 @@ export class Habit {
   constructor(person: Routine, seed: number, profile: Profile) {
     this.seed = seed
     this.protection = new Protection(seed)
+    if (person.lesson) this.repeat = new Repeat(person.lesson)
     if (person.joinWalks) this.company = new Company(seed)
     this.remarks = new Remarks(person.words)
     if (person.localSpeech) this.courtesy = new Courtesy(person.localSpeech, seed)
@@ -133,7 +136,16 @@ export class Habit {
     if (sound.words || (!this.respond && sound.sound === 'step' && this.random() < 0.17))
       this.respond = sound
   }
-  decide(world: World, p: Body, picture?: () => XYZ | undefined) {
+  decide(
+    world: World,
+    p: Body,
+    picture?: () => XYZ | undefined,
+    camera?: Partial<Pick<Eyes, 'study'>>,
+  ) {
+    if (this.repeat?.step(world, p, this.places, camera)) {
+      this.activity = this.repeat.activity
+      return
+    }
     const visual = !!picture
     const { tick } = world.state
     const issue = (...actions: Command[]) => world.enqueue(p.id, ...actions)
@@ -303,7 +315,8 @@ export class Habit {
     }
     this.destination = ''
   }
-  takingOver() {
+  takingOver(tick: number) {
+    this.repeat?.interrupt(tick, 'manual control')
     // Retain recent sounds, known places and the remaining personal circuit.
     // A greeting heard while the body is occupied must not replay on handback.
     this.company?.clear()
@@ -326,6 +339,7 @@ export class Habit {
   }
   effect(e: Event) {
     this.visits.effect(e)
+    this.repeat?.effect(e)
     if (e.kind === 'voice') {
       this.remarks.remember(e.voice.text, e.tick)
       this.courtesy?.remember(e.voice.text, e.tick)
@@ -342,7 +356,8 @@ export class Rounds {
   world: World
   minds: Habit[]
   private trial
-  private sensors?: Pick<Eyes, 'listen' | 'projections'> & Partial<Pick<Eyes, 'peripheral'>>
+  private sensors?: Pick<Eyes, 'listen' | 'projections'> &
+    Partial<Pick<Eyes, 'peripheral' | 'study'>>
   private guide?: number
   get guided() {
     return this.guide
@@ -355,11 +370,11 @@ export class Rounds {
     if (previous !== undefined) {
       // Finish the latest motion before resuming the routine. Locomotion
       // already starts with a rise for a seated body.
-      this.minds[previous].takingOver()
+      this.minds[previous].takingOver(this.world.state.tick)
     }
     this.guide = seat
     if (seat !== undefined) {
-      this.minds[seat].takingOver()
+      this.minds[seat].takingOver(this.world.state.tick)
       const id = people[seat].id
       if (!keepMotion) this.world.cancel(id)
     }
@@ -416,7 +431,8 @@ export class Rounds {
   // Attach before the initial snapshot. A command-only recording has no
   // optical feedback and can still be played by stepping the World alone.
   observe(
-    eyes: Pick<Eyes, 'arrange' | 'projections' | 'listen'> & Partial<Pick<Eyes, 'peripheral'>>,
+    eyes: Pick<Eyes, 'arrange' | 'projections' | 'listen'> &
+      Partial<Pick<Eyes, 'peripheral' | 'study'>>,
   ) {
     const s = this.world.state
     if (this.sensors) throw Error('The listeners already have a camera')
@@ -543,7 +559,7 @@ export class Rounds {
         world.resume(p.id)
       )
         return
-      mind.decide(world, p, picture)
+      mind.decide(world, p, picture, this.sensors)
     })
     const sensors = this.sensors
     if (world.state.avoidance && sensors?.peripheral)

@@ -4,13 +4,14 @@ import { fieldSize, range, type Field } from './pursuit.ts'
 import type { UV } from './projection.ts'
 const { width: w, height: h, focal } = fieldSize
 const offsets = [
-  -36, -32, -29, -26, -23, -19, -15, -11, -7, -4, -2, 0, 2, 4, 7, 11, 15, 19, 23, 26, 29, 32, 36,
+  -54, -49, -44, -40, -37, -34, -31, -28, -25, -22, -19, -15, -11, -7, -4, -2, 0, 2, 4, 7, 11, 15,
+  19, 22, 25, 28, 31, 34, 37, 40, 44, 49, 54,
 ]
 const sites = offsets.flatMap((y) =>
   offsets.map((x) => ({ x, y, weight: Math.abs(x) + Math.abs(y) <= 4 ? 3 : 1 })),
 )
 const size = sites.length * 4
-export type Cue = { u: number; v: number; metres: number; patch: number[] }
+export type Cue = { u: number; v: number; metres: number; patch: number[]; edges: number[] }
 
 export function validCue(c: Cue) {
   return (
@@ -26,7 +27,10 @@ export function validCue(c: Cue) {
     c.patch.length === size &&
     c.patch[(size - 4) / 2 + 3] === 128 &&
     Array.from(c.patch).every((n) => Number.isInteger(n) && n >= 0 && n <= 255) &&
-    Object.keys(c).length === 4
+    Array.isArray(c.edges) &&
+    c.edges.length === 4 &&
+    Array.from(c.edges).every((n) => Number.isInteger(n) && n >= 0 && n <= extent) &&
+    Object.keys(c).length === 5
   )
 }
 const pixel = ([u, v]: UV) => [
@@ -39,6 +43,24 @@ const inside = (x: number, y: number) => x >= 0 && x < w && y >= 0 && y < h
 function relief(f: Field, i: number, d: number) {
   return Math.max(1, Math.min(255, 128 + Math.round((range(f, i) - d) * 500)))
 }
+const extent = 64
+// Compare the span of the visible surface around the sample. Changes in
+// lighting can move a colour boundary without moving a depth edge.
+function edge(f: Field, x: number, y: number, index: number, d: number) {
+  const dx = [1, -1, 0, 0][index],
+    dy = [0, 0, 1, -1][index]
+  let prior = d
+  for (let n = 1; n <= extent; n++) {
+    x += dx
+    y += dy
+    if (!inside(x, y)) break
+    const here = range(f, x + w * y)
+    if (Math.abs(here - prior) > Math.max(0.012, 0.023 * d)) return n
+    prior = here
+  }
+  return 0
+}
+
 export function remember(f: Field, uv: UV): Cue | undefined {
   if (!uv.every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) return
   const [x, y] = pixel(uv)
@@ -64,7 +86,13 @@ export function remember(f: Field, uv: UV): Cue | undefined {
       k = 3 * i
     patch.push(f.rgb[k], f.rgb[k + 1], f.rgb[k + 2], relief(f, i, d))
   }
-  return { u: uv[0], v: uv[1], metres: Math.round(d * 1000) / 1000, patch }
+  return {
+    u: uv[0],
+    v: uv[1],
+    metres: Math.round(d * 1000) / 1000,
+    patch,
+    edges: [0, 1, 2, 3].map((i) => edge(f, x, y, i, d)),
+  }
 }
 function color(f: Field, k: number, p: number[], j: number) {
   return (
@@ -81,12 +109,28 @@ function color(f: Field, k: number, p: number[], j: number) {
 export function recognize(f: Field, c: Cue): UV | undefined {
   const [x, y] = pixel([c.u, c.v])
   const span = Math.round(Math.min(56, 9 + (0.24 * focal) / c.metres))
-  const selected = sites.map((site, i) => ({ ...site, j: i * 4 })).filter(({ j }) => c.patch[j + 3])
+  const plain =
+    c.edges.every((edge) => !edge || edge > 16) &&
+    sites.every(({ x, y }, i) => {
+      if (Math.max(Math.abs(x), Math.abs(y)) > 7 || !c.patch[i * 4 + 3]) return true
+      const k = (size - 4) / 2
+      return (
+        Math.abs(c.patch[i * 4] - c.patch[k]) +
+          Math.abs(c.patch[i * 4 + 1] - c.patch[k + 1]) +
+          Math.abs(c.patch[i * 4 + 2] - c.patch[k + 2]) <
+        64
+      )
+    })
+  const selected = sites
+    .map((site, i) => ({ ...site, j: i * 4 }))
+    .filter(({ j, x, y }) => c.patch[j + 3] && (!plain || Math.max(Math.abs(x), Math.abs(y)) <= 7))
   const mass = selected.reduce((sum, s) => sum + s.weight, 0)
   if (!mass) return
   // Search outward. Bound the total loss of each alternative with the
   // best match so far, especially on large untextured surfaces.
-  let best = 26,
+  const horizontal = !!(c.edges[0] && c.edges[1])
+  const vertical = !!(c.edges[2] && c.edges[3])
+  let best = 29,
     aim: UV | undefined
   const zig = (i: number) => (i % 2 === 1 ? (i + 1) / 2 : -i / 2)
   for (let row = 0; row <= 2 * span; row++)
@@ -100,7 +144,20 @@ export function recognize(f: Field, c: Cue): UV | undefined {
       const center = color(f, 3 * i, c.patch, (size - 4) / 2)
       if (center > 49) continue
       const scale = c.metres / d
-      const initial = 0.13 * center + 0.06 * Math.hypot(u - x, v - y) + 19 * Math.abs(c.metres - d)
+      const drift = plain
+        ? 1.35 * Math.hypot(u - x, v - y)
+        : Math.abs(u - x) * (c.edges[0] || c.edges[1] ? 0.035 : 0.68) +
+          Math.abs(v - y) * (c.edges[2] || c.edges[3] ? 0.035 : 0.68)
+      let initial = 0.13 * center + drift + 19 * Math.abs(c.metres - d)
+      if (initial >= best) continue
+      const outline = horizontal && vertical
+      for (let ray = 0; ray < 4; ray++) {
+        if (plain || !(ray < 2 ? horizontal : vertical)) continue
+        const span = edge(f, u, v, ray, d)
+        initial += span
+          ? Math.min(11, 0.88 * Math.max(0, Math.abs(span - c.edges[ray] * scale) - 1))
+          : 11
+      }
       const limit = mass * (best - initial)
       if (limit <= 0) continue
       let loss = 0
@@ -115,7 +172,7 @@ export function recognize(f: Field, c: Cue): UV | undefined {
         const k = a + w * b
         const rgb = color(f, 3 * k, c.patch, j)
         const shape = Math.abs(c.patch[j + 3] - relief(f, k, d))
-        loss += weight * (Math.min(65, rgb) + Math.min(53, shape * 1.6))
+        loss += weight * (Math.min(outline ? 36 : 65, rgb) + Math.min(53, shape * 1.6))
       }
       const score = loss / mass + initial
       if (score < best) {

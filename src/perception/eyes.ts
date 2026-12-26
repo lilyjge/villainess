@@ -178,6 +178,7 @@ export class Eyes {
     displayed: boolean,
     act: (view: Field, depth: Projections) => boolean,
   ) {
+    if (!s.people.includes(p)) return false
     if (displayed) {
       const shown = this.presented
       if (!shown || shown.state !== s || shown.tick !== s.tick || shown.id !== p.id) return false

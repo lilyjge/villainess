@@ -41,7 +41,7 @@ test('a learned detail follows a small displacement, without a named item or sce
     [128, 63],
   ])
     assert.deepEqual(recognize(photo(x, y), cue), point(x, y))
-  assert.deepEqual(Object.keys(cue), ['u', 'v', 'metres', 'patch'])
+  assert.deepEqual(Object.keys(cue), ['u', 'v', 'metres', 'patch', 'edges'])
 })
 test('a foreground screen, a different colour or a flat copy can break a visual match', () => {
   const cue = remember(photo(), point())!

@@ -3,33 +3,19 @@ import { Pursuit } from '../perception/pursuit.ts'
 import { LocalLog } from './capture.ts'
 import { Steering, type Direction } from './steering.ts'
 import type { Rounds } from './rounds.ts'
-import { motor, type Request } from '../perception/actions.ts'
-import { Projections, type UV } from '../perception/projection.ts'
+import { aim, enact } from '../agent/enact.ts'
+import { maxSteps, lesson, type Movement, type Aimed, type Lesson } from '../content/lesson.ts'
+import { remember } from '../perception/cue.ts'
+import { busy } from '../agent/repeat.ts'
+import { clamp } from '../core/plan.ts'
+import type { UV } from '../perception/projection.ts'
 import type { Eyes } from '../perception/eyes.ts'
 import { held } from '../world/geometry.ts'
 import { correctable } from '../world/correction.ts'
-import type { Hand, Voice } from '../world/types.ts'
+import type { Hand } from '../world/types.ts'
 
-export type Target =
-  | { action: 'walk' | 'look' }
-  | { action: 'sit' }
-  | { action: 'approach'; shortOf: number }
-  | { action: 'follow'; gap: number | 'beside' }
-  | { action: 'point'; hand: Hand }
-  | { action: 'strike'; side: Hand; limb: 'foot' | 'hand'; power: number }
-  | { action: 'reach' | 'place' | 'open' | 'close' | 'accept'; hand: Hand }
-  | { action: 'slide'; hand: Hand; shift: [number, number] }
-  | { action: 'write'; hand: Hand; text: string; size: number }
-
-type Input =
-  | { action: 'walk'; place: string }
-  | { action: 'step'; left: number; forward: number }
-  | { action: 'turn'; by: number }
-  | { action: 'look'; yaw: number; pitch: number }
-  | { action: 'bow' | 'nod' | 'shake' | 'smile' | 'stand' | 'stop' }
-  | { action: 'offer' | 'switch'; hand: Hand }
-  | { action: 'release'; side: Hand; power: number }
-  | { action: 'speak'; speech: Voice }
+export type Target = Aimed | { action: 'follow'; gap: number | 'beside' }
+type Input = Movement | { action: 'stop' }
 
 // The displayed eye image is contained in, never stretched across, its box.
 // Reject the black letterbox margin instead of clamping to a visible point.
@@ -51,8 +37,6 @@ export function aimAt(
   return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? [u, v] : null
 }
 
-const empty = new Projections()
-
 // Optional local control. Only one resident is guided. The others keep
 // sensing and deciding. There is no provider, goal interpreter or object list.
 export class Practice {
@@ -60,6 +44,32 @@ export class Practice {
   private run: Rounds
   private steering = new Steering()
   private chase?: { eyes: Pick<Eyes, 'follow'>; tracker: Pursuit; next: number }
+  example?: { steps: Lesson; ended?: string }
+  demonstrate() {
+    if (!this.body || busy(this.body)) return false
+    this.example = { steps: [] }
+    return true
+  }
+  get canTry() {
+    return !!this.example?.steps.length && !!this.body && !busy(this.body)
+  }
+  private ready(looking = false) {
+    if (!this.example) return true
+    const { steps, ended } = this.example,
+      p = this.body
+    if (!p || ended) return false
+    if (looking && steps.length > 0 && p.active?.command.action === 'look') return true
+    if (busy(p)) this.report('let this finish')
+    else if (steps.length >= maxSteps) this.report('demonstration full')
+    else return true
+    return false
+  }
+  private end(reason: string) {
+    if (this.example && !this.example.ended) {
+      this.example.steps.pop()
+      this.example.ended = reason
+    }
+  }
   private message = ''
   private until = 0
   private switched?: Hand
@@ -108,6 +118,7 @@ export class Practice {
       this.chase = undefined
     }
     this.switched = undefined
+    this.example = undefined
     this.run.guideSeat(seat, keepMotion)
     this.log.input()
     this.until = 0
@@ -135,6 +146,19 @@ export class Practice {
   }
   key(key: Direction, pressed: boolean, hold = false) {
     const p = this.body
+    if (this.example) {
+      if (pressed) {
+        if (key === 'q' || key === 'e')
+          this.use({ action: 'turn', by: ((key === 'q' ? 1 : -1) * Math.PI) / 4 })
+        else
+          this.use({
+            action: 'step',
+            left: key === 'a' ? 0.36 : key === 'd' ? -0.36 : 0,
+            forward: key === 'w' ? 0.36 : key === 's' ? -0.36 : 0,
+          })
+      }
+      return
+    }
     if (p) this.steer(this.steering.change(key, pressed, p, this.run.world.state.tick, hold), true)
   }
   dropKeys() {
@@ -176,6 +200,7 @@ export class Practice {
       if (e.kind === 'fail') {
         // A blocked load or a missed step ends this press.
         this.steering.clear()
+        this.end(e.why)
         this.report(e.why)
       } else if (e.kind === 'transfer' && !e.via) {
         if ('owner' in e.to && 'owner' in e.from && e.to.owner === e.from.owner) {
@@ -212,31 +237,18 @@ export class Practice {
     this.report(action.action, 40)
     return true
   }
-  // Validate the next movement before retiring the previous one. Requesting
-  // a look during a walk uses the concurrent gaze channel and preserves feet.
-  private move(request: Request, depth = empty, frame?: number) {
+  point(
+    eyes: Pick<Eyes, 'onScreen'> & Partial<Pick<Eyes, 'follow' | 'study'>>,
+    uv: UV,
+    request: Target,
+  ) {
     const p = this.body
-    if (!p) return false
-    const world = this.run.world
-    const old = p.queue.length
-    const control = motor(world, depth, p.id, new Set(frame === undefined ? [] : [frame]))
-    if (!control.coordinate(request)) return false
-    if (p.queue.length > old) {
-      world.replaceEarlier(p.id, old)
-      if (
-        !('hand' in request) &&
-        request.action !== 'look' &&
-        request.action !== 'step' &&
-        request.action !== 'strike'
-      )
-        world.releaseGaze(p.id)
-    }
-    return true
-  }
-  point(eyes: Pick<Eyes, 'onScreen'> & Partial<Pick<Eyes, 'follow'>>, uv: UV, request: Target) {
-    const p = this.body
-    if (!p) return false
+    if (!p || !this.ready()) return false
     if (request.action === 'follow') {
+      if (this.example) {
+        this.report('follow is live only')
+        return false
+      }
       if (!eyes.follow) return false
       const tracker = new Pursuit()
       const { world } = this.run
@@ -257,12 +269,19 @@ export class Practice {
       }
       return this.record(request, true)
     }
-    const applied = eyes.onScreen(this.run.world.state, p.id, (depth, frame) => {
-      const aim = { uv, frame }
-      if (request.action === 'point')
-        return this.move({ action: 'point', ...aim, ticks: 96, hand: request.hand }, depth, frame)
-      return this.move({ ...request, ...aim }, depth, frame)
-    })
+    const example = this.example
+    const applied = example
+      ? !!eyes.study?.(this.run.world.state, p, true, (field, depth) => {
+          const cue = remember(field, uv)
+          if (!cue) return false
+          const step = { target: request, cue, yaw: p.gaze.yaw, pitch: p.gaze.pitch }
+          if (!aim(this.run.world, p, depth, field.frame, uv, request)) return false
+          example.steps.push(structuredClone(step))
+          return true
+        })
+      : eyes.onScreen(this.run.world.state, p.id, (depth, frame) =>
+          aim(this.run.world, p, depth, frame, uv, request),
+        )
     if (applied) {
       this.chase = undefined
       if (request.action !== 'look') this.steering.clear()
@@ -285,73 +304,25 @@ export class Practice {
     const p = this.body
     if (!p || this.seat === undefined) return false
     const { world } = this.run
-    const { id } = p
-    const act = () => {
-      switch (input.action) {
-        case 'stop':
-          world.cancel(id)
-          return true
-        case 'speak':
-          return (
-            input.speech.text.trim().length > 0 &&
-            input.speech.text.length <= 220 &&
-            world.say(id, input.speech)
-          )
-        case 'smile':
-          return world.express(id, { smile: 0.6, knit: 0, lift: 0.12, widen: 0, holdSeconds: 1.4 })
-        case 'nod':
-        case 'shake':
-          return world.gesture(id, {
-            axis: input.action === 'nod' ? 'pitch' : 'yaw',
-            degrees: 10,
-            cycles: 2,
-          })
-        case 'release':
-          return this.move(input)
-        case 'switch': {
-          const other = input.hand === 'left' ? 'right' : 'left'
-          const hand = held(world.state, p, input.hand) ? input.hand : other
-          return this.move({ action: 'switch', hand })
+    const example = this.example
+    if (example) {
+      if (input.action === 'stop') {
+        if (busy(p)) this.end('stopped')
+      } else if (!this.ready(input.action === 'look')) return false
+      if (input.action === 'look')
+        input = {
+          action: 'look',
+          yaw: clamp(input.yaw, -1.25, 1.25),
+          pitch: clamp(input.pitch, -0.85, 1.35),
         }
-        case 'offer':
-          return this.move({
-            action: 'offer',
-            hand: input.hand,
-            offset: [input.hand === 'right' ? -0.12 : 0.12, 1.22, 0.46],
-            holdTicks: 480,
-          })
-        case 'stand':
-          return this.move({ action: 'stand' })
-        case 'bow':
-          return this.move({ action: 'bow', lowerEyes: true })
-        case 'look':
-          return this.move({ action: 'look', gaze: { yaw: input.yaw, pitch: input.pitch } })
-        case 'turn':
-          return this.move({ action: 'turn', yaw: p.yaw + input.by })
-        case 'step':
-          return this.move(input)
-        case 'walk': {
-          const known = this.run.known(this.seat!)
-          if (!Object.hasOwn(known, input.place)) return false
-          const { x, z, yaw, pitch } = known[input.place]
-          const old = p.queue.length
-          if (
-            !world.enqueue(id, {
-              action: 'walk',
-              to: { x, z },
-              facing: yaw,
-              pitch,
-              allowNear: true,
-            })
-          )
-            return false
-          world.replaceEarlier(id, old)
-          world.releaseGaze(id)
-          return true
-        }
-      }
     }
-    const applied = act()
+    const applied = enact(world, p, this.run.known(this.seat), input)
+    if (applied && example && input.action !== 'stop') {
+      const prior = example.steps.at(-1)
+      if (input.action === 'look' && prior && 'move' in prior && prior.move.action === 'look')
+        example.steps.pop()
+      example.steps.push(...lesson([{ move: input }]))
+    }
     if (applied && !['speak', 'nod', 'shake', 'smile'].includes(input.action))
       this.chase = undefined
     if (applied && !['look', 'speak', 'nod', 'shake', 'smile'].includes(input.action))
