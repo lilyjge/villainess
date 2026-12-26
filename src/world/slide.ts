@@ -1,10 +1,18 @@
-// A controlled slide keeps a hand on the same patch of one resting item.
+// A controlled slide keeps a hand on the same patch of an object or panel.
 // There is no owner change, hidden target search, inertia or edge snapping.
-import { ease } from '../core/plan.ts'
+import { clearance, crosses, ease, mix } from '../core/plan.ts'
 import { approach, covered, touch } from './contact.ts'
-import { resting, spaceFree, supported } from './geometry.ts'
+import {
+  clearVolume,
+  footprint,
+  overlaps,
+  railAxis,
+  resting,
+  spaceFree,
+  supported,
+} from './geometry.ts'
 import { contactTick, slideTicks } from './types.ts'
-import type { Body, Box, Emit, Failure, Slide, State, XYZ } from './types.ts'
+import type { Body, Box, Emit, Failure, Manipulation, Slide, State, XYZ } from './types.ts'
 
 // Conservative swept box over one 60 Hz interval. Even a thin obstruction
 // between two sampled poses can stop the translation.
@@ -16,6 +24,43 @@ function sweep(from: Box, to: Box): Box {
     width: from.width + Math.abs(to.x - from.x),
     depth: from.depth + Math.abs(to.z - from.z),
   }
+}
+
+// A hand pushes its original contact patch along the rail. The panel
+// remains a real barrier at every intermediate pose, including on failure.
+export function movePanel(s: State, body: Body, cmd: Manipulation, emit: Emit): Failure | null {
+  const active = body.active!
+  const move = active.panel!
+  const panel = s.panels[move.index]
+  const age = s.tick - active.start - contactTick
+  if (age <= 0) return null
+  const axis = railAxis(panel)
+  const target = age >= move.ticks ? move.to : mix(move.from, move.to, ease(age / move.ticks))
+  const at = { ...move.at, [axis]: move.at[axis] + target - move.from }
+  const failure = approach(s, body, { hand: cmd.hand, at }, move.index)
+  if (failure) return failure
+  const span = sweep(panel, { ...panel, [axis]: target })
+  if (
+    !clearVolume(s, span, panel) ||
+    s.people.some((p) => crosses(p, p, footprint(span, clearance))) ||
+    s.items.some((i) => {
+      const shape = resting(i)
+      return shape && overlaps(span, shape)
+    })
+  ) {
+    touch(body, cmd.hand, emit, 0.7)
+    return 'obstruction'
+  }
+  const from = { x: panel.x, y: panel.y, z: panel.z }
+  panel[axis] = target
+  active.contactAt = at
+  emit(body, { kind: 'panel', from, to: { ...from, [axis]: target }, at })
+  if (age === 1) emit(body, { kind: 'noise', sound: 'slide', at })
+  if (age >= move.ticks) {
+    delete active.panel
+    emit(body, { kind: 'door', open: cmd.action === 'open', at })
+  }
+  return null
 }
 
 // A change of support under the centre can occur at any table edge,

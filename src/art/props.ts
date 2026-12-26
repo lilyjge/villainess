@@ -70,7 +70,8 @@ export function chest(c: Chest) {
 const plum = silkPanel([135, 226, 508, 211, 134, 675, 507, 678])
 export function panel(p: Panel, align = false): Group {
   if (align && p.depth > p.width) {
-    const wing = panel({ ...p, width: p.depth, depth: p.width })
+    const rail = p.rail && { closed: -p.rail.closed, opened: -p.rail.opened }
+    const wing = panel({ ...p, width: p.depth, depth: p.width, rail })
     wing.rotation.y = Math.PI / 2
     return wing
   }
@@ -143,7 +144,14 @@ export function panel(p: Panel, align = false): Group {
       }
     }
   }
-  const group = b.finish(p.open === undefined)
+  if (p.rail)
+    for (const sign of [-1, 1]) {
+      const x = Math.sign(p.rail.closed - p.rail.opened) * w * 0.34
+      const y = Math.min(1.21, h * 0.58)
+      b.box(x, y, (sign * d) / 2, 0.058, 0.25, 0.001, inks.dark)
+      b.box(x, y, sign * (d / 2 + 0.0004), 0.031, 0.19, 0.001, inks.bronze, gilt)
+    }
+  const group = b.finish(p.open === undefined && !p.rail)
   group.position.set(p.x, p.y, p.z)
   return group
 }

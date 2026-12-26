@@ -30,8 +30,10 @@ export type Chest = Box & { rim: number; angle: number } // hinge on the -Z edge
 export type Panel = Box & {
   loss: number
   finish?: 'silk' | 'lattice' | 'plaster'
-  // Sliding doors retract into a pocket. A fixed partition has no open state.
+  // A panel on a rail stays solid at its current centre. The earlier
+  // pocket door leaves the room when opened.
   open?: boolean
+  rail?: { closed: number; opened: number }
 }
 export type Room = {
   // An explicit floor uses only the supplied partitions and furniture.
@@ -95,6 +97,8 @@ export type Active = {
   blocked: number
   steering?: { until: number; yaw: number; pace: number }
   hinge?: number
+  panel?: { index: number; from: number; to: number; at: XYZ; ticks: number }
+  handEnd?: number
   slide?: { item: string; origin: XYZ; progress: number }
   indication?: XYZ // position of the extended index finger
   grip?: XYZ
@@ -105,6 +109,7 @@ export type Active = {
 // The solver, renderer and scheduler use the same plateau and withdrawal.
 // An absent hold time reproduces the original exchange for older recordings.
 export function handTicks(command: Manipulation, active: Active) {
+  if (active.handEnd !== undefined) return active.handEnd
   if (command.action !== 'offer') return exchangeTicks
   if (command.holdTicks === undefined) return 2 * exchangeTicks
   const end =
@@ -157,6 +162,7 @@ export type Change =
   | { kind: 'transfer'; item: string; from: Location; to: Location }
   | { kind: 'shift'; item: string; from: { at: XYZ }; to: { at: XYZ }; first: boolean }
   | { kind: 'lid'; angle: number; at: XYZ }
+  | { kind: 'panel'; from: XYZ; to: XYZ; at: XYZ }
   | { kind: 'door'; open: boolean; at: XYZ }
   | { kind: 'noise'; sound: 'step' | 'knock' | 'slide'; at: XYZ }
   | { kind: 'voice'; voice: Voice; at: XYZ }

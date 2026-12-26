@@ -10,6 +10,7 @@ import {
   onLid,
   obstructs,
   overlaps,
+  railAxis,
   resting,
   spaceFree,
   stopAngle,
@@ -17,7 +18,7 @@ import {
   throughWall,
   top,
 } from './geometry.ts'
-import { contactTick } from './types.ts'
+import { contactTick, hz } from './types.ts'
 import type {
   Body,
   Box,
@@ -61,6 +62,7 @@ export function approach(
   s: State,
   body: Body,
   cmd: Pick<Manipulation, 'at' | 'hand'>,
+  moving?: number,
 ): Failure | null {
   const { hand, at } = cmd
   const shoulder = inFront(body, hand === 'left' ? 0.123 : -0.123, 1.35, 0)
@@ -79,7 +81,10 @@ export function approach(
           near: p.z + 0.14,
         }),
     ) ||
-    s.panels.some((p) => !p.open && !contains(p, at, tolerance) && obstructs(shoulder, at, p)) ||
+    s.panels.some(
+      (p, i) =>
+        i !== moving && !p.open && !contains(p, at, tolerance) && obstructs(shoulder, at, p),
+    ) ||
     [...s.tables, ...s.cases].some((t) => !contains(t, at, tolerance) && obstructs(shoulder, at, t))
   )
     return 'blocked motion'
@@ -132,12 +137,21 @@ export function covered(s: State, at: XYZ, depth: number, height: number) {
 function operate(s: State, body: Body, cmd: Manipulation, emit: Emit): Failure | null {
   const { at, hand } = cmd,
     open = cmd.action === 'open'
-  const door = s.panels.find((p) => p.open !== undefined && contains(p, at, tolerance))
+  const door = s.panels.find((p) => (p.open !== undefined || p.rail) && contains(p, at, tolerance))
   const box = s.cases.find((c) => onLid(c, at, tolerance))
   if (!door && !box) return 'miss'
   touch(body, hand, emit, 0.32)
   body.last = 'contact'
-  if (door) {
+  if (door?.rail) {
+    const index = s.panels.indexOf(door)
+    if (s.people.some((p) => p.active?.panel?.index === index)) return 'obstruction'
+    const from = door[railAxis(door)],
+      to = open ? door.rail.opened : door.rail.closed
+    if (from === to) return null
+    const ticks = Math.max(18, Math.ceil((Math.abs(to - from) * hz) / 0.8 - 1e-9))
+    body.active!.panel = { index, from, to, ticks, at: { ...at } }
+    body.active!.handEnd = contactTick + ticks + 25
+  } else if (door) {
     if (door.open === open) return null
     if (!open && s.people.some((p) => crosses(p, p, footprint(door, clearance))))
       return 'obstruction'

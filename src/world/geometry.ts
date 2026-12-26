@@ -9,7 +9,7 @@ import {
   rect,
 } from '../core/plan.ts'
 import type { Point } from '../core/plan.ts'
-import type { Body, Box, Chest, Hand, Item, Room, State, XYZ } from './types.ts'
+import type { Body, Box, Chest, Hand, Item, Panel, Room, State, XYZ } from './types.ts'
 
 const eps = 1e-6
 export const top = (b: Box) => b.y + b.height
@@ -21,8 +21,25 @@ export const contains = (b: Box, p: XYZ, tolerance = 0) =>
   p.y >= b.y - tolerance &&
   p.y <= top(b) + tolerance
 
+export const railAxis = (p: Panel) => (p.width >= p.depth ? 'x' : 'z')
+export function validRail(p: Panel) {
+  if (p.rail === undefined) return true
+  if (!p.rail || p.open !== undefined) return false
+  const { closed, opened } = p.rail
+  return (
+    [closed, opened].every(Number.isFinite) &&
+    Math.abs(opened - closed) > 0.001 &&
+    p[railAxis(p)] >= Math.min(closed, opened) &&
+    p[railAxis(p)] <= Math.max(closed, opened)
+  )
+}
+
 export function navigationFor(room: Room) {
-  const fixed = [...room.tables, ...room.cases, ...room.panels.filter((p) => p.open === undefined)]
+  const fixed = [
+    ...room.tables,
+    ...room.cases,
+    ...room.panels.filter((p) => p.open === undefined && !p.rail),
+  ]
   const obstacles = fixed.map((b) => footprint(b))
   if (room.floor) {
     if (room.westRooms) throw Error('Use a floor plan or the built-in rooms')
@@ -35,7 +52,11 @@ export function navigationFor(room: Room) {
 }
 
 export function blocksStep(s: State, actor: Body, to: Point) {
-  if (s.panels.some((p) => p.open === false && crosses(actor, to, footprint(p, clearance))))
+  if (
+    s.panels.some(
+      (p) => (p.open === false || p.rail) && crosses(actor, to, footprint(p, clearance)),
+    )
+  )
     return true
   // Sweep the leg of this tick against each occupied disc. Earlier moves have
   // already committed in stable seat order. Never tunnel through a waiting body.
@@ -150,10 +171,10 @@ export function overlaps(a: Box, b: Box) {
   )
 }
 
-export function clearVolume(room: Room, b: Box) {
+export function clearVolume(room: Room, b: Box, except?: Panel) {
   const solid = [
     ...room.tables,
-    ...room.panels.filter((p) => !p.open),
+    ...room.panels.filter((p) => !p.open && p !== except),
     ...room.cases.flatMap(caseParts),
   ]
   if (solid.some((part) => overlaps(b, part))) return false

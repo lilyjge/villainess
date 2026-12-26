@@ -60,3 +60,16 @@ A new session accepts a hold of 1 to 18 seconds. A picture-directed offer uses e
 The [contact solver](../src/world/contact.ts) tests reach, obstructions, the current three-dimensional load, grip span and lifting capacity. After a successful exchange the new grip is relative to the same base. The giver lowers the empty hand. The portable rigid items keep their world orientation. Soft deformation, simultaneous shared loads and continuous finger collisions are still approximations.
 
 Run `node tests/day-offer.mjs` for a workroom handover with a paper slip and a small weight. Each receiver sees the object at tick 300 and returns a recorded answer 165 ticks later. Both successful contacts occur at tick 538. For the slip the two grips are 78 mm apart. The object base moves less than 2 mm across the transfer. With the screen in place, the two complete receiver requests match and no transfer occurs. Refusal and a delayed reply after retraction also leave the original hand loaded. `node --test tests/offers.test.ts` checks cancellation, save and restore, grip, mass, obstruction, touch and the earlier offer timing.
+
+### Moving a screen on a rail
+
+A panel can travel parallel to its broad face. Supply the scalar centre positions at the two stops in metres along X for a wide panel or Z for a deep one. Start it anywhere between those stops. For example, the following panel is closed.
+
+```json
+{"x": 13, "y": 0, "z": -10, "width": 0.9, "height": 2.6, "depth": 0.06,
+ "finish": "lattice", "loss": 46, "rail": {"closed": 13, "opened": 13.8}}
+```
+
+The older `open` flag models a pocket door that retracts entirely. Omit it for a rail. Leave space along the track for the full thickness of the leaf. The rail does not bypass a wall. Open and close use the same first-person aiming rules as a lid. The actor must be able to reach the selected patch throughout the movement. The hand, barrier, step clearance and sound path follow the stroke. A partially moved screen stays where the last successful step put it. An attempted walk can still be blocked. A person must decide to operate the panel.
+
+`node tests/day-door.mjs` opens a screen in the workroom, looks at its new position and closes it from a second private view. The revealed load differs in colour at tick 180. Without opening the panel, all six requests match. Ten sampled hand positions stay within 2 mm of the moving patch. `node --test tests/doors.test.ts` also covers both axes, competing hands, obstructions, sound, interruption and restoration.

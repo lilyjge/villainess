@@ -66,7 +66,11 @@ export class Stage extends Architecture {
   pose(s: State) {
     for (const p of s.people) this.lower.set(p.id, poseBody(this.rigs.get(p.id)!, s, p).lower)
     s.cases.forEach((c, i) => (this.lids[i].rotation.x = -c.angle))
-    s.panels.forEach((panel, i) => (this.screens[i].visible = !panel.open))
+    this.panels = s.panels
+    s.panels.forEach((p, i) => {
+      this.screens[i].visible = !p.open
+      if (p.rail) this.screens[i].position.set(p.x, p.y, p.z)
+    })
     s.items.forEach((item, i) => this.loads[i].position.copy(itemBase(item, this.rigs)))
     if (!s.floor) this.petals.tick(s.tick / hz)
   }

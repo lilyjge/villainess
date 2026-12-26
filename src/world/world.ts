@@ -8,8 +8,9 @@ import {
   resting,
   spaceFree,
   supported,
+  validRail,
 } from './geometry.ts'
-import { moveSlide } from './slide.ts'
+import { moveSlide, movePanel } from './slide.ts'
 import { anticipate } from './passing.ts'
 import { contact, indicate, moveLid } from './contact.ts'
 import { articulate, notice, orient, speechTicks } from './acoustics.ts'
@@ -182,6 +183,7 @@ export class World {
         (p) =>
           !Number.isFinite(p.loss) ||
           p.loss < 0 ||
+          !validRail(p) ||
           (p.open !== undefined && typeof p.open !== 'boolean'),
       )
     )
@@ -265,6 +267,7 @@ export class World {
       a &&
       (!a.committed ||
         a.hinge !== undefined ||
+        a.panel !== undefined ||
         a.slide !== undefined ||
         (a.command.action === 'offer' && held(this.state, p, a.command.hand)))
     ) {
@@ -535,6 +538,13 @@ export class World {
         }
         if (c.action === 'slide' && a.slide) {
           const failure = moveSlide(this.state, p, c, this.emit)
+          if (failure) {
+            this.fail(p, failure)
+            return false
+          }
+        }
+        if (a.panel !== undefined) {
+          const failure = movePanel(this.state, p, c, this.emit)
           if (failure) {
             this.fail(p, failure)
             return false
