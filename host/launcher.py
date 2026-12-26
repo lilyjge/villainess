@@ -8,8 +8,9 @@ import sqlite3
 import threading
 import time
 import webbrowser
-from contextlib import asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager, suppress
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from typing import Literal
 
@@ -114,12 +115,20 @@ class Show:
         }
 
 
-def application(origin, token, root):
+def application(origin, token, root, *, scratch=None):
+    # Temporary rehearsals may read the existing library. All writes, even
+    # when a caller stops part way through a run, go to a fresh directory.
+    output = scratch or root
+    shelves = (root,) if scratch is None else (scratch, root)
+    worker = None
+
     @asynccontextmanager
     async def lifespan(app):
         yield
         if current:
             current.stopped.set()
+        if worker:
+            await asyncio.to_thread(worker.join)
 
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None, lifespan=lifespan)
     html = (
@@ -159,11 +168,14 @@ def application(origin, token, root):
 
     @app.post(base + "start")
     async def start(spec: Launch):
-        nonlocal current
+        nonlocal current, worker
+        if scratch and spec.mode != "rehearsal":
+            raise HTTPException(403, "Temporary sessions only accept rehearsals")
         if current and current.status in ("starting", "running"):
             raise HTTPException(409, "Already running")
-        current = Show(spec, root)
-        threading.Thread(target=current.run).start()
+        current = Show(spec, output)
+        worker = threading.Thread(target=current.run)
+        worker.start()
         return {"id": current.id}
 
     @app.post(base + "stop")
@@ -179,15 +191,16 @@ def application(origin, token, root):
 
     @app.get(base + "library")
     def library():
-        return recordings(root)
+        return [item for shelf in shelves for item in recordings(shelf)]
 
     @app.get(base + "playback")
     def playback(id: str):
-        if entry(root, id) is None:
-            raise HTTPException(404)
-        return FileResponse(
-            root / id / "day.json", media_type="application/json", filename="day.json"
-        )
+        for shelf in shelves:
+            if entry(shelf, id):
+                return FileResponse(
+                    shelf / id / "day.json", media_type="application/json", filename="day.json"
+                )
+        raise HTTPException(404)
 
     @app.get(base + "recording")
     async def recording(id: str):
@@ -201,16 +214,23 @@ def application(origin, token, root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--no-open", action="store_true")
+    parser.add_argument(
+        "--scratch", action="store_true", help="Use temporary rehearsals for UI checks"
+    )
     args = parser.parse_args()
-    with socket.socket() as sock:
+    with ExitStack() as stack, socket.socket() as sock:
+        scratch = None
+        if args.scratch:
+            scratch = Path(stack.enter_context(TemporaryDirectory(prefix="court-rehearsal-")))
         sock.bind(("127.0.0.1", 0))
         origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
         token = secrets.token_urlsafe(24)
         url = f"{origin}/{token}/"
-        app = application(origin, token, Path("test-results/day").resolve())
-        print(url, flush=True)
-        if not args.no_open:
+        app = application(origin, token, Path("test-results/day").resolve(), scratch=scratch)
+        print(compact({"url": url, "directory": str(scratch)}) if scratch else url, flush=True)
+        if not args.no_open and not scratch:
             threading.Timer(0.6, webbrowser.open, args=[url]).start()
-        uvicorn.Server(
-            uvicorn.Config(app, access_log=False, log_level="warning", proxy_headers=False)
-        ).run(sockets=[sock])
+        with suppress(KeyboardInterrupt):
+            uvicorn.Server(
+                uvicorn.Config(app, access_log=False, log_level="warning", proxy_headers=False)
+            ).run(sockets=[sock])

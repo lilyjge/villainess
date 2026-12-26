@@ -6,11 +6,16 @@ import { mkdir, readFile, readdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 const dir = 'test-results/day/views'
 await mkdir(dir, { recursive: true })
-const proc = spawn('.venv/bin/python', ['-B', '-m', 'host.launcher', '--no-open'], {
+const live = process.argv.includes('--live')
+const args = ['-B', '-m', 'host.launcher', '--no-open']
+if (!live) args.push('--scratch')
+const proc = spawn('.venv/bin/python', args, {
   stdio: ['ignore', 'pipe', 'inherit'],
 })
 const lines = createInterface({ input: proc.stdout })
-const [url] = await once(lines, 'line')
+const [message] = await once(lines, 'line')
+const { url, directory } = live ? { url: message } : JSON.parse(message)
+const exit = once(proc, 'exit')
 lines.on('line', (line) => {
   if (line.startsWith('Session stopped:')) console.error(line)
 })
@@ -75,7 +80,6 @@ try {
   assert.equal(await page.inputValue('#name'), 'Consort')
   await click('#qing')
   assert.equal(await page.inputValue('#name'), '常在')
-  const live = process.argv.includes('--live')
   await page.fill('#seconds', live ? '90' : '15')
   await page.fill('#limit', live ? '145' : '11')
   await page.screenshot({ path: dir + '/launcher.jpg' })
@@ -131,9 +135,9 @@ try {
     assert.equal(next.status, 'finished')
     assert(next.spec.compact)
     assert(!status.spec.compact)
-    assert.deepEqual(await readdir('test-results/day/' + next.id + '/private'), [])
+    assert.deepEqual(await readdir(directory + '/' + next.id + '/private'), [])
     assert.equal(
-      (await readdir('test-results/day/' + status.id + '/private')).filter((f) =>
+      (await readdir(directory + '/' + status.id + '/private')).filter((f) =>
         f.endsWith('.sqlite3'),
       ).length,
       5,
@@ -196,5 +200,9 @@ try {
   console.log('Verified session and local download.')
 } finally {
   await browser.close()
-  proc.kill('SIGTERM')
+  // Uvicorn restores the original handler on shutdown. SIGINT lets
+  // Python unwind the temporary directory before the test returns.
+  proc.kill('SIGINT')
+  assert.deepEqual(await exit, [0, null])
+  if (!live) await assert.rejects(readdir(directory), { code: 'ENOENT' })
 }
