@@ -14,13 +14,14 @@ export type HandRequest = { hand: Hand } & (
   | { action: 'write'; text: string; size: number }
 )
 export type Request =
+  | { action: 'strike'; side: Hand; limb: 'hand' | 'foot'; power: number; frame: number; uv: UV }
   | (HandRequest & Aim)
   | { action: 'point'; hand: Hand; ticks: number }
   | ({ action: 'point'; hand: Hand; ticks: number } & Aim)
   | ({ action: 'walk' | 'look' } & Aim)
   | { action: 'sit'; frame: number; uv: UV }
   | { action: 'approach'; frame: number; uv: UV; shortOf: number }
-  | Exclude<Command, Manipulation | { action: 'sit' | 'walk' | 'unsupported' | 'point' }>
+  | Exclude<Command, Manipulation | { action: 'sit' | 'walk' | 'unsupported' | 'point' | 'strike' }>
 
 // Bind an actor once. No world-space hit, borrowed frame, object identifier,
 // action result or physics failure is returned to the requester.
@@ -56,6 +57,16 @@ export function motor(world: World, depth: Projections, id: string, supplied: Re
   ) => depth.stance(id, request.frame, p, point, request.shortOf)
   function resolve(request: Request): Command | null {
     if (!request || typeof request.action !== 'string' || !request.action.trim()) return null
+    if (request.action === 'release' || request.action === 'strike') {
+      if (!world.state.dynamics || 'offset' in request || 'toward' in request || 'at' in request)
+        return null
+      const { action, side, power } = request
+      if (action === 'release')
+        return 'frame' in request || 'uv' in request ? null : { action, side, power }
+      if (!('frame' in request)) return null
+      const toward = pointAt(request)
+      return toward ? { action, side, power, limb: request.limb, toward } : null
+    }
     if (request.action === 'switch') {
       if ('frame' in request || 'offset' in request || 'uv' in request) return null
       return { action: 'switch', hand: request.hand }
@@ -166,6 +177,7 @@ export function motor(world: World, depth: Projections, id: string, supplied: Re
       if (!command || !world.enqueue(id, command)) return false
       if (command.action === 'point' && command.toward)
         world.fixate(id, command.toward, command.ticks)
+      if (command.action === 'strike') world.fixate(id, command.toward, 55)
       if ('at' in command && command.action !== 'sit') world.aimHand(id, command)
       return true
     },

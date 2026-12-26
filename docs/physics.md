@@ -27,3 +27,15 @@ Run `node --test tests/stroke.test.ts` for grip timing, whole-stack release, hea
 ## Limits
 
 People walk under motor control. The torso uses a capsule for collisions. The route planner reserves additional room for robes. Garden beds and architecture have simplified shapes. Sleeves, hair and skirts use animation controls. Rigidity means a sheet keeps its shape and lacks aerodynamic flutter. Precise placements, lifting and supported sliding remain controlled actions with geometric, grip and load limits. There is no cloth solver, breakage, liquid, injury or general articulated balance simulation. Numerical results are for this solver version and timestep.
+
+## Watch the control check
+
+Run the following local commands from the repository root. No subscription or model call is involved. The 10-second film uses an operator test through the real first-person camera with four residents on their own routines. The interactive copy keeps the full physical timeline. Guide the attendant before release to try a different movement.
+
+```sh
+npm run day:build
+node tests/day-drop.mjs
+node tests/day-physics.mjs test-results/day/tryPhysics
+node scripts/offline.mjs --day test-results/day/tryPhysics/day.json test-results/day/Physics.html
+npm run day:record -- test-results/day/tryPhysics scripts/physics-shots.json Physics
+```

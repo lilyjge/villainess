@@ -97,6 +97,7 @@
                 <option value="place">Set down</option>
                 <option value="accept">Accept</option>
                 <option value="slide">Slide</option>
+                <option value="strike">Tap or kick</option>
                 <option value="open">Open</option>
                 <option value="close">Close</option>
                 <option value="write">Write</option>
@@ -125,12 +126,26 @@
               <optgroup label="Handling">
                 <option value="switch">Change hands</option>
                 <option value="offer">Hold out</option>
+                <option value="drop">Let go</option>
+                <option value="toss">Toss gently</option>
+                <option value="throw">Throw forward</option>
               </optgroup>
               <optgroup id="destinations" label="Walk to"></optgroup>
             </select>
             <button id="speak" title="Speak (Enter)" aria-pressed="false">
               <i data-icon="messages-square"></i><span>Speak</span>
             </button>
+          </div>
+          <div class="row" id="setStrike" hidden>
+            <select id="limb" aria-label="Contact surface">
+              <option value="hand">Hand</option>
+              <option value="foot">Foot</option>
+            </select>
+            <select id="force" aria-label="Effort">
+              <option value="0">Light</option>
+              <option value="0.35" selected>Medium</option>
+              <option value="1">Firm</option>
+            </select>
           </div>
           <div class="row" id="setSlide" hidden>
             <select id="stroke" aria-label="Slide direction">

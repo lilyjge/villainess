@@ -426,3 +426,11 @@ With `interoception` enabled, [physical effort](../src/world/effort.ts) integrat
 The resident receives occasional words like “right arm tiring” through `self.exertion`. The first strong signal can compete for attention once per episode. A bystander has to rely on ordinary senses. The spectator's **Inspect** panel shows the current physical sensation separately from the earlier decision.
 
 Run `node --test tests/effort.test.ts` and `node tests/day-effort.mjs`. Changing a sample block from 1.6 to 2.95 kg on the workroom table left both streams identical. Held in one hand, both loads felt heavy at first. The heavier one produced “right arm tiring” at tick 1458. The visible carrier's breathing moved differently. Behind a screen the observer's complete evidence, seven requests and timings matched exactly. The choices in this check are recorded controls.
+
+## Searching after a knock
+
+[McDonald, Teder-Sälejärvi and Hillyard](https://pubmed.ncbi.nlm.nih.gov/11057669/) found that a sudden sound can improve detection of a subsequent visual signal in the same location. This motivates an orienting response in the court. The delays, coarse directional bins, search angles and interruption rules are simulation choices.
+
+In a responsive room with [loose objects](physics.md), an abrupt audible impact can prompt a delayed glance. The movement uses the same sound category, relative bearing and strength that the ear reports. Faint sounds, sounds directly behind, deliberate fixations, conversation and busy hands can leave the gaze unchanged. A glance is a search. It does not certify a sighting, supply a hidden coordinate or create a belief about what caused the sound.
+
+In `node --test tests/rigid.test.ts` two positions in the same auditory sector produce identical glances. A more insulating panel leaves the listener still. `node tests/day-physics.mjs` checks that a bystander looks during a guided five-person walk and that seeking reproduces the complete court.

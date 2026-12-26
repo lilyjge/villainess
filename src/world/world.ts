@@ -37,6 +37,8 @@ import {
   articulate,
   listenTogether,
   notice,
+  startle,
+  hear,
   orient,
   speechTicks,
   validGlance,
@@ -1082,6 +1084,14 @@ export class World {
             e.kind === 'door',
         )
       advanceRigid(this.state, this.events, disturbed)
+      if (this.state.responsive)
+        for (let n = firstEvent; n < this.events.length; n++) {
+          const e = this.events[n]
+          if (e.kind !== 'noise' || e.level === undefined) continue
+          this.state.people.forEach((p, i) =>
+            startle(p, hear(this.state, p, e), 12 + ((this.state.tick + 5 * i) % 11)),
+          )
+        }
     }
     // Resolve transfers first so the new owner bears the load on the same
     // tick regardless of which actor was stepped first.

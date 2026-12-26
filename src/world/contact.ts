@@ -72,7 +72,16 @@ export function transfer(body: Body, item: Item, to: Location, emit: Emit, piece
   const from = item.location
   delete item.momentum
   item.location = to
-  emit(body, { kind: 'transfer', item: item.id, from, to })
+  const c = body.active?.command
+  emit(body, {
+    kind: 'transfer',
+    item: item.id,
+    from,
+    to,
+    ...(c?.action === 'release'
+      ? { release: c.power ? ('toss' as const) : ('drop' as const) }
+      : {}),
+  })
   if (pieces && pieces.size > 1) {
     const root = pieces.get(item)!
     if ('owner' in to) holdLevel(body, to.hand, root, item)

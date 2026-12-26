@@ -216,6 +216,7 @@ export type Body = Required<Spawn> &
       patch?: XYZ
       passing?: number
       indicated?: number
+      sound?: number
       called?: number
     }
     fixation?: {
@@ -263,7 +264,14 @@ export type Change =
   | { kind: 'gaze'; gaze: Gaze }
   | { kind: 'expression'; face: Expression }
   | { kind: 'gesture'; head: HeadRequest }
-  | { kind: 'transfer'; item: string; from: Location; to: Location; via?: string }
+  | {
+      kind: 'transfer'
+      item: string
+      from: Location
+      to: Location
+      via?: string
+      release?: 'drop' | 'toss'
+    }
   | { kind: 'shift'; item: string; from: { at: XYZ }; to: { at: XYZ }; first: boolean }
   | { kind: 'mark'; item: string; glyph: Glyph; first: boolean }
   | { kind: 'lid'; angle: number; at: XYZ }

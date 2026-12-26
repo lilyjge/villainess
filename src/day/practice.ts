@@ -16,6 +16,7 @@ export type Target =
   | { action: 'approach'; shortOf: number }
   | { action: 'follow'; gap: number }
   | { action: 'point'; hand: Hand }
+  | { action: 'strike'; side: Hand; limb: 'foot' | 'hand'; power: number }
   | { action: 'reach' | 'place' | 'open' | 'close' | 'accept'; hand: Hand }
   | { action: 'slide'; hand: Hand; shift: [number, number] }
   | { action: 'write'; hand: Hand; text: string; size: number }
@@ -27,6 +28,7 @@ type Input =
   | { action: 'look'; yaw: number; pitch: number }
   | { action: 'bow' | 'nod' | 'shake' | 'smile' | 'stand' | 'stop' }
   | { action: 'offer' | 'switch'; hand: Hand }
+  | { action: 'release'; side: Hand; power: number }
   | { action: 'speak'; speech: Voice }
 
 // The displayed eye image is contained in, never stretched across, its box.
@@ -178,9 +180,12 @@ export class Practice {
         if ('owner' in e.to && 'owner' in e.from && e.to.owner === e.from.owner) {
           this.switched = e.to.hand
           this.report('moved to ' + e.to.hand + ' hand')
+        } else if ('at' in e.to && p.active?.command.action === 'release') {
+          this.report(p.active.command.power ? 'tossed' : 'let go')
         } else
           this.report('at' in e.to ? 'set down' : e.to.owner === p.id ? 'picked up' : 'released')
-      } else if (e.kind === 'door') this.report(e.open ? 'opened' : 'closed')
+      } else if (e.kind === 'touch' && p.active?.command.action === 'strike') this.report('contact')
+      else if (e.kind === 'door') this.report(e.open ? 'opened' : 'closed')
       else if (e.kind === 'mark' && e.first) this.report('writing')
       else if (e.kind === 'shift' && e.first) this.report('sliding')
     }
@@ -211,7 +216,8 @@ export class Practice {
     if (!control.coordinate(request)) return false
     if (p.queue.length > old) {
       world.replaceEarlier(p.id, old)
-      if (!('hand' in request) && request.action !== 'look') world.releaseGaze(p.id)
+      if (!('hand' in request) && request.action !== 'look' && request.action !== 'strike')
+        world.releaseGaze(p.id)
     }
     return true
   }
@@ -288,6 +294,8 @@ export class Practice {
             degrees: 10,
             cycles: 2,
           })
+        case 'release':
+          return this.move(input)
         case 'switch': {
           const other = input.hand === 'left' ? 'right' : 'left'
           const hand = held(world.state, p, input.hand) ? input.hand : other

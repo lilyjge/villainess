@@ -321,6 +321,7 @@ export class Rounds {
       leanReach: true,
       gatherSleeves: true,
       followHand: true,
+      dynamics: true,
       contactRoutes: true,
       carryLoads: true,
       northHall,

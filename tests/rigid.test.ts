@@ -186,3 +186,36 @@ test('a nearby drop leaves room for the walker to step back', () => {
   w.advance(120)
   assert(w.body('reader').z > 1.61)
 })
+
+test('turn toward an audible knock using coarse direction only, with a delayed glance', () => {
+  function hearing(x: number, loss: number, fixated = false) {
+    const item = box(x, 1)
+    impulse(item, at(0))
+    const scene = room(item)
+    scene.responsive = true
+    scene.people[0] = { id: 'listener', x: 0, z: 0.1, yaw: Math.PI }
+    scene.panels = [{ x: 0.47, y: 0, z: 0, width: 0.02, height: 2.2, depth: 2, loss }]
+    const w = new World(scene),
+      p = w.body('listener')
+    if (fixated) w.fixate('listener', { yaw: 0, pitch: 0 }, 110)
+    w.advance(28)
+    const noise = w.events.find((e) => e.kind === 'noise')!
+    assert(noise)
+    const sound = hear(w.state, p, noise)
+    const initial = p.gaze.yaw
+    const glance = structuredClone(p.glance)
+    const replay = new World(w.save())
+    w.advance(40)
+    replay.advance(40)
+    assert.deepEqual(replay.save(), w.save())
+    return { sound, glance, initial, yaw: p.gaze.yaw }
+  }
+  const near = hearing(0.93, 8),
+    far = hearing(1.34, 8)
+  assert.deepEqual(near, far)
+  assert.equal(near.initial, 0)
+  assert(near.glance!.start > near.sound!.tick)
+  assert(near.yaw < -0.6)
+  assert.deepEqual(hearing(1, 65), { sound: null, glance: undefined, initial: 0, yaw: 0 })
+  assert.equal(hearing(1, 8, true).glance, undefined)
+})

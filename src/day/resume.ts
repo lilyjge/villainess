@@ -30,6 +30,7 @@ export function localStart(cast: Person[], setting: Setting | undefined, current
   moment.leanReach = true
   moment.gatherSleeves = true
   moment.followHand = true
+  moment.dynamics = true
   moment.contactRoutes = true
   moment.carryLoads = true
   if (!moment.interoception) {

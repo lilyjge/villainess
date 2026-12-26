@@ -146,6 +146,35 @@ export function notice(s: State, p: Body, e: Event, delay: number) {
   }
 }
 
+// A brief search after an abrupt local sound. Use only the same coarse
+// auditory evidence available to this listener. Looking for the source
+// cannot reveal a hidden object's position or identity.
+export function startle(p: Body, sound: Sound | null, delay: number) {
+  if (
+    !sound ||
+    sound.sound !== 'knock' ||
+    sound.strength === 'faint' ||
+    sound.bearing === 'behind' ||
+    p.fixation ||
+    p.glance ||
+    p.recovery ||
+    p.bend ||
+    p.utterance ||
+    p.head ||
+    (p.active && !['walk', 'wait'].includes(p.active.command.action))
+  )
+    return
+  const walking = p.active?.command.action === 'walk'
+  if (walking && sound.strength === 'clear' && delay % 3 === 0) return
+  const side = sound.bearing === 'left' ? 1 : sound.bearing === 'right' ? -1 : 0
+  p.glance = {
+    start: sound.tick + delay,
+    from: { ...p.gaze },
+    yaw: clamp(p.gaze.yaw + side * (walking ? 0.52 : 0.94), -1.12, 1.12),
+    sound: sound.strength === 'clear' ? 31 : 50,
+  }
+}
+
 export function validGlance(p: Body, s: State) {
   const g = p.glance
   if (g === undefined) return true
@@ -160,6 +189,17 @@ export function validGlance(p: Body, s: State) {
   )
     return false
   const { sector, patch } = g
+  if (g.sound !== undefined)
+    return (
+      !!s.dynamics &&
+      !sector &&
+      !patch &&
+      g.indicated === undefined &&
+      g.called === undefined &&
+      g.passing === undefined &&
+      (g.sound === 31 || g.sound === 50) &&
+      Math.abs(g.yaw) <= 1.12
+    )
   if (
     g.called !== undefined &&
     (!s.socialGaze ||
@@ -221,7 +261,7 @@ export function orient(p: Body, tick: number) {
   const age = tick - start
   if (age < 0) return
   let to = from
-  const duration = p.glance.passing ?? p.glance.indicated ?? p.glance.called ?? 76
+  const duration = p.glance.sound ?? p.glance.passing ?? p.glance.indicated ?? p.glance.called ?? 76
   if (age < duration) {
     if (patch) {
       const goal = bearingTo(p, patch)
@@ -232,7 +272,9 @@ export function orient(p: Body, tick: number) {
         sector.heard !== undefined &&
         Math.hypot(goal.yaw - from.yaw, goal.pitch - from.pitch) < 0.052
       if (!centred) to = { yaw: clamp(goal.yaw, -1.12, 1.12), pitch: clamp(goal.pitch, -0.62, 0.7) }
-    } else if (sector?.side !== 0) to = { yaw, pitch: 0.04 }
+    } else if (p.glance.sound)
+      to = { yaw, pitch: p.active?.command.action === 'walk' ? 0.25 : 0.41 }
+    else if (sector?.side !== 0) to = { yaw, pitch: 0.04 }
   }
   const dx = to.yaw - p.gaze.yaw,
     dy = to.pitch - p.gaze.pitch

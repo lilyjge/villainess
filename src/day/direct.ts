@@ -21,6 +21,7 @@ const help: Record<Target['action'], string> = {
   place: 'Tap the spot where the item should rest',
   accept: 'Tap an object someone is holding out to you',
   slide: 'Tap a reachable part of a load or sliding panel',
+  strike: 'Tap a nearby surface to make contact with the chosen hand',
   open: 'Tap a nearby lid or door',
   close: 'Tap a nearby lid or door',
   write: 'Hold a writing tool and tap the centre of the line',
@@ -37,6 +38,13 @@ function target(): Target | null {
     case 'look':
     case 'sit':
       return { action }
+    case 'strike':
+      return {
+        action,
+        limb: select('limb').value as 'hand' | 'foot',
+        side: hand(),
+        power: Number(select('force').value),
+      }
     case 'slide': {
       const d = Number(select('travel').value)
       const shifts: Record<string, [number, number]> = {
@@ -71,7 +79,12 @@ function ready() {
   el('setSlide').hidden = action !== 'slide'
   el('setGap').hidden = action !== 'follow'
   el('setApproach').hidden = action !== 'approach'
-  el('direction').textContent = help[action]
+  el('setStrike').hidden = action !== 'strike'
+  const foot = action === 'strike' && select('limb').value === 'foot'
+  select('handSide').setAttribute('aria-label', foot ? 'Foot' : 'Hand')
+  el('direction').textContent = foot
+    ? 'Look down and tap a low point within half a metre'
+    : help[action]
 }
 type Drag = {
   pointer: number
@@ -186,6 +199,7 @@ export function direct(current: () => Practice | undefined, state: () => State, 
     select('aimMode').blur()
     if (tool() === 'write') field('letters').focus()
   }
+  select('limb').onchange = ready
   const motion = select('motion')
   motion.onchange = () => {
     const action = motion.value
@@ -211,6 +225,15 @@ export function direct(current: () => Practice | undefined, state: () => State, 
       case 'bow':
       case 'stand':
         use({ action })
+        break
+      case 'drop':
+      case 'toss':
+      case 'throw':
+        use({
+          action: 'release',
+          side: hand(),
+          power: action === 'drop' ? 0 : action === 'toss' ? 0.25 : 1,
+        })
         break
       case 'switch':
       case 'offer':

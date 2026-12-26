@@ -54,6 +54,12 @@ export function entries(tape: Tape) {
         })
         continue
       }
+      if (e.kind === 'impact' && e.actor) {
+        const seat = a.people.findIndex((p) => p.id === e.actor)
+        const item = a.items.find((i) => i.id === e.item)!
+        list.push({ seat, tick: e.tick, kind: 'contact', words: 'Struck · ' + item.label })
+        continue
+      }
       if (e.kind !== 'transfer' && !((e.kind === 'shift' || e.kind === 'mark') && e.first)) continue
       const item = a.items.find((p) => p.id === e.item)!
       const seat = a.people.findIndex((p) => p.id === e.actor)
@@ -73,7 +79,11 @@ export function entries(tape: Tape) {
           : e.kind === 'shift'
             ? 'Slid'
             : 'at' in e.to
-              ? 'Set down'
+              ? e.release === 'drop'
+                ? 'Let go of'
+                : e.release === 'toss'
+                  ? 'Threw'
+                  : 'Set down'
               : 'at' in e.from
                 ? 'Picked up'
                 : e.from.owner === e.to.owner
