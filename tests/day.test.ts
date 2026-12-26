@@ -100,3 +100,25 @@ test('a known destination permits an adjacent stop and a final gaze when occupie
   assert.ok(Math.abs(Math.cos(p.yaw) + 1) < 0.01)
   assert.equal(p.gaze.pitch, mark.pitch)
 })
+
+test('a later dispatch at the same tick updates a streaming spectator once', async () => {
+  const { Replay, profiles } = await import('../src/day/tape.ts')
+  const w = new World(court(cast.slice(0, 1)).setup)
+  const spectator = new Replay({
+    version: 1,
+    frames: [w.save().state],
+    cast: profiles(cast.slice(0, 1)),
+    turns: [],
+    usage: { attempts: 0, images: 0, tokens: 0, retries: 0, model: 'recorded', unreported: 0 },
+  })
+  w.enqueue(w.state.people[0].id, { action: 'bow', lowerEyes: true })
+  spectator.tape.frames[0] = w.save().state
+  assert.deepEqual(spectator.at(0), w.state)
+  w.advance(60)
+  spectator.tape.frames.push(w.save().state)
+  w.advance(0)
+  assert.deepEqual(spectator.at(60), w.state)
+  assert.equal(spectator.at(0).people[0].queue.length, 1)
+  assert.throws(() => profiles([]))
+  assert.throws(() => profiles([{ ...cast[0], goal: '  ' }]))
+})

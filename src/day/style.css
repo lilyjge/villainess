@@ -444,3 +444,68 @@ code {
     bottom: 7px;
   }
 }
+#launch {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0 16px;
+  margin-bottom: 12px;
+}
+#launch label {
+  font-size: 12px;
+  width: 23%;
+}
+#launch input {
+  font-size: 14px;
+}
+#stop {
+  color: var(--gold);
+}
+button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+#mode {
+  display: block;
+  max-width: 46vw;
+}
+@media (max-width: 420px) {
+  #launch .row {
+    flex-wrap: wrap;
+  }
+  #launch button {
+    font-size: 12px;
+  }
+  #dock button {
+    padding: 0 6px;
+  }
+}
+@media (min-width: 760px) {
+  dialog:has(#launch:not([hidden])) {
+    max-width: min(880px, 94vw);
+    width: 860px;
+  }
+  dialog:has(#launch:not([hidden])) form {
+    display: grid;
+    grid-template-columns: 1.13fr 1fr;
+    column-gap: 26px;
+  }
+  dialog:has(#launch:not([hidden])) form > * {
+    grid-column: 1;
+  }
+  dialog:has(#launch:not([hidden])) form > :nth-child(-n + 3) {
+    grid-column: 1/-1;
+  }
+  dialog:has(#launch:not([hidden])) form > label {
+    margin: 5px 0;
+  }
+  dialog:has(#launch:not([hidden])) #launch {
+    grid-column: 2;
+    grid-row: 4/9;
+    align-self: start;
+  }
+  dialog:has(#launch:not([hidden])) form > :last-child {
+    grid-column: 2;
+    grid-row: 8;
+    align-self: end;
+  }
+}

@@ -21,6 +21,8 @@
         <nav class="glass">
           <button id="record" hidden><i data-icon="clapperboard"></i><span>Recording</span></button>
           <button id="local" hidden><i data-icon="flower-2"></i><span>Routines</span></button>
+          <button id="stop" hidden>Stop calls</button>
+          <button id="download" hidden title="Save recording"><i data-icon="download"></i></button>
           <button id="open" title="Open a recording"><i data-icon="folder-open"></i></button
           ><input id="file" type="file" hidden accept=".json" />
           <button id="setup" title="Court setup">
@@ -81,27 +83,54 @@
       <form method="dialog">
         <div class="row">
           <h2>Court setup</h2>
-          <button title="Close"><i data-icon="x"></i></button>
+          <button title="Close" formnovalidate><i data-icon="x"></i></button>
         </div>
         <p id="cost"></p>
         <p>
-          Local routines follow rounds and react to nearby sounds. A hosted run uses the private
-          goals below and costs subscription quota. Watching a recording is free.
+          Only a subscription run interprets these goals. Local routines and rehearsals use fixed
+          instructions. Recordings include everyone’s private views and notes.
         </p>
+        <div class="row">
+          <button id="ordinary" type="button">Gallery roles</button>
+          <button id="qing" type="button">清宫 · Qing court</button>
+        </div>
         <label>Resident<select id="which"></select></label>
         <label>Role<input id="name" required maxlength="50" /></label>
         <label
           >Personal background<textarea required id="identity" maxlength="900"></textarea>
         </label>
         <label>Private goal<textarea required id="aim" maxlength="900"></textarea></label>
-        <p>
-          Export the cast for a new run in the project folder. Changes leave this performance
-          intact.
-        </p>
-        <code>npm run day -- --live --cast ~/Downloads/court.json --limit 80</code>
+        <section id="launch" hidden>
+          <div class="row">
+            <label>Residents<input id="count" type="number" min="1" max="5" value="5" /></label>
+            <label>Seconds<input id="seconds" type="number" min="10" max="180" value="60" /></label>
+            <label
+              >Min. gap (s)<input id="interval" type="number" min="2" max="12" value="5"
+            /></label>
+            <label>Call cap<input id="limit" type="number" min="8" max="400" value="100" /></label>
+          </div>
+          <p id="estimate"></p>
+          <p>
+            The cap includes two image checks, private reads and retries. Use
+            <strong>Stop calls</strong> to finish outstanding work. Pausing or closing this page
+            lets the session continue.
+          </p>
+          <div class="row">
+            <button id="rehearse" type="button">Free rehearsal</button>
+            <button class="primary" id="begin" type="button">Start with subscription</button>
+          </div>
+        </section>
+        <section id="cli">
+          <p>
+            Open Court.command in the project folder to start a run. You can export this cast and
+            import it there, or use this command from the project folder.
+          </p>
+          <code>npm run day -- --live --cast ~/Downloads/court.json --limit 80</code>
+        </section>
         <div class="row">
-          <button type="button" id="defaults">Reset cast</button
-          ><button class="primary" type="button" id="save">
+          <button type="button" id="pickCast">Import cast</button>
+          <input id="profileFile" type="file" hidden accept=".json" />
+          <button class="primary" type="button" id="save">
             <i data-icon="download"></i>Export cast
           </button>
         </div>

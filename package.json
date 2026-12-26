@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "bake": "node scripts/animate.mjs",
-    "bundle": "npm run build && node scripts/offline.mjs",
+    "bundle": "npm run build && node scripts/offline.mjs && node scripts/build-day.mjs && node scripts/offline.mjs --day",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.ts",
     "test:browser": "node tests/browser.mjs",
@@ -32,7 +32,8 @@
     "experiments": ".venv/bin/python -B -m host",
     "day": ".venv/bin/python -B -m host.day",
     "day:build": "tsc --noEmit && node scripts/build-day.mjs && node scripts/offline.mjs --day",
-    "day:view": "vite --host 127.0.0.1 --open /day.html"
+    "day:view": "vite --host 127.0.0.1 --open /day.html",
+    "day:launch": "npm run day:build && node scripts/launch-day.mjs"
   },
   "dependencies": {
     "lucide": "0.555.0",

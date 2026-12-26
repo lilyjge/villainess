@@ -1,30 +1,35 @@
 import assert from 'node:assert/strict'
-import {readFile} from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { Replay } from '../src/day/tape.ts'
-const json=async path=>JSON.parse(await readFile(path,'utf8'))
-for (const dir of process.argv.slice(2)){
- const tape=await json(dir+'/day.json')
- const {moments,effects}=await json(dir+'/archives/day.json')
- const replay=new Replay(tape)
- // A reply at the same tick can change the command queue after exposure.
- // Its start and all physical transfers occur on a subsequent world step.
- let error=0
- for(const {state} of moments){
-  const actual=replay.at(state.tick)
-  assert.deepEqual(actual.items,state.items)
-  assert.deepEqual(actual.cases,state.cases)
-  for(const [i,p] of state.people.entries()){
-   const other=actual.people[i]
-   for(const key of ['x','z','yaw','motion','stride'])error=Math.max(error,Math.abs(other[key]-p[key]))
-   assert.deepEqual(other.gaze,p.gaze)
+const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
+for (const dir of process.argv.slice(2)) {
+  const tape = await json(dir + '/day.json')
+  const { moments, effects } = await json(dir + '/archives/day.json')
+  const replay = new Replay(tape)
+  // A reply at the same tick can change the command queue after exposure.
+  // Its start and all physical transfers occur on a subsequent world step.
+  let error = 0
+  for (const { state } of moments) {
+    const actual = replay.at(state.tick)
+    assert.deepEqual(actual.items, state.items)
+    assert.deepEqual(actual.cases, state.cases)
+    for (const [i, p] of state.people.entries()) {
+      const other = actual.people[i]
+      for (const key of ['x', 'z', 'yaw', 'motion', 'stride'])
+        error = Math.max(error, Math.abs(other[key] - p[key]))
+      assert.deepEqual(other.gaze, p.gaze)
+    }
   }
- }
- console.log('Maximum difference across JS runtimes',error)
- assert.ok(error<1e-9)
- const contacts=effects.filter(e=>e.kind==='transfer')
- for(const e of [...contacts,...contacts.slice().reverse()]){
-   for(const [tick,expected] of [[e.tick,e.to],[e.tick-1,e.from],[e.tick,e.to]])
-     assert.deepEqual(replay.at(tick).items.find(item=>item.id===e.item).location,expected)
- }
- console.log(dir,moments.length,'poses and',contacts.length,'transfers verified')
+  console.log('Maximum difference across JS runtimes', error)
+  assert.ok(error < 1e-9)
+  const contacts = effects.filter((e) => e.kind === 'transfer')
+  for (const e of [...contacts, ...contacts.slice().reverse()]) {
+    for (const [tick, expected] of [
+      [e.tick, e.to],
+      [e.tick - 1, e.from],
+      [e.tick, e.to],
+    ])
+      assert.deepEqual(replay.at(tick).items.find((item) => item.id === e.item).location, expected)
+  }
+  console.log(dir, moments.length, 'poses and', contacts.length, 'transfers verified')
 }

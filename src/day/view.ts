@@ -1,4 +1,6 @@
 import './style.css'
+import qing from './qing.json' with { type: 'json' }
+import { connect } from './live.ts'
 import {
   createIcons,
   Flower2,
@@ -24,9 +26,9 @@ import { Eyes } from '../perception/eyes.ts'
 import { Viewer } from '../viewer.ts'
 import type { Shot } from '../view.ts'
 import type { State } from '../world/types.ts'
-import { cast, type Resident } from './room.ts'
+import { cast } from './room.ts'
 import { Rounds } from './rounds.ts'
-import { Replay, type Tape, type Turn } from './tape.ts'
+import { profiles, type Profile, Replay, type Tape, type Turn } from './tape.ts'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>(id)!
 const icons = () =>
@@ -60,7 +62,16 @@ const pressed = (el: HTMLElement, value: boolean) => el.setAttribute('aria-press
 const editor = $<HTMLDialogElement>('#settings')
 const which = $<HTMLSelectElement>('#which')
 const fields = ['#name', '#identity', '#aim'].map((id) => $<HTMLInputElement>(id))
-let draft = structuredClone(cast)
+const count = $<HTMLInputElement>('#count')
+let draft: Profile[] = profiles(cast)
+function use(data: Profile[]) {
+  draft = profiles(data)
+  count.max = count.value = String(draft.length)
+  count.dispatchEvent(new Event('input', { bubbles: true }))
+  edit(0)
+}
+$('#ordinary').onclick = () => use(cast)
+$('#qing').onclick = () => use(qing)
 function edit(i: number) {
   which.replaceChildren(...draft.map((p, index) => new Option(p.role, String(index))))
   which.value = String(i)
@@ -78,9 +89,17 @@ fields.forEach(
     }),
 )
 which.onchange = () => edit(which.selectedIndex)
-$('#defaults').onclick = () => {
-  draft = structuredClone(cast)
-  edit(0)
+const profileFile = $<HTMLInputElement>('#profileFile')
+$('#pickCast').onclick = () => profileFile.click()
+profileFile.onchange = async () => {
+  const file = profileFile.files?.[0]
+  if (!file) return
+  try {
+    use(JSON.parse(await file.text()))
+  } catch {
+    alert('Choose a court.json file with one to five roles, backgrounds and private goals.')
+  }
+  profileFile.value = ''
 }
 $('#save').onclick = () => {
   const invalid = draft.findIndex((p) => [p.goal, p.identity, p.role].some((s) => !s.trim()))
@@ -108,8 +127,9 @@ async function start() {
   const shots = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-shot]'))
   const embedded = $('#episode')
   let tape: Tape | undefined = embedded ? JSON.parse(embedded.textContent!) : undefined
+  if (tape) use(tape.cast)
   let eyes: Eyes | undefined, rounds: Rounds | undefined, replay: Replay | undefined
-  let residents: Resident[] = cast,
+  let residents: Profile[] = cast,
     state: State,
     seat = 0,
     paused = false,
@@ -126,7 +146,7 @@ async function start() {
     lens.maxHeight = exterior ? 23 : 14
     viewer.frame(mode === 'estate' ? 'gallery' : mode, state, seat)
     if (mode === 'gallery') lens.direct(4.06, 0.083, 0.116, 1.32, 0.53, 0.68)
-    if (mode === 'estate') lens.direct(14, 1.06, 0.57, 1.4, 1.85, -1.9)
+    if (mode === 'estate') lens.direct(15.5, 0.93, 0.69, 1.1, 1.9, -2.1)
     if (mode === 'figure') lens.direct(3.05, state.people[seat].yaw - 0.63, 0.16)
     shots.forEach((b) => pressed(b, b.dataset.shot === mode))
     redraw = snap
@@ -174,6 +194,27 @@ async function start() {
     shot('gallery', true)
     pause(false)
   }
+  let receiving = false
+  if (document.querySelector('meta[name="local-court"]')) {
+    connect(
+      () => draft,
+      (next, running, label) => {
+        if (next && tape !== next) {
+          tape = next
+          if (!editor.open) use(next.cast)
+          load(next)
+        }
+        receiving = running
+        $('#mode').textContent = label
+        if (replay && next) {
+          seek.max = String(replay.end)
+          inspection = -1
+        }
+        for (const id of ['local', 'open', 'restart'])
+          $<HTMLButtonElement>('#' + id).disabled = running
+      },
+    )
+  }
   function jump(tick: number) {
     if (!replay) return
     state = replay.at(tick)
@@ -182,7 +223,7 @@ async function start() {
     acc = 0
   }
   function toggle() {
-    if (replay && state.tick === replay.end) jump(0)
+    if (replay && !receiving && state.tick === replay.end) jump(0)
     pause(!paused)
   }
   function inspect() {
@@ -264,6 +305,13 @@ async function start() {
       for (const t of turns.slice().reverse())
         for (const n of t.notes ?? []) line(t.tick, n.aim + ' · ' + n.text)
       if (!notes.childElementCount) notes.textContent = 'No entries yet.'
+      if (turn?.dialogue?.length) {
+        const head = document.createElement('h3')
+        head.textContent = 'Recently heard'
+        notes.append(head)
+        for (const d of turn.dialogue)
+          if (d.words) line(d.tick, (d.speaker ?? 'A voice') + ' · ' + d.words)
+      }
     } else {
       if (!eyes) eyes = new Eyes(scene)
       if (changed) eyes.arrange(state)
@@ -282,16 +330,19 @@ async function start() {
   }
   $('#setup').onclick = () => {
     const u = replay?.tape.usage
-    $('#cost').textContent = u
-      ? u.attempts +
-        ' recorded requests · ' +
-        u.retries +
-        ' retries · ' +
-        u.images +
-        ' images · ' +
-        u.tokens.toLocaleString() +
-        ' reported tokens'
-      : 'No subscription calls in this mode.'
+    $('#cost').textContent =
+      u && u.model !== 'recorded'
+        ? u.attempts +
+          ' recorded requests · ' +
+          u.retries +
+          ' retries · ' +
+          u.images +
+          ' images · ' +
+          u.tokens.toLocaleString() +
+          ' reported tokens' +
+          (u.unreported ? ' · ' + u.unreported + ' missing reports' : '') +
+          (u.medianMs ? ' · ' + (u.medianMs / 1000).toFixed(1) + 's median' : '')
+        : 'No subscription calls in this mode.'
     edit(Math.min(seat, draft.length - 1))
     editor.showModal()
   }
@@ -319,6 +370,7 @@ async function start() {
       const next = JSON.parse(await selected.text())
       load(next)
       tape = next
+      use(next.cast)
     } catch {
       alert('Could not open this recording. Choose day.json from a court session.')
     }
@@ -331,7 +383,7 @@ async function start() {
       toggle()
     } else if (e.key === 'h') hide()
     else if (e.key === 'i') inspect()
-    else if (e.key === 'r') load(replay?.tape)
+    else if (e.key === 'r' && !receiving) load(replay?.tape)
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
       choose((seat + (e.key === 'ArrowRight' ? 1 : -1) + residents.length) % residents.length)
     else if (['1', '2', '3', '4'].includes(e.key)) shots[+e.key - 1].click()
@@ -346,7 +398,7 @@ async function start() {
       acc -= n
       if (replay) {
         state = replay.at(Math.min(state.tick + n, replay.end))
-        if (state.tick === replay.end) pause(true)
+        if (!receiving && state.tick === replay.end) pause(true)
       } else for (let i = 0; i < n; i++) rounds!.step()
     }
     viewer.draw(state, seat, dt, redraw)
