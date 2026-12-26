@@ -21,6 +21,7 @@ from .locomotion import (
 from .mind import PERSON, Turn
 from .perspective import INTERPRETATION, PersonalChoice, PerspectiveTurn
 from .posture import POSTURE, PURSUIT, PostureChoice, WatchingChoice
+from .retrace import RETRACE, RouteChoice
 from .sequence import SEQUENCES, SequenceChoice
 
 DETAIL = """
@@ -67,6 +68,7 @@ SITUATED = (
     ("seating", PostureChoice, POSTURE),
     ("tracking", WatchingChoice, PURSUIT),
     ("sequences", SequenceChoice, SEQUENCES),
+    ("retrace", RouteChoice, RETRACE),
 )
 
 

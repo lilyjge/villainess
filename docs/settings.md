@@ -121,3 +121,7 @@ In a new situated session, a resident can ask to perform short movements togethe
 ```
 
 The [workroom check](../tests/sequence_replay.py) shows how to use a single private picture to request two contacts. Use a fresh observation instead if the new view matters to the next movement. To add a primitive, implement its ordinary action and physical validation first. Then decide what to bind at observation and what to resolve from the body later in [sequence.ts](../src/world/sequence.ts).
+
+### Extending the decision interface
+
+The host builds a versioned response from the [session's capabilities](../host/repertoire.py). A stored schedule determines the allowed vocabulary and exact instructions for replay. Leave earlier response types and guidance intact. For a new command, add a strict response type, pair it with guidance in the table and enable it in the schedule for fresh sessions. Keep the physical implementation and private observations independent of the model. A host request cannot directly pass an object key, the location of another person or world coordinates. Exercise both the selected action and rejected, hidden and interrupted cases. [Retracing](cognition.md#finding-the-way-back) is an example of associating a personal observation with locomotion without changing any setting file.

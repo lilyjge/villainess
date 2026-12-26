@@ -205,10 +205,17 @@ class Session:
         }
 
 
-def motion(final):
-    return final and {
+def motion(final, views=None):
+    movement = final and {
         k: final[k] for k in ("action", "speech", "reconsiderAfterSeconds", "face") if k in final
     }
+    # A private read can bring back a picture the motion controller did
+    # not send on this turn. Verify this exact attachment locally. No
+    # memories, goals or other seats' frames cross this boundary.
+    a = movement and movement.get("action")
+    if a and views and "retrace" in a and a["retrace"] in views:
+        movement["recalledFrame"] = a["retrace"]
+    return movement
 
 
 def signature(db):

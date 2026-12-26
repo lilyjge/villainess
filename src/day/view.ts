@@ -431,6 +431,10 @@ async function start() {
       $('#current').textContent = 'Last decision'
       $('#activity').textContent = turn?.thought || turn?.action?.action || 'No report'
       focus.replaceChildren()
+      if (turn?.action?.retrace) {
+        heading(focus, 'Remembered route')
+        line(turn.tick, 'Retracing steps toward view ' + turn.action.retrace, focus)
+      }
       const steps = turn?.action?.sequence
       if (turn?.action?.action === 'sequence' && Array.isArray(steps)) {
         heading(focus, 'Intended movement')

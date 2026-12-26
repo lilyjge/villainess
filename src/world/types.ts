@@ -90,7 +90,14 @@ export type Command =
   | Manipulation
   | { action: 'sit'; at: XYZ }
   | { action: 'stand' }
-  | { action: 'walk'; to: Point; facing?: number; pitch?: number; allowNear?: boolean }
+  | {
+      action: 'walk'
+      to: Point
+      facing?: number
+      pitch?: number
+      allowNear?: boolean
+      trail?: Point[]
+    }
   | { action: 'turn'; yaw: number }
   | { action: 'look'; gaze: Gaze }
   | { action: 'point'; hand: Hand; ticks: number; toward?: XYZ }

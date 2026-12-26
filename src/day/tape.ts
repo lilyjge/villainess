@@ -42,7 +42,7 @@ export type Turn = {
   tick: number
   opened?: number
   speech?: Voice
-  action?: { action: string; place?: string; sequence?: { action: string }[] }
+  action?: { action: string; place?: string; sequence?: { action: string }[]; retrace?: number }
   thought?: string
   dialogue?: { tick: number; words?: string; speaker?: string; similarVoiceAt?: number }[]
   notes?: { aim: string; text: string; state: string }[]

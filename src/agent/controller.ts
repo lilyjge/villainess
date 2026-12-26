@@ -22,7 +22,8 @@ type Attempt =
   | { action: 'stand' | 'wait' | 'speak' | 'resume' | 'discard' | 'continue' }
   | { action: 'try'; capability: string }
 
-type Act = Attempt | { action: 'sequence'; sequence: Attempt[] }
+type Act =
+  Attempt | { action: 'sequence'; sequence: Attempt[] } | { action: 'walk'; retrace: number }
 
 export type Decision = {
   observation: string
@@ -119,6 +120,7 @@ export function issue(
   packet: Packet,
   choice: Pick<Decision, 'action' | 'speech'>,
   coordinated = false,
+  recalledFrame?: number,
 ) {
   const { world } = run
   const body = world.body(id)
@@ -145,6 +147,11 @@ export function issue(
     return request ? actor.plan(request) : null
   }
   function attempt() {
+    if ('retrace' in a) {
+      if (recalledFrame !== a.retrace || !packet.actions.includes('retrace')) return false
+      const walk = run.channel(id).path?.retrace(a.retrace, world.state.tick, body)
+      return !!walk && world.enqueue(id, walk)
+    }
     if (a.action === 'sequence') {
       if (
         !packet.actions.includes('sequence') ||

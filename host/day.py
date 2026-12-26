@@ -170,6 +170,7 @@ def setup(args):
             "facialMovement": True,
             "tracking": situated,
             "sequences": situated,
+            "retrace": situated,
             "sceneMemory": situated,
             "seating": situated,
             "interpretation": situated,
@@ -263,6 +264,16 @@ class Recording:
             turn["focus"] = record["input"]["intentions"] + record["input"]["recalled"]
             turn["prediction"] = record["input"].get("handPrediction")
             turn["focus"].extend(record["input"].get("beliefs", []))
+            action = finish.get("action") or {}
+            if "retrace" in action:
+                ref = f"frame:{action['retrace']}"
+                remembered = next(
+                    i for i in record["input"]["images"] if i["frame"] == action["retrace"]
+                )
+                if not any(e["ref"] == ref for e in turn["focus"]):
+                    turn["focus"].append(
+                        {"ref": ref, "kind": "sight", "reason": "view", "tick": remembered["tick"]}
+                    )
             for entry in turn["focus"]:
                 if entry["kind"] == "sight":
                     image = next(

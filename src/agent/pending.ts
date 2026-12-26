@@ -10,6 +10,8 @@ export type Volition = {
   action: Decision['action'] | { action: 'stop'; activity: string } | null
   speech: Voice | null
   face?: Expression | null
+  // Supplied by the local host from this person's inspected views only.
+  recalledFrame?: number
 }
 
 export const activityRef = (a: Active | null) => (a ? 'activity:' + a.start : null)
@@ -138,6 +140,7 @@ export class Pending {
         current.packet,
         { action: a, speech: null },
         this.coordinated,
+        answer.recalledFrame,
       )
       // An independent gaze leaves the old queue intact. A replacement
       // becomes authoritative only after every new aim has been verified.

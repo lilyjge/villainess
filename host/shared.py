@@ -220,7 +220,9 @@ class Encounter:
                 self.read(seat)
             return
         final = choice and choice["finish"]
-        outcome = self.session.send("finishSharedTurn", route=current.route, answer=motion(final))
+        outcome = self.session.send(
+            "finishSharedTurn", route=current.route, answer=motion(final, current.turn.views)
+        )
         if outcome["tick"] != now:
             raise ValueError("Wrong arrival tick")
         result = outcome["result"]

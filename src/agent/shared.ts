@@ -4,6 +4,7 @@ import { begin } from '../review.ts'
 import { seatTicks } from '../world/posture.ts'
 import { hz, type State } from '../world/types.ts'
 import { clockStep, collect, type PrivateSample } from './continuous.ts'
+import { PathMemory } from '../perception/path-memory.ts'
 import { ongoing } from './pending.ts'
 import { Scheduler, type Dispatch } from './scheduler.ts'
 
@@ -20,6 +21,7 @@ export type Window = {
   seating?: boolean
   tracking?: boolean
   sequences?: boolean
+  retrace?: boolean
 }
 type Route = { seat: number; serial: number; decision: number }
 type Arrival = Route & Dispatch & { activity: string | null; kind: 'open' | 'view' }
@@ -44,6 +46,7 @@ export function openShared(
     seating = false,
     tracking = false,
     sequences = false,
+    retrace = false,
   }: Window,
 ) {
   if (
@@ -57,6 +60,9 @@ export function openShared(
     throw Error('Invalid shared study window')
   if (detailOnRequest && !eyes.detailed) throw Error('Missing detailed camera')
   const requested = new Map<string, number>()
+  const trails = new Map(
+    retrace ? trial.setup.people.map((p) => [p.id, new PathMemory()] as const) : [],
+  )
   const samples: PrivateSample[][] = turns.map(() => [])
   // A later private search can attach a frame that never triggered attention.
   // Keep its pose available for independent visibility checks after the trial.
@@ -70,6 +76,7 @@ export function openShared(
       const detailed = requested.get(p.id) === s.tick
       if (detailed) requested.delete(p.id)
       const view = detailed ? eyes.detailed!(s, p, n) : eyes.read(s, p, n)
+      if (view) trails.get(p.id)?.record(n, s.tick, p)
       renderMs += performance.now() - start
       return view
     },
@@ -98,6 +105,7 @@ export function openShared(
     closed: false,
     settled: false,
   }))
+  if (retrace) for (const a of actors) a.channel.path = trails.get(a.body.id)
   const schedules = actors.map((a) => a.scheduler)
   type Actor = (typeof actors)[number]
   let sequence = 0
@@ -107,6 +115,7 @@ export function openShared(
     if (slide) packet.actions = [...packet.actions, 'slide']
     if (approach) packet.actions = [...packet.actions, 'approach']
     if (sequences) packet.actions = [...packet.actions, 'sequence']
+    if (retrace) packet.actions = [...packet.actions, 'retrace']
     if (tracking) packet.actions = [...packet.actions, 'watch']
     if (seating) packet.actions = [...packet.actions, 'sit', 'stand']
     return packet
@@ -183,6 +192,14 @@ export function openShared(
   function finishTurn(route: Route, answer: Answer) {
     const a = pending(route)
     const result = a.scheduler.finish(route.serial, answer)
+    if (
+      retrace &&
+      answer?.action &&
+      'retrace' in answer.action &&
+      result.status === 'finished' &&
+      result.motion === 'rejected'
+    )
+      a.scheduler.progress()
     const tracker = tracking && eyes.projections.tracker(a.body.id)
     const motion = answer?.action?.action
     if (

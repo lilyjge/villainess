@@ -1,3 +1,4 @@
+import type { PathMemory } from './path-memory.ts'
 import type { World } from '../world/world.ts'
 import type { Event, State, XYZ } from '../world/types.ts'
 import { hz } from '../core/gait.ts'
@@ -30,6 +31,7 @@ class Channel {
   // the spectator retains. Depth and pending requests bound actual use.
   readonly supplied = new Set<number>()
   readonly destinations?: Profile['destinations']
+  path?: PathMemory
   sensors: Sensors
   attention: Pick<Attention, 'update'> = new Attention()
   context: Context

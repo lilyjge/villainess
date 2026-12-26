@@ -61,6 +61,8 @@ function validate(cmd: Command) {
     case 'walk':
       return (
         validPoint(cmd.to) &&
+        (cmd.trail === undefined ||
+          (Array.isArray(cmd.trail) && cmd.trail.length <= 1080 && cmd.trail.every(validPoint))) &&
         (cmd.allowNear === undefined || typeof cmd.allowNear === 'boolean') &&
         [cmd.facing, cmd.pitch].every((n) => n === undefined || Number.isFinite(n))
       )
@@ -337,6 +339,7 @@ export class World {
       const c = a.command
       const restore = (command: Command) => remaining.unshift(remainder(a, command))
       if (c.action === 'wait') restore({ ...c, ticks: c.ticks - (this.state.tick - a.start) })
+      else if (c.action === 'walk' && c.trail) restore({ ...c, trail: a.path.slice(0, -1) })
       else if (c.action === 'offer' && c.holdTicks !== undefined && a.committed) {
         const holdTicks = a.start + contactTick + c.holdTicks - this.state.tick
         if (holdTicks > 0) restore({ ...c, holdTicks })
@@ -499,7 +502,14 @@ export class World {
       p.queue = []
       return
     }
-    const path = command.action === 'walk' ? this.nav.route(p, command.to) : []
+    // Remembered footsteps carry their own bends. Test the surface at the
+    // feet during travel, without consulting a map for a hidden detour.
+    const path =
+      command.action === 'walk'
+        ? command.trail
+          ? [...command.trail, command.to]
+          : this.nav.route(p, command.to)
+        : []
     if (!path) return this.fail(p, 'blocked path')
     p.active = { command, start: this.state.tick - 1, committed: false, path, blocked: 0 }
     if (order) p.active.order = order
@@ -530,6 +540,7 @@ export class World {
       last: a.path.length === 1,
       obstructed: (to) =>
         !!(steer && (!this.nav.clearPath(p, to) || !this.nav.clearPath(to, dest))) ||
+        !!(a.command.action === 'walk' && a.command.trail && !this.nav.clearPath(p, to)) ||
         blocksStep(this.state, p, to),
     })
     const to = { x: p.x, z: p.z }
@@ -548,7 +559,8 @@ export class World {
       if (
         ++a.blocked === 14 &&
         (this.state.westRooms || this.state.floor) &&
-        a.command.action === 'walk'
+        a.command.action === 'walk' &&
+        !a.command.trail
       ) {
         const goal = a.command.to
         const { facing } = a.command
