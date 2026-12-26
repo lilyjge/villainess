@@ -309,6 +309,8 @@ Start with two simultaneous requests using different private evidence. Repeat th
 
 A [standing reach](docs/settings.md#reaching-across-a-surface) can involve a weight shift, a forward lean and a raised wrist. The palm turns toward the surface and the cuff lifts with the wrist. Run `node tests/day-lean.mjs` for close and far transfers and `node tests/day-sleeves.mjs --full --compare` for 270 off-centre reaches including misses. A [step toward an object](docs/cognition.md#making-room-to-reach) uses only the resident’s own picture to leave room beside a surface. Run `node tests/day-stance.mjs` to check the approach, hand contact and a new obstruction after the picture was taken.
 
+A [single visually guided reach](docs/cognition.md#correcting-a-reach-in-flight) can follow a moving patch through a delayed answer and arm extension. Run `node tests/day-correction.mjs --full` for sliding objects, offers and occluded controls. A grip can still miss a rapidly moving or concealed surface.
+
 The [self-motion check](docs/cognition.md#what-changes-when-i-move) uses two actual eye exposures to distinguish travel from an independently moving patch. Run `node tests/day-motion.mjs` and `.venv/bin/python -B -m tests.travel_replay`. A [passing glance](docs/cognition.md#looking-at-someone-on-the-way-past) can follow two private sightings. Run `node tests/day-glances.mjs` to check a moving or seated person, an explicit look and a hidden control.
 
 The [lattice panels](docs/settings.md#moving-a-screen-on-a-rail) use the measured leaves and pulls. Run `node tests/day-joinery.mjs`, `node tests/day-door.mjs` and `node tests/day-screens.mjs` to check bounds, hidden views and contact in a different layout.

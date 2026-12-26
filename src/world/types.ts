@@ -1,4 +1,5 @@
 import type { Glyph, Lettering, Writing } from './writing.ts'
+import type { Correction } from './correction.ts'
 import type { Work } from './effort.ts'
 import type { Footing } from './footing.ts'
 import type { Carriage } from './carriage.ts'
@@ -159,7 +160,8 @@ export type Active = {
   indication?: XYZ // position of the extended index finger
   change?: Record<Hand, XYZ> // two contact points for a change of hands
   grip?: XYZ
-  contactAt?: XYZ // hand position after a contacted surface moved
+  contactAt?: XYZ // updated hand aim during motion or after touching a moving surface
+  correction?: Correction
   released?: number // tick when another hand took the load
 }
 

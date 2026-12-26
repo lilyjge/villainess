@@ -16,6 +16,7 @@ import { feetReady, standing, stepFeet, validFeet } from './footing.ts'
 import { guidedStep, validGap } from './follow.ts'
 import { atRest, followGaze, validAim } from './eye-head.ts'
 import { carryThrough, turnLead } from './carriage.ts'
+import { adjustReach, validCorrection } from './correction.ts'
 import { validChange } from './change.ts'
 import { advanceHands, validHands } from './cargo.ts'
 import { supports } from './loads.ts'
@@ -23,7 +24,7 @@ import { moveSlide, movePanel } from './slide.ts'
 import { headEnd, validHead, type HeadRequest } from './head.ts'
 import { transition, validDisplay, finishFace, type Expression } from './expression.ts'
 import { findSeat, seatClear, validSupport } from './seat.ts'
-import { adjust, prepareBend, recover, validBend } from './bend.ts'
+import { adjust, extendLean, prepareBend, recover, validBend } from './bend.ts'
 import { seatTicks, torso } from './posture.ts'
 import { aroundContact, validEncounters, anticipate, stalled } from './passing.ts'
 import { changeHands, startChange, contact, indicate, moveLid, touch } from './contact.ts'
@@ -245,6 +246,8 @@ export class World {
         throw Error('Invalid physical effort')
       if (!!p.feet !== !!s.planted || !validFeet(p) || (p.support && !feetReady(p)))
         throw Error('Invalid footing')
+      if (!validCorrection(p.active, s.tick) || p.recovery?.active.correction !== undefined)
+        throw Error('Invalid reach correction')
       if (!validBend(s, p)) throw Error('Invalid low reach')
       if (!validGlance(p, s)) throw Error('Invalid glance')
       const tracking = p.fixation?.motion
@@ -427,6 +430,7 @@ export class World {
     return true
   }
   private release(p: Body) {
+    if (p.active) delete p.active.correction
     if (p.active && ('hand' in p.active.command || p.active.command.action === 'bow'))
       p.recovery = { tick: this.state.tick, active: p.active, ...(p.bend ? { bend: p.bend } : {}) }
     p.active = null
@@ -802,6 +806,11 @@ export class World {
     const a = p.active!
     const c = a.command,
       age = this.state.tick - a.start
+    const guided = !!a.correction
+    if (guided) {
+      adjustReach(a, this.state.tick)
+      if (a.incline) extendLean(this.state, p)
+    }
     if (a.bend && !adjust(this.state, p)) {
       this.fail(p, 'blocked motion')
       return false
@@ -894,7 +903,14 @@ export class World {
           const failure =
             c.action === 'switch'
               ? changeHands(this.state, p, c.hand, this.emit)
-              : contact(this.state, p, c, this.emit)
+              : contact(
+                  this.state,
+                  p,
+                  guided && a.contactAt && (c.action === 'reach' || c.action === 'accept')
+                    ? { ...c, at: a.contactAt }
+                    : c,
+                  this.emit,
+                )
           if (failure) {
             this.fail(p, failure)
             return false

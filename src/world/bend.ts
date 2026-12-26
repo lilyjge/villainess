@@ -105,6 +105,18 @@ function blocked(s: State, p: Body, at: XYZ, r: number) {
   )
 }
 
+// A sideways correction can consume the slack originally left at the
+// elbow. Increase an existing forward lean gradually, on the same planted
+// feet and with the same head, hip and chest checks as the initial motion.
+export function extendLean(s: State, p: Body) {
+  const a = p.active
+  if (!a?.incline || !a.bend || !a.contactAt || a.command.action !== 'reach') return
+  const c = { ...a.command, at: a.contactAt }
+  if (!waistAim(p, c)) return
+  const next = lower(s, p, c)
+  if (next && next > a.bend) a.bend = Math.min(next, a.bend + leanDepth / 60)
+}
+
 export function adjust(s: State, p: Body) {
   const next = bendAt(p, s.tick)
   if (next > (p.bend ?? 0)) {

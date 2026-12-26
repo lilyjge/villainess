@@ -1,7 +1,7 @@
 import { Vector3, Vector4, type Matrix4 } from 'three'
 import { depthAt, type Surface } from './flow.ts'
 import type { UV } from './projection.ts'
-import { hz } from '../world/types.ts'
+import { contactTick, hz, type XYZ } from '../world/types.ts'
 
 // A short visual trace at half the normal exposure size. The camera's
 // transform compensates for the observer's own head and body movement.
@@ -83,6 +83,28 @@ function patch(f: Field, x: number, y: number, spacing = 2) {
   return { samples, d }
 }
 type Patch = NonNullable<ReturnType<typeof patch>>
+// A grip needs the local edge as well as the surrounding pattern. Near
+// a uniform centre, a narrow grid alone can slide freely along the edge.
+// Both scales refer to the same visible centre in the same exposure.
+function gripPatch(f: Field, x: number, y: number) {
+  const fine = patch(f, x, y)
+  const step = Math.min(10, Math.max(3, Math.round((0.036 * focal) / range(f, x + w * y))))
+  const wide = patch(f, x, y, step)
+  if (!fine || !wide) return fine ?? wide
+  // With little contrast along either axis the densely sampled centre
+  // can outvote a clear edge. Use the wider grid alone in that case.
+  const center = fine.samples.find((p) => !p.dx && !p.dy)!
+  const varied = (axis: 'dx' | 'dy') =>
+    wide.samples.some(
+      (p) =>
+        p[axis] === 0 &&
+        Math.max(Math.abs(p.dx), Math.abs(p.dy)) <= 2 * step &&
+        Math.abs(p.r - center.r) + Math.abs(p.g - center.g) + Math.abs(p.b - center.b) > 108,
+    )
+  if (!varied('dx') || !varied('dy')) return wide
+  return { samples: [...fine.samples, ...wide.samples], d: fine.d }
+}
+
 function difference(f: Field, x: number, y: number, p: Patch, scale: number) {
   let total = 0
   for (const { dx, dy, r, g, b } of p.samples) {
@@ -110,6 +132,7 @@ type Focus = {
   neighbours: Feature[]
   until: number
   walking: boolean
+  grip?: Vector3
 }
 function feature(f: Field, x: number, y: number, template: Patch): Feature {
   return {
@@ -162,7 +185,7 @@ function nearby(f: Field, x: number, y: number, primary: Feature) {
   return result
 }
 
-function match(t: Feature, f: Field, walking: boolean) {
+function match(t: Feature, f: Field, walking: boolean, fine = false) {
   const elapsed = f.tick - t.tick
   if (elapsed <= 0 || elapsed > 12) return
   const expected = t.position.clone().addScaledVector(t.velocity, elapsed)
@@ -176,6 +199,14 @@ function match(t: Feature, f: Field, walking: boolean) {
   // Search a small neighbourhood around a constant-velocity prediction.
   const radius = Math.min(44, Math.ceil(4 + (4 * elapsed) / Math.max(0.4, pixel.w)))
   const gate = 0.09 + 0.025 * elapsed
+  // Where the predicted point is already behind a nearer surface,
+  // do not follow a distant lookalike past that occluder.
+  if (fine) {
+    const x = Math.round(u),
+      y = Math.round(v)
+    if (!inside(x, y) || range(f, x + w * y) < pixel.w - 0.045) return
+  }
+  const first = fine ? t.template.samples.find((v) => v.dx === 0 && v.dy === 0) : undefined
   let best = 28,
     bx = -1,
     by = -1
@@ -184,6 +215,14 @@ function match(t: Feature, f: Field, walking: boolean) {
       const dr = Math.abs(range(f, x + w * y) - pixel.w)
       const ds = Math.hypot(x - u, y - v)
       if (dr > gate || ds > radius) continue
+      const u0 = 3 * (x + w * y)
+      const colour = first
+        ? (Math.abs(f.rgb[u0] - first.r) +
+            Math.abs(f.rgb[u0 + 1] - first.g) +
+            Math.abs(f.rgb[u0 + 2] - first.b)) /
+          3
+        : 0
+      if (colour > 28) continue
       const a = difference(f, x, y, t.template, t.template.d / pixel.w)
       if (a > 38) continue
       const b = difference(f, x, y, t.last, t.last.d / pixel.w)
@@ -192,6 +231,7 @@ function match(t: Feature, f: Field, walking: boolean) {
       const at = point(f, x, y)
       // When pacing movement on foot, prefer similar heights. Otherwise
       // a repeating colour can pull the eye down a plain moving surface.
+      if (fine) score += colour * 0.39 + 27 * at.distanceTo(t.position)
       if (walking) score += 60 * Math.max(0, Math.abs(at.y - t.position.y) - 0.03)
       if (score < best && at.distanceTo(t.position) <= 0.04 * elapsed) {
         best = score
@@ -210,12 +250,12 @@ function match(t: Feature, f: Field, walking: boolean) {
     position: next,
     tick: f.tick,
     velocity: t.velocity.clone().lerp(speed, 0.68),
-    last: patch(f, bx, by) ?? t.last,
+    last: (fine ? gripPatch(f, bx, by) : patch(f, bx, by)) ?? t.last,
   }
 }
 
 function track(t: Focus, view: Field): Focus | undefined {
-  const primary = match(t.primary, view, t.walking)
+  const primary = match(t.primary, view, t.walking, !!t.grip)
   const neighbours = t.neighbours
     .map((before) => {
       const current = match(before, view, true)
@@ -256,6 +296,9 @@ export class Pursuit {
   get walking() {
     return !!this.focus?.walking
   }
+  get reaching() {
+    return !!this.focus?.grip
+  }
   get active() {
     return !!this.focus
   }
@@ -269,6 +312,12 @@ export class Pursuit {
   // A reply can be late. Start at its leased picture and require an
   // unbroken visual match up to the latest exposure. Never reacquire by id.
   follow(frame: number, uv: UV, now: number, walking = false) {
+    return this.start(frame, uv, now, walking)
+  }
+  guide(frame: number, uv: UV, now: number, at: XYZ) {
+    return this.start(frame, uv, now, false, at)
+  }
+  private start(frame: number, uv: UV, now: number, walking: boolean, at?: XYZ) {
     if (
       !Array.isArray(uv) ||
       uv.length !== 2 ||
@@ -283,7 +332,7 @@ export class Pursuit {
     // A broad plain surface may lack enough texture right under the
     // chosen point. Widen the sample grid, never the chosen centre or
     // the allowed depth layer. A featureless wall still cannot be tracked.
-    let template = patch(f, x, y)
+    let template = at ? gripPatch(f, x, y) : patch(f, x, y)
     if (walking && !template) {
       const d = range(f, x + w * y)
       for (const stride of [3, 4, 6, 8]) {
@@ -294,10 +343,15 @@ export class Pursuit {
     }
     if (!template) return
     const primary = feature(f, x, y, template)
+    // Preserve the exact offset of the chosen full-resolution point
+    // within this coarser sample. Reject a different depth layer.
+    const grip = at ? new Vector3(at.x, at.y, at.z).sub(primary.position) : undefined
+    if (grip && !(grip.length() <= 0.014)) return
     let focus: Focus = {
       primary,
       neighbours: walking ? nearby(f, x, y, primary) : [],
-      until: now + (walking ? 12 : 6) * hz,
+      grip,
+      until: now + (grip ? contactTick : (walking ? 12 : 6) * hz),
       walking,
     }
     for (const view of this.trace.slice(i + 1)) {
@@ -307,12 +361,12 @@ export class Pursuit {
     }
     if (now < focus.primary.tick || now - focus.primary.tick >= 10) return
     this.focus = focus
-    this.status = 'following'
+    this.status = grip ? undefined : 'following'
     return this.target(focus, now)
   }
   stop(lost = false) {
+    this.status = this.reaching ? undefined : lost ? 'lost' : 'finished'
     this.focus = undefined
-    this.status = lost ? 'lost' : 'finished'
   }
   advance() {
     const view = this.trace.at(-1)
@@ -322,8 +376,10 @@ export class Pursuit {
     this.focus = next
     return this.target(next, view.tick)
   }
-  private target({ primary: t, until }: Focus, now: number) {
-    const { x, y, z } = t.position.clone().addScaledVector(t.velocity, now - t.tick)
+  private target({ primary: t, until, grip }: Focus, now: number) {
+    const q = t.position.clone().addScaledVector(t.velocity, now - t.tick)
+    if (grip) q.add(grip)
+    const { x, y, z } = q
     return {
       target: { x, y, z },
       ticks: Math.min(until - now, t.tick + 10 - now),

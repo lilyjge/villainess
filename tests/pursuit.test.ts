@@ -72,3 +72,29 @@ test('missing or too old visual evidence cannot reconnect an earlier patch', () 
   release()
   assert.equal(sessions.at('first', 1, [0.5, 0.5]), null)
 })
+
+test('hand guidance uses one eye trace, cannot jump depth or bridge missing views and never reports a grasp', () => {
+  const { sessions, render } = fixture()
+  const actor = 'first',
+    uv: [number, number] = [0.5, 0.5]
+  render(0)
+  const release = sessions.retain(actor, [1])
+  const chosen = sessions.at(actor, 1, uv)!
+  const tracker = sessions.tracker(actor)!
+  assert.equal(sessions.tracker('second')!.guide(1, uv, 0, chosen), undefined)
+  assert.equal(tracker.guide(1, uv, 0, { ...chosen, z: chosen.z - 0.2 }), undefined)
+  assert.equal(tracker.guide(1, uv, 0, { ...chosen, z: NaN }), undefined)
+  assert(tracker.guide(1, uv, 0, chosen))
+  assert.equal(tracker.status, undefined)
+  assert.equal(tracker.walking, false)
+  assert.equal(tracker.reaching, true)
+  render(10, 2)
+  assert.ok(tracker.advance())
+  render(20, 1, actor, false)
+  assert.equal(tracker.advance(), undefined)
+  assert.equal(tracker.reaching, false)
+  assert.equal(tracker.status, undefined)
+  render(30)
+  assert.equal(tracker.guide(1, uv, 30, chosen), undefined)
+  release()
+})

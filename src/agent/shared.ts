@@ -5,7 +5,7 @@ import { feetReady } from '../world/footing.ts'
 import { seatTicks } from '../world/posture.ts'
 import { hz, type State } from '../world/types.ts'
 import { clockStep, collect, type PrivateSample } from './continuous.ts'
-import { renew } from './follow.ts'
+import { guideHand, refineHand, renew } from './follow.ts'
 import { Address } from './address.ts'
 import { Facing } from '../perception/front.ts'
 import { PassingLook } from './passing-look.ts'
@@ -31,6 +31,7 @@ export type Window = {
   seating?: boolean
   tracking?: boolean
   following?: boolean
+  guidedReach?: boolean
   handChange?: boolean
   sequences?: boolean
   retrace?: boolean
@@ -74,6 +75,7 @@ export function openShared(
     seating = false,
     tracking = false,
     following = false,
+    guidedReach = false,
     handChange = false,
     sequences = false,
     retrace = false,
@@ -286,12 +288,23 @@ export function openShared(
       motion &&
       motion !== 'watch' &&
       motion !== 'follow' &&
-      (motion !== 'wait' || tracker.walking) &&
+      (motion !== 'wait' || tracker.walking || tracker.reaching) &&
       result.status === 'finished' &&
       result.motion === 'issued'
     ) {
       tracker.stop()
       if (a.body.fixation?.motion) world.releaseGaze(a.body.id)
+    }
+    const action = answer?.action
+    if (
+      guidedReach &&
+      tracker &&
+      result.status === 'finished' &&
+      result.motion === 'issued' &&
+      action &&
+      (action.action === 'reach' || action.action === 'accept')
+    ) {
+      guideHand(a.body, tracker, tick(), action.frame, action.uv)
     }
     a.route = null
     a.closed = route.serial >= turns[a.seat] || result.status === 'expired'
@@ -424,7 +437,9 @@ export function openShared(
             }
             continue
           }
-          if (renew(world, a.body, follow)) moved = true
+          if (follow.reaching) {
+            if (refineHand(a.body, follow, tick())) moved = true
+          } else if (renew(world, a.body, follow)) moved = true
           else a.scheduler.progress()
         }
         if (moved) eyeMovements.push(structuredClone(world.state))
