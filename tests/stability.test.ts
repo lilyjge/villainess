@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { World } from '../src/world/world.ts'
+import { directStep } from '../src/world/sequence.ts'
 import { balance } from '../src/world/stability.ts'
 import { carriedBox } from '../src/world/geometry.ts'
 import type { Item } from '../src/world/types.ts'
@@ -47,6 +48,33 @@ function finish(w: World) {
   assert.deepEqual(w.state.items[0].location, { at: end })
   return new World(w.save()).state.items[1]
 }
+
+test('braking in a side step or backing away can shift a load without turning the support', () => {
+  for (const friction of [0.45, 0.18])
+    for (const [left, forward] of [
+      [-0.85, 0],
+      [0.85, 0],
+      [0, -0.64],
+    ]) {
+      const data = setup()
+      data.items[0].friction = friction
+      const w = new World({ ...data, inertia: true }),
+        p = w.body('a')
+      w.enqueue('a', { action: 'reach', hand: 'right', at: grip })
+      w.advance(180)
+      const cmd = directStep(p, left, forward)
+      assert.ok(cmd?.action === 'walk' && w.enqueue('a', cmd))
+      const yaw = p.yaw
+      for (let i = 0; i < 205; i++) {
+        w.step()
+        assert.equal(p.yaw, yaw)
+      }
+      assert.deepEqual({ x: p.x, z: p.z }, cmd.to)
+      assert.equal(slips(w).length, friction < 0.2 ? 1 : 0)
+      for (const e of slips(w)) assert.ok(e.tick > 210)
+      assert.ok('loadOffset' in w.state.items[1].location)
+    }
+})
 
 test('friction, unloading and the projected pressure point bound static support', () => {
   const b = { x: 0, y: 1, z: 0, width: 0.1, height: 0.2, depth: 0.1 }

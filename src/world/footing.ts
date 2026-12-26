@@ -1,4 +1,5 @@
 import { angle, clamp, distance, ease, mix, type Point } from '../core/plan.ts'
+import { stride } from '../core/walking.ts'
 import { travel } from '../core/motor.ts'
 import { stanceLength } from '../core/gait.ts'
 import type { Body, XYZ } from './types.ts'
@@ -18,6 +19,7 @@ export type Footing = {
   left: Site
   right: Site
   next: Side
+  direct?: true // retain the chosen gait while momentum carries us to rest
   step?: Step
   support?: Record<Side, number>
 }
@@ -72,7 +74,8 @@ export function drivenFoot(
   }
 }
 
-function start(p: Site, f: Footing, travel: number, turn: number): Step | undefined {
+type Stride = ReturnType<typeof stride>
+function start(p: Site, f: Footing, travel: number, turn: number, gait?: Stride): Step | undefined {
   const close = travel < 1e-7 && Math.abs(turn) < 0.0001
   let side = f.next
   if (close) {
@@ -80,6 +83,12 @@ function start(p: Site, f: Footing, travel: number, turn: number): Step | undefi
       b = error(p, f, 'right')
     if (Math.max(a, b) < restTolerance) return
     side = a > b ? 'left' : 'right'
+  } else if (
+    gait &&
+    Math.abs(gait.left) > 0.35 &&
+    error(p, f, 'left') + error(p, f, 'right') < 0.015
+  ) {
+    side = gait.left > 0 ? 'left' : 'right'
   } else if (Math.abs(turn) > 0.001 && error(p, f, 'left') + error(p, f, 'right') < 0.015) {
     // Open the foot on the inside of a turn first.
     side = turn > 0 ? 'left' : 'right'
@@ -93,15 +102,36 @@ function start(p: Site, f: Footing, travel: number, turn: number): Step | undefi
     to: point(f[side]),
     phase: 0,
     travel: 0,
-    span: clamp(reach + forward, 0.11, stanceLength),
+    span: gait ? gait.span * stanceLength : clamp(reach + forward, 0.11, stanceLength),
     pivot,
     close,
   }
 }
 
-function destination(p: Body, step: Step, delta: number, pace: number, turn: number): Site {
+function destination(
+  p: Body,
+  step: Step,
+  delta: number,
+  pace: number,
+  turn: number,
+  gait?: Stride,
+): Site {
   const a = p.active
   const next = a?.path[0]
+  if (gait) {
+    // Forecast the centre at touchdown from real travel. Open the leading
+    // foot into free space. The trailing one closes beside it, without
+    // crossing. Both use the same fore-aft lead even when backing up.
+    const remaining = next ? distance(p, next) : 0
+    const flight = (1 - step.phase) * (delta / pace)
+    const advance = Math.min(remaining, flight + step.span * 0.49)
+    const opening = sign(step.side) * gait.left > 0 ? 0.83 * step.span : 0
+    const across = gait.left * Math.min(remaining, flight + opening)
+    const site = rest(p, step.side, p.yaw, advance * gait.forward)
+    site.x += Math.cos(p.yaw) * across
+    site.z -= Math.sin(p.yaw) * across
+    return site
+  }
   const heading =
     a?.steering?.yaw ??
     (next
@@ -143,12 +173,15 @@ function clearSole(moving: Site, anchor: Site, side: Side) {
 // Integrate only actual displacement. One ankle remains fixed through
 // acceleration, braking and pivots. If blocked, finish the ongoing step
 // at the new balance point and bring the trailing foot back underneath.
-export function stepFeet(p: Body, before: Site) {
+export function stepFeet(p: Body, before: Site, direct = false) {
   const f = p.feet!
   const delta = distance(before, p)
   const turn = angle(p.yaw - before.yaw)
   if (p.support) return false
-  const step = f.step ?? start(before, f, delta, turn)
+  if (direct) f.direct = true
+  else if (f.direct && ((delta < 1e-7 && !f.step) || p.active)) delete f.direct
+  const gait = f.direct && delta > 1e-7 ? stride(p.yaw, p.x - before.x, p.z - before.z) : undefined
+  const step = f.step ?? start(before, f, delta, turn, gait)
   if (!step) return false
   f.step = step
   const launch = step.phase === 0
@@ -171,7 +204,7 @@ export function stepFeet(p: Body, before: Site) {
     ),
   )
   step.phase = Math.min(1, step.phase + pace)
-  const end = destination(p, step, delta, pace, turn)
+  const end = destination(p, step, delta, pace, turn, gait)
   const adjust = 0.62 + 0.38 * ease((1 - step.phase) / 0.13)
   const rate = launch ? 1 : adjust * clamp(0.023 / (distance(end, step.to) || 1e-9))
   step.to.x = mix(step.to.x, end.x, rate)
@@ -206,7 +239,14 @@ export function limb(p: Site, f: Footing, side: Side) {
   const step = f.step?.side === side ? f.step : undefined
   const u = step ? ease(step.phase) : 0
   const lift = step
-    ? Math.sin(step.phase * Math.PI) ** 2 * (step.close ? 0.022 : step.pivot ? 0.031 : 0.069)
+    ? Math.sin(step.phase * Math.PI) ** 2 *
+      (step.close
+        ? 0.022
+        : step.pivot
+          ? 0.031
+          : f.direct
+            ? 0.021 + (0.048 * step.span) / stanceLength
+            : 0.069)
     : 0
   const ankle = travel({ ...fixed, y: 0 }, { ...(step?.to ?? fixed), y: 0 }, u, lift)
   const target = step
@@ -292,6 +332,7 @@ export function walkingHips(
 export function validFeet(p: Body) {
   const f = p.feet
   if (f === undefined) return true
+  if (f?.direct !== undefined && f.direct !== true) return false
   const ok = (s: Site) => !!s && [s.x, s.z, s.yaw].every(Number.isFinite) && distance(s, p) < 1.25
   if (!f || !sides.includes(f.next) || !sides.every((s) => ok(f[s]))) return false
   if (

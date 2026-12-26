@@ -210,15 +210,20 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     )
     const leg = a.kick?.side === suffix ? a.kick : undefined
     const swingHem = leg ? clamp(leg.z + 0.023, 0, 0.36) : 0
+    // The gait clock alone cannot tell whether the feet are travelling
+    // backward or separating. Let each ankle carry its side of the robe.
+    const independent = a.feet?.direct && foot ? foot : undefined
+    const sweep = independent ? clamp(independent.z + 0.023, -0.23, 0.23) : advance * walk
+    const spread = independent ? sign * clamp(sign * independent.x - 0.062, 0, 0.2) : 0
     r.rotate(
       'Hem' + suffix,
-      -0.78 * advance * walk +
+      -0.78 * sweep +
         0.014 * Math.sin(t * 1.9 + sign) +
         0.018 * p.bow -
         0.94 * swingHem +
         (fabric?.pitch ?? 0),
       fabric?.twist ?? 0.077 * turn,
-      -0.025 * sway * walk + (fabric?.roll ?? 0.009 * turn),
+      -0.025 * sway * walk + 0.75 * spread + (fabric?.roll ?? 0.009 * turn),
     )
     // The two weighted halves of the train rise as the planted foot reaches
     // its furthest point, keeping the cream lining above the paving.
@@ -226,7 +231,9 @@ export function animate(r: Rig, a: Motion, offset = 0) {
       'Hem' + suffix,
       sink +
         (fabric ? 0.24 * Math.hypot(fabric.pitch, fabric.roll) : 0) +
-        walk * (0.005 + 0.023 * (advance / 0.209) ** 2) +
+        (independent
+          ? 0.005 * walk + 0.145 * Math.hypot(sweep, spread)
+          : walk * (0.005 + 0.023 * (advance / 0.209) ** 2)) +
         0.24 * swingHem +
         0.35 * (leg?.lift ?? 0),
     )

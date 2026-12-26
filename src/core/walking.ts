@@ -17,6 +17,24 @@ export function rolling(p: { velocity?: Point; spin?: number }) {
   return !!p.spin || (!!p.velocity && (p.velocity.x !== 0 || p.velocity.z !== 0))
 }
 
+// Resolve actual or intended displacement in the stance frame. A side
+// step alternates opening and closing the legs. Backing up uses a shorter
+// stride. The ellipse interpolates smoothly between those directions.
+export function stride(yaw: number, dx: number, dz: number) {
+  const d = Math.hypot(dx, dz) || 1
+  const left = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d
+  const forward = (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d
+  const side = left * left
+  const back = Math.min(0, forward) ** 2
+  return {
+    left,
+    forward,
+    pace: 1 / Math.sqrt(1 + 2.5 * side + 0.96 * back),
+    span: 1 / Math.sqrt(1 + 4.1 * side + 0.86 * back),
+    effort: 1 + 4.7 * side + 0.94 * back,
+  }
+}
+
 // Radians and seconds. A freely moving walker and one keeping a loaded
 // surface level use the same brake law. A sudden request to reverse can
 // still carry the body past the target before the return.

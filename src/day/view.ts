@@ -197,7 +197,7 @@ async function start() {
       firstPerson(true)
       control.join(seat, keepMotion)
       $('#hint').textContent =
-        'Tap or hold WASD to walk · Q/E to turn · X to stop · Enter to speak · G to watch'
+        'WASD walk · Shift + WASD keep facing · Q/E turn · X stop · Enter speak · G watch'
       $('#mode').textContent = 'Local control · No calls'
       $('#saveLocal').hidden = false
     } else {
@@ -960,7 +960,7 @@ async function start() {
       return
     }
     if (e.target instanceof HTMLSelectElement) return
-    if (control.key(e.key)) {
+    if (control.key(e.key, e.shiftKey)) {
       e.preventDefault()
       return
     }

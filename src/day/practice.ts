@@ -123,7 +123,8 @@ export class Practice {
       const old = p.queue.length
       if (!world.enqueue(p.id, motion)) return
       world.replaceEarlier(p.id, old)
-      if (changed) world.releaseGaze(p.id)
+      if (changed && !(motion.action === 'walk' && motion.holdYaw !== undefined))
+        world.releaseGaze(p.id)
     }
     if (changed)
       this.record(
@@ -132,9 +133,9 @@ export class Practice {
       )
     else this.log.input()
   }
-  key(key: Direction, pressed: boolean) {
+  key(key: Direction, pressed: boolean, hold = false) {
     const p = this.body
-    if (p) this.steer(this.steering.change(key, pressed, p, this.run.world.state.tick), true)
+    if (p) this.steer(this.steering.change(key, pressed, p, this.run.world.state.tick, hold), true)
   }
   dropKeys() {
     if (this.steering.clear()) this.steer('stop', true)
@@ -222,7 +223,12 @@ export class Practice {
     if (!control.coordinate(request)) return false
     if (p.queue.length > old) {
       world.replaceEarlier(p.id, old)
-      if (!('hand' in request) && request.action !== 'look' && request.action !== 'strike')
+      if (
+        !('hand' in request) &&
+        request.action !== 'look' &&
+        request.action !== 'step' &&
+        request.action !== 'strike'
+      )
         world.releaseGaze(p.id)
     }
     return true
@@ -323,7 +329,7 @@ export class Practice {
         case 'turn':
           return this.move({ action: 'turn', yaw: p.yaw + input.by })
         case 'step':
-          return this.move({ action: 'walk', offset: [input.left, 0, input.forward] })
+          return this.move(input)
         case 'walk': {
           const known = this.run.known(this.seat!)
           if (!Object.hasOwn(known, input.place)) return false

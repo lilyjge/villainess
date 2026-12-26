@@ -6,12 +6,62 @@ import { Rig, v } from '../src/motion/rig.ts'
 import { poseBody } from '../src/motion/body.ts'
 import { limb } from '../src/world/footing.ts'
 import { angle } from '../src/core/plan.ts'
+import { directStep } from '../src/world/sequence.ts'
+import { World } from '../src/world/world.ts'
 import { Rounds } from '../src/day/rounds.ts'
 import { hz } from '../src/world/types.ts'
 import qing from '../src/day/qing.json' with { type: 'json' }
 
 const rig = new Rig((await sampleScene(await readModel('public/models/consort-day.glb'))).scene)
-const days = new Rounds(process.argv.includes('--qing') ? qing : undefined)
+const steps = process.argv.includes('--steps')
+const days = steps ? stepping() : new Rounds(process.argv.includes('--qing') ? qing : undefined)
+function stepping() {
+  const world = new World({
+    floor: { left: -12, right: 12, near: 12, far: -12 },
+    people: [-2.63, 0, 1.2, Math.PI].map((yaw, i) => ({
+      id: String(i),
+      x: 5 * i - 7.5,
+      z: 0,
+      yaw,
+    })),
+    cases: [],
+    panels: [],
+    items: [],
+    tables: [],
+    momentum: true,
+    pivots: true,
+    inertia: true,
+    planted: true,
+    balanced: true,
+    interoception: true,
+    eyeHead: true,
+    responsive: true,
+  })
+  const moves = new Map([
+    [0, [1.46, 0]],
+    [213, [-1.46, 0]],
+    [418, [0, -1.46]],
+    [586, [0, 1.46]],
+    [741, [1, -1]],
+    [880, [-1, 1]],
+    [966, [1, 0]],
+    [997, [-1, 0]],
+    [1082, [0, -1.2]],
+  ])
+  return {
+    world,
+    step() {
+      const t = world.state.tick
+      for (const [i, p] of world.state.people.entries()) {
+        const move = moves.get(t)
+        if (!move && t !== 1130) continue
+        world.cancel(p.id)
+        if (move) assert.ok(world.enqueue(p.id, directStep(p, move[0] * (i % 2 ? 1 : -1), move[1])))
+      }
+      world.step()
+    },
+  }
+}
 const { people } = days.world.state
 const seconds = Number(process.argv[2] ?? 42)
 assert.ok(seconds >= 20 && Number.isFinite(seconds))

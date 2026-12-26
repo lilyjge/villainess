@@ -1,4 +1,4 @@
-import { approach, type Move } from '../world/sequence.ts'
+import { approach, directStep, type Move } from '../world/sequence.ts'
 import { bearingTo, inFront } from '../world/geometry.ts'
 import type { Command, Hand, Manipulation } from '../world/types.ts'
 import type { Projections, UV } from './projection.ts'
@@ -14,6 +14,7 @@ export type HandRequest = { hand: Hand } & (
   | { action: 'write'; text: string; size: number }
 )
 export type Request =
+  | { action: 'step'; left: number; forward: number }
   | { action: 'strike'; side: Hand; limb: 'hand' | 'foot'; power: number; frame: number; uv: UV }
   | (HandRequest & Aim)
   | { action: 'point'; hand: Hand; ticks: number }
@@ -67,6 +68,10 @@ export function motor(world: World, depth: Projections, id: string, supplied: Re
       const toward = pointAt(request)
       return toward ? { action, side, power, limb: request.limb, toward } : null
     }
+    if (request.action === 'step')
+      return 'frame' in request || 'offset' in request || 'uv' in request
+        ? null
+        : directStep(p, request.left, request.forward)
     if (request.action === 'switch') {
       if ('frame' in request || 'offset' in request || 'uv' in request) return null
       return { action: 'switch', hand: request.hand }
@@ -141,6 +146,10 @@ export function motor(world: World, depth: Projections, id: string, supplied: Re
     // Only the local controller sees the resolved aim. Defer the relative
     // part of a gesture or displacement in a compound request.
     plan(request: Request): Move | null {
+      if (request.action === 'step')
+        return resolve(request)
+          ? { action: 'walk', offset: [request.left, 0, request.forward], holdFacing: true }
+          : null
       if ('frame' in request) {
         const point = pointAt(request)
         if (!point) return null

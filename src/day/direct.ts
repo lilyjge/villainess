@@ -208,6 +208,16 @@ export function direct(current: () => Practice | undefined, state: () => State, 
     motion.value = ''
     motion.blur()
     switch (action) {
+      case 'step-left':
+      case 'step-right':
+      case 'step-back':
+      case 'step-forward':
+        use({
+          action: 'step',
+          left: action === 'step-left' ? 0.36 : action === 'step-right' ? -0.36 : 0,
+          forward: action === 'step-forward' ? 0.36 : action === 'step-back' ? -0.36 : 0,
+        })
+        break
       case 'left':
         turn(Math.PI / 4)
         break
@@ -261,12 +271,12 @@ export function direct(current: () => Practice | undefined, state: () => State, 
     )
       release()
   })
-  function key(key: string) {
+  function key(key: string, hold = false) {
     const guide = current()
     if (guide?.seat === undefined) return false
     const k = key.toLowerCase()
     if (direction(k)) {
-      guide.key(k, true)
+      guide.key(k, true, hold)
       return true
     }
     switch (key) {

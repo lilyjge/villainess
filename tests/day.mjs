@@ -82,5 +82,6 @@ for (const file of [
   'launcher',
 ])
   verify(file)
+verify('footing', '20', '--steps')
 
 verify('launcher', '--stop')

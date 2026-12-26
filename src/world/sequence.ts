@@ -6,7 +6,7 @@ import type { Active, Body, Command, Hand, XYZ } from './types.ts'
 // their own start, so a turn or a walk can change the next hand movement.
 export type Move =
   | Command
-  | { action: 'walk'; offset: [number, number, number] }
+  | { action: 'walk'; offset: [number, number, number]; holdFacing?: true }
   | { action: 'walk'; toward: XYZ; gap: number; facing?: number }
   | { action: 'turn'; by: number }
   | { action: 'look'; toward: XYZ }
@@ -40,6 +40,12 @@ export function approach(p: Body, point: XYZ, gap: number, facing?: number): Com
     pitch: Math.atan2(1.596 - point.y, Math.min(r, gap)),
   }
 }
+export function directStep(p: Body, left: number, forward: number): Command | null {
+  if (![left, forward].every(Number.isFinite) || Math.hypot(left, forward) > 1.5) return null
+  const { x, z } = inFront(p, left, 0, forward)
+  return { action: 'walk', to: { x, z }, holdYaw: p.yaw, trail: [] }
+}
+
 export function prepare(p: Body, act: Move): Command | null {
   if ('by' in act) return { action: 'turn', yaw: p.yaw + act.by }
   if ('toward' in act && act.action === 'look')
@@ -48,6 +54,10 @@ export function prepare(p: Body, act: Move): Command | null {
   if ('offset' in act) {
     if (!Array.isArray(act.offset) || act.offset.length !== 3 || !act.offset.every(Number.isFinite))
       return null
+    if (act.action === 'walk' && act.holdFacing !== undefined)
+      return act.holdFacing === true && act.offset[1] === 0
+        ? directStep(p, act.offset[0], act.offset[2])
+        : null
     const at = inFront(p, ...act.offset)
     if (act.action === 'walk') return { action: 'walk', to: { x: at.x, z: at.z } }
     return { action: 'offer', hand: act.hand, at, holdTicks: act.holdTicks }

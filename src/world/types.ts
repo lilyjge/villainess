@@ -148,6 +148,7 @@ export type Command =
       action: 'walk'
       to: Point
       facing?: number
+      holdYaw?: number // direct step with travel independent of orientation
       pitch?: number
       allowNear?: boolean
       alongside?: true

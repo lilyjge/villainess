@@ -121,6 +121,28 @@ test('pressing into a wall stops there, without revealing a detour or retrying f
   assert.ok(p.x > 11.95)
 })
 
+test('hold a sidestep, turn the eyes, back up and let go without changing the body heading', () => {
+  const { p, practice, advance, save } = start()
+  const trace = []
+  const sample = (p: (typeof practice.run.world.state.people)[number]) =>
+    structuredClone([p.x, p.z, p.yaw, p.velocity, p.gaze, p.feet])
+  for (let i = 0; i < 276; i++) {
+    if (!i) practice.key('a', true, true)
+    if (i === 42) assert.ok(practice.use({ action: 'look', yaw: 0.19, pitch: 0.1 }))
+    if (i === 93) practice.key('s', true)
+    if (i === 127) practice.key('a', false)
+    if (i === 198) practice.key('s', false)
+    trace.push(sample(p))
+    advance(1)
+    assert.equal(p.yaw, Math.PI)
+  }
+  assert.ok(p.x < 12.1 && p.z > -10.15)
+  assert.deepEqual(p.velocity, { x: 0, z: 0 })
+  const replay = new Replay(save())
+  for (let i = trace.length - 1; i >= 0; i--)
+    assert.deepEqual(sample(replay.at(i).people[0]), trace[i])
+})
+
 test('explicit stop, a new task or handing back control retires the held walk', () => {
   for (const action of ['stop', 'bow', 'release']) {
     const { p, practice, advance, keys } = start()

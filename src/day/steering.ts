@@ -1,4 +1,5 @@
 import { angle, distance, type Point } from '../core/plan.ts'
+import { directStep } from '../world/sequence.ts'
 import { hz, type Body, type Command } from '../world/types.ts'
 
 // A keystroke asks for an ordinary, finite movement. While held, extend
@@ -39,6 +40,7 @@ export class Steering {
   private axis = 0
   private offset = 0
   private curving = false
+  private hold = false
   private last?: Motion
 
   clear() {
@@ -48,10 +50,11 @@ export class Steering {
     this.last = undefined
     return moving
   }
-  change(key: Direction, pressed: boolean, p: Body, tick: number) {
+  change(key: Direction, pressed: boolean, p: Body, tick: number, hold = false) {
     if (pressed === this.down.has(key)) return
     if (!this.down.size) {
       this.start = tick
+      this.hold = hold
       this.axis = p.yaw
       this.offset = 0
     }
@@ -89,6 +92,13 @@ export class Steering {
     const left = axis('a', 'd'),
       forward = axis('w', 's'),
       turn = axis('q', 'e')
+    if (this.hold && (left || forward)) {
+      const unit = (duration < tap ? 0.36 : 0.75) / Math.hypot(left, forward)
+      const motion = directStep(p, left * unit, forward * unit)
+      if (motion?.action !== 'walk') return
+      this.last = motion
+      return motion
+    }
     if (this.curving) this.axis = angle(p.yaw - this.offset)
     this.curving = turn !== 0
     if (left || forward) {

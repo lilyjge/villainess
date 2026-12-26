@@ -1,5 +1,5 @@
 import { clamp, distance, type Point } from '../core/plan.ts'
-import { atRestOnFoot, pivots, rolling, walkingLimits } from '../core/walking.ts'
+import { atRestOnFoot, pivots, rolling, stride, walkingLimits } from '../core/walking.ts'
 import { advanceInertia, atEquilibrium, validInertia } from './inertia.ts'
 import { advanceGait, durations } from '../core/gait.ts'
 import {
@@ -96,6 +96,13 @@ function validate(cmd: Command) {
     case 'walk':
       return (
         validPoint(cmd.to) &&
+        (cmd.holdYaw === undefined ||
+          (Number.isFinite(cmd.holdYaw) &&
+            cmd.trail?.length === 0 &&
+            cmd.facing === undefined &&
+            cmd.pitch === undefined &&
+            cmd.follow === undefined &&
+            !cmd.allowNear)) &&
         (cmd.alongside === undefined || (cmd.alongside === true && cmd.follow !== undefined)) &&
         (cmd.follow === undefined ||
           (validGap(cmd.follow) &&
@@ -234,6 +241,10 @@ export class World {
       for (const step of [p.active?.command, ...p.queue, ...(p.paused?.remaining ?? [])]) {
         if (step?.action === 'walk' && ('follow' in step || 'alongside' in step) && !validate(step))
           throw Error('Invalid following distance')
+        if (step?.action === 'walk' && ('holdYaw' in step || 'holdFacing' in step)) {
+          const direct = prepare(p, step)
+          if (!direct || !validate(direct)) throw Error('Invalid direct step')
+        }
       }
       if (
         p.active?.alignment !== undefined &&
@@ -769,10 +780,15 @@ export class World {
         }
       : undefined
     let attempt: Point | undefined
-    const { blocked, arrived, footfall, diff } = advanceGait(p, 1 / hz, steer?.yaw ?? yaw, {
+    const hold = a.command.action === 'walk' ? a.command.holdYaw : undefined
+    const pace =
+      hold !== undefined && dest
+        ? stride(p.yaw, dest.x - p.x, dest.z - p.z).pace
+        : (guidedPace ?? steer?.pace)
+    const { blocked, arrived, footfall, diff } = advanceGait(p, 1 / hz, hold ?? steer?.yaw ?? yaw, {
       level: !!p.steady,
       dest: steer ? { x: p.x + Math.sin(steer.yaw), z: p.z + Math.cos(steer.yaw) } : dest,
-      pace: p.work ? (guidedPace ?? steer?.pace ?? 1) * comfort(p) : (guidedPace ?? steer?.pace),
+      pace: p.work ? (pace ?? 1) * comfort(p) : pace,
       last: a.path.length === 1,
       rest: p.velocity && !steer && a.path.length > 1 ? a.path.slice(1) : undefined,
       obstructed: (to) => {
@@ -963,7 +979,10 @@ export class World {
           a.path = [step.to]
           return this.travel(p, step.yaw, undefined, step.pace)
         }
-        const steer = this.state.passing ? anticipate(this.state, p, this.nav) : undefined
+        const steer =
+          this.state.passing && c.holdYaw === undefined
+            ? anticipate(this.state, p, this.nav)
+            : undefined
         const dest = a.path[0]
         if (dest) {
           const done = this.travel(
@@ -1103,10 +1122,11 @@ export class World {
       )
         this.next(p, p.queue.shift()!)
       const action = p.active?.command.action
+      const direct = p.active?.command.action === 'walk' && p.active.command.holdYaw !== undefined
       if (this.state.responsive && !p.fixation) {
         if (action === 'walk' && !p.active!.path.length) delete p.glance
         if (p.glance) orient(p, this.state.tick)
-        else if ((action === 'walk' && p.active!.path.length) || action === 'turn') {
+        else if (!direct && ((action === 'walk' && p.active!.path.length) || action === 'turn')) {
           if (p.carriage) p.gaze.yaw += clamp(turnLead(p) - p.gaze.yaw, -0.087, 0.087)
           else p.gaze.yaw -= clamp(p.gaze.yaw, -0.046, 0.046)
           p.gaze.pitch += clamp(0.065 - p.gaze.pitch, -0.027, 0.027)
@@ -1134,7 +1154,7 @@ export class World {
         this.emit(p, { kind: 'finish' })
       }
       if (p.inertia) advanceInertia(p.inertia, velocity!, p.velocity!, spin!, p.spin!)
-      if (prior && stepFeet(p, prior)) {
+      if (prior && stepFeet(p, prior, direct)) {
         const foot = p.feet![p.feet!.next === 'left' ? 'right' : 'left']
         this.emit(p, { kind: 'noise', sound: 'step', at: { x: foot.x, z: foot.z, y: 0.01 } })
       }

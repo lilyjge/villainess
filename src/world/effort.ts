@@ -1,5 +1,6 @@
 import { angle, clamp, distance } from '../core/plan.ts'
 import { hz, speed, tau } from '../core/gait.ts'
+import { stride } from '../core/walking.ts'
 import { handMass } from './geometry.ts'
 import { seatTicks } from './posture.ts'
 import { contactTick, type Body, type Hand, type State } from './types.ts'
@@ -61,7 +62,8 @@ export function exert(s: State, p: Body, prior: Pick<Body, 'x' | 'z' | 'yaw'>) {
     a?.stroke && a.command.action === 'strike' && a.command.limb === 'foot'
       ? 0.41 + a.command.power
       : 0
-  const work = travel ** 2 * (1 + 0.26 * load) + 0.14 * turning + (changing ? 0.55 : 0) + leg
+  const cost = p.feet?.direct ? stride(p.yaw, p.x - prior.x, p.z - prior.z).effort : 1
+  const work = travel ** 2 * cost * (1 + 0.26 * load) + 0.14 * turning + (changing ? 0.55 : 0) + leg
   const drive = clamp(0.44 * work + 0.08 * load)
   const seconds = drive > w.air ? 4.8 : seated ? 6 : 9
   w.air = clamp(w.air + (drive - w.air) / (seconds * hz))
