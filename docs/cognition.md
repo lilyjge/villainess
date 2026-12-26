@@ -234,7 +234,7 @@ Run `node tests/day-detail.mjs` and `node --test tests/detail.test.ts`. In the g
 
 The new day host encodes its opaque WebGL readback as [lossless RGB PNG](../src/perception/png.ts) with a Paeth filter. The original dimensions, channels and sampling time can be checked with `.venv/bin/python -B -m tests.encoding` (requires Pillow from the recall dependencies). Replays retain the encoder of the original session so that earlier request digests are stable. Both the camera pixels and the local SQLite records are private.
 
-In a paired 19-second decision window with five Qing roles and recorded controls, all 650 decoded exposures and 20 decision packets matched, including times and targets. The PNG total fell from 113,937,227 to 87,653,187 bytes. Session storage fell from 131.0 to 101.4 MB. Compression costs CPU and the savings depend on the scene. These figures measure local storage and imply no reduction in billed image tokens.
+In a paired 19-second decision window with five Qing roles and recorded controls, all 685 decoded exposures and 20 decision packets matched, including times and targets. The PNG total fell from 119,106,172 to 90,759,128 bytes. Session storage fell from 139.4 to 107.1 MB. Compression costs CPU and the savings depend on the scene. These figures measure local storage and imply no reduction in billed image tokens.
 
 ### Remembering an earlier view
 

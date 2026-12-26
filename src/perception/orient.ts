@@ -12,6 +12,34 @@ export function distance(view: Surface, x: number, y: number) {
   return (near * far) / (far - depthAt(view, x, y) * (far - near))
 }
 
+// A recorded exposure is immutable. Different tasks may inspect the
+// same depth edges at different bearings. Cache only the measured spans
+// on that exposure, leaving the search, evidence and attribution separate.
+const edges = new WeakMap<Surface, number[]>()
+function scan(view: Surface) {
+  const previousSpans = edges.get(view)
+  if (previousSpans) return previousSpans
+  const { width, height } = view
+  const spans: number[] = []
+  // A short vertical stride leaves enough rows even on the smaller sensor.
+  const step = Math.max(1, Math.floor(height / 100))
+  for (let y = 0; y < height; y += step) {
+    let start = -1,
+      previous = distance(view, 0, y)
+    for (let x = 1; x < width; x++) {
+      const d = distance(view, x, y)
+      if (previous - d > 0.14) start = x
+      if (d - previous > 0.14 && start >= 0) {
+        if (x - start >= 5) spans.push(start, x - 1, y)
+        start = -1
+      }
+      previous = d
+    }
+  }
+  edges.set(view, spans)
+  return spans
+}
+
 export type Search = Sector & { headroom?: boolean }
 export function contours(view: Surface, sector?: Search) {
   const { width, height, inverse } = view
@@ -78,21 +106,8 @@ export function contours(view: Surface, sector?: Search) {
       0.34 * Math.min(Math.abs(c.y - 1.57), Math.abs(c.y - 1.15))
     patches.push({ point: { x: c.x, y: c.y, z: c.z }, score, bearing })
   }
-  // A short vertical stride leaves enough rows even on the smaller sensor.
-  const step = Math.max(1, Math.floor(height / 100))
-  for (let y = 0; y < height; y += step) {
-    let start = -1,
-      previous = distance(view, 0, y)
-    for (let x = 1; x < width; x++) {
-      const d = distance(view, x, y)
-      if (previous - d > 0.14) start = x
-      if (d - previous > 0.14 && start >= 0) {
-        check(start, x - 1, y)
-        start = -1
-      }
-      previous = d
-    }
-  }
+  const spans = scan(view)
+  for (let i = 0; i < spans.length; i += 3) check(spans[i], spans[i + 1], spans[i + 2])
   patches.sort((a, b) => a.score - b.score)
   // Several rows can describe the same contour. Only compare distinct spots.
   const unique: typeof patches = []

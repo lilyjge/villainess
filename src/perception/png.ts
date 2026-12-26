@@ -8,11 +8,20 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
   return n
 })
 
-function paeth(a: number, b: number, c: number) {
-  const x = Math.abs(b - c),
-    y = Math.abs(a - c),
-    z = Math.abs(a + b - 2 * c)
-  return x <= y && x <= z ? a : y <= z ? b : c
+// Paeth is translation invariant. Store the chosen offset from the
+// upper-left byte for every possible pair of signed colour differences.
+let offsets: Int16Array | undefined
+function paethTable() {
+  if (offsets) return offsets
+  offsets = new Int16Array(512 * 511)
+  for (let a = -255; a <= 255; a++)
+    for (let b = -255; b <= 255; b++) {
+      const x = Math.abs(b),
+        y = Math.abs(a),
+        z = Math.abs(a + b)
+      offsets[(a + 255) * 512 + b + 255] = x <= y && x <= z ? a : y <= z ? b : 0
+    }
+  return offsets
 }
 function scanlines(pixels: Uint8Array, w: number, h: number) {
   if (
@@ -25,17 +34,35 @@ function scanlines(pixels: Uint8Array, w: number, h: number) {
     throw Error('Expected complete RGBA readback')
   const data = new Uint8Array(h * (w * 3 + 1))
   const stride = 4 * w
+  const choose = paethTable()
   let k = 0
   for (let y = h - 1; y >= 0; y--) {
     data[k++] = 4
+    let r = 0,
+      g = 0,
+      b = 0
+    let dr = 0,
+      dg = 0,
+      db = 0
+    const above = y < h - 1
     for (let i = y * stride; i < (y + 1) * stride; i += 4) {
       if (pixels[i + 3] !== 255) throw Error('Expected opaque camera')
-      for (let j = i; j < i + 3; j++) {
-        const left = i === y * stride ? 0 : pixels[j - 4]
-        const up = y === h - 1 ? 0 : pixels[j + stride]
-        const diagonal = i === y * stride || y === h - 1 ? 0 : pixels[j + stride - 4]
-        data[k++] = pixels[j] - paeth(left, up, diagonal)
-      }
+      const u = i + stride
+      const ur = above ? pixels[u] : 0,
+        ug = above ? pixels[u + 1] : 0,
+        ub = above ? pixels[u + 2] : 0
+      const pr = dr + choose[(r - dr + 255) * 512 + ur - dr + 255]
+      const pg = dg + choose[(g - dg + 255) * 512 + ug - dg + 255]
+      const pb = db + choose[(b - db + 255) * 512 + ub - db + 255]
+      r = pixels[i]
+      g = pixels[i + 1]
+      b = pixels[i + 2]
+      data[k++] = r - pr
+      data[k++] = g - pg
+      data[k++] = b - pb
+      dr = ur
+      dg = ug
+      db = ub
     }
   }
   return data

@@ -176,19 +176,12 @@ export class Eyes {
     if (start) {
       if (!shown || shown.state !== s || shown.tick !== s.tick || shown.id !== p.id) return false
     } else this.render(s, p, this.target.width / this.width)
-    const {
-      renderer,
-      target: { width, height },
-    } = this
     const depth = new Projections()
-    this.surface(depth, p.id, s.tick, s.tick)
-    this.display.render(renderer)
-    const gl = renderer.getContext()
-    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels)
+    this.surface(depth, p.id, s.tick, s.tick, true)
     tracker.see(depth.visualField(p.id, s.tick, this.pixels), false)
     return true
   }
-  private surface(view: Projections, id: string, frame: number, tick: number) {
+  private surface(view: Projections, id: string, frame: number, tick: number, color = false) {
     const {
       renderer,
       camera,
@@ -196,9 +189,16 @@ export class Eyes {
     } = this
     renderer.setRenderTarget(this.packed)
     this.pack.render(renderer)
+    // Submit both passes before the first synchronous GPU read.
+    // Sampling a click alone still needs only the depth buffer.
+    renderer.setRenderTarget(null)
+    if (color) this.display.render(renderer)
     const depth = new Uint8Array(width * height * 4)
     renderer.readRenderTargetPixels(this.packed, 0, 0, width, height, depth)
-    renderer.setRenderTarget(null)
+    if (color) {
+      const gl = renderer.getContext()
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels)
+    }
     view.record(id, frame, tick, camera, width, height, depth, this.sampleAt)
   }
   // Only a visible depth contour from the listener's own camera can
@@ -209,14 +209,7 @@ export class Eyes {
   }
   private sample(s: State, p: State['people'][number], frame: number, scale: 1 | 2) {
     this.render(s, p, scale)
-    const {
-      renderer,
-      target: { width, height },
-    } = this
-    const gl = renderer.getContext()
-    this.surface(this.projections, p.id, frame, s.tick)
-    this.display.render(renderer)
-    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels)
+    this.surface(this.projections, p.id, frame, s.tick, true)
     this.projections.colors(p.id, frame, this.pixels)
   }
   private draw(s: State, p: State['people'][number], frame: number, scale: 1 | 2) {
