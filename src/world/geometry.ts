@@ -237,12 +237,12 @@ export function atGrip(item: Item, at: XYZ): Box {
   return { width, height, depth, x: at.x - grip.x, y: at.y - grip.y, z: at.z - grip.z }
 }
 
-export function spaceFree(room: Room, b: Box, except: Item) {
+export function spaceFree(room: Room, b: Box, except: Item, moving?: ReadonlySet<Item>) {
   return (
     !obstructsSeated(room, b) &&
     !room.items.some((i) => {
       const other = resting(i)
-      return i !== except && other && overlaps(b, other)
+      return i !== except && !moving?.has(i) && other && overlaps(b, other)
     })
   )
 }

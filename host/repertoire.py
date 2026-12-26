@@ -29,6 +29,10 @@ DETAIL = """
 The observe read gives a fresh, sharper view from your eyes. Time passes and the
 new image replaces the old aim. Use it sparingly for small details.
 """
+LOADS = """
+You can try placing a load on a flat, sturdy object. A slide may move several
+layers together. Unload a support before lifting it. Check by sight and touch.
+"""
 SCREENS = """
 Open and close can move a sliding panel. Aim at a reachable patch of its face.
 Your hand must follow the stroke. After a partial movement, look and aim again.
@@ -85,6 +89,7 @@ def configure(session, config):
         (timing, "pointing", GestureChoice, POINTING),
         (scene, "timedOffers", ExchangeChoice, HANDOVERS),
         (timing, "detailOnRequest", None, DETAIL),
+        (timing, "portableSupports", None, LOADS),
         (timing, "movingScreens", None, SCREENS),
         (timing, "coordinated", None, COORDINATION),
         (scene, "pacedSpeech", None, SPEECH),

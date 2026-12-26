@@ -172,6 +172,7 @@ def setup(args):
             "approach": True,
             "coordinated": True,
             "movingScreens": True,
+            "portableSupports": True,
             "facialMovement": True,
             "tracking": situated,
             "sequences": situated,

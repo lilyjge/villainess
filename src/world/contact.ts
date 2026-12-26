@@ -1,3 +1,4 @@
+import { supports, topsAt, underPressure, loadAbove } from './loads.ts'
 import { torso } from './posture.ts'
 import { clearance, crosses, distance } from '../core/plan.ts'
 import {
@@ -16,7 +17,6 @@ import {
   resting,
   spaceFree,
   stopAngle,
-  supported,
   throughWall,
   top,
 } from './geometry.ts'
@@ -298,10 +298,13 @@ export function contact(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
       ...s.tables.filter((t) => contains(t, at, tolerance)).map(top),
       ...s.cases.filter((c) => contains(c, at, tolerance)).flatMap((c) => [c.y + c.rim, top(c)]),
     ]
+    planes.push(...topsAt(s, at, tolerance))
     const base = { ...at, y: planes.find((y) => Math.abs(at.y - y) <= tolerance) ?? at.y }
     const b = { ...load, ...base }
     if (covered(s, base, b.depth, b.height) || !spaceFree(s, b, load)) return 'blocked motion'
-    if (!supported(s, b)) return 'no support'
+    const tree = supports(s, { item: load, box: b })
+    if (!tree) return 'no support'
+    if (underPressure(s, tree, load)) return 'obstruction'
     body.active!.grip = load.anchor ?? { x: 0, y: load.height, z: 0 }
     transfer(body, load, { at: base }, emit)
     emit(body, { kind: 'noise', sound: 'knock', at: base })
@@ -326,14 +329,19 @@ export function contact(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
   }
   const b = resting(item)!
   if (covered(s, b, b.depth, b.height)) return 'blocked motion'
-  if (s.people.some((p) => p.active?.slide?.item === item.id)) {
+  const tree = supports(s)
+  if (
+    !tree ||
+    underPressure(s, tree, item) ||
+    (cmd.action !== 'slide' && loadAbove(tree, item).size > 1)
+  ) {
     touch(body, hand, emit, 0.58)
     return 'obstruction'
   }
   if (cmd.action === 'slide') {
     // Compare resistance and a one-hand force budget in kg-equivalent
     // units. Grip span limits grasping but not pressure on a surface.
-    const effort = ((item.friction ?? 0.45) * item.kg) / body.lift
+    const effort = ((item.friction ?? 0.45) * tree.mass.get(item)!) / body.lift
     touch(body, hand, emit, Math.min(1, 0.3 + effort))
     body.last = 'contact'
     if (effort > 1) return 'blocked motion'

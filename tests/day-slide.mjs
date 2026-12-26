@@ -12,11 +12,26 @@ await visualWorker(async (page) => {
       const { dayScene } = await import('/src/day/room.ts')
       const { paper, stone } = await import('/src/content/reach.ts')
       const eyes = new Eyes((await loadModel('/models/consort-day.glb')).scene)
-      function run(covered, load) {
+      function run(covered, load, stacked) {
         const trial = dayScene({ ...fixture, pacedSpeech: true })
         const s = trial.setup
-        const at = { x: 13, y: 1.015, z: -10.2 }
-        s.items = [{ ...load, location: { at } }]
+        const at = { x: 13, y: 1.015, z: stacked ? -10.235 : -10.2 }
+        const base = {
+          ...paper,
+          label: 'board',
+          id: 'base',
+          width: 0.29,
+          depth: 0.178,
+          height: 0.032,
+          kg: 0.6,
+          bearingKg: 1,
+          color: 0x704323,
+          location: { at },
+        }
+        const top = { ...at, y: at.y + base.height }
+        s.items = stacked
+          ? [base, { ...load, location: { at: top } }]
+          : [{ ...load, location: { at } }]
         Object.assign(s.people[0], { x: 12.877, z: -9.76, gaze: { pitch: 0.82, yaw: -0.26 } })
         if (covered)
           s.panels.push({ x: 13, z: -10.11, y: 0, width: 2, depth: 0.016, height: 2.3, loss: 5 })
@@ -35,7 +50,11 @@ await visualWorker(async (page) => {
         eyes.stage.eyes(eyes.camera, view.snapshot().people[0])
         const target = eyes.camera.position
           .clone()
-          .set(at.x, at.y + load.height, at.z)
+          .set(
+            at.x + (stacked ? 0.115 : 0),
+            at.y + (stacked ? base.height : load.height),
+            at.z + (stacked ? 0.064 : 0),
+          )
           .project(eyes.camera)
         const uv = covered ? [0.5, 0.5] : [0.5 + target.x / 2, 0.5 - target.y / 2]
         const frame = first.packet.targets[0].frame
@@ -67,27 +86,29 @@ await visualWorker(async (page) => {
           requests,
           shifts: archive.effects.filter((e) => e.kind === 'shift').length,
           fail: archive.effects.filter((e) => e.kind === 'fail').map((e) => e.why),
-          after: view.snapshot().items[0].location.at,
+          after: view.snapshot().items.map((i) => i.location.at),
         }
       }
       const checks = []
-      for (const covered of [false, true]) {
-        const a = run(covered, stone),
-          b = run(covered, paper)
-        checks.push({
-          covered,
-          same: JSON.stringify(a.requests) === JSON.stringify(b.requests),
-          shifts: [a.shifts, b.shifts],
-          x: [a.after.x, b.after.x],
-          grip: [a.grip, b.grip],
-          fail: [a.fail, b.fail],
-          ticks: a.requests.map((e) => e.packet.tick),
-          available: a.requests.every((e) => e.packet.actions.includes('slide')),
-          words: a.requests.flatMap((e) =>
-            e.packet.sensations.filter((c) => c.words).map((c) => c.words),
-          ),
-        })
-      }
+      for (const covered of [false, true])
+        for (const stacked of [false, true]) {
+          const a = run(covered, stone, stacked),
+            b = run(covered, paper, stacked)
+          checks.push({
+            covered,
+            stacked,
+            same: JSON.stringify(a.requests) === JSON.stringify(b.requests),
+            shifts: [a.shifts, b.shifts],
+            x: [...a.after, ...b.after].map((p) => p.x),
+            grip: [a.grip, b.grip],
+            fail: [a.fail, b.fail],
+            ticks: a.requests.map((e) => e.packet.tick),
+            available: a.requests.every((e) => e.packet.actions.includes('slide')),
+            words: a.requests.flatMap((e) =>
+              e.packet.sensations.filter((c) => c.words).map((c) => c.words),
+            ),
+          })
+        }
       return checks
     },
     { setting, residents },
@@ -102,7 +123,8 @@ await visualWorker(async (page) => {
     }
     assert.deepEqual(check.ticks, [0, 40, 80, 120])
     assert.deepEqual(check.words, ['This side.'])
-    assert.deepEqual(check.shifts, check.covered ? [0, 0] : [40, 40])
-    assert.deepEqual(check.x, check.covered ? [13, 13] : [12.84, 12.84])
+    const count = check.stacked ? 2 : 1
+    assert.deepEqual(check.shifts, check.covered ? [0, 0] : [40 * count, 40 * count])
+    assert.deepEqual(check.x, Array(2 * count).fill(check.covered ? 13 : 12.84))
   }
 })

@@ -7,9 +7,9 @@ import {
   navigationFor,
   resting,
   spaceFree,
-  supported,
   validRail,
 } from './geometry.ts'
+import { supports } from './loads.ts'
 import { moveSlide, movePanel } from './slide.ts'
 import { headEnd, validHead, type HeadRequest } from './head.ts'
 import { transition, validDisplay, finishFace, type Expression } from './expression.ts'
@@ -258,15 +258,18 @@ export class World {
         ids.has(item.id) ||
         !Number.isFinite(item.kg) ||
         (item.friction !== undefined && (!Number.isFinite(item.friction) || item.friction < 0)) ||
+        (item.bearingKg !== undefined &&
+          (!Number.isFinite(item.bearingKg) || item.bearingKg <= 0)) ||
         !Number.isFinite(item.grip) ||
         item.kg <= 0 ||
         item.grip <= 0 ||
         ('owner' in l && held(s, this.body(l.owner), l.hand) !== item) ||
-        (b && (!supported(s, b) || !spaceFree(s, b, item)))
+        (b && (!validPoint(b) || !Number.isFinite(b.y) || !spaceFree(s, b, item)))
       )
         throw new Error('Invalid item or location')
       ids.add(item.id)
     }
+    if (!supports(s)) throw new Error('Invalid item or location')
   }
   private emit: Emit = (body, change) => {
     this.events.push({ tick: this.state.tick, actor: body.id, ...structuredClone(change) })

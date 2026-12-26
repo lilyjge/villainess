@@ -41,10 +41,25 @@ Run `node --test tests/setting.test.ts`, `node tests/day-perception.mjs` and `.v
 
 A [slide](../src/world/slide.ts) is a short hand stroke on a horizontal support. In a new session the decision model supplies an eligible frame, a point in that picture, a hand and a body-relative displacement. For example, `shift: [0.16, 0]` asks for 16 cm toward the person's left. The controller reconstructs a fixed point at the observed depth. It never supplies a list of movable objects. Another person can take the item away before contact.
 
-The simulator checks the current hand, point, reach, sight barriers along the arm and opposing contacts. The starting force estimate compares mass times the optional `friction` coefficient (default 0.45) to one-hand lift capacity in kg-equivalent units. Once moving, the item stays on its support and the fingers follow. A swept box and intermediate table-edge tests can stop it partway. There is no transfer of ownership. Loss of support stops the hand at the last safe position. This model does not yet simulate falling objects, rotation, stacking or imparted momentum.
+The simulator checks the current hand, point, reach, sight barriers along the arm and opposing contacts. The starting force estimate compares mass times the optional `friction` coefficient (default 0.45) to one-hand lift capacity in kg-equivalent units. Once moving, the item stays on its support and the fingers follow. A swept box and intermediate table-edge tests can stop it partway. There is no transfer of ownership. Loss of support stops the hand at the last safe position. This model does not yet simulate falling objects, rotation or imparted momentum.
 
 - `node --test tests/slide.test.ts` checks light, heavy, wide, obstructed and contested loads, plus pause, cancellation and replay.
-- `node tests/day-slide.mjs` tries the action using actual depth from the workroom camera. A stone and a slip of paper both travel 16 cm under the same instruction. A screen hides the difference at all four dispatches and prevents either slide. The test also checks the animated grip socket against the intended contact.
+- `node tests/day-slide.mjs` tries the action using actual depth from the workroom camera. A stone and a slip of paper both travel 16 cm under the same instruction. Repeat with each one resting on a board and aim at the exposed corner of the board. Both layers move the same distance. A screen hides the difference at all four dispatches and prevents the slide. The test also checks the animated grip socket against the intended contact.
+
+### Movable supports
+
+Set an item's optional `bearingKg` to a positive number to give it a rigid horizontal top with that load limit. Without this property the item cannot serve as a platform. For instance, add the following shapes to the workroom's `room.items` in place of the existing sample.
+
+```json
+[
+  {"id":"board","label":"board","width":0.29,"depth":0.178,"height":0.032,"color":7357219,"kg":0.6,"grip":0.05,"bearingKg":1,"location":{"at":{"x":13,"y":1.015,"z":-10.235}}},
+  {"id":"sample","label":"sample","width":0.091,"depth":0.066,"height":0.056,"color":3312257,"kg":0.21,"grip":0.063,"location":{"at":{"x":13,"y":1.047,"z":-10.235}}}
+]
+```
+
+[Support](../src/world/loads.ts) is derived from resting geometry each time. The complete footprint has to fit on a single portable surface. All layers count against each supporting item's capacity. A loaded base cannot be picked up until the objects above are removed. A hand may slide an upper load within its support, or move a lower layer with everything on top of it. During a stroke, pressure holds the connected pile together. The base of a loaded group needs continuous full contact on one table or portable top. The motion is slow enough that the layers are assumed to stay together. There is no toppling, attachment, hidden inventory or automatic pickup of the group.
+
+Run `node --test tests/loads.test.ts` to change mass, order, interference from a second person and obstruction height. Only the upper load encounters the high stop. Both layers stop together. Replaying the interrupted motion preserves the last safe positions.
 - The capability flag belongs to the [session](../host/day.py), independent of the scene. Earlier recordings retain their original schema and geometry. To add a related movement, route the private request through [controls](../src/perception/actions.ts), implement contact and interruption in [world](../src/world/world.ts) and derive the pose from its saved state. Preserve the outcomes of completed parts when a later action fails.
 
 ### Offering an object to another person

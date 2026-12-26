@@ -28,6 +28,7 @@ export type Item = Size & {
   finish?: 'pleated' | 'polished'
   kg: number
   friction?: number // coefficient against the resting surface
+  bearingKg?: number // optional load limit on a rigid horizontal top
   grip: number // grip span in metres
   anchor?: XYZ // offset from base centre to the grip
   location: Location

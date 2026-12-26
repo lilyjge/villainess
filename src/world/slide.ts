@@ -1,6 +1,7 @@
 // A controlled slide keeps a hand on the same patch of an object or panel.
 // There is no owner change, hidden target search, inertia or edge snapping.
 import { clearance, crosses, ease, mix } from '../core/plan.ts'
+import { fitsOn, supports, loadAbove } from './loads.ts'
 import { approach, covered, touch } from './contact.ts'
 import {
   clearVolume,
@@ -110,18 +111,46 @@ export function moveSlide(s: State, body: Body, cmd: Slide, emit: Emit): Failure
   const span = sweep(from, next)
   const reach = approach(s, body, { ...cmd, at })
   if (reach) return reach
-  if (
-    !spaceFree(s, span, load) ||
-    covered(s, span, span.depth, span.height) ||
-    !supported(s, span) ||
-    !continuous(s, from, next)
-  ) {
+  const tree = supports(s)
+  if (!tree) return 'obstruction'
+  const parent = tree.base.get(load)
+  const group = loadAbove(tree, load)
+  const block = () => {
     touch(body, cmd.hand, emit, 0.8)
-    return 'obstruction'
+    return 'obstruction' as const
+  }
+  // On a portable base, the complete stroke must stay within its top.
+  // A group travels together, with no intervening detach or new ownership.
+  if (
+    parent
+      ? !fitsOn(resting(parent)!, span) || !clearVolume(s, span)
+      : !supported(s, span) || !continuous(s, from, next)
+  )
+    return block()
+  if (group.size > 1 && !parent && !s.tables.some((t) => fitsOn(t, span))) return block()
+  const updates = []
+  for (const item of group) {
+    if (!('at' in item.location)) return block()
+    const old = resting(item)!
+    const at =
+      item === load
+        ? target
+        : { x: old.x + (target.x - from.x), y: old.y, z: old.z + (target.z - from.z) }
+    const swept = item === load ? span : sweep(old, { ...old, ...at })
+    if (
+      !spaceFree(s, swept, item, group) ||
+      covered(s, swept, swept.depth, swept.height) ||
+      (item !== load && !clearVolume(s, swept))
+    )
+      return block()
+    updates.push({ item, at, from: item.location })
   }
   const first = slide.progress === 0
-  emit(body, { kind: 'shift', item: load.id, from: load.location, to: { at: target }, first })
-  load.location = { at: target }
+  // Complete all clearance tests before moving any member for this tick.
+  for (const { item, at, from } of updates) {
+    emit(body, { kind: 'shift', item: item.id, from, to: { at }, first })
+    item.location = { at }
+  }
   active.contactAt = at
   slide.progress = progress
   if (first) emit(body, { kind: 'noise', sound: 'slide', at })
