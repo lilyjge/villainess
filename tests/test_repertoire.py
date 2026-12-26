@@ -23,7 +23,7 @@ from host.perspective import PersonalChoice, PerspectiveTurn
 from host.repertoire import SITUATED, CourtTurn, configure
 from host.store import compact
 from host.writing import WritingChoice
-from tests.brief import contract, current
+from tests.brief import calibration, contract, current
 
 
 def selected(flags, memory="situated"):
@@ -81,6 +81,23 @@ class Contracts(unittest.TestCase):
         full, _ = current()
         self.assertNotIn("Unload a support", full.instructions)
         self.assertIn("carry, slide or offer", full.instructions)
+
+    def test_receipt_calibration_encloses_schema_growth_and_shrinkage(self):
+        stats = {
+            "recorded_instructions": 160,
+            "recorded_schema": 400,
+            "brief_instructions": 250,
+            "brief_schema": 510,
+        }
+        calls = [(1, ("image-check",), 249), (2, ("image-check",), 264)]
+        calls += [(i, ("day",), n) for i in range(10) for n in (None, 2009)]
+        result = calibration([(stats, calls)])
+        self.assertEqual(result["decision"], {"low": 2000, "high": 2300})
+        self.assertEqual(result["imageCheck"], {"low": 249, "high": 270})
+        stats["brief_schema"] = 190
+        self.assertEqual(calibration([(stats, calls)])["decision"], {"low": 1800, "high": 2100})
+        with self.assertRaises(ValueError):
+            calibration([(stats, calls[:-2])])
 
     def test_bad_edition_and_partial_schema(self):
         for edition in ["unknown", EDITION]:

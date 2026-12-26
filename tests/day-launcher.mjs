@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 import { mkdir, readFile, readdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { decision } from '../src/day/usage.ts'
 const dir = 'test-results/day/views'
 await mkdir(dir, { recursive: true })
 const live = process.argv.includes('--live')
@@ -113,7 +114,14 @@ try {
   assert.equal(await page.inputValue('#name'), '常在')
   await page.fill('#seconds', live ? '90' : '15')
   await page.fill('#limit', live ? '145' : '11')
-  if (!live) assert.match(await page.innerText('#estimate'), /11 calls, 29–50k tokens/)
+  if (!live) {
+    assert.match(await page.innerText('#estimate'), /11 calls, 29–51k tokens/)
+    await page.fill('#target', '20')
+    assert.match(await page.innerText('#estimate'), /Allow about 29k for simultaneous openings/)
+    await page.fill('#target', '29')
+    assert.doesNotMatch(await page.innerText('#estimate'), /miss their first turn/)
+    await page.fill('#target', '')
+  }
   await page.screenshot({ path: dir + '/launcher.jpg' })
   await click(live ? '#begin' : '#rehearse')
   await page.waitForSelector('#seek:visible', { timeout: 45000 })
@@ -176,7 +184,8 @@ try {
     assert.equal(await page.isDisabled('#begin'), false)
     assert.match(await page.innerText('#estimate'), /1 model role and 1 local routine/)
     await page.fill('#target', '10')
-    assert.match(await page.innerText('#estimate'), /5,400 tokens/)
+    assert.match(await page.innerText('#estimate'), /5,500 tokens/)
+    assert.doesNotMatch(await page.innerText('#estimate'), /miss their first turn/)
     assert.match(await page.innerText('#estimate'), /full histories/)
     await click('#rehearse')
     await page.waitForFunction(() => document.title === 'Workroom test', null, { timeout: 30000 })
@@ -186,7 +195,7 @@ try {
     assert.equal(next.status, 'finished')
     assert(next.spec.compact)
     assert.equal(next.spec.targetTokens, 10000)
-    assert.equal(next.usage.reservedTokens, 5400)
+    assert.equal(next.usage.reservedTokens, decision.high)
     assert.equal(next.usage.tokens, 0)
     assert.equal(next.message, 'Token target reached')
     assert(!status.spec.compact)
@@ -210,7 +219,7 @@ try {
     )
     assert.ok(saved.turns.some((t) => t.seat === 1 && t.result.status === 'finished'))
     assert.equal(saved.usage.targetTokens, 10000)
-    assert.equal(saved.usage.reservedTokens, 5400)
+    assert.equal(saved.usage.reservedTokens, decision.high)
     assert.equal(saved.frames[0].people[0].x, 10)
     assert.equal(saved.frames[0].people[0].fabric, 0xbdffff)
     assert.equal(saved.cast[0].startAt, 'Storage')

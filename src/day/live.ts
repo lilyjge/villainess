@@ -42,7 +42,7 @@ export function connect(
       gap = number('interval'),
       cap = number('limit')
     const local = routineCount()
-    const { turns, calls, storage, lowK, highK, limited } = forecast(
+    const { turns, calls, storage, lowK, highK, openingK, limited } = forecast(
       people,
       seconds,
       gap,
@@ -88,6 +88,9 @@ export function connect(
           : ' MB of local storage.') +
         ' Token use can fall outside this estimate.' +
         (limited ? ' The cap allows fewer calls than the potential decisions.' : '') +
+        (requested >= 10 && requested < openingK
+          ? ` Some residents could miss their first turn. Allow about ${openingK}k for simultaneous openings.`
+          : '') +
         (requested >= 10
           ? ` Each request reserves ${decision.high.toLocaleString('en-US')} tokens, or ${imageCheck.high} for an image check. Usage reports replace estimates. A response can exceed the target. Rehearsals simulate this at no cost.`
           : '')

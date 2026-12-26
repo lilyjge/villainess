@@ -13,6 +13,11 @@ export function forecast(people: number, seconds: number, gap: number, cap: numb
   return {
     turns,
     calls,
+    // New decisions can overlap before the first replies arrive. Allow
+    // room for both probes and every model-controlled resident at once.
+    openingK: turns
+      ? Math.ceil((2 * imageCheck.high + (people - local) * decision.high) / 1000)
+      : 0,
     lowK: Math.floor((imageCheck.low * checks + decision.low * billed) / 1000),
     highK: Math.ceil((imageCheck.high * checks + decision.high * billed) / 1000),
     storage: Math.ceil((people * seconds * 1.3) / 10) * 10,

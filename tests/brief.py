@@ -2,10 +2,12 @@
 
 import argparse
 import json
+import math
 import sqlite3
 from collections import Counter
 from contextlib import closing
 from pathlib import Path
+from statistics import quantiles
 from types import SimpleNamespace
 
 from host.brief import without_labels
@@ -13,6 +15,7 @@ from host.day import Day, setup
 from host.model import request
 from host.repertoire import configure
 from host.store import compact
+from tests.budget_receipts import events
 
 
 def contract(config):
@@ -78,11 +81,50 @@ def audit(directory, measure):
         return dict(stats)
 
 
+def calibration(samples):
+    """Replay the sizing rule on comparable, fully reported sessions.
+
+    Measure two text proxies for each historical call. The service may
+    handle schema text differently from ordinary instructions. Neither
+    proxy includes changes in image use or in the length of an answer.
+    """
+    checks, lower, upper = [], [], []
+    for comparison, order in samples:
+        change = comparison["brief_instructions"] - comparison["recorded_instructions"]
+        schema = comparison["brief_schema"] - comparison["recorded_schema"]
+        for _, key, cost in order:
+            if cost is None:
+                continue
+            if key[0] == "image-check":
+                checks.append(cost)
+            else:
+                lower.append(cost + change + min(0, schema))
+                upper.append(cost + change + max(0, schema))
+    if not checks or len(lower) < 10:
+        raise ValueError("Expected image checks and at least ten decision receipts")
+    p10 = quantiles(lower, n=10, method="inclusive")[0]
+    p90 = quantiles(upper, n=10, method="inclusive")[-1]
+    return {
+        "imageCheck": {"low": min(checks), "high": math.ceil(max(checks) / 10) * 10},
+        "decision": {
+            "low": max(0, math.floor(p10 / 100) * 100),
+            "high": math.ceil(p90 / 100) * 100,
+        },
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directories", type=Path, nargs="+")
     parser.add_argument("--tokens", action="store_true", help="Optional o200k_base text proxy")
+    parser.add_argument(
+        "--calibrate",
+        action="store_true",
+        help="Check the planning range with local token counts and measured receipts",
+    )
     args = parser.parse_args()
+    if args.calibrate:
+        args.tokens = True
     if args.tokens:
         import tiktoken
 
@@ -95,9 +137,14 @@ if __name__ == "__main__":
         def measure(text):
             return len(text.encode("utf8"))
 
+    samples = []
     for directory in args.directories:
-        print(
-            directory.name,
-            "o200k_base" if args.tokens else "bytes",
-            json.dumps(audit(directory, measure)),
-        )
+        stats = audit(directory, measure)
+        print(directory.name, "o200k_base" if args.tokens else "bytes", json.dumps(stats))
+        if args.calibrate:
+            samples.append((stats, events(directory)))
+    if args.calibrate:
+        measured = calibration(samples)
+        print("planning range", json.dumps(measured))
+        if measured != json.loads(Path("src/day/estimates.json").read_bytes()):
+            raise SystemExit("These sessions give a different planning range")
