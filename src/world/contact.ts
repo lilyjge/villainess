@@ -1,3 +1,4 @@
+import { scaleOf } from '../core/body.ts'
 import { carryPose, gripPairs, nearTorso, opposite } from './change.ts'
 import { assembly, freeHand, holdLevel, mass, sameGrip, type Pieces } from './cargo.ts'
 import { stack, supports, topsAt, underPressure, loadAbove } from './loads.ts'
@@ -126,9 +127,17 @@ export function approach(
   const shoulder = shoulderAt(body, hand)
   const center = torso(body, 1.35)
   const forward = (at.x - center.x) * Math.sin(body.yaw) + (at.z - center.z) * Math.cos(body.yaw)
-  if (body.support && at.y < body.support.height + 0.18 && forward < 0.54) return 'blocked motion'
-  const reach = body.bend ? Math.min(0.6, body.reach) : body.reach
-  if (forward < -0.05 || Math.hypot(distance(shoulder, at), at.y - shoulder.y) > reach)
+  if (
+    body.support &&
+    at.y < body.support.height + 0.18 * scaleOf(body) &&
+    forward < 0.54 * scaleOf(body)
+  )
+    return 'blocked motion'
+  const reach = body.bend ? Math.min(0.6 * scaleOf(body), body.reach) : body.reach
+  if (
+    forward < -0.05 * scaleOf(body) ||
+    Math.hypot(distance(shoulder, at), at.y - shoulder.y) > reach
+  )
     return 'out of reach'
   if (
     throughWall(shoulder, at, s) ||
@@ -137,10 +146,10 @@ export function approach(
         p !== body &&
         ((p.support && obstructs(shoulder, at, seatedVolume(p, p.support.height))) ||
           crosses(shoulder, at, {
-            left: p.x - 0.16,
-            right: p.x + 0.16,
-            far: p.z - 0.14,
-            near: p.z + 0.14,
+            left: p.x - 0.16 * scaleOf(p),
+            right: p.x + 0.16 * scaleOf(p),
+            far: p.z - 0.14 * scaleOf(p),
+            near: p.z + 0.14 * scaleOf(p),
           })),
     ) ||
     s.panels.some(
@@ -163,8 +172,12 @@ export function indicate(s: State, body: Body, hand: Hand, toward: XYZ): Failure
     dz = toward.z - shoulder.z
   const length = Math.hypot(dx, dy, dz)
   const forward = dx * Math.sin(body.yaw) + dz * Math.cos(body.yaw)
-  if (forward < 0.02 || length < 0.29) return 'out of reach'
-  for (let r = Math.min(length - 0.07, body.reach * 0.87, 0.59); r >= 0.21; r -= 0.03) {
+  if (forward < 0.02 || length < 0.29 * scaleOf(body)) return 'out of reach'
+  for (
+    let r = Math.min(length - 0.07, body.reach * 0.87, 0.59 * scaleOf(body));
+    r >= 0.21 * scaleOf(body);
+    r -= 0.03
+  ) {
     const at = {
       x: shoulder.x + (r * dx) / length,
       y: shoulder.y + (r * dy) / length,
@@ -287,7 +300,14 @@ function clearOffer(s: State, giver: Body, pieces: Pieces, changing = false) {
           b,
           changing && p === giver
             ? nearTorso(p)
-            : { x: p.x, z: p.z, y: 0, width: 0.32, height: 1.68, depth: 0.28 },
+            : {
+                x: p.x,
+                z: p.z,
+                y: 0,
+                width: 0.32 * scaleOf(p),
+                height: 1.68 * scaleOf(p),
+                depth: 0.28 * scaleOf(p),
+              },
         )
       )
         return false

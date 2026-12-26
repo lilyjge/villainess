@@ -1,6 +1,7 @@
 // Move a supported stack in the simulator. Each item keeps its mass,
 // size, surface properties and offset. The renderer follows the reached
 // grip. No named props or scene graph queries enter collision decisions.
+import { scaleOf } from '../core/body.ts'
 import { travel } from '../core/motor.ts'
 import { distance, ease, mix } from '../core/plan.ts'
 import { carryPose, together } from './change.ts'
@@ -87,8 +88,8 @@ export function validHands(s: State) {
       if (!point(at) || !root || root.grip > p.span) return false
       // Include the full seated setback during a blocked transition.
       if (
-        distance(p, at) > p.reach + seatBack + 0.123 + 0.001 ||
-        at.y > 1.37 + p.reach + 0.001 ||
+        distance(p, at) > p.reach + seatBack * scaleOf(p) + 0.123 * scaleOf(p) + 0.001 ||
+        at.y > 1.37 * scaleOf(p) + p.reach + 0.001 ||
         at.y < -0.001
       )
         return false
@@ -128,20 +129,22 @@ export function desiredGrip(s: State, p: Body, hand: Hand, root: Item): XYZ {
   const command = a?.command
   const anchor = gripAnchor(root)
   const side = hand === 'left' ? 1 : -1
-  const sit = p.support ? posture(p.support) : undefined
+  const size = scaleOf(p)
+  const sit = p.support ? posture(p.support, size) : undefined
   const bend = p.bend ?? 0
   const sn = Math.sin(p.yaw),
     cs = Math.cos(p.yaw)
   const front = anchor.x * sn + anchor.z * cs
   const rim = 0.5 * (Math.abs(sn) * root.width + Math.abs(cs) * root.depth)
-  const across = side * (0.225 + 0.038 * bend)
-  const forward = Math.max(0.28, 0.16 + rim + front) + 0.172 * bend - (sit?.back ?? 0)
+  const across = side * (0.225 + 0.038 * bend) * size
+  const forward =
+    Math.max(0.28 * size, 0.16 * size + rim + front) + 0.172 * bend * size - (sit?.back ?? 0) * size
   const loose = !root.bearingKg || (!hasLoad(s, p, hand) && !(s.loadDynamics && p.steady?.[hand]))
   const rest = loose
     ? carryPose(p, hand)
     : {
         x: p.x + sn * forward + cs * across,
-        y: 1.22 - 1.019 * bend - (sit?.drop ?? 0),
+        y: (1.22 - 1.019 * bend - (sit?.drop ?? 0)) * size,
         z: p.z + cs * forward - sn * across,
       }
   if (a?.stroke && command?.action === 'release' && command.side === hand) {
@@ -155,7 +158,7 @@ export function desiredGrip(s: State, p: Body, hand: Hand, root: Item): XYZ {
   if (command.action === 'switch' && a.change) {
     const reach = fade * together(age)
     const point = a.change[hand]
-    return travel(rest, point, reach, 0.036 * Math.sin(Math.PI * reach))
+    return travel(rest, point, reach, 0.036 * size * Math.sin(Math.PI * reach))
   }
   if (command.hand !== hand || !('at' in command)) return rest
   const withdraw = command.action === 'offer' ? lowerOfferTicks : a.bend ? liftTicks : 44
@@ -164,13 +167,13 @@ export function desiredGrip(s: State, p: Body, hand: Hand, root: Item): XYZ {
   const at = a.contactAt ?? command.at
   const grip = command.action === 'place' ? anchor : { x: 0, y: 0, z: 0 }
   const arch = Math.sin(Math.PI * reach)
-  const outer = side * (bend ? 0.12 * arch : 0),
-    ahead = bend ? 0.1 * arch : 0
+  const outer = side * (bend ? 0.12 * size * arch : 0),
+    ahead = bend ? 0.1 * size * arch : 0
   return travel(
     rest,
     {
       x: at.x + grip.x + sn * ahead + cs * outer,
-      y: at.y + grip.y + 0.12 * arch,
+      y: at.y + grip.y + 0.12 * size * arch,
       z: at.z + grip.z + cs * ahead - sn * outer,
     },
     reach,
@@ -212,7 +215,14 @@ function clear(s: State, p: Body, root: Item, at: XYZ, to: XYZ, swept: Box[]) {
       s.people.some(
         (q) =>
           q !== p &&
-          overlaps(span, { x: q.x, y: 0, z: q.z, height: 1.68, width: 0.32, depth: 0.32 }),
+          overlaps(span, {
+            x: q.x,
+            y: 0,
+            z: q.z,
+            height: 1.68 * scaleOf(q),
+            width: 0.32 * scaleOf(q),
+            depth: 0.32 * scaleOf(q),
+          }),
       )
     )
       return false

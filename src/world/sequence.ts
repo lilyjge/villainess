@@ -1,3 +1,4 @@
+import { measured, eyeLevel } from '../core/body.ts'
 import { distance } from '../core/plan.ts'
 import { bearingTo, inFront } from './geometry.ts'
 import type { Active, Body, Command, Hand, XYZ } from './types.ts'
@@ -22,6 +23,7 @@ export function orderOf(p: Pick<Body, 'active' | 'queue'>) {
 
 export function approach(p: Body, point: XYZ, gap: number, facing?: number): Command | null {
   const r = distance(p, point)
+  const eyes = measured(p, eyeLevel)
   if (!Number.isFinite(gap) || gap < 0.4 || gap > 3 || r < 0.01) return null
   if (facing !== undefined && r > gap) {
     if (!Number.isFinite(facing)) return null
@@ -29,7 +31,7 @@ export function approach(p: Body, point: XYZ, gap: number, facing?: number): Com
       action: 'walk',
       to: { x: point.x - Math.sin(facing) * gap, z: point.z - Math.cos(facing) * gap },
       facing,
-      pitch: Math.atan2(1.596 - point.y, gap),
+      pitch: Math.atan2(eyes - point.y, gap),
     }
   }
   const scale = Math.max(0, 1 - gap / r)
@@ -37,7 +39,7 @@ export function approach(p: Body, point: XYZ, gap: number, facing?: number): Com
     action: 'walk',
     to: { x: p.x + (point.x - p.x) * scale, z: p.z + (point.z - p.z) * scale },
     facing: Math.atan2(point.x - p.x, point.z - p.z),
-    pitch: Math.atan2(1.596 - point.y, Math.min(r, gap)),
+    pitch: Math.atan2(eyes - point.y, Math.min(r, gap)),
   }
 }
 export function directStep(p: Body, left: number, forward: number): Command | null {

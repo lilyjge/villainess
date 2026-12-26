@@ -1,6 +1,7 @@
 // Coordinate the body around a requested point. Planning consults only
 // the remembered aim, the stance and the actor's own held load. Obstacles
 // and other people are checked in the world when movement actually occurs.
+import { scaleOf } from '../core/body.ts'
 import { distance, ease } from '../core/plan.ts'
 import { clearVolume, gripAnchor, held } from './geometry.ts'
 import { torso, leanDepth } from './posture.ts'
@@ -22,7 +23,7 @@ export function lowAim(p: Body, c: Command) {
   return (
     !p.support &&
     (c.action === 'reach' || c.action === 'place' || c.action === 'slide') &&
-    c.at.y < 0.85 &&
+    c.at.y < 0.85 * scaleOf(p) &&
     c.at.y >= -0.003
   )
 }
@@ -31,8 +32,8 @@ export function waistAim(p: Body, c: Command) {
   return (
     !p.support &&
     (c.action === 'reach' || c.action === 'place' || c.action === 'slide') &&
-    c.at.y >= 0.85 &&
-    c.at.y < 1.39
+    c.at.y >= 0.85 * scaleOf(p) &&
+    c.at.y < 1.39 * scaleOf(p)
   )
 }
 
@@ -51,19 +52,20 @@ export function lower(s: State, p: Body, c: Command) {
     dz = at.z - p.z
   const sn = Math.sin(p.yaw),
     cs = Math.cos(p.yaw)
-  const ahead = dx * sn + dz * cs
-  const across = dx * cs - dz * sn
+  const size = scaleOf(p)
+  const ahead = (dx * sn + dz * cs) / size
+  const across = (dx * cs - dz * sn) / size
   if (ahead < 0.19 || ahead > 0.835 || Math.abs(across) > 0.58) return
   const target = aimGrip(s, p, c)
-  const side = c.hand === 'left' ? 0.123 : -0.123
+  const side = (c.hand === 'left' ? 0.123 : -0.123) * size
   // Leave slack in the elbow. This only selects a posture, never adds
   // length to a short arm or grants a successful contact.
-  const span = Math.min(0.554, 0.925 * p.reach)
+  const span = Math.min(0.554 * size, 0.925 * p.reach)
   let best = 0,
     nearest = Infinity
   for (let i = 0; i <= 50; i++) {
     const bend = (i / 50) * (incline ? leanDepth : 1)
-    const q = torso({ x: p.x, z: p.z, yaw: p.yaw, bend }, 1.37, incline)
+    const q = torso({ x: p.x, z: p.z, yaw: p.yaw, bodyScale: p.bodyScale, bend }, 1.37, incline)
     q.x += side * cs
     q.z -= side * sn
     const d = Math.hypot(distance(q, target), q.y - target.y)
@@ -99,9 +101,10 @@ export function recover(p: Body, tick: number) {
 }
 
 function blocked(s: State, p: Body, at: XYZ, r: number) {
+  r *= scaleOf(p)
   return (
     !clearVolume(s, { ...at, y: at.y - r, width: 2 * r, height: 2 * r, depth: 2 * r }) ||
-    s.people.some((q) => q !== p && distance(q, at) < 0.165 + r)
+    s.people.some((q) => q !== p && distance(q, at) < 0.165 * scaleOf(q) + r)
   )
 }
 
@@ -120,7 +123,7 @@ export function extendLean(s: State, p: Body) {
 export function adjust(s: State, p: Body) {
   const next = bendAt(p, s.tick)
   if (next > (p.bend ?? 0)) {
-    const q = { x: p.x, z: p.z, yaw: p.yaw, bend: next, active: p.active }
+    const q = { x: p.x, z: p.z, yaw: p.yaw, bodyScale: p.bodyScale, bend: next, active: p.active }
     if (p.active?.incline && blocked(s, p, torso(q, 1.355), 0.138)) return false
     if (blocked(s, p, torso(q, 1.52), 0.14) || blocked(s, p, torso(q, 0.977), 0.143)) return false
   }

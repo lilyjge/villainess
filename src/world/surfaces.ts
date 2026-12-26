@@ -1,5 +1,6 @@
 // Geometry of moving supports at a simulation tick. No render skeleton,
 // camera, transition log or collider cache is needed to restore a pose.
+import { scaleOf } from '../core/body.ts'
 import { sampleStroke, travel } from '../core/motor.ts'
 import { clamp, crosses, ease, segmentDistance, type Point } from '../core/plan.ts'
 import { recoveryTime } from './bend.ts'
@@ -35,14 +36,14 @@ function segment(site: Segment['site'], radius: number, a: XYZ, b: XYZ = a): Seg
   return { site, at: travel(a, b, 0.5), q, radius, length: span }
 }
 
-function sole(ankle: XYZ, yaw: number, lift: number) {
+function sole(ankle: XYZ, yaw: number, lift: number, size: number) {
   const at = (ahead: number) => ({
-    x: ankle.x + Math.sin(yaw) * ahead,
-    y: 0.039 + lift,
-    z: ankle.z + Math.cos(yaw) * ahead,
+    x: ankle.x + Math.sin(yaw) * ahead * size,
+    y: 0.039 * size + lift,
+    z: ankle.z + Math.cos(yaw) * ahead * size,
   })
   // The exported sole spans -0.052 to +0.207 m from the ankle.
-  return { heel: at(-0.018), toe: at(0.17), radius: 0.038 }
+  return { heel: at(-0.018), toe: at(0.17), radius: 0.038 * size }
 }
 
 // Same two-link geometry and pole convention as the rig. The root can
@@ -61,10 +62,11 @@ function joint(a: XYZ, b: XYZ, pole: XYZ, upper: number, lower: number) {
 }
 
 export function skin(p: Body, tick: number): Segment[] {
+  const size = scaleOf(p)
   const base = torso(p, 0.977)
   const parts = [
-    segment('head', 0.118, torso(p, 1.587)),
-    segment('torso', 0.147, base, torso(p, 1.338)),
+    segment('head', 0.118 * size, torso(p, 1.587)),
+    segment('torso', 0.147 * size, base, torso(p, 1.338)),
   ]
   const feet = p.feet ?? standing(p)
   const action = p.recovery?.active ?? p.active
@@ -74,23 +76,28 @@ export function skin(p: Body, tick: number): Segment[] {
     sin = Math.sin(p.yaw)
   for (const side of ['left', 'right'] as const) {
     const sign = side === 'left' ? 1 : -1
-    const hip = { x: base.x + cos * 0.072 * sign, y: base.y, z: base.z - sin * 0.072 * sign }
+    const hip = {
+      x: base.x + cos * 0.072 * sign * size,
+      y: base.y,
+      z: base.z - sin * 0.072 * sign * size,
+    }
     const step = limb(p, feet, side)
     const driven = m && c?.action === 'strike' && c.limb === 'foot' && c.side === side
     let foot: Pick<typeof step, 'x' | 'lift' | 'z'> = step
     if (driven) {
       const v = sub(m.at, { x: p.x, y: 0, z: p.z })
-      const pad = { x: v.x * cos - v.z * sin, y: v.y, z: v.z * cos + v.x * sin }
+      const pad = scale({ x: v.x * cos - v.z * sin, y: v.y, z: v.z * cos + v.x * sin }, 1 / size)
       const fade = p.recovery ? 1 - ease((tick - p.recovery.tick) / recoveryTime(p)) : 1
-      foot = drivenFoot(side, pad, sampleStroke(m, p.recovery?.tick ?? tick), fade)
+      const drive = drivenFoot(side, pad, sampleStroke(m, p.recovery?.tick ?? tick), fade)
+      foot = { x: drive.x * size, z: drive.z * size, lift: drive.lift * size }
     }
-    const ankle = inFront(p, foot.x, 0.081 + foot.lift, foot.z)
+    const ankle = inFront(p, foot.x, 0.081 * size + foot.lift, foot.z)
     const outward = sign * (0.044 + 0.155 * (p.bend ?? 0))
     const pole = { x: sin + cos * outward, y: 0, z: cos - sin * outward }
-    const knee = joint(hip, ankle, pole, 0.456, 0.444)
-    parts.push(segment('legs', 0.079, knee, hip), segment('legs', 0.064, ankle, knee))
+    const knee = joint(hip, ankle, pole, 0.456 * size, 0.444 * size)
+    parts.push(segment('legs', 0.079 * size, knee, hip), segment('legs', 0.064 * size, ankle, knee))
     // The separate motor sweep owns the leading pad of a strike.
-    const shoe = sole(ankle, p.yaw + step.yaw, foot.lift)
+    const shoe = sole(ankle, p.yaw + step.yaw, foot.lift, size)
     parts.push(segment('feet', shoe.radius, shoe.heel, shoe.toe))
   }
   return parts
@@ -119,6 +126,7 @@ export function supportSoles(s: State, events: Event[], nearby: boolean) {
   for (const p of s.people) {
     const f = p.feet
     if (!f || (!nearby && !f.support)) continue
+    const size = scaleOf(p)
     const old = f.support
     delete f.support
     const supported = { left: 0, right: 0 }
@@ -126,8 +134,8 @@ export function supportSoles(s: State, events: Event[], nearby: boolean) {
     for (const side of ['left', 'right'] as const) {
       const prior = old?.[side] ?? 0
       const foot = limb(p, f, side)
-      const ankle = inFront(p, foot.x, 0.081 + foot.lift, foot.z)
-      const shoe = sole(ankle, p.yaw + foot.yaw, Math.max(foot.lift, prior))
+      const ankle = inFront(p, foot.x, 0.081 * size + foot.lift, foot.z)
+      const shoe = sole(ankle, p.yaw + foot.yaw, Math.max(foot.lift, prior), size)
       let h = 0
       for (const i of s.items) {
         const b = resting(i)

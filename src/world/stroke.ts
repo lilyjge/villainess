@@ -1,5 +1,6 @@
 // One movement primitive for a driven pad or a carried load. The world
 // checks contact at the achieved position, independent of the camera.
+import { scaleOf } from '../core/body.ts'
 import { clamp, distance } from '../core/plan.ts'
 import { sampleStroke, travel, type Stroke } from '../core/motor.ts'
 import { assembly, sameGrip, validHands } from './cargo.ts'
@@ -69,6 +70,7 @@ export { toe }
 function plan(s: State, p: Body, c: StrokeCommand): Stroke | Failure {
   const start = s.tick - 1
   const sign = c.side === 'left' ? 1 : -1
+  const size = scaleOf(p)
   const capacity = 1 - 0.32 * (foot(c) ? (p.work?.legs ?? 0) : (p.work?.[c.side] ?? 0))
   const effort = Math.sqrt(c.power) * capacity
   if (c.action === 'release') {
@@ -86,7 +88,7 @@ function plan(s: State, p: Body, c: StrokeCommand): Stroke | Failure {
       else delete p.steady
       return 'obstruction'
     }
-    const f = effort / Math.sqrt(1 + (4 * kg) / p.lift)
+    const f = (effort * size) / Math.sqrt(1 + (4 * kg) / p.lift)
     const move = (forward: number, up: number) => ({
       x: from.x + Math.sin(p.yaw) * forward * f,
       y: from.y + up * f,
@@ -111,8 +113,8 @@ function plan(s: State, p: Body, c: StrokeCommand): Stroke | Failure {
   const goal = c.toward
   const dx = goal.x - p.x,
     dz = goal.z - p.z
-  const depth = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)
-  const side = sign * (dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw))
+  const depth = (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / size
+  const side = (sign * (dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw))) / size
   if (
     leg
       ? depth < 0.18 ||
@@ -120,18 +122,24 @@ function plan(s: State, p: Body, c: StrokeCommand): Stroke | Failure {
         side < -0.045 ||
         side > 0.26 ||
         goal.y < -0.004 ||
-        goal.y > 0.27
+        goal.y > 0.27 * size
       : depth < 0.14 || side < -0.17 || span(goal, shoulderAt(p, c.side)) > p.reach
   )
     return 'out of reach'
-  const from = leg ? inFront(p, sign * 0.049, toe.height, toe.ahead) : carryPose(p, c.side)
+  const from = leg
+    ? inFront(p, sign * 0.049 * size, toe.height * size, toe.ahead * size)
+    : carryPose(p, c.side)
   const ready = leg
-    ? inFront(p, sign * 0.092, 0.064, 0.065)
-    : inFront(p, sign * 0.24, from.y + 0.28 * (goal.y - from.y), 0.15)
+    ? inFront(p, sign * 0.092 * size, 0.064 * size, 0.065 * size)
+    : inFront(p, sign * 0.24 * size, from.y + 0.28 * (goal.y - from.y), 0.15 * size)
   const length = span(ready, goal)
   // Follow through the visual point. A rigid surface can stop the
   // movement earlier. The input contains no mass or target identity.
-  const end = travel(ready, goal, 1 + (0.03 + 0.045 * effort) / Math.max(0.12, length))
+  const end = travel(
+    ready,
+    goal,
+    1 + ((0.03 + 0.045 * effort) * size) / Math.max(0.12 * size, length),
+  )
   if (leg) end.y = Math.max(toe.height, end.y)
   else {
     const shoulder = shoulderAt(p, c.side)
@@ -190,7 +198,7 @@ export function drive(s: State, p: Body, c: StrokeCommand, emit: Emit): boolean 
   }
   if (c.action === 'strike' && !a.committed && span(m.at, at) > 1e-7) {
     const leg = foot(c)
-    const hit = sweepContact(s, p, m.at, at, pad[c.limb], leg ? 2.1 : 0.65, emit)
+    const hit = sweepContact(s, p, m.at, at, pad[c.limb] * scaleOf(p), leg ? 2.1 : 0.65, emit)
     if (hit) {
       m.at = travel(m.at, at, hit.time)
       m.stopped = s.tick

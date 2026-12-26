@@ -1,3 +1,4 @@
+import { scaleOf } from '../core/body.ts'
 import { ease } from '../core/plan.ts'
 import { gripAnchor, inFront, shaft, held, overlaps, atGrip, contains } from './geometry.ts'
 import { posture, torso, shoulderAt, type Posture } from './posture.ts'
@@ -31,8 +32,9 @@ export function carryOffset(hand: Hand, seat?: Posture) {
 }
 
 export function carryPose(p: Body, hand: Hand) {
-  const { x, y, z } = carryOffset(hand, p.support && posture(p.support))
-  return inFront(p, x, y, z)
+  const size = scaleOf(p)
+  const { x, y, z } = carryOffset(hand, p.support && posture(p.support, size))
+  return inFront(p, x * size, y * size, z * size)
 }
 
 // Candidate grip patches on the same box. Keep the original anchor
@@ -52,12 +54,14 @@ function patches(item: Item) {
 
 export function nearTorso(p: Body) {
   const { x, z } = torso(p, 1.22)
-  return { x, z, y: 0, width: 0.32, depth: 0.28, height: 1.68 }
+  const size = scaleOf(p)
+  return { x, z, y: 0, width: 0.32 * size, depth: 0.28 * size, height: 1.68 * size }
 }
 
 export function gripPairs(p: Body, hand: Hand, item: Item, stack: boolean) {
   const old = gripAnchor(item)
-  const seat = p.support && posture(p.support)
+  const size = scaleOf(p)
+  const seat = p.support && posture(p.support, size)
   const direction = hand === 'right' ? 1 : -1
   const cs = Math.cos(p.yaw),
     sn = Math.sin(p.yaw)
@@ -71,7 +75,7 @@ export function gripPairs(p: Body, hand: Hand, item: Item, stack: boolean) {
       z = next.z - old.z
     const span = Math.hypot(x, y, z)
     const side = direction * (x * cs - z * sn)
-    if (span < 0.014 || side < -0.012) continue
+    if (span < 0.014 * size || side < -0.012 * size) continue
     // For a lone article, leave space to bring it back to the
     // receiving side. A loaded support has its own adaptive carry pose.
     if (
@@ -83,15 +87,15 @@ export function gripPairs(p: Body, hand: Hand, item: Item, stack: boolean) {
     const middle = inFront(
       p,
       0,
-      1.217 - (seat?.drop ?? 0),
-      Math.max(0.365, 0.185 + rim + front) - (seat?.back ?? 0),
+      (1.217 - (seat?.drop ?? 0)) * size,
+      Math.max(0.365 * size, 0.185 * size + rim + front) - (seat?.back ?? 0) * size,
     )
     const end = (k: number) => ({ x: middle.x + k * x, y: middle.y + k * y, z: middle.z + k * z })
     const a = end(-0.5),
       b = end(0.5)
     candidates.push({
       points: hand === 'right' ? { left: b, right: a } : { left: a, right: b },
-      score: side - 1.3 * Math.abs(span - 0.125) - 0.51 * Math.abs(x * sn + z * cs),
+      score: side - 1.3 * Math.abs(span - 0.125 * size) - 0.51 * Math.abs(x * sn + z * cs),
     })
   }
   return candidates.sort((a, b) => b.score - a.score)

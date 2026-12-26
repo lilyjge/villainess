@@ -1,5 +1,6 @@
 // Standing coordinates remain on the floor between the feet. The same
 // timed transfer drives the rig and the position of the head and shoulders.
+import { scaleOf, type Build } from '../core/body.ts'
 import { weightShift } from '../core/gait.ts'
 import { footPhase, walkingHips, type Footing } from './footing.ts'
 import { ease } from '../core/plan.ts'
@@ -16,13 +17,14 @@ export const seatInset = 0.164
 export type Support = { surface: number; height: number; descent: number }
 export const dropAt = (height: number) => 0.977 - (height + 0.101)
 
-export function posture(support: Support) {
+export function posture(support: Support, size = 1) {
+  const height = support.height / size
   const t = support.descent / seatTicks
   const weight = ease((t - 0.12) / 0.81)
   const lean = 0.46 * ease(t / 0.38) * ease((1 - t) / 0.57) + 0.049 * weight
-  const drop = dropAt(support.height) * weight
+  const drop = dropAt(height) * weight
   const back = seatBack * weight
-  return { drop, back, weight, lean, height: support.height }
+  return { drop, back, weight, lean, height }
 }
 export type Posture = ReturnType<typeof posture>
 // Sagittal posture on a fixed base. The joint spacings below are the
@@ -59,25 +61,32 @@ export function crouch(weight: number, incline = false) {
 
 export function shoulderAt(p: Body, hand: Hand) {
   const at = torso(p, p.bend ? 1.37 : 1.35),
-    side = hand === 'left' ? 0.123 : -0.123
+    side = (hand === 'left' ? 0.123 : -0.123) * scaleOf(p)
   return { x: at.x + Math.cos(p.yaw) * side, y: at.y, z: at.z - Math.sin(p.yaw) * side }
 }
 
-type Trunk = Point & {
-  yaw: number
-  support?: Support
-  bend?: number
-  brace?: Body['brace']
-  inertia?: Inertia
-  motion?: number
-  stride?: number
-  feet?: Footing
-  active?: { incline?: true } | null
-  recovery?: { active: { incline?: true } }
-}
+type Trunk = Point &
+  Build & {
+    yaw: number
+    support?: Support
+    bend?: number
+    brace?: Body['brace']
+    inertia?: Inertia
+    motion?: number
+    stride?: number
+    feet?: Footing
+    active?: { incline?: true } | null
+    recovery?: { active: { incline?: true } }
+  }
 // Use the same spine, chest and neck lengths for the physical head,
 // the ears and the visual pose. The planted base does not slide.
 export function torso(p: Trunk, y: number, incline?: boolean) {
+  const at = axis(p, y, incline)
+  const size = scaleOf(p)
+  if (size === 1) return at
+  return { x: p.x + size * (at.x - p.x), y: at.y * size, z: p.z + size * (at.z - p.z) }
+}
+function axis(p: Trunk, y: number, incline?: boolean) {
   const origin = column(p, y, incline)
   if (!p.brace && !p.inertia) return origin
   const guard = protection(p)
@@ -150,7 +159,7 @@ function column(
     return { x: p.x + forward * Math.sin(p.yaw), y: above, z: p.z + forward * Math.cos(p.yaw) }
   }
   if (!p.support) return { x: p.x, y, z: p.z }
-  const { lean, drop, back } = posture(p.support)
+  const { lean, drop, back } = posture(p.support, scaleOf(p))
   const dy = Math.max(0, Math.min(0.34, y - 1.083))
   const offset = dy * Math.sin(lean) - back
   return {

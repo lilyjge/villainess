@@ -1,6 +1,7 @@
 // A seat is a contact, never a named destination. Pick the near edge of a
 // low, stable horizontal surface. Check the swept volume again only when
 // the feet actually arrive. Nobody reserves a spot across the room.
+import { scaleOf } from '../core/body.ts'
 import { angle, clamp, clearance, distance, type Point } from '../core/plan.ts'
 import {
   atGrip,
@@ -23,19 +24,20 @@ const tolerance = 0.003 // perspective depth reconstruction near the limit of a 
 const halfWidth = 0.23
 const front = seatBack - seatInset
 
-function edge(table: Box, p: Point, at: Point, surface: number): SeatPlan | null {
+function edge(table: Box, p: Body, at: Point, surface: number): SeatPlan | null {
   const height = top(table)
-  if (height < seatLow || height > seatHigh) return null
+  const size = scaleOf(p)
+  if (height < seatLow * size || height > seatHigh * size) return null
   const dx = p.x - table.x,
     dz = p.z - table.z
   const side = Math.abs(dx) - table.width / 2 > Math.abs(dz) - table.depth / 2
   const sign = (side ? dx : dz) >= 0 ? 1 : -1
   const depth = side ? table.width : table.depth
-  const along = (side ? table.depth : table.width) / 2 - halfWidth
-  if (depth < 2 * seatInset || along < 0) return null
+  const along = (side ? table.depth : table.width) / 2 - halfWidth * size
+  if (depth < 2 * seatInset * size || along < 0) return null
   const axis = side ? 'z' : 'x'
   const a = table[axis] + clamp(at[axis] - table[axis], -along, along)
-  const out = sign * (depth / 2 + front)
+  const out = sign * (depth / 2 + front * size)
   const stance = side ? { x: table.x + out, z: a } : { x: a, z: table.z + out }
   return { surface, height, stance, yaw: side ? (sign * Math.PI) / 2 : sign === 1 ? 0 : Math.PI }
 }
@@ -67,7 +69,10 @@ export function seatClear(s: State, p: Body, height: number): Failure | null {
     })
   )
     return 'occupied'
-  const back = { x: p.x - seatBack * Math.sin(p.yaw), z: p.z - seatBack * Math.cos(p.yaw) }
+  const back = {
+    x: p.x - seatBack * scaleOf(p) * Math.sin(p.yaw),
+    z: p.z - seatBack * scaleOf(p) * Math.cos(p.yaw),
+  }
   for (const other of s.people) {
     if (other === p) continue
     if (distance(back, other) < clearance * 2) return 'occupied'

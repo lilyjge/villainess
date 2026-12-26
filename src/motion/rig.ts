@@ -179,11 +179,12 @@ export class Rig {
   // Blender bone roll. Used for the midpoint between the eyes.
   socket(name: string, offset: Vector3, orientation: Quaternion) {
     orientation.copy(this.group.quaternion).multiply(this.joints.get(name)!.rotation)
-    return offset.applyQuaternion(orientation).add(this.world(name, v()))
+    return offset.multiply(this.group.scale).applyQuaternion(orientation).add(this.world(name, v()))
   }
   world(name: string, result: Vector3) {
     return result
       .copy(this.at(name))
+      .multiply(this.group.scale)
       .applyQuaternion(this.group.quaternion)
       .add(this.group.position)
   }

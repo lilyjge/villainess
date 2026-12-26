@@ -1,6 +1,7 @@
 // Short-horizon motor steering. The headless simulation uses a conservative
 // estimate of which torsos are in sight. No routes, action labels or future
 // positions of other walkers are consulted. Actual contacts remain in World.
+import { scaleOf, measured } from '../core/body.ts'
 import {
   angle,
   clamp,
@@ -26,17 +27,25 @@ function visible(s: State, p: Body, q: Body, nav: Floor) {
   if (range > 2.95 || range < 0.01) return false
   const bearing = Math.atan2(q.x - p.x, q.z - p.z)
   if (Math.abs(angle(bearing - p.yaw - p.gaze.yaw)) > 0.71 + Math.atan2(0.19, range)) return false
-  if (Math.abs(Math.atan2(0.33, range) - p.gaze.pitch) > 0.49) return false
+  const drop = scaleOf(p) === scaleOf(q) ? measured(p, 0.33) : measured(p, 1.55) - measured(q, 1.22)
+  if (Math.abs(Math.atan2(drop, range) - p.gaze.pitch) > 0.49) return false
   if (!nav.clearPath(p, q) || throughWall(p, q, s)) return false
-  const from = { x: p.x, y: 1.55, z: p.z },
-    to = { x: q.x, y: 1.22, z: q.z }
+  const from = { x: p.x, y: measured(p, 1.55), z: p.z },
+    to = { x: q.x, y: measured(q, 1.22), z: q.z }
   if (s.panels.some((panel) => !panel.open && obstructs(from, to, panel))) return false
   return !s.people.some(
     (b) =>
       b !== p &&
       b !== q &&
       distance(p, b) < range &&
-      obstructs(from, to, { x: b.x, y: 0, z: b.z, width: 0.45, depth: 0.45, height: 1.61 }),
+      obstructs(from, to, {
+        x: b.x,
+        y: 0,
+        z: b.z,
+        width: measured(b, 0.45),
+        depth: measured(b, 0.45),
+        height: measured(b, 1.61),
+      }),
   )
 }
 

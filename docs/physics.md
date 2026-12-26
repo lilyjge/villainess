@@ -20,6 +20,14 @@ The optional [sound monitor](../src/day/sound.ts) uses the same distance, facing
 
 For headphones, the monitor approximates the propagation delay at 343 m/s, offsets the farther ear, filters obstructed paths and compresses levels. Short friction bursts and decaying resonances approximate [sound from physical contact](https://graphics.berkeley.edu/papers/Obrien-SSR-2002-07/Obrien-SSR-2002-07.pdf). Step speed affects the secondary contact. Object mass and impulse affect brightness and drive. This is a small procedural approximation. There is no measured material response, room acoustic solution or synthesized speech. Agents still receive coarse private evidence. No model consumes these audio samples.
 
+## Body size in a shared room
+
+A station can set `bodyScale` from 0.9 to 1.1. The default is 1. [Body dimensions](../src/core/body.ts) multiply a single adult rig, including its soles, the hand and foot sweep, the head and torso, seated clearance and the optical viewpoint. Neutral eyes are at 1.596 m on the original. Hair and ornaments extend higher. Physical contacts and supports stay in world metres. The rig converts them back into skeleton coordinates for posing, so the same bench and tray keep their dimensions and mass. Reach and hand span scale unless the station specifies them. Strength, skill, walking speed target and the conservative travel corridor stay independent of size.
+
+[Relative stride measurements](https://pubmed.ncbi.nlm.nih.gov/19268378/) motivate varying foot spacing and cadence. Real changes in limb proportions [also affect economy and preferred speed](https://pubmed.ncbi.nlm.nih.gov/21653821/). The linear stride law and bounded range here are simulation choices. This is uniform adult scaling, with the same proportions, effective striking masses and motor control. It does not simulate growth, strength differences or individual joint limits.
+
+Run `node --test tests/size.test.ts`. Over 8 m the five test bodies took 22, 21, 20, 19 and 18 steps at 90, 95, 100, 105 and 110 percent. A supporting ankle stayed within 0.001 mm of its prior position and the head collider tracked its rig reference within 7 mm. The checks also resume a seat transfer, compare a loaded board to its grip and move a stone with a hand or a foot at each size.
+
 ## Starting, turning and stopping on foot
 
 New days use `momentum: true`. A [ground velocity](../src/core/walking.ts) in metres per second survives a seek or change of control. Each step limits the change in velocity, approaches the requested direction and checks for contact. Tight bends reduce the approach speed. The brake looks ahead along the path and inverts the discrete sum of the remaining decelerating steps. Short trips can finish without reaching cruising speed. The same calculation applies to a deliberate walk, a follower, a keyboard step and a walk to sit down.

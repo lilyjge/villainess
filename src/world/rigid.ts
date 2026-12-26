@@ -1,5 +1,6 @@
 // Fixed-step rigid bodies. Each tick starts from the positions, velocities
 // and rotations in State. No unrecorded solver cache survives a seek.
+import { scaleOf } from '../core/body.ts'
 import R from '@dimforge/rapier3d-compat'
 import { hall } from '../core/plan.ts'
 import { top } from './geometry.ts'
@@ -256,9 +257,14 @@ function room(s: State, w: R.World, except?: Body, previous?: Previous) {
         surfaces.add(w, shape, pose, start?.[j], { person: p, site })
       })
     } else {
-      const height = p.support ? 1.24 : 1.7 - 0.72 * (p.bend ?? 0)
+      const size = scaleOf(p)
+      const height = (p.support ? 1.24 : 1.7 - 0.72 * (p.bend ?? 0)) * size
       w.createCollider(
-        R.ColliderDesc.capsule(height / 2 - 0.16, 0.16).setTranslation(p.x, height / 2, p.z),
+        R.ColliderDesc.capsule(height / 2 - 0.16 * size, 0.16 * size).setTranslation(
+          p.x,
+          height / 2,
+          p.z,
+        ),
       )
     }
   }

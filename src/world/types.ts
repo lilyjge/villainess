@@ -1,3 +1,4 @@
+import type { Build } from '../core/body.ts'
 import type { Alignment } from './alongside.ts'
 import type { Inertia } from './inertia.ts'
 import type { Brace } from './brace.ts'
@@ -107,16 +108,17 @@ export type Room = {
   panels: Panel[]
   items: Item[]
 }
-export type Spawn = Point & {
-  id: string
-  yaw: number
-  gaze?: Gaze
-  reach?: number
-  span?: number
-  lift?: number
-  voice?: string
-  fabric?: number
-}
+export type Spawn = Point &
+  Build & {
+    id: string
+    yaw: number
+    gaze?: Gaze
+    reach?: number
+    span?: number
+    lift?: number
+    voice?: string
+    fabric?: number
+  }
 export type Setup = Room & { people: Spawn[] }
 export type Gaze = { yaw: number; pitch: number }
 export type Sector = { heading: number; side: -1 | 0 | 1; heard?: number }
@@ -205,7 +207,8 @@ export function handTicks(command: Manipulation, active: Active) {
   return end + lowerOfferTicks
 }
 export type Effect = 'grasp' | 'release' | 'contact' | 'arrive' | 'speak'
-export type Body = Required<Spawn> &
+export type Body = Required<Omit<Spawn, keyof Build>> &
+  Build &
   Gait & {
     support?: Support
     expression?: Display

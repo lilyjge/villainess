@@ -1,3 +1,4 @@
+import { scaleOf } from '../core/body.ts'
 import {
   angle,
   architecture,
@@ -95,7 +96,9 @@ export function blocksStep(s: State, actor: Body, to: Point) {
       const l = i.location
       if (!('owner' in l) || l.owner === actor.id || l.loadOffset) return false
       const b = carriedBox(s, i)
-      return b && b.y < 1.68 && crosses(actor, to, footprint(b, 0.16))
+      return (
+        b && b.y < 1.68 * scaleOf(actor) && crosses(actor, to, footprint(b, 0.16 * scaleOf(actor)))
+      )
     })
   )
     return true
@@ -108,20 +111,24 @@ export function blocksStep(s: State, actor: Body, to: Point) {
 }
 
 function seatCenter(p: Body) {
-  return { x: p.x - seatBack * Math.sin(p.yaw), z: p.z - seatBack * Math.cos(p.yaw) }
+  return {
+    x: p.x - seatBack * scaleOf(p) * Math.sin(p.yaw),
+    z: p.z - seatBack * scaleOf(p) * Math.cos(p.yaw),
+  }
 }
 
 export function seatedVolume(p: Body, height: number): Box {
   const side = Math.abs(Math.sin(p.yaw)) > 0.5
   const back = seatCenter(p)
-  const inset = 0.19
+  const size = scaleOf(p)
+  const inset = 0.19 * size
   return {
     x: back.x + inset * Math.sin(p.yaw),
     z: back.z + inset * Math.cos(p.yaw),
     y: height,
-    height: 1.75 - height,
-    width: side ? 0.74 : 0.5,
-    depth: side ? 0.5 : 0.74,
+    height: 1.75 * size - height,
+    width: (side ? 0.74 : 0.5) * size,
+    depth: (side ? 0.5 : 0.74) * size,
   }
 }
 // The envelope used for people walking past a seat includes the
@@ -131,7 +138,14 @@ export function hitsSitter(p: Body, b: Box, carrier?: Body) {
   if (!p.support || !overlaps(b, seatedVolume(p, p.support.height))) return false
   if (p !== carrier || b.y < p.support.height + 0.18) return true
   const { x, z } = torso(p, 1.22)
-  return overlaps(b, { x, z, y: p.support.height, width: 0.32, height: 1.22, depth: 0.28 })
+  return overlaps(b, {
+    x,
+    z,
+    y: p.support.height,
+    width: 0.32 * scaleOf(p),
+    height: 1.22 * scaleOf(p),
+    depth: 0.28 * scaleOf(p),
+  })
 }
 export function obstructsSeated(room: Room, b: Box, carrier?: Body) {
   return 'people' in room && (room as State).people.some((p) => hitsSitter(p, b, carrier))

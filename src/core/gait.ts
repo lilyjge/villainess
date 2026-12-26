@@ -1,4 +1,5 @@
 import { angle, clamp, distance } from './plan.ts'
+import { scaleOf, type Build } from './body.ts'
 import { groundedStep, rolling, turnRate } from './walking.ts'
 import type { Point } from './plan.ts'
 
@@ -24,14 +25,15 @@ export function weightShift(phase: number, motion: number) {
 
 // Both manual input and queued walks use the same acceleration, foot placement,
 // turn rate and braking. A shared world can veto a step before it lands.
-export type Gait = Point & {
-  yaw: number
-  turn: number
-  motion: number
-  stride: number
-  velocity?: Point
-  spin?: number
-}
+export type Gait = Point &
+  Build & {
+    yaw: number
+    turn: number
+    motion: number
+    stride: number
+    velocity?: Point
+    spin?: number
+  }
 type Step = {
   dest?: Point
   last?: boolean
@@ -71,7 +73,7 @@ export function advanceGait(
       obstructed,
     )
     const before = body.stride
-    body.stride = (body.stride + (result.travel * Math.PI) / stanceLength) % tau
+    body.stride = (body.stride + (result.travel * Math.PI) / (stanceLength * scaleOf(body))) % tau
     footfall = body.stride < before || (before < Math.PI && body.stride >= Math.PI)
     body.motion += (clamp(result.travel / (dt * speed)) - body.motion) * (1 - Math.exp(-16 * dt))
     arrived = result.arrived
@@ -95,7 +97,7 @@ export function advanceGait(
     }
     const travel = Math.hypot(body.x - x, body.z - z)
     const before = body.stride
-    body.stride = (body.stride + (travel * Math.PI) / stanceLength) % tau
+    body.stride = (body.stride + (travel * Math.PI) / (stanceLength * scaleOf(body))) % tau
     footfall = body.stride < before || (before < Math.PI && body.stride >= Math.PI)
     body.x = x
     body.z = z

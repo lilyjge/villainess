@@ -48,6 +48,7 @@ import {
   speechTicks,
   validGlance,
 } from './acoustics.ts'
+import { scaleOf, validScale } from '../core/body.ts'
 import { contactTick, exchangeTicks, handTicks, hz, slideLimit } from './types.ts'
 import type {
   Body,
@@ -167,8 +168,8 @@ function initial(data: Setup, life: number): State {
   const { people, ...room } = structuredClone(data)
   const bodies = people.map((p) => ({
     gaze: { yaw: 0, pitch: 0 },
-    reach: 0.68,
-    span: 0.085,
+    reach: 0.68 * scaleOf(p),
+    span: 0.085 * scaleOf(p),
     lift: 3,
     voice: '',
     fabric: 0xffffff,
@@ -224,6 +225,7 @@ export class World {
         !p.id.trim() ||
         typeof p.voice !== 'string' ||
         !rgb(p.fabric) ||
+        (p.bodyScale !== undefined && !validScale(p.bodyScale)) ||
         ![p.reach, p.span, p.lift].every((x) => Number.isFinite(x) && x > 0) ||
         ![p.gaze.pitch, p.gaze.yaw].every(Number.isFinite)
       )

@@ -3,7 +3,8 @@ import { tau, weightShift, type Gait } from '../core/gait.ts'
 import { clamp, ease, mix } from '../core/plan.ts'
 import type { Work } from '../world/effort.ts'
 import { crouch, type Posture } from '../world/posture.ts'
-import { fitPelvis, limb, type Footing } from '../world/footing.ts'
+import { scaleOf } from '../core/body.ts'
+import { fitPelvis, bindFoot, type Footing } from '../world/footing.ts'
 import type { Inclination } from '../world/head.ts'
 import type { bank, lag } from '../world/inertia.ts'
 import type { protection } from '../world/brace.ts'
@@ -82,6 +83,7 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     (Math.sin(t * 1.83 + (a.work?.phase ?? 0)) * 0.77 + Math.sin(t * 2.94) * 0.23) *
     (1 + 0.3 * (a.work?.air ?? 0))
   const { drift, rest, aside, yaw } = a.headTurn(t, p)
+  r.group.scale.setScalar(scaleOf(a))
   r.group.position.set(a.x, 0, a.z)
   r.group.rotation.y = a.yaw
   // Lateral transfer onto the support foot. A small knee bend absorbs footfall.
@@ -89,7 +91,9 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   const hipY = -shift.drop - 0.018 * p.bow - 0.005 * p.reach
   const { counter } = shift
   const feet =
-    a.feet && !a.sitting ? { _L: limb(a, a.feet, 'left'), _R: limb(a, a.feet, 'right') } : undefined
+    a.feet && !a.sitting
+      ? { _L: bindFoot(a, a.feet, 'left'), _R: bindFoot(a, a.feet, 'right') }
+      : undefined
   if (feet && a.kick)
     Object.assign(feet[a.kick.side], { x: a.kick.x, z: a.kick.z, lift: a.kick.lift })
   const hipRotation = rotation(flexion.hip + 0.054 * p.bow, -counter + 0.015 * drift, -hipX * 0.78)

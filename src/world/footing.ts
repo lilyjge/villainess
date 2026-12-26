@@ -1,11 +1,12 @@
 import { angle, clamp, distance, ease, mix, type Point } from '../core/plan.ts'
+import { scaleOf, type Build } from '../core/body.ts'
 import { stride } from '../core/walking.ts'
 import { travel } from '../core/motor.ts'
 import { stanceLength } from '../core/gait.ts'
 import type { Body, XYZ } from './types.ts'
 
 type Side = 'left' | 'right'
-type Site = Point & { yaw: number }
+type Site = Point & Build & { yaw: number }
 type Step = {
   side: Side
   to: Site
@@ -34,10 +35,11 @@ const point = (p: Site): Site => ({ x: p.x, z: p.z, yaw: p.yaw })
 // behind it. Measure the next landing in world space, independent of the rig.
 function rest(p: Site, side: Side, yaw = p.yaw, ahead = 0): Site {
   const { x, z } = rad(yaw)
-  const lateral = side === 'left' ? 0.049 : -0.049
+  const size = scaleOf(p)
+  const lateral = (side === 'left' ? 0.049 : -0.049) * size
   return {
-    x: p.x + x * (ahead - 0.023) + z * lateral,
-    z: p.z + z * (ahead - 0.023) - x * lateral,
+    x: p.x + x * (ahead - 0.023 * size) + z * lateral,
+    z: p.z + z * (ahead - 0.023 * size) - x * lateral,
     yaw,
   }
 }
@@ -96,13 +98,16 @@ function start(p: Site, f: Footing, travel: number, turn: number, gait?: Stride)
   const pivot = travel < 0.001
   const anchor = f[opposite(side)]
   const dir = rad(p.yaw)
-  const forward = (anchor.x - p.x) * dir.x + (anchor.z - p.z) * dir.z + 0.023
+  const size = scaleOf(p)
+  const forward = (anchor.x - p.x) * dir.x + (anchor.z - p.z) * dir.z + 0.023 * size
   return {
     side,
     to: point(f[side]),
     phase: 0,
     travel: 0,
-    span: gait ? gait.span * stanceLength : clamp(reach + forward, 0.11, stanceLength),
+    span: gait
+      ? gait.span * stanceLength * size
+      : clamp(reach * size + forward, 0.11 * size, stanceLength * size),
     pivot,
     close,
   }
@@ -150,14 +155,14 @@ function destination(
   }
   // Predict remaining ground travel, even if the arc is cut short by a turn.
   const remaining = next ? distance(p, next) : 0
-  const ahead = Math.min(remaining, reach + (1 - step.phase) * (delta / pace))
+  const ahead = Math.min(remaining, reach * scaleOf(p) + (1 - step.phase) * (delta / pace))
   return rest(p, step.side, p.yaw + lead, ahead)
 }
 
 // The slipper runs from a rounded heel to a long toe. Project two
 // capsules onto the lateral axis between them and open the moving foot
 // just enough to clear the support, including on a turning step.
-function clearSole(moving: Site, anchor: Site, side: Side) {
+function clearSole(moving: Site, anchor: Site, side: Side, size: number) {
   const hand = sign(side)
   const delta = hand * Math.max(-0.32, hand * angle(moving.yaw - anchor.yaw))
   const mean = anchor.yaw + delta / 2
@@ -166,7 +171,7 @@ function clearSole(moving: Site, anchor: Site, side: Side) {
   const spacing = (moving.x - anchor.x) * nx + (moving.z - anchor.z) * nz
   const s = 2 * hand * Math.sin(delta / 2)
   const guard = 0.082 - Math.min(-0.018 * s, 0.178 * s)
-  const push = Math.max(0, guard - spacing)
+  const push = Math.max(0, guard * size - spacing)
   return { x: moving.x + push * nx, z: moving.z + push * nz, yaw: angle(anchor.yaw + delta) }
 }
 
@@ -181,7 +186,9 @@ export function stepFeet(p: Body, before: Site, direct = false) {
   if (direct) f.direct = true
   else if (f.direct && ((delta < 1e-7 && !f.step) || p.active)) delete f.direct
   const gait = f.direct && delta > 1e-7 ? stride(p.yaw, p.x - before.x, p.z - before.z) : undefined
-  const step = f.step ?? start(before, f, delta, turn, gait)
+  const size = scaleOf(p)
+  const step =
+    f.step ?? start(size === 1 ? before : { ...before, bodyScale: size }, f, delta, turn, gait)
   if (!step) return false
   f.step = step
   const launch = step.phase === 0
@@ -189,11 +196,15 @@ export function stepFeet(p: Body, before: Site, direct = false) {
   const planted = f[opposite(step.side)]
   const pressure =
     distance(p, planted) > distance(before, planted)
-      ? clamp((distance(p, planted) - 0.24) / 0.05)
+      ? clamp((distance(p, planted) / size - 0.24) / 0.05)
       : 0
   // A change of heading must not cut a long swing in half. The derivative
   // of smoothstep peaks at 1.5, so allow about 54 mm per tick in mid-air.
-  const limit = clamp(0.036 / (distance(f[step.side], step.to) || 1e-6), 0.043, 0.082)
+  const limit = clamp(
+    (0.036 * size) / (distance(f[step.side], step.to) || 1e-6),
+    0.043 / size,
+    0.082,
+  )
   const pace = Math.min(
     limit,
     Math.max(
@@ -206,7 +217,7 @@ export function stepFeet(p: Body, before: Site, direct = false) {
   step.phase = Math.min(1, step.phase + pace)
   const end = destination(p, step, delta, pace, turn, gait)
   const adjust = 0.62 + 0.38 * ease((1 - step.phase) / 0.13)
-  const rate = launch ? 1 : adjust * clamp(0.023 / (distance(end, step.to) || 1e-9))
+  const rate = launch ? 1 : adjust * clamp((0.023 * size) / (distance(end, step.to) || 1e-9))
   step.to.x = mix(step.to.x, end.x, rate)
   step.to.z = mix(step.to.z, end.z, rate)
   step.to.yaw = launch
@@ -214,14 +225,14 @@ export function stepFeet(p: Body, before: Site, direct = false) {
     : angle(step.to.yaw + adjust * clamp(angle(end.yaw - step.to.yaw), -0.17, 0.17))
   // A sudden halt or reversal can put the estimated landing beyond reach.
   const d = distance(step.to, p)
-  const radius = 0.202 + (1 - step.phase) * step.span
+  const radius = 0.202 * size + (1 - step.phase) * step.span
   if (d > radius) {
     step.to.x = mix(p.x, step.to.x, radius / d)
     step.to.z = mix(p.z, step.to.z, radius / d)
   }
   if (step.phase < 1) return false
   const sound = step.travel > 0.08
-  f[step.side] = clearSole(step.to, f[opposite(step.side)], step.side)
+  f[step.side] = clearSole(step.to, f[opposite(step.side)], step.side, size)
   f.next = opposite(step.side)
   delete f.step
   return sound
@@ -235,6 +246,7 @@ export function footPhase(f: Footing) {
 }
 
 export function limb(p: Site, f: Footing, side: Side) {
+  const size = scaleOf(p)
   const fixed = f[side]
   const step = f.step?.side === side ? f.step : undefined
   const u = step ? ease(step.phase) : 0
@@ -245,7 +257,7 @@ export function limb(p: Site, f: Footing, side: Side) {
         : step.pivot
           ? 0.031
           : f.direct
-            ? 0.021 + (0.048 * step.span) / stanceLength
+            ? 0.021 + (0.048 * step.span) / (stanceLength * size)
             : 0.069)
     : 0
   const ankle = travel({ ...fixed, y: 0 }, { ...(step?.to ?? fixed), y: 0 }, u, lift)
@@ -258,6 +270,7 @@ export function limb(p: Site, f: Footing, side: Side) {
         },
         f[opposite(side)],
         side,
+        size,
       )
     : fixed
   const dx = target.x - p.x
@@ -266,11 +279,21 @@ export function limb(p: Site, f: Footing, side: Side) {
   return {
     x: dx * dir.z - dz * dir.x,
     z: dx * dir.x + dz * dir.z,
-    lift: Math.max(ankle.y, f.support?.[side] ?? 0),
+    lift: Math.max(ankle.y * size, f.support?.[side] ?? 0),
     yaw: angle(target.yaw - p.yaw),
     roll: f.support?.[side] ? 0 : ankle.y * 2.45,
     sign: sign(side),
   }
+}
+// Planted positions, support heights and swing spans are in metres.
+// Both the skeleton and the headless support solve operate in bind units.
+export function bindFoot(p: Site, f: Footing, side: Side) {
+  const a = limb(p, f, side)
+  const size = scaleOf(p)
+  a.x /= size
+  a.z /= size
+  a.lift /= size
+  return a
 }
 type Leg = {
   foot: Point & { lift: number }
@@ -316,7 +339,7 @@ export function walkingHips(
     const width = 0.072 * sign(s)
     const x = width * Math.cos(roll)
     return {
-      foot: limb(site, feet, s),
+      foot: bindFoot(site, feet, s),
       socket: {
         x: x * Math.cos(counter),
         y: 0.977 + width * Math.sin(roll),
@@ -359,8 +382,8 @@ export function validFeet(p: Body) {
       step.travel >= 0 &&
       step.travel <= 1 &&
       Number.isFinite(step.span) &&
-      step.span >= 0.11 &&
-      step.span <= stanceLength
+      step.span >= 0.11 * scaleOf(p) &&
+      step.span <= stanceLength * scaleOf(p)
     )
   )
 }

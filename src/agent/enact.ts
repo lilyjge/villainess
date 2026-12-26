@@ -1,5 +1,6 @@
 // Use one actuator for the operator and a resident repeating a demonstration.
 // Only the operator can interrupt an earlier action. Residents wait for it.
+import { measured } from '../core/body.ts'
 import type { Aimed, Movement } from '../content/lesson.ts'
 import { motor, type Request } from '../perception/actions.ts'
 import { Projections, type UV } from '../perception/projection.ts'
@@ -84,7 +85,11 @@ export function enact(
       return move(world, p, {
         action: 'offer',
         hand: input.hand,
-        offset: [input.hand === 'right' ? -0.12 : 0.12, 1.22, 0.46],
+        offset: [
+          measured(p, input.hand === 'right' ? -0.12 : 0.12),
+          measured(p, 1.22),
+          measured(p, 0.46),
+        ],
         holdTicks: 480,
       })
     case 'wait':

@@ -1,4 +1,5 @@
 import { Quaternion, type PerspectiveCamera } from 'three'
+import { scaleOf } from '../core/body.ts'
 import { sampleStroke } from '../core/motor.ts'
 import { durations, hz } from '../core/gait.ts'
 import { clamp, ease } from '../core/plan.ts'
@@ -61,6 +62,7 @@ const counterturn = (head: Inclination) =>
 // Pure pose at a saved tick. An attachment reads the authoritative grip, and
 // drawing or seeking a frame never performs a second exchange.
 export function poseBody(rig: Rig, s: State, p: Body) {
+  const size = scaleOf(p)
   const time = s.tick / hz,
     recovery = p.recovery,
     a = recovery?.active ?? p.active,
@@ -70,14 +72,17 @@ export function poseBody(rig: Rig, s: State, p: Body) {
   const bowPhase = c?.action === 'bow' ? age / (durations.bow * hz) : 0
   const bow = bell(bowPhase, 0.42, 0.56) * fade
   const lower = c?.action === 'bow' && c.lowerEyes ? bell(bowPhase / 0.4, 0.38, 0.72) * fade : 0
-  const sitting = p.support ? posture(p.support) : undefined
+  const sitting = p.support ? posture(p.support, size) : undefined
   const tabletop = !!(s.leanReach && c && waistAim(p, c))
   const bending = p.bend ? crouch(p.bend, a?.incline) : undefined
   const arms: Motion['arms'] = {}
   const stroke = a?.stroke
   const sw = stroke && sampleStroke(stroke, recovery?.tick ?? s.tick)
   const driveAt =
-    stroke && v(stroke.at.x - p.x, stroke.at.y, stroke.at.z - p.z).applyAxisAngle(up, -p.yaw)
+    stroke &&
+    v(stroke.at.x - p.x, stroke.at.y, stroke.at.z - p.z)
+      .applyAxisAngle(up, -p.yaw)
+      .divideScalar(size)
   let kick: Motion['kick']
   if (sw && driveAt && c?.action === 'strike' && c.limb === 'foot') {
     kick = { side: suffix(c.side), ...drivenFoot(c.side, driveAt, sw, fade) }
@@ -127,7 +132,9 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     if (c?.action === 'switch') {
       const point = a?.change?.[hand]
       if (point && !item) {
-        const grip = v(point.x - p.x, point.y, point.z - p.z).applyAxisAngle(up, -p.yaw)
+        const grip = v(point.x - p.x, point.y, point.z - p.z)
+          .applyAxisAngle(up, -p.yaw)
+          .divideScalar(size)
         const close =
           fade * ease((hand === c.hand ? contactTick + 12 - age : age - contactTick + 12) / 12)
         arms[key] = {
@@ -145,7 +152,9 @@ export function poseBody(rig: Rig, s: State, p: Body) {
       if (!item) {
         const tip = a?.indication
         const local = (pnt: { x: number; y: number; z: number }) =>
-          v(pnt.x - p.x, pnt.y, pnt.z - p.z).applyAxisAngle(up, -p.yaw)
+          v(pnt.x - p.x, pnt.y, pnt.z - p.z)
+            .applyAxisAngle(up, -p.yaw)
+            .divideScalar(size)
         arms[key] = {
           target: tip
             ? local(tip)
@@ -176,7 +185,10 @@ export function poseBody(rig: Rig, s: State, p: Body) {
       const grip = a?.grip ?? (item ? anchor(item) : null)
       if (grip) goal.add(v(grip.x, grip.y, grip.z))
     }
-    goal.sub(v(p.x, 0, p.z)).applyAxisAngle(up, -p.yaw)
+    goal
+      .sub(v(p.x, 0, p.z))
+      .applyAxisAngle(up, -p.yaw)
+      .divideScalar(size)
     // Clear a rim on the approach and lift, with no change at the exact grip.
     goal.y += 0.12 * Math.sin(reach * Math.PI)
     if (bending && !a?.incline) {
@@ -208,7 +220,9 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     for (const hand of hands) {
       const at = p.steady[hand]
       if (!at) continue
-      const target = v(at.x - p.x, at.y, at.z - p.z).applyAxisAngle(up, -p.yaw)
+      const target = v(at.x - p.x, at.y, at.z - p.z)
+        .applyAxisAngle(up, -p.yaw)
+        .divideScalar(size)
       arms[suffix(hand)] = {
         ...arms[suffix(hand)],
         target,
@@ -218,6 +232,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
         guided: !!s.loadDynamics,
       }
     }
+  if (size !== 1) for (const arm of Object.values(arms)) if (arm?.shaft) arm.shaft.diameter /= size
   // A short onset, changing syllable rhythm and a closed mouth at the end.
   // These curves are evaluated from the original tick even after a seek.
   const ageSeconds = (s.tick - (p.speechFrom ?? s.tick)) / hz
@@ -239,6 +254,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     head,
     x: p.x,
     z: p.z,
+    bodyScale: p.bodyScale,
     yaw: p.yaw,
     motion: p.motion,
     swing: p.carriage?.swing,
