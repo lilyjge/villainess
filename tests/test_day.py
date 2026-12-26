@@ -337,7 +337,7 @@ class Court(unittest.IsolatedAsyncioTestCase):
     def test_soft_token_target_includes_probes_and_overlapping_receipts(self):
         store = DayStore(self.out)
         with closing(store.db):
-            store.target = 14000
+            store.target = 2240 + 2 * TURN_TOKENS
             check = store.reserve(("image-check", 0, "probe"), "mock", "a", 1, 8)
             self.assertEqual(budget_used(store.db), 270)
             store.finish(check, 30, "ok", None, {"total_tokens": 240}, {}, {})

@@ -13,6 +13,7 @@ from .brief import (
     DailyChoice,
     DailyDriven,
     DailyFollowing,
+    DailyStepping,
 )
 from .brief import guidance as day_guidance
 from .change import CHANGE, ChangingChoice
@@ -36,6 +37,7 @@ from .perspective import INTERPRETATION, PersonalChoice, PerspectiveTurn
 from .posture import POSTURE, PURSUIT, PostureChoice, WatchingChoice
 from .retrace import RETRACE, RouteChoice
 from .sequence import SEQUENCES, SequenceChoice
+from .steps import STEPS, SteppingChoice
 from .writing import WRITING, WritingChoice
 
 DETAIL = """
@@ -101,6 +103,7 @@ SITUATED = (
     ("following", FollowingChoice, FOLLOW),
     ("handChange", ChangingChoice, CHANGE),
     ("impulses", DrivenChoice, IMPULSES),
+    ("steps", SteppingChoice, STEPS),
 )
 
 # Compact guidance consolidates the original set through writing. Reuse
@@ -110,6 +113,7 @@ COMPACT = {
     FollowingChoice: DailyFollowing,
     ChangingChoice: DailyChanging,
     DrivenChoice: DailyDriven,
+    SteppingChoice: DailyStepping,
 }
 
 

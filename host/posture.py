@@ -20,13 +20,11 @@ class InPlace(Wait):
 # Keep each strict schema alternative distinguishable by its first key.
 # Extending Aim also preserves the normal private-frame validation.
 def replace_actions(final, extensions):
-    return reduce(
-        or_,
-        (
-            extensions.get(action, action)
-            for action in get_args(final.model_fields["action"].annotation)
-        ),
-    )
+    return replace_members(final.model_fields["action"].annotation, extensions)
+
+
+def replace_members(choices, extensions):
+    return reduce(or_, (extensions.get(action, action) for action in get_args(choices)))
 
 
 PostureAction = replace_actions(VisibleFinal, {Aim: PictureAction, Wait: InPlace})

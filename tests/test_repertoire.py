@@ -13,6 +13,7 @@ from host.brief import (
     DailyChoice,
     DailyDriven,
     DailyFollowing,
+    DailyStepping,
     guidance,
     without_labels,
 )
@@ -23,6 +24,7 @@ from host.impulses import IMPULSES, DrivenChoice
 from host.locomotion import CourtChoice, ExchangeChoice
 from host.perspective import PersonalChoice, PerspectiveTurn
 from host.repertoire import GUIDED_REACH, SITUATED, CourtTurn, configure
+from host.steps import STEPS, SteppingChoice
 from host.store import compact
 from host.writing import WritingChoice
 from tests.brief import calibration, contract, current
@@ -47,9 +49,11 @@ class Contracts(unittest.TestCase):
 
     def test_daily_guide_keeps_every_action_and_order(self):
         full, brief = current()
-        self.assertIs(full.reply, DrivenChoice)
-        self.assertIs(brief.reply, DailyDriven)
-        self.assertEqual(brief.instructions, BRIEF + FOLLOW + CHANGE + IMPULSES + GUIDED_REACH)
+        self.assertIs(full.reply, SteppingChoice)
+        self.assertIs(brief.reply, DailyStepping)
+        self.assertEqual(
+            brief.instructions, BRIEF + FOLLOW + CHANGE + IMPULSES + STEPS + GUIDED_REACH
+        )
         self.assertTrue(full.instructions.endswith(GUIDED_REACH))
         flags = {flag: True for flag, _, _ in SITUATED if flag != "following"}
         prior = {
@@ -71,6 +75,12 @@ class Contracts(unittest.TestCase):
         self.assertIs(previous.reply, DailyChanging)
         self.assertTrue(previous.instructions.endswith(CHANGE))
         self.assertNotIn(IMPULSES, previous.instructions)
+        prior["schedule"].update(impulses=True, steps=False)
+        self.assertIs(contract(prior).reply, DrivenChoice)
+        previous = contract(prior | {"guidance": EDITION})
+        self.assertIs(previous.reply, DailyDriven)
+        self.assertTrue(previous.instructions.endswith(IMPULSES))
+        self.assertNotIn(STEPS, previous.instructions)
         self.assertLess(len(BRIEF), len(full.instructions) / 2)
         self.assertEqual(brief.turn_type.keywords, full.turn_type.keywords)
         canonical = full.reply.model_json_schema()

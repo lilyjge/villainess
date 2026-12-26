@@ -18,7 +18,7 @@ type Attempt =
   | { action: 'switch'; fromHand: Hand }
   | (HandRequest & Pixel)
   | { action: 'walk'; place: string }
-  | { action: 'walk'; left: number; forward: number }
+  | { action: 'walk' | 'step'; left: number; forward: number }
   | { action: 'turn'; degrees: number }
   | { action: 'look'; yaw: number; pitch: number }
   | { action: 'point'; hand: Hand }
@@ -82,6 +82,10 @@ function translate(a: Attempt, packet: Packet, yaw: number, speech: Voice | null
     if (action === 'release') return 'frame' in a || 'uv' in a ? null : { action, power, side }
     if (!packet.targets.some((i) => i.frame === a.frame)) return null
     return { action, power, side, limb: a.limb, frame: a.frame, uv: a.uv }
+  }
+  if (a.action === 'step') {
+    if (!packet.actions.includes('step') || 'frame' in a || 'uv' in a || 'offset' in a) return null
+    return { action: 'step', left: a.left, forward: a.forward }
   }
   if (a.action === 'switch') {
     if (!packet.actions.includes('switch') || 'frame' in a || 'uv' in a || 'offset' in a)

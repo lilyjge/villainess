@@ -37,10 +37,11 @@ class Strike(Reply):
         check_attempt(Aim(frame=self.frame, uv=self.uv, action="look"), packet)
 
 
+DrivenMovement = Movement | Write | ChangeHands | Release | Strike
+
+
 class DrivenSequence(ChangingSequence):
-    sequence: list[Movement | Write | ChangeHands | Release | Strike] = Field(
-        min_length=2, max_length=3
-    )
+    sequence: list[DrivenMovement] = Field(min_length=2, max_length=3)
 
 
 class DrivenFinal(ChangingFinal):

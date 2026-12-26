@@ -282,6 +282,7 @@ def setup(args):
             "guidedReach": situated,
             "handChange": situated,
             "impulses": situated,
+            "steps": situated,
             "pendingGrip": situated,
             "sequences": situated,
             "retrace": situated,

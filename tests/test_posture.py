@@ -7,6 +7,7 @@ from host.follow import FollowingChoice
 from host.impulses import DrivenChoice
 from host.model import InvalidReply
 from host.posture import PostureChoice, WatchingChoice
+from host.steps import SteppingChoice
 from tests.test_expression import PACKET
 from tests.test_perspective import decision
 
@@ -136,7 +137,38 @@ class PostureTest(unittest.TestCase):
                 with self.assertRaises(ValidationError):
                     check(invalid)
 
+    def test_steps_reuse_the_relative_walk_fields_only(self):
+        step = {"action": "step", "left": 0.9, "forward": -1.2}
+        for grouped in (False, True):
+
+            def answer(request, grouped=grouped):
+                action = request
+                if grouped:
+                    action = {
+                        "sequence": [{"action": "turn", "degrees": 25}, request],
+                        "action": "sequence",
+                    }
+                final = decision(None) | {"action": action, "head": None, "face": None}
+                return {"choice": {"finish": final}}
+
+            packet = PACKET
+            parsed = SteppingChoice.model_validate(answer(step))
+            parsed.check(packet)
+            self.assertEqual(parsed.model_dump(), answer(step))
+            with self.assertRaises(InvalidReply):
+                SteppingChoice.model_validate(answer(step | {"left": -1.1})).check(packet)
+            with self.assertRaises(ValidationError):
+                DrivenChoice.model_validate(answer(step))
+            for extra in ({"frame": 1}, {"place": "Bench"}, {"holdYaw": 1}):
+                with self.assertRaises(ValidationError):
+                    SteppingChoice.model_validate(answer(step | extra))
+            SteppingChoice.model_validate(answer(step | {"action": "walk", "left": -5})).check(
+                packet
+            )
+
     def test_schema_has_distinct_initial_keys(self):
+        self.alternatives("SteppingFinal", SteppingChoice)
+        self.alternatives("SteppingSequence", SteppingChoice)
         self.alternatives("DrivenFinal", DrivenChoice)
         self.alternatives("DrivenSequence", DrivenChoice)
         self.alternatives("ChangingFinal", ChangingChoice)

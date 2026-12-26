@@ -7,6 +7,7 @@ and append their own instructions. Keep older editions stable for replay.
 from .change import ChangingChoice
 from .follow import FollowingChoice
 from .impulses import DrivenChoice
+from .steps import SteppingChoice
 from .writing import WritingChoice
 
 
@@ -42,6 +43,10 @@ class DailyChanging(CompactSchema, ChangingChoice):
 
 
 class DailyDriven(CompactSchema, DrivenChoice):
+    pass
+
+
+class DailyStepping(CompactSchema, SteppingChoice):
     pass
 
 
