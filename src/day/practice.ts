@@ -1,3 +1,5 @@
+import { beginFollowing, renew } from '../agent/follow.ts'
+import { Pursuit } from '../perception/pursuit.ts'
 import { LocalLog } from './capture.ts'
 import { Steering, type Direction } from './steering.ts'
 import type { Rounds } from './rounds.ts'
@@ -11,6 +13,7 @@ export type Target =
   | { action: 'walk' | 'look' }
   | { action: 'sit' }
   | { action: 'approach'; shortOf: number }
+  | { action: 'follow'; gap: number }
   | { action: 'point'; hand: Hand }
   | { action: 'reach' | 'place' | 'open' | 'close' | 'accept'; hand: Hand }
   | { action: 'slide'; hand: Hand; shift: [number, number] }
@@ -53,6 +56,7 @@ export class Practice {
   readonly log: LocalLog
   private run: Rounds
   private steering = new Steering()
+  private chase?: { eyes: Pick<Eyes, 'follow'>; tracker: Pursuit; next: number }
   private message = ''
   private until = 0
   constructor(run: Rounds) {
@@ -80,7 +84,7 @@ export class Practice {
     const act = p.active?.command.action ?? p.queue[0]?.action
     const posture = p.bend ? 'stooping' : p.support ? 'seated' : 'standing'
     return [
-      s.tick < this.until ? this.message : (act ?? posture),
+      s.tick < this.until ? this.message : this.chase ? 'following' : (act ?? posture),
       'L ' + load('left'),
       'R ' + load('right'),
     ].join(' · ')
@@ -88,6 +92,10 @@ export class Practice {
   guide(seat?: number, keepMotion = false) {
     if (seat === this.seat) return
     this.dropKeys()
+    if (this.chase && this.body) {
+      this.run.world.cancel(this.body.id, true)
+      this.chase = undefined
+    }
     this.run.guideSeat(seat, keepMotion)
     this.log.input()
     this.until = 0
@@ -96,6 +104,7 @@ export class Practice {
     const p = this.body
     if (!motion || !p) return
     const { world } = this.run
+    this.chase = undefined
     if (motion === 'stop') {
       world.cancel(p.id)
     } else {
@@ -126,6 +135,18 @@ export class Practice {
     const p = this.body
     if (!p) return
     const { events, state } = world
+    const chase = this.chase
+    if (chase) {
+      if (p.active?.command.action !== 'walk' || p.active.command.follow === undefined)
+        this.chase = undefined
+      else if (state.tick >= chase.next) {
+        if (!chase.eyes.follow(state, p, chase.tracker) || !renew(world, p, chase.tracker)) {
+          this.report(chase.tracker.status === 'lost' ? 'lost sight' : 'finished following')
+          this.chase = undefined
+        } else chase.next = state.tick + 10
+        this.log.input()
+      }
+    }
     for (let i = events.length - 1; i >= 0 && events[i].tick === state.tick; i--) {
       const e = events[i]
       if (e.actor !== p.id) continue
@@ -170,15 +191,37 @@ export class Practice {
     }
     return true
   }
-  point(eyes: Pick<Eyes, 'onScreen'>, uv: UV, request: Target) {
+  point(eyes: Pick<Eyes, 'onScreen'> & Partial<Pick<Eyes, 'follow'>>, uv: UV, request: Target) {
     const p = this.body
     if (!p) return false
+    if (request.action === 'follow') {
+      if (!eyes.follow) return false
+      const tracker = new Pursuit()
+      const { world } = this.run
+      const old = p.queue.length
+      if (
+        !eyes.follow(world.state, p, tracker, true) ||
+        !beginFollowing(world, p, tracker, world.state.tick, uv, request.gap)
+      ) {
+        this.report(p.support ? 'stand up first' : 'try a clearer detail')
+        return false
+      }
+      world.replaceEarlier(p.id, old)
+      this.steering.clear()
+      this.chase = {
+        eyes: { follow: eyes.follow.bind(eyes) },
+        tracker,
+        next: world.state.tick + 10,
+      }
+      return this.record(request, true)
+    }
     const applied = eyes.onScreen(this.run.world.state, p.id, (depth, frame) => {
       const aim = { uv, frame }
       if (request.action === 'point')
         return this.move({ action: 'point', ...aim, ticks: 96, hand: request.hand }, depth, frame)
       return this.move({ ...request, ...aim }, depth, frame)
     })
+    if (applied) this.chase = undefined
     if (applied && request.action !== 'look') this.steering.clear()
     return this.record(request, applied)
   }
@@ -246,6 +289,8 @@ export class Practice {
       }
     }
     const applied = act()
+    if (applied && !['speak', 'nod', 'shake', 'smile'].includes(input.action))
+      this.chase = undefined
     if (applied && !['look', 'speak', 'nod', 'shake', 'smile'].includes(input.action))
       this.steering.clear()
     return this.record(input, applied)

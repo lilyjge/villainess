@@ -127,6 +127,35 @@ try {
     assert.equal(position(typed).active, null)
     await page.reload()
     await visible('guide')
+
+    // Follow the detail on the gold robe through the turn at the start.
+    await click('#setup')
+    await click('#qing')
+    await click('#asRole')
+    await visible('practice')
+    await key('Space')
+    await select('aimMode', 'follow')
+    await shot('follow-start')
+    await page.mouse.click(770, 470)
+    await seen('follow')
+    await key('Space')
+    await page.waitForFunction(() => document.getElementById('clock').textContent === '00:02')
+    await key('Space')
+    await shot('follow-mid')
+    const followed = await save()
+    const last = followed.frames.at(-1)
+    assert.equal(last.people[0].active?.command.follow, 1.2)
+    assert.ok(last.people[0].z < -1.4)
+    assert.ok(followed.turns.some((t) => t.action?.action === 'follow'))
+    await page.setInputFiles('#file', {
+      name: 'day.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(followed)),
+    })
+    await visible('log')
+    assert.match(await page.innerText('#mode'), /Local replay/i)
+    await page.reload()
+    await visible('guide')
   }
   await click('#setup')
   await click('#qing')

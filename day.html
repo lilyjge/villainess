@@ -89,6 +89,7 @@
               <optgroup label="Tap a visible point">
                 <option value="walk">Walk here</option>
                 <option value="approach">Approach</option>
+                <option value="follow">Follow</option>
                 <option value="look">Look here</option>
                 <option value="point">Point</option>
                 <option value="sit">Sit</option>
@@ -139,6 +140,15 @@
               <option value=".05">5 cm</option>
               <option value=".15" selected>15 cm</option>
               <option value=".3">30 cm</option>
+            </select>
+          </div>
+          <div class="row" id="setGap" hidden>
+            <label for="followGap">Keep back</label>
+            <select id="followGap">
+              <option value=".85">85 cm</option>
+              <option value="1.2" selected>1.2 m</option>
+              <option value="1.6">1.6 m</option>
+              <option value="2.4">2.4 m</option>
             </select>
           </div>
           <div class="row" id="setApproach" hidden>

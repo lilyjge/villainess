@@ -12,6 +12,7 @@ const tool = () => select('aimMode').value as Target['action']
 const speech = el<HTMLFormElement>('speech')
 const help: Record<Target['action'], string> = {
   walk: 'Tap a floor to walk · Drag the view to look around',
+  follow: 'Tap a visible detail to follow for up to 12 seconds · X to stop',
   approach: 'Choose a visible point to approach and face',
   look: 'Choose where to look · Drag to adjust your gaze',
   point: 'Indicate a visible point with the selected hand',
@@ -28,6 +29,8 @@ const help: Record<Target['action'], string> = {
 function target(): Target | null {
   const action = tool()
   switch (action) {
+    case 'follow':
+      return { action, gap: Number(select('followGap').value) }
     case 'approach':
       return { action, shortOf: Number(select('standOff').value) }
     case 'walk':
@@ -66,6 +69,7 @@ function ready() {
   const action = tool()
   el('setWrite').hidden = action !== 'write'
   el('setSlide').hidden = action !== 'slide'
+  el('setGap').hidden = action !== 'follow'
   el('setApproach').hidden = action !== 'approach'
   el('direction').textContent = help[action]
 }
