@@ -2,7 +2,7 @@ import type { Run } from '../perception/run.ts'
 import { encode } from '../perception/adapter.ts'
 import type { Glimpses } from '../perception/glimpse.ts'
 import { Watch } from '../perception/watch.ts'
-import type { Focus, Selection, Trigger } from '../perception/attention.ts'
+import { picture, type Focus, type Selection, type Trigger } from '../perception/attention.ts'
 import type { Projections } from '../perception/projection.ts'
 import type { Cue, Image } from '../perception/evidence.ts'
 import { durations } from '../core/gait.ts'
@@ -21,6 +21,7 @@ export type Schedule = {
   watchStart?: boolean
   glimpses?: boolean
   detailOnRequest?: boolean
+  predictMotion?: boolean
   images: number
 }
 export type Dispatch = { serial: number; packet: Packet }
@@ -59,7 +60,8 @@ export class Scheduler {
     this.watch = new Watch(
       start.self,
       channel.sight,
-      (a, b, ignoreWithin) => depth.change(id, a, b, ignoreWithin, schedule.detailOnRequest),
+      (a, b, ignoreWithin) =>
+        depth.change(id, a, b, ignoreWithin, schedule.detailOnRequest, schedule.predictMotion),
       schedule.watchStart,
     )
     channel.attention = this.watch
@@ -147,6 +149,16 @@ export class Scheduler {
         this.pausedAt = now
       }
     }
+  }
+
+  // Two independent sightings can attract a passing glance even if
+  // every pixel of a stationary figure fits the predicted camera motion.
+  noticed() {
+    const sight = this.run.channel(this.id).sight
+    if (!sight || sight.tick !== this.run.world.state.tick) return
+    this.triggers.add('reveal')
+    this.keep(picture(sight), 2)
+    this.wake = Math.min(this.wake, sight.tick)
   }
 
   progress() {

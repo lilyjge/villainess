@@ -108,6 +108,7 @@ await visualWorker(async (page) => {
         glimpses: true,
         appearanceMemory: true,
         passingLooks: mode !== 'old',
+        predictMotion: mode === 'predicted',
       })
       const requests = [],
         samples = [],
@@ -123,7 +124,11 @@ await visualWorker(async (page) => {
           if (event.seat === 0) requests.push(event)
           const action =
             event.seat === 0 && pulse.tick === 0 ? { action: 'walk', left: 0, forward: 2.4 } : null
-          view.finishTurn(event, { action, speech: null, reconsiderAfterSeconds: 1 })
+          view.finishTurn(event, {
+            action,
+            speech: null,
+            reconsiderAfterSeconds: mode === 'predicted' ? null : 1,
+          })
         }
         if (pulse.done) break
       }
@@ -148,6 +153,8 @@ await visualWorker(async (page) => {
       [recorded, 'walk'],
       [recorded, 'old'],
       [recorded, 'walk', true],
+      [recorded, 'predicted'],
+      [recorded, 'predicted', true],
     ]) {
       const { trace: a, ...left } = run(1, hidden, mode)
       const { trace: b, ...right } = run(-1, hidden, mode)
@@ -158,7 +165,9 @@ await visualWorker(async (page) => {
   for (const r of results) console.log(JSON.stringify(r))
   for (const { hidden, mode, same, left, right } of results) {
     if (hidden) assert.equal(same, true)
-    if (left.ticks) for (const pair of [left, right]) assert.deepEqual(pair.ticks, [0, 60, 120])
+    if (left.ticks)
+      for (const pair of [left, right])
+        assert.deepEqual(pair.ticks, mode === 'predicted' ? (hidden ? [0] : [0, 60]) : [0, 60, 120])
     for (const [sign, person] of [
       [1, left],
       [-1, right],

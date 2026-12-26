@@ -114,14 +114,17 @@ export class Watch {
       if (flow.raw >= 0.01) counts.rawChanges++
       const steady = !current.moving && !this.lastView?.moving
       const threshold = busy ? 0.015 : sample.focus === 'watching' && steady ? 0.003 : 0.0045
-      const reveal = flow.revealed >= 0.015 || (!working && flow.edge > 0.15)
+      const reveal =
+        flow.lost !== undefined
+          ? flow.lost >= threshold
+          : flow.revealed >= 0.015 || (!working && flow.edge > 0.15)
       // Separate the onset of motion from what it subsequently uncovers.
       // Avoid waking on the return stroke of a gesture or our own arms.
       if (reveal && now - this.lastReveal >= hz) {
         this.lastMotion = this.lastReveal = now
         flags.add('reveal')
         counts.reveals++
-      } else if (flow.cluster >= threshold && now - this.lastMotion >= hz) {
+      } else if ((flow.unexpected ?? flow.cluster) >= threshold && now - this.lastMotion >= hz) {
         this.lastMotion = now
         flags.add('change')
         counts.changes++

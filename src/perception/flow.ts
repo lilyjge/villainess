@@ -48,6 +48,7 @@ export function flow(
   current: Surface,
   ignoreWithin = 0,
   mixedDetail = false,
+  quietSleeves = false,
 ) {
   if (
     (a.width !== b.width || a.height !== b.height) &&
@@ -68,6 +69,12 @@ export function flow(
     ignoreWithin ? (far * (ignoreWithin - near)) / (ignoreWithin * (far - near)) : 0
   const from = cutoff(previous),
     to = cutoff(current)
+  // A resting wrist can drift across the bottom edge with each breath.
+  // Leave the rest of the near field available for small hand movements.
+  const hands = ({ near, far }: Surface) =>
+    quietSleeves ? (far * (0.52 - near)) / (0.52 * (far - near)) : 0
+  const cuffNow = hands(current),
+    cuffBefore = hands(previous)
   let raw = 0,
     closer = 0,
     revealed = 0,
@@ -82,7 +89,7 @@ export function flow(
       const u = (x + 0.5) / width,
         v = (y + 0.5) / height
       const z = depthAt(current, Math.floor(u * b.width), Math.floor(v * b.height))
-      if (z <= to) continue
+      if (z <= to || (v < 0.18 && z <= cuffNow)) continue
       p.set(2 * u - 1, 2 * v - 1, 2 * z - 1, 1).applyMatrix4(transform)
       const s = (p.x / p.w + 1) / 2,
         t = (p.y / p.w + 1) / 2
@@ -95,7 +102,7 @@ export function flow(
       aligned++
       const was = depthAt(previous, Math.floor(s * a.width), Math.floor(t * a.height))
       const expected = (p.z / p.w + 1) / 2
-      if (was <= from) continue
+      if (was <= from || (t < 0.18 && was <= cuffBefore)) continue
       const tolerance = 0.04 * (1 - Math.min(was, expected)) + 0.00002
       if (expected < was - tolerance) closer++
       if (expected > was + tolerance) revealed++

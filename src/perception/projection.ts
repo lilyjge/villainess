@@ -6,12 +6,14 @@ import { gestureSamples } from './gesture.ts'
 import { Glimpses } from './glimpse.ts'
 import { field, Pursuit } from './pursuit.ts'
 import { hz } from '../core/gait.ts'
+import { predictMovement } from './prediction.ts'
 import { spaceToStand } from './stance.ts'
 import type { Point } from '../core/plan.ts'
 import type { XYZ } from '../world/types.ts'
 import type { Sight } from './evidence.ts'
 import { depthAt, flow, type Surface } from './flow.ts'
 
+type Change = NonNullable<ReturnType<typeof flow>> & Partial<ReturnType<typeof predictMovement>>
 export type UV = [number, number]
 
 // The only map from picture coordinates to metres stays on the simulator
@@ -77,12 +79,21 @@ export class Projections {
         : undefined
     })
   }
-  change(actor: string, a: Sight, b: Sight, ignoreWithin = 0, mixedDetail = false) {
+  change(
+    actor: string,
+    a: Sight,
+    b: Sight,
+    ignoreWithin = 0,
+    mixedDetail = false,
+    predict = false,
+  ): Change | null {
     const views = this.records.get(actor)
     const previous = views?.get(a.frame),
       current = views?.get(b.frame)
     if (!previous || !current || previous.tick !== a.tick || current.tick !== b.tick) return null
-    return flow(a, b, previous, current, ignoreWithin, mixedDetail)
+    const basic = flow(a, b, previous, current, ignoreWithin, mixedDetail, predict)
+    if (!predict || !basic || !(a.moving || b.moving)) return basic
+    return { ...basic, ...predictMovement(previous, current, ignoreWithin) }
   }
 
   // A request owns its exact visible surfaces until resolution. This does

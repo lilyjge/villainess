@@ -21,6 +21,7 @@ export type Window = {
   detailOnRequest?: boolean
   approach?: boolean
   visibleClearance?: boolean
+  predictMotion?: boolean
   coordinated?: boolean
   slide?: boolean
   writing?: boolean
@@ -59,6 +60,7 @@ export function openShared(
     detailOnRequest = false,
     approach = false,
     visibleClearance = false,
+    predictMotion = false,
     coordinated = false,
     slide = false,
     writing = false,
@@ -131,6 +133,7 @@ export function openShared(
     scheduler: new Scheduler(run, eyes.projections, body.id, {
       policy: 'deliberate',
       coordinated,
+      predictMotion,
       detailOnRequest,
       glimpses,
       images: 2 * turns[seat],
@@ -356,8 +359,10 @@ export function openShared(
               a.looking?.observe(a.body, tick(), (sector) =>
                 eyes.projections.orient(a.body.id, sight.frame, tick(), sector),
               )
-            )
+            ) {
               moved = true
+              if (predictMotion && a.body.glance?.start === tick()) a.scheduler.noticed()
+            }
             if (
               a.gestures?.observe(a.body, tick(), () =>
                 eyes.projections.gestures(

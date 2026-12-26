@@ -94,6 +94,8 @@ All three used 244 attempts, 556 images and 845,661 reported tokens combined, wi
 
 Check **Setup → Usage by resident** on a saved performance. Run `npm run day:cost -- DIRECTORY --json` for the machine-readable breakdown. Offline rehearsals use no subscription calls. New runs avoid duplicating most camera samples in the archive and use [lossless RGB images](cognition.md#storing-the-pictures). A 90-second local rehearsal including additional movement to settle used about 608 MB. The private histories still dominate disk use.
 
+New situated days [discount visual changes caused by moving](cognition.md#what-changes-when-i-move). On a quiet local walk, two decision requests replaced seven. Most turns in the earlier conversations also had another reason to open. Keep the original budget assumptions for a new run.
+
 ### Estimating a new session
 
 The launcher budgets one opening per resident per interval, 15% extra calls for reads and two image checks, up to the call cap. It displays a rough range. The two image probes used 249–264 tokens each. Among the 238 other calls across the three runs, the 10th and 90th percentiles were 2,939 and 3,951. Newer sessions have more actions. Adding just the change in instructions at the low end and also the change in serialized schema at the high end gives roughly 3,100–5,100 tokens per non-probe request. For five people with a five-second gap and 90 seconds, this gives 106 requests and 322–531k tokens with a sufficiently high cap. Reports arriving during a run replace estimates in the live status. Sessions with more images, longer replies, new actions or extra reads can fall well outside this range. Only the call cap is a hard limit.

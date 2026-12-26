@@ -16,6 +16,7 @@ for (const file of [
   'stance',
   'gaze',
   'glances',
+  'motion',
   'watch',
   'orient',
   'talkers',

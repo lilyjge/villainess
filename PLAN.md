@@ -309,7 +309,7 @@ Start with two simultaneous requests using different private evidence. Repeat th
 
 A [standing reach](docs/settings.md#reaching-across-a-surface) can involve a weight shift, a forward lean and a raised wrist. Run `node tests/day-lean.mjs` to check both hands and the cloth. A [step toward an object](docs/cognition.md#making-room-to-reach) uses only the resident’s own picture to leave room beside a surface. Run `node tests/day-stance.mjs` to check the approach, hand contact and a new obstruction after the picture was taken.
 
-A [passing glance](docs/cognition.md#looking-at-someone-on-the-way-past) can follow two private sightings. Run `node tests/day-glances.mjs` to check a moving or seated person, an explicit look and a hidden control.
+The [self-motion check](docs/cognition.md#what-changes-when-i-move) uses two actual eye exposures to distinguish travel from an independently moving patch. Run `node tests/day-motion.mjs` and `.venv/bin/python -B -m tests.travel_replay`. A [passing glance](docs/cognition.md#looking-at-someone-on-the-way-past) can follow two private sightings. Run `node tests/day-glances.mjs` to check a moving or seated person, an explicit look and a hidden control.
 
 **Carrying.** A person can carry, set down and offer a [loaded surface](docs/settings.md#movable-supports) using the same contact rules on different objects. A recipient can choose an exposed piece. Run `node --test tests/cargo.test.ts` and `node tests/day-cargo.mjs`. Stacks stay level through turns. Toppling and spills remain open.
 

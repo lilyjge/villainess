@@ -246,6 +246,7 @@ def setup(args):
             "rgbPNG": True,
             "approach": True,
             "visibleClearance": True,
+            "predictMotion": situated,
             "coordinated": True,
             "movingScreens": True,
             "portableSupports": True,
