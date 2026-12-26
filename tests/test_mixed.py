@@ -33,6 +33,18 @@ class Mixed(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(self.store.db.close)
         self.store.stopped = threading.Event()
 
+    async def test_private_routine_suggestions_are_rejected_by_model_path(self):
+        actors = Partners()
+        model = AsyncMock()
+        session = Day(Model(self.store, 1, model), actors.send)
+        session.roles([{}, {}])
+        with self.assertRaisesRegex(ValueError, "Unexpected local route"):
+            await session.ask(
+                ("pair", 1, "seat-0-call-0"), {"personal": {"localRoute": {"place": "Home"}}}
+            )
+        model.assert_not_awaited()
+        self.assertFalse(self.store.receipts())
+
     async def test_measured_route_does_not_include_local_personal_context_or_pictures(self):
         roles = [{"routine": True}, {}]
         seen = []

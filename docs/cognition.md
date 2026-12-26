@@ -69,18 +69,30 @@ Across the 159 openings above, a preliminary version surfaced the observer's ear
 
 Use `.venv/bin/python -B -m tests.cognition_replay DIRECTORY...` with original recordings for that comparison. `.venv/bin/python -B -m tests.exchange_replay` uses a separate workroom and fixed choices. A fabric change and a speech change each affect the exposed listener. With a partition blocking both, the complete input fingerprints and decision times match. The question remains available to its speaker in both rooms.
 
+### Choosing where to go
+
+[Wittmann and colleagues](https://pubmed.ncbi.nlm.nih.gov/18579085/) studied how novelty can influence choice and its association with striatal activity. Their experiment involved choices under uncertainty. We use a related idea to vary exploration. Time, effort and the value of a familiar stop can outweigh a new destination.
+
+[Visits](../src/agent/visits.ts) belongs to one observer. It samples their motion at 6 Hz and recognizes a pause after at least 0.75 seconds within 85 cm of a known landmark, outside walking. The most recent sample there dates the stop. A gap in the samples interrupts the count. The three most recent distinct stops within three minutes can enter that resident's personal context. These are remembered locations, with no information about current occupancy. As elsewhere in navigation, people have precise recall of familiar places. No one has to visit a favourite.
+
+Local previews and recorded routines without prepared routes use the same choice rule. Interest recovers after leaving a place. A longer trip costs more when tired. A remembered place to rest becomes more appealing, even if it later proves unavailable. An observed failure to reach a landmark discourages another trip there for fourteen seconds. The preview can attempt to sit. The simple offscreen routine can walk there and pause. Speech and activity can interrupt a choice. In subscription mode only explicitly local residents get route proposals. The model path rejects an accidental proposal.
+
+- Run `node --test tests/visits.test.ts` for missed samples, a blocked route, tired legs and a second layout. Run `node tests/day-visits.mjs 12` for paired five-minute local previews with seeds 640–651. With only the first resident's preference changed, their stops by the plum tree rose from 21 to 66 in total. Confirmed pause time rose from 63.5 to 403 seconds. All twelve preferred runs started towards that tree.
+- In the workroom the first person knew just two destinations. Preferring the far stop increased confirmed pause time there from 554 to 1,002 seconds in total, reducing the number of visits from 196 to 168. These are examples of the effects of explicit weights. They do not measure human fidelity.
+- In a five-person recorded rehearsal with two preferences, three routine seats and two stand-ins, all five stopped at their first destinations before moving on. The same controls replayed 297 archived poses and 70 decisions without a subscription.
+
 ### Walking in company
 
 `node tests/day-walks.mjs 10 109 --bench` compares contact response alone with anticipation, sharing a passage and accepting an adjacent position at a named stop. Five local routines walk for five minutes in each setup with the north hall and bench. `node tests/day-walks.mjs 35 140 --bench` uses 35 more seeds. The table counts a blocked second per walker and the longest time without gaining 10 cm along the remaining route, including bends.
 
 | Seeds and policy | Completed walks | Abandoned walks | Seconds blocked | Longest delay |
 | --- | ---: | ---: | ---: | ---: |
-| 109–118, contact | 1,770 | 400 | 927 | 31.83 s |
-| 109–118, passing | 2,194 | 83 | 178 | 3.75 s |
-| 140–174, contact | 6,279 | 1,315 | 3,062 | 43.77 s |
-| 140–174, passing | 7,610 | 299 | 674 | 3.75 s |
+| 109–118, contact | 1,861 | 468 | 969 | 31.83 s |
+| 109–118, passing | 2,337 | 107 | 237 | 3.75 s |
+| 140–174, contact | 6,579 | 1,656 | 3,340 | 43.77 s |
+| 140–174, passing | 8,116 | 393 | 761 | 3.75 s |
 
-The two larger samples covered 67.5 and 68.5 km respectively. Body centres never approached closer than 65 cm. A walker abandons a route after 3.75 seconds without progress and can try again. That limit accounts for the bound on delays. Paths diverge after a different encounter, so the number of attempted walks can change. These tests cannot establish social realism or predict how much a hosted person will walk.
+Both larger samples covered 61.8 km. Body centres never approached closer than 65 cm. A walker abandons a route after 3.75 seconds without progress and can try again. That limit accounts for the bound on delays. Paths diverge after a different encounter, so the number of attempted walks can change. These tests cannot establish social realism or predict how much a hosted person will walk.
 
 [Passing](../src/world/passing.ts) uses local geometry and estimates velocity only for figures in view. It can plan a short arc around someone standing still. In an oncoming encounter, people can share a wider opening or one can step aside for the nearer walker. A floor axis breaks symmetric ties. The clearance discs, side preference, constant velocity estimate and thresholds are approximations. Both walkers arrived without contact in [30 controlled pairs](../tests/passing.test.ts) on two axes with staggered starts across five opening widths. The [offscreen check](../tests/day-passing.mjs) changes a visible bystander's position, then repeats with a partition. The position changed steering and input only after the walker could see the person.
 
@@ -92,7 +104,7 @@ Run `node --test tests/carriage.test.ts` for the actual rig, opposing arm swing,
 
 New runs use [world-space foot placements](../src/world/footing.ts). One ankle stays planted while the other swings to a predicted landing. The shoulder and hem use the same phase, and footstep sound starts at the landing. The [pose solver](../src/motion/animate.ts) shifts the pelvis to keep both legs within reach. The support foot is measured from the current rig. Turning, braking and sitting use the same constraints. This is a flat-floor walk with approximate slipper shapes and no dynamic cloth collision solver.
 
-`node tests/day-footing.mjs 300` and `node tests/day-footing.mjs 300 --qing` sampled 180,000 body poses in total at 60 Hz. In the first 20 seconds of each run the checks also evaluated the actual exported soles and lower garment at every tick for all five people. The support shoe moved less than 0.001 mm per tick in this sample. The smallest projected gap between the soles was 11.7 mm and the lowest hem clearance was 6.3 mm. The fastest swinging ankle moved 68 mm in a tick. [Cancellation, mid-step restores and seating](../tests/footing.test.ts) run with `npm test`.
+`node tests/day-footing.mjs 300` and `node tests/day-footing.mjs 300 --qing` sampled 180,000 body poses in total at 60 Hz. In the first 20 seconds of each run the checks also evaluated the actual exported soles and lower garment at every tick for all five people. The support shoe moved less than 0.001 mm per tick in this sample. The smallest projected gap between the soles was 11.6 mm and the lowest hem clearance was 6.3 mm. The fastest swinging ankle moved 68 mm in a tick. [Cancellation, mid-step restores and seating](../tests/footing.test.ts) run with `npm test`.
 
 ## Private beliefs and corrections
 

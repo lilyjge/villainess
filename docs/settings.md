@@ -6,7 +6,7 @@ In **Starting place and robe** choose a named place, or keep **Assigned station*
 
 Switching to either court preset restores the palace. If an imported cast remembers a different layout, select **Use all places** or choose the new destinations separately.
 
-The preview cycles through known places in a seeded order. Restart repeats it. The opening **Routines** view also has optional scripted words and a delivery from the gallery file. A recorded rehearsal in the launcher uses the full private camera, clock and recording system with a simple walk-and-look controller. Neither local mode interprets the free-text goals. A previous recording remains available via **Recording** while previewing a new setup.
+The preview [chooses among known places](cognition.md#choosing-where-to-go) with a repeatable seed, personal preferences and recent experience. Restart repeats it. The opening **Routines** view also has optional scripted words and a delivery from the gallery file. A recorded rehearsal in the launcher uses the full private camera, clock and recording system with a simple walk-and-look controller. Neither local mode interprets the free-text goals. A previous recording remains available via **Recording** while previewing a new setup.
 
 The palace is one set of starting data. [A small workroom](../tests/fixtures/workroom.json) uses the same people, clocks, sensory contracts, physical actions and replay in a room beyond the gallery's bounds. It is a geometry fixture built from the existing meshes. Run this from the project root with a fresh output folder.
 
@@ -28,6 +28,7 @@ Use [Setting](../src/content/setting.ts) with a title, room, starting stations a
 - [Physical types](../src/world/types.ts) describe each envelope. Furniture and a resting item's location use the horizontal centre of the base. Place loads on a support or assign exactly one owner and hand. Give loads size, mass in kg, grip span and an integer RGB colour. An optional finish changes the appearance. The physics has no item-name dispatch.
 - Each station supplies a unique body ID, pose and optional voice, clothing tint and reach, span and lifting limits. A place marks a standing point with a final facing and optional head pitch. The viewer centres the wide shot and bounds panning using the supplied floor. The current renderer reuses the existing paving, fixtures and character mesh.
 - Pair stations with [profiles](../tests/fixtures/workers.json) in array order. Each has a role, personal background and private goal. `familiar` lists zero-based seats whose voices this person recognizes. `knownPlaces` lists the place names they can request. Omission retains the older all-known setup. An empty list means none. Recognition is directional and can fail at a distance. Nobody receives the coordinates, roster, setting title or another person's background through this interface.
+- Under **Familiar voices and places** select an optional **Favorite place**. The matching JSON field `favourite` must name one of this person's known destinations. It does not add a place, reveal its occupants or require a visit.
 - Set `routine` to `true` to keep the resident’s decisions [local](day.md#choose-who-uses-the-model). The other people still perceive their public actions.
 - An optional profile field `startAt` copies a place’s position, facing and pitch to the assigned body. Its voice, physical limits, holdings and private knowledge stay with it. An optional `fabric` overrides the station’s tint with an integer between 0 and 16777215. White (16777215) leaves the original material unchanged.
 - The day launcher uses one to five people. A setting may have more unused stations. An unknown place, duplicate voice, blocked station or invalid room fails before model checks. Small, single-level, axis-aligned rooms are the tested range. The current navigation graph and the camera ranges are sized for these rooms.
@@ -110,7 +111,7 @@ Add furnishings, personal places and stations separately. The editor supports up
 
 - Run `node --test tests/pavilion.test.ts` to check the 42 directed routes touching the two new stops, as well as opening, hearing, closing and crossing on a rotated floor.
 - Run `node tests/day-hall.mjs` for the observer and private views at the threshold. Select the fifth resident in the opening routines and press **2** to follow the same route.
-- Run `node tests/day-walks.mjs 10 109 --hall` for 20 paired five-minute local previews. On this layout, anticipating nearby walkers reduced abandoned walks from 381 to 114. The closest recorded separation was 0.65 m. These runs use the preview routines.
+- Run `node tests/day-walks.mjs 10 109 --hall` for 20 paired five-minute local previews. On this layout, anticipating nearby walkers reduced abandoned walks from 480 to 104. The closest recorded separation was 0.65 m. These runs use the preview routines.
 
 ### Offering a place to sit
 

@@ -84,6 +84,8 @@ export type Turn = {
   speech?: Voice
   action?: { action: string; place?: string; sequence?: { action: string }[]; retrace?: number }
   thought?: string
+  recentStops?: { place: string; tick: number }[]
+  routeReason?: 'rest' | 'preferred' | 'explore' | 'return'
   dialogue?: { tick: number; words?: string; speaker?: string; similarVoiceAt?: number }[]
   notes?: { aim: string; text: string; state: string }[]
   focus?: Reminder[]
@@ -194,6 +196,21 @@ export function readTape(t: Tape) {
       turn.tick < last ||
       (turn.speech && typeof turn.speech.text !== 'string') ||
       (turn.notes && !Array.isArray(turn.notes)) ||
+      (turn.recentStops !== undefined &&
+        (!Array.isArray(turn.recentStops) ||
+          turn.recentStops.length > 3 ||
+          turn.recentStops.some(
+            (s) =>
+              !s ||
+              typeof s.place !== 'string' ||
+              !s.place.trim() ||
+              !Number.isSafeInteger(s.tick) ||
+              s.tick < 0 ||
+              s.tick > (turn.opened ?? turn.tick),
+          ))) ||
+      (turn.routeReason !== undefined &&
+        (!turn.action?.place ||
+          !['rest', 'preferred', 'explore', 'return'].includes(turn.routeReason))) ||
       (turn.action?.action === 'sequence' &&
         (!Array.isArray(turn.action.sequence) ||
           turn.action.sequence.length < 2 ||

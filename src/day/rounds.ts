@@ -2,6 +2,8 @@ import { distance } from '../core/plan.ts'
 import { hear } from '../perception/sensors.ts'
 import type { Sound } from '../perception/evidence.ts'
 import type { Body, Command, Event } from '../world/types.ts'
+import { Visits } from '../agent/visits.ts'
+import { feltWork } from '../world/effort.ts'
 import { held } from '../world/geometry.ts'
 import { World } from '../world/world.ts'
 import { Listening } from '../perception/listening.ts'
@@ -34,8 +36,11 @@ export class Habit {
   private person: Pick<Routine, 'words' | 'rounds' | 'delivery'>
   private places: NonNullable<Profile['destinations']>
   readonly listening = new Listening()
+  readonly visits: Visits
+  choice?: ReturnType<Visits['choose']>
   constructor(person: Routine, seed: number, profile: Profile) {
     this.seed = seed
+    this.visits = new Visits(profile, seed)
     this.places = profile.destinations ?? {}
     const known = (name: string) => Object.hasOwn(this.places, name)
     this.person = {
@@ -45,16 +50,6 @@ export class Habit {
         person.delivery && known(person.delivery.from) && known(person.delivery.to)
           ? person.delivery
           : undefined,
-    }
-  }
-  private refill() {
-    if (this.person.rounds) this.stops = [...this.person.rounds]
-    else {
-      this.stops = Object.keys(this.places)
-      for (let end = this.stops.length - 1; end > 0; end--) {
-        const pick = Math.floor(this.random() * (end + 1))
-        ;[this.stops[pick], this.stops[end]] = [this.stops[end], this.stops[pick]]
-      }
     }
   }
   private random() {
@@ -127,9 +122,16 @@ export class Habit {
     if (!this.destination) {
       if (job) this.destination = carrying ? job.to : job.from
       else {
-        // Complete a personal circuit, varying the order of the middle stops.
-        if (!this.stops.length) this.refill()
-        if (!this.stops.length) {
+        if (this.person.rounds) {
+          // The prepared gallery walk keeps its demonstration route.
+          if (!this.stops.length) this.stops = [...this.person.rounds]
+          const index = this.stops.length >= 3 && tick > 0 && this.random() < 0.35 ? 1 : 0
+          this.destination = this.stops.splice(index, 1)[0] ?? ''
+        } else {
+          this.choice = this.visits.choose(tick, p, feltWork(p.work))
+          this.destination = this.choice?.place ?? ''
+        }
+        if (!this.destination) {
           this.activity = 'Looking around'
           issue(
             look(this.random() * 1.5 - 0.75, this.random() * 0.28),
@@ -138,8 +140,6 @@ export class Habit {
           )
           return
         }
-        const index = this.stops.length >= 3 && tick > 0 && this.random() < 0.35 ? 1 : 0
-        this.destination = this.stops.splice(index, 1)[0]
       }
       const target = this.places[this.destination]
       if (distance(p, target) > 0.04) {
@@ -203,10 +203,12 @@ export class Habit {
     // A greeting heard while the body is occupied must not replay on handback.
     this.acknowledge = undefined
     this.respond = undefined
+    this.choice = undefined
     this.destination = ''
     this.activity = ''
   }
   effect(e: Event) {
+    this.visits.effect(e)
     if (e.kind === 'transfer' && 'at' in e.to) this.jobClosed = true
     if (e.kind === 'fail' && e.why !== 'blocked path') {
       this.activity = 'Reconsidering'
@@ -279,6 +281,8 @@ export class Rounds {
     const before = world.events.length
     const revisions = capture && people.map((p) => p.revision)
     people.forEach((p, i) => {
+      if (world.state.tick % 10 === 0)
+        minds[i].visits.sample(world.state.tick, p, p.active?.command.action === 'walk')
       if (i !== this.guide) minds[i].decide(world, p)
     })
     const changed =

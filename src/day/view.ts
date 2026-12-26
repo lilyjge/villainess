@@ -527,6 +527,20 @@ async function start() {
           : 'Sounds like the voice at ' + clock(d.similarVoiceAt))) +
       ' · ' +
       d.words
+    const rememberStops = (stops?: Turn['recentStops']) => {
+      if (!stops?.length) return
+      heading(focus, 'Recent stops')
+      for (const { tick, place } of stops) line(tick, place, focus)
+    }
+    const route = (reason: NonNullable<Turn['routeReason']>, place: string) =>
+      ({
+        rest: 'Seeking a rest',
+        preferred: 'Favorite place',
+        explore: 'Exploring',
+        return: 'Revisiting',
+      })[reason] +
+      ' · ' +
+      place
     if (turns) {
       if (!changed) return
       const beliefLine = (b: Belief) => {
@@ -558,8 +572,13 @@ async function start() {
           ? 'Local routine'
           : 'Last decision'
       $('#activity').textContent =
-        turn?.thought || turn?.action?.action || turn?.speech?.text || 'No report'
+        turn?.thought ||
+        (turn?.routeReason && turn?.action?.place && route(turn.routeReason, turn.action.place)) ||
+        turn?.action?.action ||
+        turn?.speech?.text ||
+        'No report'
       focus.replaceChildren()
+      rememberStops(turn?.recentStops)
       if (turn?.earlierImage) {
         const earlier = turn.earlierImage
         heading(focus, 'Earlier picture in this decision')
@@ -680,7 +699,13 @@ async function start() {
       $('#exposure').textContent = 'Current view · ' + clock(now)
       $('#current').textContent = 'Local routine'
       const mind = rounds!.minds[seat]
-      $('#activity').textContent = mind.activity || 'At rest'
+      $('#activity').textContent =
+        mind.choice &&
+        mind.destination === mind.choice.place &&
+        body.active?.command.action === 'walk'
+          ? route(mind.choice.reason, mind.choice.place)
+          : mind.activity || 'At rest'
+      rememberStops(mind.visits.recent(now))
       $('#earlier').textContent = 'Overheard'
       notes.replaceChildren()
       for (const h of mind.heard.slice().reverse()) line(h.tick, describe(h))

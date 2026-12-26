@@ -20,6 +20,7 @@ export type Person = {
   goal: string
   familiar?: number[]
   knownPlaces?: string[]
+  favourite?: string
   startAt?: string
   fabric?: number
   routine?: boolean
@@ -31,7 +32,9 @@ function uniqueList<T>(a: T[], valid: (value: T) => boolean) {
 export function profiles(data: Person[], capacity = 5): Person[] {
   if (!Array.isArray(data) || data.length < 1 || data.length > capacity)
     throw Error('Expected one to ' + capacity + ' residents.')
-  return data.map(({ role, identity, goal, familiar, knownPlaces, startAt, fabric, routine }) => {
+  return data.map((profile) => {
+    const { role, identity, goal, familiar, knownPlaces, favourite, startAt, fabric, routine } =
+      profile
     if (
       [role, identity, goal].some((s) => typeof s !== 'string' || !s.trim() || s.length > 900) ||
       role.length > 50
@@ -41,6 +44,11 @@ export function profiles(data: Person[], capacity = 5): Person[] {
     if (routine !== undefined && routine !== null) {
       if (typeof routine !== 'boolean') throw Error('Expected a local routine toggle.')
       result.routine = routine
+    }
+    if (favourite != null) {
+      if (typeof favourite !== 'string' || !favourite.trim() || favourite.length > 100)
+        throw Error('Expected a preferred place.')
+      result.favourite = favourite
     }
     if (startAt != null) {
       if (typeof startAt !== 'string' || !startAt.trim() || startAt.length > 100)
@@ -128,6 +136,8 @@ export function populate(setting: Setting, residents: Person[]): Trial {
       const known = person.knownPlaces ?? Object.keys(places)
       if (!known.every((name) => Object.hasOwn(places, name)))
         throw Error('Unknown place in personal background')
+      if (person.favourite && !known.includes(person.favourite))
+        throw Error('Choose a favourite among the places known to ' + person.role + '.')
       const familiar = new Map<string, string>()
       people.forEach((other, j) => {
         if (other.voice && (!person.familiar || person.familiar.includes(j)))
@@ -139,6 +149,7 @@ export function populate(setting: Setting, residents: Person[]): Trial {
         {
           context: { goal: person.goal, places: [...known], memories: [] },
           familiar,
+          ...(person.favourite ? { favourite: person.favourite } : {}),
           destinations,
         },
       ]

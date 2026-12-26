@@ -5,6 +5,7 @@ import { feetReady } from '../world/footing.ts'
 import { seatTicks } from '../world/posture.ts'
 import { hz, type State } from '../world/types.ts'
 import { clockStep, collect, type PrivateSample } from './continuous.ts'
+import { Visits } from './visits.ts'
 import { PathMemory } from '../perception/path-memory.ts'
 import { ongoing } from './pending.ts'
 import { Scheduler, type Dispatch } from './scheduler.ts'
@@ -24,6 +25,8 @@ export type Window = {
   tracking?: boolean
   sequences?: boolean
   retrace?: boolean
+  visitMemory?: boolean
+  localRoutes?: boolean[]
   appearanceMemory?: boolean
   glimpses?: boolean
 }
@@ -57,6 +60,8 @@ export function openShared(
     tracking = false,
     sequences = false,
     retrace = false,
+    visitMemory = false,
+    localRoutes = [],
     appearanceMemory = false,
     glimpses = false,
   }: Window,
@@ -106,6 +111,9 @@ export function openShared(
     body,
     seat,
     channel: run.channel(body.id),
+    visits: visitMemory
+      ? new Visits(trial.profiles?.get(body.id) ?? {}, 109 + 113 * seat)
+      : undefined,
     scheduler: new Scheduler(run, eyes.projections, body.id, {
       policy: 'deliberate',
       coordinated,
@@ -120,6 +128,7 @@ export function openShared(
     closed: false,
     settled: false,
   }))
+  for (const a of actors) a.visits?.sample(0, a.body, false)
   if (retrace) for (const a of actors) a.channel.path = trails.get(a.body.id)
   const schedules = actors.map((a) => a.scheduler)
   type Actor = (typeof actors)[number]
@@ -162,6 +171,16 @@ export function openShared(
       }
       a.lastEvent = world.events.length
       Object.assign(packet.personal, { nearby, effort })
+      if (a.visits) {
+        const recentStops = a.visits.recent(tick())
+        const favourite = trial.profiles?.get(a.body.id)?.favourite
+        if (recentStops.length) Object.assign(packet.personal, { recentStops })
+        if (favourite) Object.assign(packet.personal, { favourite })
+        if (localRoutes[a.seat] && packet.self.activity === 'idle') {
+          const localRoute = a.visits.choose(tick(), a.body, packet.self.exertion)
+          Object.assign(packet.personal, { localRoute: localRoute ?? null })
+        }
+      }
       if (approach) {
         const { yaw, pitch } = a.body.gaze
         Object.assign(packet.personal, {
@@ -284,6 +303,16 @@ export function openShared(
       }
       const before = world.events.length
       clockStep(run, schedules)
+      if (visitMemory) {
+        for (let i = before; i < world.events.length; i++) {
+          const e = world.events[i]
+          if (e.kind === 'start' || e.kind === 'finish' || e.kind === 'cancel' || e.kind === 'fail')
+            actors.find((a) => a.body.id === e.actor)?.visits?.effect(e)
+        }
+        if (next % 10 === 0)
+          for (const a of actors)
+            a.visits?.sample(next, a.body, a.body.active?.command.action === 'walk')
+      }
       // A missing capability may produce no tactile or visible change.
       // Wake just the requester on an ordinary exposure. The diagnostic
       // stays in the developer log.

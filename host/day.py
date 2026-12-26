@@ -34,6 +34,7 @@ class Resident(BaseModel):
     role: str = Field(min_length=1, max_length=50)
     identity: str = Field(min_length=1, max_length=900)
     goal: str = Field(min_length=1, max_length=900)
+    favourite: str | None = Field(default=None, min_length=1, max_length=100)
     startAt: str | None = Field(default=None, min_length=1, max_length=100)
     fabric: int | None = Field(default=None, ge=0, le=0xFFFFFF)
     routine: bool | None = None
@@ -103,6 +104,8 @@ class Day(Session):
         try:
             if self.local is not None and self.script_for(key) is self.local:
                 return self.local_choice(key, packet)
+            if not self.playback and not self.script and "localRoute" in packet.get("personal", {}):
+                raise ValueError("Unexpected local route in a model request")
             return await super().ask(key, packet)
         except RuntimeError as error:
             message = str(error)
@@ -146,8 +149,11 @@ class Rehearsal(Script):
             yaw = 45 if cue["bearing"] == "left" else -45
             action = {"yaw": yaw, "pitch": 5, "action": "look"}
         elif packet["self"]["activity"] == "idle":
-            start = index % max(1, len(places))
-            stop = next((p for p in places[start:] + places[:start] if p not in here), None)
+            if "localRoute" in packet["personal"]:
+                stop = (packet["personal"]["localRoute"] or {}).get("place")
+            else:
+                start = index % max(1, len(places))
+                stop = next((p for p in places[start:] + places[:start] if p not in here), None)
             if stop and (index % 4 != 2 or serial == 1):
                 action = {"action": "walk", "place": stop}
             else:
@@ -201,7 +207,7 @@ def setup(args):
     else:
         scene.update(decorate=True, responsive=True, northHall=True, bench=True)
     if "setting" in scene or any(
-        {"knownPlaces", "familiar", "startAt", "fabric"} & p.keys() for p in cast
+        {"knownPlaces", "familiar", "favourite", "startAt", "fabric"} & p.keys() for p in cast
     ):
         check = subprocess.run(
             ["node", "scripts/check-setting.mjs"],
@@ -245,6 +251,10 @@ def setup(args):
             "glimpses": situated,
             "sceneMemory": situated,
             "appearanceMemory": situated,
+            "visitMemory": situated,
+            "localRoutes": [
+                not getattr(args, "live", False) or bool(p.get("routine")) for p in cast
+            ],
             "exchangeMemory": situated,
             "seating": situated,
             "interpretation": situated,
@@ -336,6 +346,13 @@ class Recording:
         )
         turn["image"] = max(record["input"]["images"], key=lambda im: im["tick"])
         turn["dialogue"] = record["input"]["dialogue"]
+        personal = record["input"]["personal"]
+        if stops := personal.get("recentStops"):
+            turn["recentStops"] = stops
+        if local := personal.get("localRoute"):
+            action = turn.get("action") or {}
+            if action.get("action") == "walk" and action.get("place") == local["place"]:
+                turn["routeReason"] = local["reason"]
         if "recalled" in record["input"]:
             turn["focus"] = record["input"]["intentions"] + record["input"]["recalled"]
             turn["prediction"] = record["input"].get("handPrediction")

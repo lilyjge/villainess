@@ -9,6 +9,7 @@ const which = el<HTMLSelectElement>('which')
 const fields = ['name', 'identity', 'aim'].map((id) => el<HTMLInputElement>(id))
 const count = el<HTMLInputElement>('count')
 const routine = el<HTMLInputElement>('routine')
+const favourite = el<HTMLSelectElement>('favourite')
 const startAt = el<HTMLSelectElement>('startAt')
 const fabric = el<HTMLInputElement>('fabric')
 const layoutFile = el<HTMLInputElement>('layoutFile')
@@ -72,7 +73,22 @@ export function edit(seat: number) {
   fabric.value = '#' + tint.toString(16).padStart(6, '0')
   el<HTMLButtonElement>('resetFabric').disabled = p.fabric === undefined
   const options = names.map((key) => ({ text: key, key }))
-  boxes('knownPlaces', options, p.knownPlaces, (values) => (p.knownPlaces = values))
+  const refresh = () => {
+    const known = p.knownPlaces ?? names
+    favourite.replaceChildren(
+      new Option('No preference', ''),
+      ...known.filter((n) => names.includes(n)).map((n) => new Option(n, n)),
+    )
+    if (p.favourite && (!names.includes(p.favourite) || !known.includes(p.favourite)))
+      favourite.add(new Option('Unavailable · ' + p.favourite, p.favourite))
+    favourite.value = p.favourite ?? ''
+  }
+  boxes('knownPlaces', options, p.knownPlaces, (values) => {
+    p.knownPlaces = values
+    if (p.favourite && !values.includes(p.favourite)) delete p.favourite
+    refresh()
+  })
+  refresh()
 }
 
 fields.forEach(
@@ -93,6 +109,11 @@ routine.oninput = () => {
   else delete p.routine
   el('roleEffect').hidden = !routine.checked
   count.dispatchEvent(new Event('input', { bubbles: true }))
+}
+favourite.onchange = () => {
+  const p = draft[which.selectedIndex]
+  if (favourite.value) p.favourite = favourite.value
+  else delete p.favourite
 }
 startAt.onchange = () => {
   const p = draft[which.selectedIndex]
@@ -165,6 +186,17 @@ export function configuration(): Draft {
     throw Error(
       'The selected resident knows places from another layout. Select their destinations for this layout or restore the original layout.',
     )
+  }
+  const unavailable = residents.findIndex(
+    (p) =>
+      p.favourite &&
+      (!Object.hasOwn(names, p.favourite) ||
+        (p.knownPlaces && !p.knownPlaces.includes(p.favourite))),
+  )
+  if (unavailable >= 0) {
+    edit(unavailable)
+    el<HTMLDetailsElement>('knowledge').open = true
+    throw Error('Choose a favorite among this resident’s known places.')
   }
   const data = { residents, setting }
   new World(

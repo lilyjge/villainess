@@ -53,6 +53,24 @@ class Court(unittest.IsolatedAsyncioTestCase):
         self.args.people = 2
         self.assertEqual(len(setup(self.args)["backgrounds"]), 2)
 
+    def test_places_and_controller_routes(self):
+        self.args.cast = self.out / "friends.json"
+        cast = json.loads(Path("src/day/qing.json").read_text())[:2]
+        cast[0].update(favourite="North hall", knownPlaces=["North hall"])
+        cast[1]["routine"] = True
+        self.args.cast.write_text(json.dumps(cast))
+        self.assertEqual(setup(self.args)["schedule"]["localRoutes"], [True, True])
+        self.args.live = True
+        live = setup(self.args)
+        self.assertEqual(live["schedule"]["localRoutes"], [False, True])
+        self.assertTrue(live["schedule"]["visitMemory"])
+        self.assertEqual(live["scene"]["residents"][0]["favourite"], "North hall")
+        self.assertNotIn("favourite", live["scene"]["residents"][1])
+        cast[0]["knownPlaces"] = ["Plum tree"]
+        self.args.cast.write_text(json.dumps(cast))
+        with self.assertRaisesRegex(ValueError, "favourite"):
+            setup(self.args)
+
     def test_blank_or_large_profile(self):
         self.args.cast = self.out / "input.json"
         for goal in [" ", None, 15, "a" * 901]:

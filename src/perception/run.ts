@@ -9,6 +9,7 @@ import { encode } from './adapter.ts'
 
 export type Profile = {
   context: Context
+  favourite?: string
   destinations?: Readonly<
     Record<string, { x: number; z: number; yaw?: number; pitch?: number; rest?: XYZ }>
   >
