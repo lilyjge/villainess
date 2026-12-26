@@ -496,6 +496,19 @@ async function start() {
       $('#current').textContent = 'Last decision'
       $('#activity').textContent = turn?.thought || turn?.action?.action || 'No report'
       focus.replaceChildren()
+      if (turn?.earlierImage) {
+        const earlier = turn.earlierImage
+        heading(focus, 'Earlier picture in this decision')
+        line(
+          earlier.tick,
+          ((turn.image!.tick - earlier.tick) / 60).toFixed(2) + ' s before the latest view',
+          focus,
+        )
+        const old = document.createElement('img')
+        old.alt = 'Earlier view in the same decision'
+        old.src = earlier.png
+        focus.append(old)
+      }
       if (turn?.action?.retrace) {
         heading(focus, 'Remembered route')
         line(turn.tick, 'Retracing steps toward view ' + turn.action.retrace, focus)

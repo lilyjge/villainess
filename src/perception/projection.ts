@@ -1,4 +1,5 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three'
+import { Glimpses } from './glimpse.ts'
 import { field, Pursuit } from './pursuit.ts'
 import { hz } from '../core/gait.ts'
 import type { XYZ } from '../world/types.ts'
@@ -28,6 +29,16 @@ export class Projections {
   }
   private leases = new Map<string, Set<number>>()
 
+  glimpses(actor: string) {
+    return new Glimpses((view) => {
+      const surface = this.records.get(actor)?.get(view.frame)
+      return surface?.tick === view.tick &&
+        surface.width === view.width &&
+        surface.height === view.height
+        ? surface
+        : undefined
+    })
+  }
   change(actor: string, a: Sight, b: Sight, ignoreWithin = 0, mixedDetail = false) {
     const views = this.records.get(actor)
     const previous = views?.get(a.frame),

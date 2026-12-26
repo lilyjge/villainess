@@ -177,6 +177,7 @@ def setup(args):
             "sequences": situated,
             "retrace": situated,
             "headMovement": situated,
+            "glimpses": situated,
             "sceneMemory": situated,
             "seating": situated,
             "interpretation": situated,
@@ -198,6 +199,7 @@ class Recording:
         self.boundary = None
         self.worker = send
         self.directory = directory
+        self.show_earlier = config.get("schedule", {}).get("glimpses", False)
         self.data = {"version": 1, "cast": config["scene"]["residents"], "frames": [], "turns": []}
         if "setting" in config["scene"]:
             self.data["title"] = config["scene"]["setting"]["title"]
@@ -293,6 +295,17 @@ class Recording:
                     )
                     if image:
                         entry["picture"] = image["png"]
+            if self.show_earlier:
+                shown = {e["ref"] for e in turn["focus"] if e.get("picture")}
+                # Show only actual attachments. An earlier picture is useful
+                # evidence even when its depth is no longer eligible for aim.
+                for image in record["input"]["images"]:
+                    if (
+                        image["tick"] < turn["image"]["tick"]
+                        and f"frame:{image['frame']}" not in shown
+                    ):
+                        turn["earlierImage"] = image
+                        break
             if finish.get("belief"):
                 turn["belief"] = finish["belief"] | {
                     "ref": f"belief:{serial}",

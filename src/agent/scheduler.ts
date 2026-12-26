@@ -1,5 +1,6 @@
 import type { Run } from '../perception/run.ts'
 import { encode } from '../perception/adapter.ts'
+import type { Glimpses } from '../perception/glimpse.ts'
 import { Watch } from '../perception/watch.ts'
 import type { Focus, Selection, Trigger } from '../perception/attention.ts'
 import type { Projections } from '../perception/projection.ts'
@@ -18,6 +19,7 @@ export type Schedule = {
   legacyCourt?: boolean
   coordinated?: boolean
   watchStart?: boolean
+  glimpses?: boolean
   detailOnRequest?: boolean
   images: number
 }
@@ -38,6 +40,7 @@ export class Scheduler {
   private sensations: Cue[] = []
   private triggers = new Set<Trigger>()
   private retained?: { image: Image; priority: number }
+  private glimpses?: Glimpses
   private dispatched?: Packet
   private pausedAt = -1
   private ended = false
@@ -60,6 +63,10 @@ export class Scheduler {
       schedule.watchStart,
     )
     channel.attention = this.watch
+    if (schedule.glimpses) {
+      this.glimpses = depth.glimpses(id)
+      this.glimpses.observe(channel.sight, channel.focus === 'busy')
+    }
   }
 
   get busy() {
@@ -124,6 +131,11 @@ export class Scheduler {
     const now = run.world.state.tick
     const latest = run.channel(id).latest!
     if (latest.selected.tick === now) this.observe(latest.selected)
+    if (this.glimpses) {
+      const channel = run.channel(id)
+      if (channel.sight?.tick === now)
+        this.glimpses.observe(channel.sight, channel.focus === 'busy')
+    }
     if (this.schedule.policy === 'deliberate') return
     for (let i = signalCursor; i < run.signals.length; i++) {
       const { seat, observed } = run.signals[i]
@@ -162,6 +174,11 @@ export class Scheduler {
     const latest = run.channel(id).latest!
     const now = run.world.state.tick
     const current = latest.selected.images.at(-1)!
+    const glimpse = this.glimpses?.take(now)
+    if (!opening && glimpse && this.remaining > 1 && (this.retained?.priority ?? 0) < 2) {
+      this.keep(glimpse, 2)
+      this.triggers.add('change')
+    }
     const prev = this.retained?.image
     const images = prev && this.remaining > 1 && prev.tick < now ? [prev, current] : [current]
     for (const tick of this.reminders) {

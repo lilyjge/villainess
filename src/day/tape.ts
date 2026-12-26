@@ -55,6 +55,7 @@ export type Turn = {
     comparison: 'consistent' | 'pending' | 'unexpected'
   } | null
   image?: { png: string; tick: number }
+  earlierImage?: { png: string; tick: number }
   result: { status: string; motion?: string; spoken?: boolean }
 }
 type Counts = {
@@ -173,6 +174,12 @@ export function readTape(t: Tape) {
                     ? !isBelief(e, e.tick)
                     : e.kind !== 'note' || typeof e.aim !== 'string'),
           ))) ||
+      (turn.earlierImage &&
+        (!turn.image ||
+          !Number.isSafeInteger(turn.earlierImage.tick) ||
+          turn.earlierImage.tick < 0 ||
+          turn.earlierImage.tick >= turn.image.tick ||
+          !turn.earlierImage.png?.startsWith('data:image/png;base64,'))) ||
       (turn.image && !turn.image.png.startsWith('data:image/png;base64,'))
     )
       throw Error('Invalid turn')

@@ -140,6 +140,8 @@ try {
         seat: 0,
         tick: 70,
         opened: 60,
+        earlierImage: { tick: 20, png: await page.locator('#eye').getAttribute('src') },
+        image: { tick: 60, png: await page.locator('#eye').getAttribute('src') },
         action: { action: 'sequence', sequence: [{ action: 'place' }, { action: 'turn' }] },
         result: { status: 'finished' },
         belief: {
@@ -209,6 +211,7 @@ try {
     'Impression · likely',
     'Inspected an earlier, similar view',
     'The visitor knows.',
+    '0.67 s before the latest view',
     'paused',
     'unexpected',
     'felt empty',
@@ -218,7 +221,10 @@ try {
     assert.ok(focus.includes(text), text)
   assert.equal(await page.locator('#hands').innerText(), 'Empty hands')
   assert.match(await page.locator('#notes').innerText(), /possible.*may be checking/)
-  await page.locator('#focus img').evaluate((image) => image.decode())
+  assert.equal(await page.locator('#focus img').count(), 2)
+  await page
+    .locator('#focus img')
+    .evaluateAll((images) => Promise.all(images.map((i) => i.decode())))
   await shot('focus')
   await click('#people button:nth-child(2)')
   await page.waitForFunction(() => !document.querySelector('#focus').textContent)

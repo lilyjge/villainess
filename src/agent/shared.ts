@@ -22,6 +22,7 @@ export type Window = {
   tracking?: boolean
   sequences?: boolean
   retrace?: boolean
+  glimpses?: boolean
 }
 type Route = { seat: number; serial: number; decision: number }
 type Arrival = Route & Dispatch & { activity: string | null; kind: 'open' | 'view' }
@@ -47,6 +48,7 @@ export function openShared(
     tracking = false,
     sequences = false,
     retrace = false,
+    glimpses = false,
   }: Window,
 ) {
   if (
@@ -96,6 +98,7 @@ export function openShared(
       policy: 'deliberate',
       coordinated,
       detailOnRequest,
+      glimpses,
       images: 2 * turns[seat],
     }),
     route: null as Route | null,

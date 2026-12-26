@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { inclination } from '../src/world/head.ts'
 import { faceAt } from '../src/world/expression.ts'
 import { Replay } from '../src/day/tape.ts'
 import { entries } from '../src/day/journal.ts'
@@ -21,6 +22,9 @@ for (const dir of process.argv.slice(2)) {
       for (const key of ['x', 'z', 'yaw', 'motion', 'stride'])
         error = Math.max(error, Math.abs(other[key] - p[key]))
       assert.deepEqual(other.gaze, p.gaze)
+      const offset = (who) =>
+        who.head && inclination(who.head, actual.tick, who.gaze.pitch, who.gaze.yaw)
+      if (other.head?.start !== actual.tick) assert.deepEqual(offset(other), offset(p))
       assert.deepEqual(other.support, p.support)
       assert.deepEqual(other.ear, p.ear)
       assert.deepEqual(faceAt(other.expression, actual.tick), faceAt(p.expression, state.tick))
