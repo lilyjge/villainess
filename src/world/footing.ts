@@ -1,4 +1,5 @@
 import { angle, clamp, distance, ease, mix, type Point } from '../core/plan.ts'
+import { travel } from '../core/motor.ts'
 import { stanceLength } from '../core/gait.ts'
 import type { Body } from './types.ts'
 
@@ -179,11 +180,15 @@ export function limb(p: Site, f: Footing, side: Side) {
   const fixed = f[side]
   const step = f.step?.side === side ? f.step : undefined
   const u = step ? ease(step.phase) : 0
+  const lift = step
+    ? Math.sin(step.phase * Math.PI) ** 2 * (step.close ? 0.022 : step.pivot ? 0.031 : 0.069)
+    : 0
+  const ankle = travel({ ...fixed, y: 0 }, { ...(step?.to ?? fixed), y: 0 }, u, lift)
   const target = step
     ? clearSole(
         {
-          x: mix(fixed.x, step.to.x, u),
-          z: mix(fixed.z, step.to.z, u),
+          x: ankle.x,
+          z: ankle.z,
           yaw: fixed.yaw + angle(step.to.yaw - fixed.yaw) * u,
         },
         f[opposite(side)],
@@ -193,14 +198,12 @@ export function limb(p: Site, f: Footing, side: Side) {
   const dx = target.x - p.x
   const dz = target.z - p.z
   const dir = rad(p.yaw)
-  const airborne = step ? Math.sin(step.phase * Math.PI) ** 2 : 0
-  const rise = step?.close ? 0.022 : step?.pivot ? 0.031 : 0.069
   return {
     x: dx * dir.z - dz * dir.x,
     z: dx * dir.x + dz * dir.z,
-    lift: airborne * rise,
+    lift: ankle.y,
     yaw: angle(target.yaw - p.yaw),
-    roll: airborne * rise * 2.45,
+    roll: ankle.y * 2.45,
     sign: sign(side),
   }
 }

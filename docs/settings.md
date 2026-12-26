@@ -43,6 +43,8 @@ Use [Setting](../src/content/setting.ts) with a title, room, starting stations a
 
 Run `node --test tests/setting.test.ts`, `node tests/day-perception.mjs` and `.venv/bin/python -B -m unittest tests.test_day`. The workroom test shifts a block on the bench. The short utterance stays intelligible on both sides of the screen. The covered change produces identical packets at ticks 0 and 60. The uncovered change alters the pictures alone.
 
+The shared [motor functions](../src/core/motor.ts) take a start tick, point and a movement’s duration, response delay, speed limit and correction range. Ankle swings and wrist paths both use `travel`. `steer` takes movement evidence from the chosen detail and `advanceTarget` integrates accepted corrections. The caller owns balance, obstructions, the endpoint used on the skeleton, and any effect at contact. Run `node --test tests/motor.test.ts` to compare a downward wrist path with a faster low foot swing using the same controller. This tests foot targeting independently of any rules for striking an object.
+
 ## A physical extension across layouts
 
 A [slide](../src/world/slide.ts) is a short hand stroke on a horizontal support. In a new session the decision model supplies an eligible frame, a point in that picture, a hand and a body-relative displacement. For example, `shift: [0.16, 0]` asks for 16 cm toward the person's left. The controller reconstructs a fixed point at the observed depth. It never supplies a list of movable objects. Another person can take the item away before contact.

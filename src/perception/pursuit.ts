@@ -314,10 +314,17 @@ export class Pursuit {
   follow(frame: number, uv: UV, now: number, walking = false) {
     return this.start(frame, uv, now, walking)
   }
-  guide(frame: number, uv: UV, now: number, at: XYZ) {
-    return this.start(frame, uv, now, false, at)
+  guide(frame: number, uv: UV, now: number, at: XYZ, ticks = contactTick) {
+    return this.start(frame, uv, now, false, at, ticks)
   }
-  private start(frame: number, uv: UV, now: number, walking: boolean, at?: XYZ) {
+  private start(
+    frame: number,
+    uv: UV,
+    now: number,
+    walking: boolean,
+    at?: XYZ,
+    ticks = contactTick,
+  ) {
     if (
       !Array.isArray(uv) ||
       uv.length !== 2 ||
@@ -351,7 +358,7 @@ export class Pursuit {
       primary,
       neighbours: walking ? nearby(f, x, y, primary) : [],
       grip,
-      until: now + (grip ? contactTick : (walking ? 12 : 6) * hz),
+      until: now + (grip ? ticks : (walking ? 12 : 6) * hz),
       walking,
     }
     for (const view of this.trace.slice(i + 1)) {

@@ -1,6 +1,7 @@
 // Move a supported stack in the simulator. Each item keeps its mass,
 // size, surface properties and offset. The renderer follows the reached
 // grip. No named props or scene graph queries enter collision decisions.
+import { travel } from '../core/motor.ts'
 import { distance, ease, mix } from '../core/plan.ts'
 import { carryPose, together } from './change.ts'
 import { posture, seatBack, shoulderAt } from './posture.ts'
@@ -142,11 +143,7 @@ export function desiredGrip(s: State, p: Body, hand: Hand, root: Item): XYZ {
   if (command.action === 'switch' && a.change) {
     const reach = fade * together(age)
     const point = a.change[hand]
-    return {
-      x: mix(rest.x, point.x, reach),
-      y: mix(rest.y, point.y, reach) + 0.036 * Math.sin(Math.PI * reach),
-      z: mix(rest.z, point.z, reach),
-    }
+    return travel(rest, point, reach, 0.036 * Math.sin(Math.PI * reach))
   }
   if (command.hand !== hand || !('at' in command)) return rest
   const withdraw = command.action === 'offer' ? lowerOfferTicks : a.bend ? liftTicks : 44
@@ -157,11 +154,15 @@ export function desiredGrip(s: State, p: Body, hand: Hand, root: Item): XYZ {
   const arch = Math.sin(Math.PI * reach)
   const outer = side * (bend ? 0.12 * arch : 0),
     ahead = bend ? 0.1 * arch : 0
-  return {
-    x: mix(rest.x, at.x + grip.x + sn * ahead + cs * outer, reach),
-    y: mix(rest.y, at.y + grip.y + 0.12 * arch, reach),
-    z: mix(rest.z, at.z + grip.z + cs * ahead - sn * outer, reach),
-  }
+  return travel(
+    rest,
+    {
+      x: at.x + grip.x + sn * ahead + cs * outer,
+      y: at.y + grip.y + 0.12 * arch,
+      z: at.z + grip.z + cs * ahead - sn * outer,
+    },
+    reach,
+  )
 }
 
 export function sameGrip(p: Body, hand: Hand, at: XYZ) {

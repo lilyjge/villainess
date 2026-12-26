@@ -1,5 +1,5 @@
 import type { Glyph, Lettering, Writing } from './writing.ts'
-import type { Correction } from './correction.ts'
+import type { Correction } from '../core/motor.ts'
 import type { Work } from './effort.ts'
 import type { Footing } from './footing.ts'
 import type { Carriage } from './carriage.ts'

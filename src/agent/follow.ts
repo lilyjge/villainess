@@ -1,7 +1,7 @@
 import type { Pursuit } from '../perception/pursuit.ts'
 import type { UV } from '../perception/projection.ts'
-import { correctable, suggest } from '../world/correction.ts'
-import { contactTick } from '../world/types.ts'
+import { steer } from '../core/motor.ts'
+import { correctable, handDrive } from '../world/correction.ts'
 import { validGap } from '../world/follow.ts'
 import type { Body } from '../world/types.ts'
 import type { World } from '../world/world.ts'
@@ -34,7 +34,7 @@ export function beginFollowing(
 export function guideHand(p: Body, tracker: Pursuit, tick: number, frame: number, uv: UV) {
   const c = p.queue[0]
   if (!c || 'order' in c || (c.action !== 'reach' && c.action !== 'accept')) return false
-  if (!tracker.guide(frame, uv, tick, c.at)) return false
+  if (!tracker.guide(frame, uv, tick, c.at, handDrive.duration)) return false
   const at = p.fixation?.target
   if (p.fixation && at && !('yaw' in at) && at.x === c.at.x && at.y === c.at.y && at.z === c.at.z)
     p.fixation.hand = c.hand
@@ -49,47 +49,9 @@ export function refineHand(p: Body, tracker: Pursuit, tick: number) {
   }
   const aim = tracker.advance()
   if (!aim || !('at' in a.command)) return false
-  const closing = tick - a.start > 0.6 * contactTick
-  // The fingers and sleeve enter the patch near closure. Require evidence of
-  // displacement before then and keep the original aim through small jitter.
-  if (!a.correction) {
-    if (closing) {
-      tracker.stop()
-      return false
-    }
-    // The first samples arrive before the actor's fingers can enter
-    // the view. Require more displacement later to rule out self-motion.
-    const threshold = tick - a.start <= 20 ? 0.011 : 0.026
-    const origin = a.command.at
-    if (
-      Math.hypot(aim.target.x - origin.x, aim.target.y - origin.y, aim.target.z - origin.z) <
-      threshold
-    )
-      return false
-  }
-  // Lead only to the next expected sample. A dim or obscured detail
-  // leaves the previous motor target in force until contact or withdrawal.
-  const dt = Math.min(5, a.start + contactTick - tick)
-  const at = {
-    x: aim.target.x + aim.velocity.x * dt,
-    y: aim.target.y + aim.velocity.y * dt,
-    z: aim.target.z + aim.velocity.z * dt,
-  }
-  // The fingers start covering the detail as the arm decelerates.
-  // Reserve less room for a new direction near closure. Keep going to
-  // the prior point if the new match demands a sudden swerve.
-  const previous = a.correction?.goal
-  const left = a.start + contactTick - tick
-  if (
-    (closing &&
-      previous &&
-      Math.hypot(at.x - previous.x, at.y - previous.y, at.z - previous.z) >
-        0.00009 * left * left) ||
-    !suggest(a, tick, at)
-  ) {
-    tracker.stop()
-    return false
-  }
+  const motion = steer(a, a.command.at, tick, aim, handDrive)
+  if (motion === 'stop') tracker.stop()
+  if (motion !== 'adjust') return false
   if (p.fixation?.hand && !('yaw' in p.fixation.target)) p.fixation.target = { ...aim.target }
   return true
 }
