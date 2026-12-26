@@ -12,7 +12,8 @@ const w = 224,
   // The two sensor resolutions have the same vertical field of view.
   focal = h / (2 * Math.tan((57 * Math.PI) / 360)),
   windowTicks = 6 * hz
-type Field = {
+export const fieldSize = { width: w, height: h, focal } as const
+export type Field = {
   frame: number
   tick: number
   rgb: Uint8Array
@@ -46,7 +47,7 @@ export function field(frame: number, view: Surface, pixels: Uint8Array): Field {
   return { frame, tick, rgb, depth, inverse, near, far }
 }
 
-function range(f: Field, i: number) {
+export function range(f: Field, i: number) {
   return (f.near * f.far) / (f.far - f.depth[i] * (f.far - f.near))
 }
 function point(f: Field, x: number, y: number) {

@@ -18,7 +18,7 @@ import type { State } from '../world/types.ts'
 import type { Vision } from './sensors.ts'
 import { rgbPNG } from './png.ts'
 import { depthSample } from './calibration.ts'
-import type { Pursuit } from './pursuit.ts'
+import type { Field, Pursuit } from './pursuit.ts'
 import { Projections } from './projection.ts'
 
 function pass(name: string, texture: unknown, operation: string) {
@@ -165,6 +165,29 @@ export class Eyes {
     this.surface(depth, id, frame, s.tick)
     try {
       return act(depth, frame)
+    } finally {
+      depth.clear()
+    }
+  }
+  // A demonstration starts with the exact displayed image. Trying the
+  // movement again requires a new exposure from the actor's current eye.
+  // No exposure, depth map or frame lease survives the callback.
+  study(
+    s: State,
+    p: State['people'][number],
+    displayed: boolean,
+    act: (view: Field, depth: Projections) => boolean,
+  ) {
+    if (displayed) {
+      const shown = this.presented
+      if (!shown || shown.state !== s || shown.tick !== s.tick || shown.id !== p.id) return false
+    } else this.render(s, p, 1)
+    const depth = new Projections()
+    depth.visibleClearance = true
+    this.surface(depth, p.id, s.tick, s.tick, true)
+    try {
+      const picture = depth.visualField(p.id, s.tick, this.pixels)
+      return !!picture && act(picture, depth)
     } finally {
       depth.clear()
     }
