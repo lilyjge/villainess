@@ -185,6 +185,21 @@ try {
   await page.waitForFunction(() => document.querySelector('#clock').textContent >= '00:04')
   await shot('after')
   const long = process.argv.includes('--delivery')
+  if (!long) {
+    // An empty selected hand doesn't change which hand carries the item.
+    await select('handSide', 'left')
+    await select('motion', 'switch')
+    await select('handSide', 'right')
+    await page.waitForFunction(() => document.querySelector('#handSide').value === 'left')
+    assert.match(await page.innerText('#guideState'), /moved to left hand · L holding · R free/)
+    await shot('change')
+    await page.waitForFunction(() =>
+      document.querySelector('#guideState').textContent.startsWith('standing'),
+    )
+    await select('motion', 'switch')
+    await page.waitForFunction(() => document.querySelector('#handSide').value === 'right')
+    assert.match(await page.innerText('#guideState'), /moved to right hand · L free · R holding/)
+  }
   if (long) {
     await select('motion', 'go:Chamber desk')
     await click('#speed')
@@ -215,6 +230,20 @@ try {
   assert.match(grab.words, /Picked up/)
   assert.equal(replay.at(grab.tick).items[0].location.owner, tape.frames[0].people[1].id)
   assert.ok('at' in replay.at(grab.tick - 1).items[0].location)
+  if (!long) {
+    const shifts = entries(tape).filter((e) => e.words.startsWith('Moved to'))
+    assert.equal(shifts.length, 2)
+    for (const [i, e] of shifts.entries()) {
+      const name = i ? 'right' : 'left'
+      assert.equal(e.seat, 1)
+      assert.equal(e.words, 'Moved to ' + name + ' hand · ' + tape.frames[0].items[0].label)
+      assert.equal(replay.at(e.tick - 1).items[0].location.hand, i ? 'left' : 'right')
+      assert.deepEqual(replay.at(e.tick).items[0].location, {
+        owner: tape.frames[0].people[1].id,
+        hand: name,
+      })
+    }
+  }
   if (long) {
     const placed = entries(tape).find((e) => e.words.startsWith('Set down'))
     assert.ok(placed, JSON.stringify(tape.frames.at(-1).people[1]).slice(0, 600))

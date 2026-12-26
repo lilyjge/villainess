@@ -10,7 +10,7 @@ const priority = { hands: 5, gesture: 4, voice: 3, walk: 2, rest: 1 }
 function activity(p: Body, tick: number): Framing {
   const action = p.active?.command
   if (action?.action === 'sit' || action?.action === 'stand') return 'gesture'
-  if (action && 'at' in action) return 'hands'
+  if (action && ('at' in action || action.action === 'switch')) return 'hands'
   if (action?.action === 'bow' || action?.action === 'point') return 'gesture'
   if ((p.speechUntil ?? 0) > tick || action?.action === 'speak') return 'voice'
   return p.motion > 0.12 ? 'walk' : 'rest'

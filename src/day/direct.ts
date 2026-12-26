@@ -212,6 +212,7 @@ export function direct(current: () => Practice | undefined, state: () => State, 
       case 'stand':
         use({ action })
         break
+      case 'switch':
       case 'offer':
         use({ action, hand: hand() })
         break
@@ -273,6 +274,8 @@ export function direct(current: () => Practice | undefined, state: () => State, 
       const visible = Math.abs(yaw) > 0.205
       if (center.hidden === visible) center.hidden = !visible
       if (visible && center.textContent !== body) center.textContent = body
+      const switched = guide.takeHandChange()
+      if (switched) select('handSide').value = switched
       const text = guide.status
       if (el('guideState').textContent !== text) el('guideState').textContent = text
     },

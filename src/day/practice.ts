@@ -25,7 +25,7 @@ type Input =
   | { action: 'turn'; by: number }
   | { action: 'look'; yaw: number; pitch: number }
   | { action: 'bow' | 'nod' | 'shake' | 'smile' | 'stand' | 'stop' }
-  | { action: 'offer'; hand: Hand }
+  | { action: 'offer' | 'switch'; hand: Hand }
   | { action: 'speak'; speech: Voice }
 
 // The displayed eye image is contained in, never stretched across, its box.
@@ -59,6 +59,14 @@ export class Practice {
   private chase?: { eyes: Pick<Eyes, 'follow'>; tracker: Pursuit; next: number }
   private message = ''
   private until = 0
+  private switched?: Hand
+  // Select the receiving hand only after a real transfer. An interruption
+  // before contact leaves the player's choice intact.
+  takeHandChange() {
+    const hand = this.switched
+    this.switched = undefined
+    return hand
+  }
   constructor(run: Rounds) {
     this.run = run
     this.log = new LocalLog(run)
@@ -96,6 +104,7 @@ export class Practice {
       this.run.world.cancel(this.body.id, true)
       this.chase = undefined
     }
+    this.switched = undefined
     this.run.guideSeat(seat, keepMotion)
     this.log.input()
     this.until = 0
@@ -154,9 +163,13 @@ export class Practice {
         // A blocked load or a missed step ends this press.
         this.steering.clear()
         this.report(e.why)
-      } else if (e.kind === 'transfer' && !e.via)
-        this.report('at' in e.to ? 'set down' : e.to.owner === p.id ? 'picked up' : 'released')
-      else if (e.kind === 'door') this.report(e.open ? 'opened' : 'closed')
+      } else if (e.kind === 'transfer' && !e.via) {
+        if ('owner' in e.to && 'owner' in e.from && e.to.owner === e.from.owner) {
+          this.switched = e.to.hand
+          this.report('moved to ' + e.to.hand + ' hand')
+        } else
+          this.report('at' in e.to ? 'set down' : e.to.owner === p.id ? 'picked up' : 'released')
+      } else if (e.kind === 'door') this.report(e.open ? 'opened' : 'closed')
       else if (e.kind === 'mark' && e.first) this.report('writing')
       else if (e.kind === 'shift' && e.first) this.report('sliding')
     }
@@ -250,6 +263,11 @@ export class Practice {
             degrees: 10,
             cycles: 2,
           })
+        case 'switch': {
+          const other = input.hand === 'left' ? 'right' : 'left'
+          const hand = held(world.state, p, input.hand) ? input.hand : other
+          return this.move({ action: 'switch', hand })
+        }
         case 'offer':
           return this.move({
             action: 'offer',

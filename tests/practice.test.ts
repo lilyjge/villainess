@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { contactTick } from '../src/world/types.ts'
 import { Rounds } from '../src/day/rounds.ts'
 import { aimAt, Practice } from '../src/day/practice.ts'
 import { Replay } from '../src/day/tape.ts'
@@ -82,6 +83,36 @@ test('human control is personal, accommodates looking and speaking mid-walk, and
   assert.equal(tape.turns.filter((t) => t.speech).length, 1)
   assert.equal(tape.usage.attempts, 0)
   assert.equal(practice.seat, undefined)
+})
+
+test('the hand selector follows a change once, at contact, and never crosses roles', () => {
+  for (const ticks of [contactTick - 1, contactTick, contactTick + 1]) {
+    const run = new Rounds(people, 109, layout)
+    const {
+      people: [p],
+      items: [block],
+    } = run.world.state
+    block.location = { owner: p.id, hand: 'right' }
+    const guide = new Practice(run)
+    guide.guide(0)
+    assert.ok(guide.use({ action: 'switch', hand: 'left' }))
+    for (let i = 0; i < ticks; i++) guide.step()
+    assert.ok(guide.use({ action: 'stop' }))
+    const changed = ticks >= contactTick
+    assert.equal(guide.takeHandChange(), changed ? 'left' : undefined)
+    assert.equal(guide.takeHandChange(), undefined)
+    assert.equal(block.location.hand, changed ? 'left' : 'right')
+    for (let i = 0; i < 135; i++) guide.step()
+    assert.equal(
+      entries(guide.log.export(people, layout)).filter((e) => e.kind === 'contact').length,
+      changed ? 1 : 0,
+    )
+    guide.use({ action: 'switch', hand: 'right' })
+    for (let i = 0; i < contactTick; i++) guide.step()
+    assert.equal(block.location.hand, changed ? 'right' : 'left')
+    guide.guide(1)
+    assert.equal(guide.takeHandChange(), undefined)
+  }
 })
 
 test('bounded local history begins at a valid checkpoint, preserving the absolute time for speech and motion', () => {

@@ -56,6 +56,10 @@ export function motor(world: World, depth: Projections, id: string, supplied: Re
   ) => depth.stance(id, request.frame, p, point, request.shortOf)
   function resolve(request: Request): Command | null {
     if (!request || typeof request.action !== 'string' || !request.action.trim()) return null
+    if (request.action === 'switch') {
+      if ('frame' in request || 'offset' in request || 'uv' in request) return null
+      return { action: 'switch', hand: request.hand }
+    }
     if (
       request.action !== 'approach' &&
       request.action !== 'write' &&

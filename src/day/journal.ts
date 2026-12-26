@@ -76,7 +76,9 @@ export function entries(tape: Tape) {
               ? 'Set down'
               : 'at' in e.from
                 ? 'Picked up'
-                : 'Received'
+                : e.from.owner === e.to.owner
+                  ? 'Moved to ' + e.to.hand + ' hand'
+                  : 'Received'
       list.push({ seat, tick: e.tick, kind: 'contact', words: verb + ' · ' + item.label })
     }
   }
