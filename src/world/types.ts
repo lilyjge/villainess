@@ -1,3 +1,4 @@
+import type { Carriage } from './carriage.ts'
 import type { HeadRequest, HeadMotion } from './head.ts'
 import type { Order, Queued } from './sequence.ts'
 import type { Ear } from './masking.ts'
@@ -56,6 +57,7 @@ export type Room = {
   competingSpeech?: boolean
   passing?: boolean
   timedOffers?: boolean
+  balanced?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -143,6 +145,7 @@ export type Body = Required<Spawn> &
     support?: Support
     expression?: Display
     head?: HeadMotion
+    carriage?: Carriage
     speechFrom?: number
     speechUntil?: number
     utterance?: Utterance

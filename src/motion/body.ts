@@ -111,6 +111,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     z: p.z,
     yaw: p.yaw,
     motion: p.motion,
+    swing: p.carriage?.swing,
     stride: p.stride,
     turn: p.turn,
     time,
@@ -126,7 +127,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     },
     pose: () => ({
       bow,
-      hands: 1 - p.motion,
+      hands: p.carriage ? 1 - ease(p.carriage.release) : 1 - p.motion,
       glance: 0,
       eyes: 0,
       reach: lean,

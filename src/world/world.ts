@@ -9,6 +9,7 @@ import {
   spaceFree,
   validRail,
 } from './geometry.ts'
+import { carryThrough, turnLead } from './carriage.ts'
 import { supports } from './loads.ts'
 import { moveSlide, movePanel } from './slide.ts'
 import { headEnd, validHead, type HeadRequest } from './head.ts'
@@ -123,6 +124,7 @@ function initial(data: Setup, life: number): State {
     voice: '',
     fabric: 0xffffff,
     ...p,
+    ...(room.balanced ? { carriage: { release: 0, swing: 0 } } : {}),
     revision: 0,
     stride: 0,
     motion: 0,
@@ -169,6 +171,16 @@ export class World {
         ![p.gaze.pitch, p.gaze.yaw].every(Number.isFinite)
       )
         throw new Error('Invalid body properties')
+      if (
+        p.carriage !== undefined &&
+        (!p.carriage ||
+          !Number.isFinite(p.carriage.release) ||
+          p.carriage.release < 0 ||
+          p.carriage.release > 1 ||
+          !Number.isFinite(p.carriage.swing) ||
+          Math.abs(p.carriage.swing) > 1.01)
+      )
+        throw Error('Invalid arm motion')
       const tracking = p.fixation?.motion
       if (
         tracking &&
@@ -743,7 +755,8 @@ export class World {
         if (action === 'walk' && !p.active!.path.length) delete p.glance
         if (p.glance) orient(p, this.state.tick)
         else if ((action === 'walk' && p.active!.path.length) || action === 'turn') {
-          p.gaze.yaw -= clamp(p.gaze.yaw, -0.046, 0.046)
+          if (p.carriage) p.gaze.yaw += clamp(turnLead(p) - p.gaze.yaw, -0.087, 0.087)
+          else p.gaze.yaw -= clamp(p.gaze.yaw, -0.046, 0.046)
           p.gaze.pitch += clamp(0.065 - p.gaze.pitch, -0.027, 0.027)
         }
       }
@@ -754,6 +767,7 @@ export class World {
         p.revision++
         this.emit(p, { kind: 'finish' })
       }
+      carryThrough(p)
       if (p.fixation) {
         const { target, until, motion } = p.fixation
         if (motion && !('yaw' in target)) {

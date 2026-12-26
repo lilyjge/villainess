@@ -70,6 +70,12 @@ Text measures compact UTF-8 packets with the image array emptied. It excludes in
 
 The two larger samples covered 66.0 and 66.2 km respectively. Body centres never approached closer than 65 cm. Paths diverge after the first different encounter, so the number of attempted walks can change. The tests measure crowd movement. They cannot establish social realism or predict how frequently a hosted person chooses to walk. The right-hand bias, proximity thresholds, constant velocity estimate and disc collision model are simplifications. A person can still get blocked and replan.
 
+### Walking, sleeves and turns
+
+Studies of [arm swing](https://pubmed.ncbi.nlm.nih.gov/19181900/) and [eye, head and trunk coordination in turns](https://pubmed.ncbi.nlm.nih.gov/11204402/) motivated two details in [the motor controller](../src/world/carriage.ts). A turn has a short head lead in the intended direction. It uses the next motor step, never the future position of another person. An explicit look or a glance toward a sound has priority. Wrist swing counters the legs. Slowing to turn damps the swing without abruptly folding both hands together. Carried and reaching hands retain separate targets.
+
+Run `node --test tests/carriage.test.ts` for the actual rig, opposing arm swing, deliberate gaze, grips and restores. In the first comparison at 60 Hz the largest wrist displacement on a walk with reversals fell from 111 to 38 mm in one tick. These settings describe the existing long-sleeved figure. They do not infer personality from gait. Earlier recordings retain the original controller.
+
 ## Private beliefs and corrections
 
 [Saxe and Kanwisher (2003)](https://www.sciencedirect.com/science/article/abs/pii/S1053811903002301) distinguished reasoning about someone's mental states from representing their physical presence. In a perceptual task [van den Berg and colleagues (2016)](https://pmc.ncbi.nlm.nih.gov/articles/PMC4798971/) studied changes in both confidence and choice after a decision. The simulation borrows the distinction between what one experiences, what one infers and how certain one feels. The studies do not validate the simulated social judgments or the confidence scale.

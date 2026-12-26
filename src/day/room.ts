@@ -153,6 +153,7 @@ type DayScene = {
   competingSpeech?: boolean
   passing?: boolean
   timedOffers?: boolean
+  balanced?: boolean
   northHall?: boolean
   bench?: boolean
 }
@@ -166,6 +167,7 @@ export function dayScene({
   competingSpeech,
   passing,
   timedOffers,
+  balanced,
   northHall,
   bench,
 }: DayScene) {
@@ -179,5 +181,6 @@ export function dayScene({
   if (pacedSpeech && competingSpeech) trial.setup.competingSpeech = true
   if (passing) trial.setup.passing = true
   if (timedOffers) trial.setup.timedOffers = true
+  if (balanced) trial.setup.balanced = true
   return trial
 }

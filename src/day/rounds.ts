@@ -228,6 +228,7 @@ export class Rounds {
       competingSpeech: true,
       passing: true,
       timedOffers: true,
+      balanced: true,
       northHall,
       bench,
     })

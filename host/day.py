@@ -136,6 +136,7 @@ def setup(args):
         "competingSpeech": True,
         "passing": True,
         "timedOffers": True,
+        "balanced": True,
     }
     if getattr(args, "setting", None):
         layout = json.loads(args.setting.read_text())

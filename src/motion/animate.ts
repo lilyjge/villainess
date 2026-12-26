@@ -24,6 +24,7 @@ type Arm = { target: Vector3; direction?: Vector3; weight: number; pinch: number
 export type Motion = Gait & {
   time: number
   carrying: boolean
+  swing?: number
   pose(): Pose
   headTurn(t: number, p: Pose): { drift: number; rest: number; aside: number; yaw: number }
   gripTarget?: { x: number; y: number; z: number }
@@ -118,7 +119,8 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     // its furthest point, keeping the cream lining above the paving.
     r.liftHem('Hem' + suffix, walk * (0.005 + 0.023 * (advance / 0.209) ** 2))
     r.orient('Clavicle' + suffix, chest)
-    arms(r, a, p, suffix, breath, walk * sign * Math.cos(phase), turn, chest)
+    const armStride = a.swing === undefined ? walk * sign * Math.cos(phase) : a.swing * sign
+    arms(r, a, p, suffix, breath, armStride, turn, chest)
     r.rotate(
       'Earring' + suffix,
       0.057 * Math.sin(phase * 2 - 0.8) * walk + 0.05 * breath + 0.09 * p.bow,
@@ -174,8 +176,19 @@ function arms(
     reach = right && a.gripTarget ? p.reach : 0
   const fold = p.hands * (a.carrying && !a.arms ? 0.47 : 1)
   const shoulder = r.at('UpperArm' + suffix)
-  const wrist = v(sign * (0.177 + 0.004 * breath), -0.449 + 0.004 * breath, 0.078)
-    .applyAxisAngle(lateral, 0.225 * stride)
+  // Long cuffs need space at the outside of the hip. Ease the moving
+  // forearm inward and bend the elbow slightly on the forward swing.
+  const balanced = a.swing !== undefined
+  const wrist = (
+    balanced
+      ? v(
+          sign * (0.115 + 0.005 * breath + 0.009 * Math.abs(turn)),
+          -0.454 + 0.004 * breath + 0.017 * Math.max(0, -stride),
+          0.084 - 0.012 * stride,
+        )
+      : v(sign * (0.177 + 0.004 * breath), -0.449 + 0.004 * breath, 0.078)
+  )
+    .applyAxisAngle(lateral, (balanced ? 0.25 : 0.225) * stride)
     .applyQuaternion(chest)
     .add(shoulder)
   const folded = v(sign * 0.076, 1.161 - 0.009 * sign, 0.246 - 0.018 * sign)
@@ -189,7 +202,7 @@ function arms(
     .clone()
     .sub(r.origin(palm))
   const hold = carry + (1 - carry) * reach
-  const handTurn = new Quaternion()
+  const handTurn = balanced ? rotation(0.15 * stride, sign * 0.085, -sign * 0.12) : new Quaternion()
   if (fold > 0) {
     // The back of each hand turns toward the viewer. The right rests over
     // the left, leaving an offset equal to the depth of the finger pads.
@@ -274,7 +287,11 @@ function arms(
   if (a.arms) {
     // Reset the pointing pose as well as applying it. Seeking a recording
     // should give identical fingers from either side of a gesture.
-    const curl = control?.point ? control.weight : 0
+    const curl = control?.point
+      ? control.weight
+      : balanced
+        ? (1 - fold) * (1 - (control?.weight ?? 0)) * (0.12 + 0.035 * stride)
+        : 0
     for (const finger of ['Middle', 'Ring', 'Little']) {
       r.orient(finger + suffix, handTurn.clone().multiply(rotation(0, 0, -sign * 0.9 * curl)))
       r.orient(
