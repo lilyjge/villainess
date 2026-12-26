@@ -3,6 +3,7 @@ import { hz } from '../core/gait.ts'
 import { Rig } from '../motion/rig.ts'
 import { itemBase, lookFromEyes, poseBody } from '../motion/body.ts'
 import type { Body, Panel, State, XYZ } from '../world/types.ts'
+import { objectOrigin } from '../world/orientation.ts'
 import { obstructs } from '../world/geometry.ts'
 import { CostumeLight } from './costume.ts'
 import { Architecture } from './set.ts'
@@ -103,7 +104,10 @@ export class Stage extends Architecture {
       if (p.rail) this.screens[i].position.set(p.x, p.y, p.z)
     })
     s.items.forEach((item, i) => {
-      this.loads[i].position.copy(itemBase(item, this.rigs, s.items))
+      const load = this.loads[i]
+      load.position.copy(objectOrigin(item, itemBase(item, this.rigs, s.items)))
+      if (item.rotation) load.quaternion.copy(item.rotation)
+      else load.quaternion.identity()
       this.surfaces[i]?.draw(item)
     })
     if (!s.floor) this.petals.tick(s.tick / hz)

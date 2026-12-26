@@ -1,6 +1,7 @@
 import type { Trial } from '../content/recordings.ts'
 import type { Eyes } from '../perception/eyes.ts'
 import { begin } from '../review.ts'
+import { moving } from '../world/rigid.ts'
 import { feetReady } from '../world/footing.ts'
 import { seatTicks } from '../world/posture.ts'
 import { hz, type State } from '../world/types.ts'
@@ -172,6 +173,7 @@ export function openShared(
   let sequence = 0
   let settled = false
   let lastReply = 0
+  let idleTicks = 0
   function describe(packet: Dispatch['packet']) {
     if (slide) packet.actions = [...packet.actions, 'slide']
     if (approach) packet.actions = [...packet.actions, 'approach']
@@ -329,7 +331,7 @@ export function openShared(
       const next = tick() + 1
       // A study limit closes new turns only. Await every pending reply,
       // finish physical work and capture a final ordinary view for each body.
-      const settling =
+      const idle =
         next >= horizon &&
         actors.every(
           (a) =>
@@ -348,6 +350,11 @@ export function openShared(
             !a.channel.sensors.listening.busy &&
             !a.body.queue.length,
         )
+      // Capture the fall and its consequences before the final views.
+      // A frictionless roll still has a bounded observation window.
+      idleTicks = idle ? idleTicks + 1 : 0
+      const settling =
+        idle && (!world.state.dynamics || !moving(world.state) || idleTicks > hz * 10)
       if (
         next > Math.max(horizon, decisionTicks, lastReply) + (sequences ? 120 : 40) * hz &&
         !actors.some(

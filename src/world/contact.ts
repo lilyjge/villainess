@@ -1,6 +1,8 @@
 import { carryPose, gripPairs, nearTorso, opposite } from './change.ts'
 import { assembly, freeHand, holdLevel, mass, sameGrip, type Pieces } from './cargo.ts'
 import { stack, supports, topsAt, underPressure, loadAbove } from './loads.ts'
+import { extent, onSolid } from './orientation.ts'
+import { asleep } from './rigid.ts'
 import { aimGrip } from './bend.ts'
 import { torso, shoulderAt } from './posture.ts'
 import { clearance, crosses, distance } from '../core/plan.ts'
@@ -22,6 +24,7 @@ import {
   resting,
   shaft,
   spaceFree,
+  supported,
   stopAngle,
   throughWall,
   top,
@@ -67,6 +70,7 @@ function anchor(body: Body, item: Item, at: XYZ, b: Box) {
 // keep individual locations in the evidence ledger, without extra grasps.
 function transfer(body: Body, item: Item, to: Location, emit: Emit, pieces?: Pieces) {
   const from = item.location
+  delete item.momentum
   item.location = to
   emit(body, { kind: 'transfer', item: item.id, from, to })
   if (pieces && pieces.size > 1) {
@@ -79,6 +83,7 @@ function transfer(body: Body, item: Item, to: Location, emit: Emit, pieces?: Pie
         'at' in to
           ? { at: { x: b.x, y: b.y, z: b.z } }
           : { ...to, loadOffset: { x: b.x - root.x, y: b.y - root.y, z: b.z - root.z } }
+      delete piece.momentum
       piece.location = next
       emit(body, { kind: 'transfer', item: piece.id, from: prior, to: next, via: item.id })
     }
@@ -477,7 +482,7 @@ export function contact(
     planes.push(...topsAt(s, at, tolerance))
     if (s.lowReach) planes.push(0)
     const base = { ...at, y: planes.find((y) => Math.abs(at.y - y) <= tolerance) ?? at.y }
-    const b = { ...load, ...base }
+    const b = { ...load, ...extent(load), ...base }
     if (!sameGrip(body, hand, aimGrip(s, body, cmd))) return 'blocked motion'
     const pieces = assembly(s, load, b)
     const members = new Set(pieces.keys())
@@ -499,7 +504,7 @@ export function contact(
   }
   const item = s.items.find((i) => {
     const box = resting(i)
-    return box && contains(box, at, tolerance)
+    return box && contains(box, at, tolerance) && (!i.rotation || onSolid(i, box, at, tolerance))
   })
   if (!item) {
     if (
@@ -510,6 +515,7 @@ export function contact(
       touch(body, hand, emit, 0.38)
     return 'miss'
   }
+  if (item.momentum && !asleep(item.momentum)) return 'miss'
   const b = resting(item)!
   if (covered(s, b, b.depth, b.height)) return 'blocked motion'
   const tree = supports(s)
@@ -528,6 +534,8 @@ export function contact(
     touch(body, hand, emit, Math.min(1, 0.3 + effort))
     body.last = 'contact'
     if (effort > 1) return 'blocked motion'
+    if (item.momentum && (!supported(s, b) || !spaceFree(s, b, item))) return 'obstruction'
+    delete item.momentum
     body.active!.slide = { item: item.id, origin: { x: b.x, y: b.y, z: b.z }, progress: 0 }
     return null
   }

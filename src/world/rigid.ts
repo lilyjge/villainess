@@ -1,0 +1,361 @@
+// Fixed-step rigid bodies. Each tick starts from the positions, velocities
+// and rotations in State. No unrecorded solver cache survives a seek.
+import R from '@dimforge/rapier3d-compat'
+import { hall } from '../core/plan.ts'
+import { desiredGrip } from './cargo.ts'
+import { atGrip, carriedBox, resting } from './geometry.ts'
+import { center, extent, rotate, upright } from './orientation.ts'
+import { solids } from './solids.ts'
+import {
+  hz,
+  type Event,
+  type Item,
+  type Momentum,
+  type Rotation,
+  type State,
+  type XYZ,
+} from './types.ts'
+
+await R.init()
+
+const zero = (): XYZ => ({ x: 0, y: 0, z: 0 })
+const xyz = ({ x, y, z }: XYZ): XYZ => ({ x, y, z })
+const speed = (v: XYZ) => Math.hypot(v.x, v.y, v.z)
+const finite = (q: XYZ) => !!q && [q.x, q.y, q.z].every(Number.isFinite)
+const sleepTicks = 20
+export const asleep = (m: Momentum) => m.quiet === sleepTicks
+export const moving = (s: State) => s.items.some((i) => i.momentum && !asleep(i.momentum))
+
+export function validRigid(s: State, i: Item) {
+  const q = i.rotation,
+    m = i.momentum
+  if (
+    i.rollingFriction !== undefined &&
+    (!Number.isFinite(i.rollingFriction) || i.rollingFriction < 0)
+  )
+    return false
+  if (
+    i.restitution !== undefined &&
+    !(Number.isFinite(i.restitution) && i.restitution >= 0 && i.restitution <= 1)
+  )
+    return false
+  if (q === undefined && m === undefined) return true
+  if (!s.dynamics) return false
+  if (
+    q !== undefined &&
+    (!finite(q) || !Number.isFinite(q.w) || Math.abs(Math.hypot(q.x, q.y, q.z, q.w) - 1) > 1e-5)
+  )
+    return false
+  if (m === undefined) return true
+  if (
+    !m ||
+    !('at' in i.location) ||
+    !finite(m.velocity) ||
+    !finite(m.angular) ||
+    !Number.isSafeInteger(m.quiet) ||
+    m.quiet < 0 ||
+    m.quiet > sleepTicks ||
+    (asleep(m) && (speed(m.velocity) > 0 || speed(m.angular) > 0)) ||
+    (m.sounded !== undefined &&
+      (!Number.isSafeInteger(m.sounded) || m.sounded < 0 || m.sounded > s.tick))
+  )
+    return false
+  const p = i.location.at
+  const f = s.floor ?? s.courtBounds ?? hall.bounds
+  return (
+    finite(p) &&
+    p.y >= -0.01 &&
+    p.y < 1000 &&
+    p.x >= f.left - 0.01 &&
+    p.x <= f.right + 0.01 &&
+    p.z >= f.far - 0.01 &&
+    p.z <= f.near + 0.01 &&
+    speed(m.velocity) < 250 &&
+    speed(m.angular) < 1e5
+  )
+}
+
+// Momentum enters in N s. Off-centre impulses act about the centre of
+// mass in the principal axes of a solid box or vertical cylinder.
+export function impulse(item: Item, j: XYZ, where?: XYZ) {
+  const l = item.location
+  if (!('at' in l) || !finite(j) || (where !== undefined && !finite(where))) return false
+  const mass = item.kg
+  const m = item.momentum ?? { velocity: zero(), angular: zero(), quiet: 0 }
+  const q = item.rotation ?? upright
+  const c = center(item, l.at)
+  const p = where ?? c,
+    arm = { x: p.x - c.x, y: p.y - c.y, z: p.z - c.z }
+  const torque = rotate(
+    q,
+    { x: arm.y * j.z - arm.z * j.y, y: arm.z * j.x - arm.x * j.z, z: arm.x * j.y - arm.y * j.x },
+    true,
+  )
+  const w = item.width ** 2,
+    h = item.height ** 2,
+    d = item.depth ** 2,
+    r = w / 4
+  const cylinder = item.shape === 'cylinder'
+  const dw = rotate(q, {
+    x: (12 * torque.x) / (mass * (h + (cylinder ? 3 * r : d))),
+    y: (12 * torque.y) / (mass * (cylinder ? 6 * r : w + d)),
+    z: (12 * torque.z) / (mass * (h + (cylinder ? 3 * r : w))),
+  })
+  const v = m.velocity,
+    a = m.angular
+  const velocity = { x: v.x + j.x / mass, y: v.y + j.y / mass, z: v.z + j.z / mass }
+  const angular = { x: a.x + dw.x, y: a.y + dw.y, z: a.z + dw.z }
+  if (!finite(velocity) || !finite(angular) || speed(velocity) > 100 || speed(angular) > 1e4)
+    return false
+  item.momentum = { ...m, velocity, angular, quiet: 0 }
+  return true
+}
+
+function shape(i: Item) {
+  const { width: w, height: h, depth: d } = i
+  return (
+    i.shape === 'cylinder'
+      ? R.ColliderDesc.cylinder(h / 2, w / 2)
+      : R.ColliderDesc.cuboid(w / 2, h / 2, d / 2)
+  )
+    .setMass(i.kg)
+    .setFriction(i.friction ?? 0.45)
+    .setFrictionCombineRule(R.CoefficientCombineRule.Min)
+    .setRestitution(i.restitution ?? 0.16)
+    .setRestitutionCombineRule(R.CoefficientCombineRule.Max)
+}
+
+function room(s: State, w: R.World) {
+  solids(s, (b, q) => {
+    const box = R.ColliderDesc.cuboid(b.width / 2, b.height / 2, b.depth / 2)
+      .setFriction(1)
+      .setTranslation(b.x, b.y + b.height / 2, b.z)
+    if (q) box.setRotation(q)
+    w.createCollider(box)
+  })
+  for (const p of s.people) {
+    const height = p.support ? 1.24 : 1.7 - 0.72 * (p.bend ?? 0)
+    w.createCollider(
+      R.ColliderDesc.capsule(height / 2 - 0.16, 0.16).setTranslation(p.x, height / 2, p.z),
+    )
+  }
+}
+
+type Free = {
+  i: Item
+  b: R.RigidBody
+  collider: R.Collider
+  start: XYZ
+  peak: number
+  hit?: XYZ
+  supported: boolean
+}
+function insert(s: State, w: R.World) {
+  const free: Free[] = []
+  for (const i of s.items) {
+    const l = i.location
+    let base = resting(i) ?? carriedBox(s, i)
+    if (!base && 'owner' in l && !l.loadOffset) {
+      const p = s.people.find((p) => p.id === l.owner)!
+      base = atGrip(i, desiredGrip(s, p, l.hand, i))
+    }
+    if (!base) continue
+    const start = center(i, base)
+    const q = i.rotation ?? upright
+    if ('owner' in l || s.people.some((p) => p.active?.slide?.item === i.id)) {
+      w.createCollider(shape(i).setTranslation(start.x, start.y, start.z).setRotation(q))
+      continue
+    }
+    const m = i.momentum
+    const v = m?.velocity ?? zero()
+    const b = w.createRigidBody(
+      R.RigidBodyDesc.dynamic()
+        .setTranslation(start.x, start.y, start.z)
+        .setRotation(q)
+        .setLinvel(v.x, v.y, v.z)
+        .setAngvel(m?.angular ?? zero())
+        .setCanSleep(false)
+        .setCcdEnabled(true)
+        .setAngularDamping(0.22),
+    )
+    free.push({ i, b, collider: w.createCollider(shape(i), b), start, peak: 0, supported: false })
+  }
+  return free
+}
+
+// An asleep flag must not suspend an object in midair after a restore.
+// The loose support can be another rotated body or the rim of a case.
+export function validRest(s: State) {
+  if (!s.items.some((i) => i.momentum && asleep(i.momentum))) return true
+  const w = new R.World({ x: 0, y: -9.81, z: 0 })
+  try {
+    room(s, w)
+    const free = insert(s, w)
+    const shapes: R.Collider[] = []
+    w.forEachCollider((c) => shapes.push(c))
+    return free.every(({ i, collider }) => {
+      if (!i.momentum || !asleep(i.momentum)) return true
+      let supported = false
+      for (const other of shapes) {
+        if (other.handle === collider.handle) continue
+        const hit = collider.contactCollider(other, 0.002)
+        if (!hit) continue
+        if (hit.distance < -0.008) return false
+        if (hit.normal1.y < -0.18) supported = true
+      }
+      return supported
+    })
+  } finally {
+    w.free()
+  }
+}
+
+function contacts(w: R.World, body: Free, prior: XYZ) {
+  // Net contact impulse over this substep, excluding gravity. CCD
+  // sometimes completes the bounce before the final manifold is queried.
+  const v = body.b.linvel()
+  const impulse =
+    body.i.kg * Math.hypot(v.x - prior.x, v.y - prior.y + 9.81 * w.timestep, v.z - prior.z)
+  const strongest = impulse > body.peak
+  if (strongest) {
+    body.peak = impulse
+    body.hit = xyz(body.b.translation())
+  }
+  let score = -1
+  const near: R.Collider[] = []
+  w.contactPairsWith(body.collider, (other) => near.push(other))
+  for (const other of near) {
+    w.contactPair(body.collider, other, (manifold, flipped) => {
+      const count = manifold.numSolverContacts()
+      if (!count) return
+      if ((flipped ? 1 : -1) * manifold.normal().y > 0.25) {
+        for (let j = 0; j < manifold.numContacts(); j++)
+          if (manifold.contactDist(j) <= 0.0006) body.supported = true
+      }
+      if (!strongest) return
+      // A sliding object can touch both floor and wall. Locate the blow
+      // on the manifold whose normal best explains the momentum change.
+      const n = manifold.normal()
+      const along = Math.abs(
+        n.x * (v.x - prior.x) + n.y * (v.y - prior.y + 9.81 * w.timestep) + n.z * (v.z - prior.z),
+      )
+      if (along <= score) return
+      score = along
+      const mid = zero()
+      for (let j = 0; j < count; j++) {
+        const at = manifold.solverContactPoint(j)
+        mid.x += at.x / count
+        mid.y += at.y / count
+        mid.z += at.z / count
+      }
+      body.hit = mid
+    })
+  }
+}
+
+function integrate(s: State, events: Event[], body: Free) {
+  const { i, b, start, peak, hit, supported } = body
+  const p = b.translation(),
+    v = xyz(b.linvel()),
+    a = xyz(b.angvel())
+  // Approximate rolling resistance at a supported contact. Coulomb
+  // friction alone need not dissipate energy in a rolling cylinder.
+  if (supported && i.shape === 'cylinder' && Math.abs(v.y) < 0.04) {
+    const rolling = speed(a) * i.width * 0.5
+    const planar = Math.hypot(v.x, v.z)
+    if (Math.abs(rolling - planar) < 0.04) {
+      const f = Math.max(
+        0,
+        1 - ((i.rollingFriction ?? 0.02) * 9.81) / (hz * Math.max(0.0001, rolling, planar)),
+      )
+      v.x *= f
+      v.z *= f
+      a.x *= f
+      a.y *= f
+      a.z *= f
+    }
+  }
+  const displacement = Math.hypot(p.x - start.x, p.y - start.y, p.z - start.z)
+  const old = i.momentum
+  const slow = speed(v) < 0.022 && speed(a) < 0.17
+  // Leave undisturbed placements and their existing support relationships
+  // exact. An impact can set any free neighbour in motion.
+  if ((!old || asleep(old)) && slow && displacement < 0.00045 && supported) return
+  const q = b.rotation()
+  const norm = Math.hypot(q.x, q.y, q.z, q.w)
+  const rotation: Rotation = { x: q.x / norm, y: q.y / norm, z: q.z / norm, w: q.w / norm }
+  i.rotation = rotation
+  const quiet = slow && supported ? Math.min(sleepTicks, (old?.quiet ?? 0) + 1) : 0
+  const m: Momentum = { velocity: v, angular: a, quiet }
+  if (old?.sounded !== undefined) m.sounded = old.sounded
+  if (asleep(m)) {
+    m.angular = zero()
+    m.velocity = zero()
+  }
+  i.momentum = m
+  const y = p.y - extent(i).height / 2
+  i.location = { at: { x: p.x, y: asleep(m) && Math.abs(y) < 0.0004 ? 0 : y, z: p.z } }
+  if (hit && peak > Math.max(0.001, i.kg * 0.17) && s.tick - (m.sounded ?? -100) > 4) {
+    m.sounded = s.tick
+    // One shared impact can accelerate both bodies. Keep the individual
+    // ledger entries and let the pair produce one local sound.
+    const nearby = events.findLast(
+      (e) =>
+        e.tick === s.tick &&
+        e.kind === 'noise' &&
+        !e.actor &&
+        Math.hypot(e.at.x - hit.x, e.at.y - hit.y, e.at.z - hit.z) < 0.08,
+    )
+    events.push({ kind: 'impact', actor: '', tick: s.tick, item: i.id, at: hit, impulse: peak })
+    const level = Math.min(77, Math.max(22, 53 + 14 * Math.log10(peak / 0.23)))
+    if (nearby?.kind === 'noise') nearby.level = Math.max(level, nearby.level ?? 0)
+    else events.push({ kind: 'noise', actor: '', tick: s.tick, sound: 'knock', at: hit, level })
+  }
+}
+
+export function advanceRigid(s: State, events: Event[], changed: boolean) {
+  if (
+    !moving(s) &&
+    !s.items.some((i) => {
+      if (!i.momentum || !('at' in i.location)) return false
+      const at = i.location.at
+      // A moving person or carried support can disturb a settled object.
+      return (
+        changed ||
+        s.people.some(
+          (p) =>
+            (p.motion || p.turn || p.bend || p.steady) &&
+            Math.hypot(at.x - p.x, at.z - p.z) < 0.82 + Math.hypot(i.width, i.depth, i.height) / 2,
+        )
+      )
+    })
+  )
+    return
+  const w = new R.World({ x: 0, y: -9.81, z: 0 })
+  try {
+    const steps = 3
+    w.timestep = 1 / (hz * steps)
+    const settings = w.integrationParameters
+    settings.allowedLinearError = 0.00004
+    // Look ahead far enough to register a fall before penetration.
+    // This is a contact search margin, never a gap at which to rest.
+    const fastest = Math.max(
+      0,
+      ...s.items.map((i) => (i.momentum ? speed(i.momentum.velocity) : 0)),
+    )
+    settings.predictionDistance = Math.max(0.008, Math.min(0.08, 1.15 * fastest * w.timestep))
+    settings.numSolverIterations = 4
+    settings.numInternalPgsIterations = 2
+    settings.maxCcdSubsteps = 3
+    room(s, w)
+    const free = insert(s, w)
+    for (let k = 0; k < steps; k++) {
+      const prior = free.map((part) => part.b.linvel())
+      w.step()
+      free.forEach((part, i) => contacts(w, part, prior[i]))
+    }
+    for (const part of free) integrate(s, events, part)
+  } finally {
+    w.free()
+  }
+}

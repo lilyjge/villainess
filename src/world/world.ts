@@ -17,6 +17,7 @@ import { guidedStep, validGap } from './follow.ts'
 import { atRest, followGaze, validAim } from './eye-head.ts'
 import { carryThrough, turnLead } from './carriage.ts'
 import { adjustReach, validCorrection } from './correction.ts'
+import { advanceRigid, validRigid, validRest } from './rigid.ts'
 import { validChange } from './change.ts'
 import { advanceHands, validHands } from './cargo.ts'
 import { supports } from './loads.ts'
@@ -306,6 +307,7 @@ export class World {
       (s.contactRoutes !== undefined && typeof s.contactRoutes !== 'boolean') ||
       (s.followHand !== undefined && typeof s.followHand !== 'boolean') ||
       (s.gatherSleeves !== undefined && typeof s.gatherSleeves !== 'boolean') ||
+      (s.dynamics !== undefined && typeof s.dynamics !== 'boolean') ||
       (s.leanReach !== undefined && typeof s.leanReach !== 'boolean') ||
       (s.lowReach !== undefined && typeof s.lowReach !== 'boolean') ||
       !Number.isFinite(s.coldPerSecond ?? 0) ||
@@ -341,7 +343,11 @@ export class World {
         c.angle > Math.PI / 2
       )
         throw new Error('Invalid case')
+    // Free bodies can have micrometre contact overlap, and their rotated
+    // boxes can overlap at empty corners. Check them with the solid shapes.
+    const fixed = s.dynamics ? { ...s, items: s.items.filter((i) => !i.momentum) } : s
     for (const item of s.items) {
+      if (!validRigid(s, item)) throw Error('Invalid rigid body')
       const l = item.location,
         b = resting(item)
       if (
@@ -370,11 +376,15 @@ export class World {
         ('owner' in l &&
           l.loadOffset === undefined &&
           held(s, this.body(l.owner), l.hand) !== item) ||
-        (b && (!validPoint(b) || !Number.isFinite(b.y) || !spaceFree(s, b, item)))
+        (b &&
+          (!validPoint(b) ||
+            !Number.isFinite(b.y) ||
+            (!item.momentum && !spaceFree(fixed, b, item))))
       )
         throw new Error('Invalid item or location')
       ids.add(item.id)
     }
+    if (s.dynamics && !validRest(s)) throw Error('Unsupported resting body')
     if (!supports(s) || !validHands(s)) throw new Error('Invalid item or location')
     if (s.people.some((p) => !validChange(s, p))) throw Error('Invalid change of hands')
   }
@@ -946,6 +956,7 @@ export class World {
   }
   step() {
     this.state.tick++
+    const firstEvent = this.events.length
     const before = this.state.interoception
       ? this.state.people.map(({ x, z, yaw }) => ({ x, z, yaw }))
       : undefined
@@ -1033,6 +1044,19 @@ export class World {
         if (this.state.tick >= until) delete p.fixation
       }
       if (p.neck) followGaze(p)
+    }
+    if (this.state.dynamics) {
+      const disturbed = this.events
+        .slice(firstEvent)
+        .some(
+          (e) =>
+            e.kind === 'transfer' ||
+            e.kind === 'shift' ||
+            e.kind === 'panel' ||
+            e.kind === 'lid' ||
+            e.kind === 'door',
+        )
+      advanceRigid(this.state, this.events, disturbed)
     }
     // Resolve transfers first so the new owner bears the load on the same
     // tick regardless of which actor was stepped first.

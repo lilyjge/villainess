@@ -9,6 +9,7 @@ import {
   rect,
   segmentDistance,
 } from '../core/plan.ts'
+import { extent } from './orientation.ts'
 import { seatBack, torso } from './posture.ts'
 import type { Point, Rect } from '../core/plan.ts'
 import type { Body, Box, Chest, Hand, Item, Panel, Room, State, XYZ } from './types.ts'
@@ -76,6 +77,13 @@ export function obstacleAtStep(s: State, actor: Point, to: Point) {
       const b = resting(i)
       if (!b || Math.abs(b.y) >= eps) continue
       const r = footprint(b, groundClearance)
+      // A falling item can settle under the edge of a robe. Do not trap
+      // the walker inside the clearance margin when backing away.
+      if (i.momentum && crosses(actor, actor, r)) {
+        const dx = actor.x - b.x,
+          dz = actor.z - b.z
+        if ((to.x - actor.x) * dx + (to.z - actor.z) * dz >= 0) continue
+      }
       if (crosses(actor, to, r)) return r
     }
 }
@@ -169,7 +177,7 @@ export function carriedBox(s: State, item: Item): Box | null {
   return l.loadOffset ? offsetBox(item, b, l.loadOffset) : b
 }
 export function offsetBox(item: Item, base: XYZ, offset: XYZ): Box {
-  const { width, depth, height } = item
+  const { width, depth, height } = extent(item)
   return { width, depth, height, x: base.x + offset.x, y: base.y + offset.y, z: base.z + offset.z }
 }
 export function handMass(s: State, body: Body, hand: Hand) {
@@ -185,8 +193,8 @@ export function handMass(s: State, body: Body, hand: Hand) {
 }
 
 export function resting(item: Item): Box | null {
-  const { width, depth, height, location } = item
-  return 'at' in location ? { width, depth, height, ...location.at } : null
+  const { location } = item
+  return 'at' in location ? { ...extent(item), ...location.at } : null
 }
 
 export function caseParts(c: Chest): Box[] {
@@ -323,7 +331,8 @@ export function supported(room: Room, b: Box) {
 }
 
 export function shaft(item: Item) {
-  return item.shape === 'cylinder' &&
+  return (!item.rotation || Math.hypot(item.rotation.x, item.rotation.z) < 1e-5) &&
+    item.shape === 'cylinder' &&
     item.width >= 0.01 &&
     item.width <= 0.02 &&
     item.height >= 4 * item.width
@@ -332,11 +341,11 @@ export function shaft(item: Item) {
 }
 
 export function gripAnchor(item: Item) {
-  return item.anchor ?? { x: 0, y: item.height, z: 0 }
+  return item.anchor ?? { x: 0, y: extent(item).height, z: 0 }
 }
 
 export function atGrip(item: Item, at: XYZ): Box {
-  const { width, height, depth } = item
+  const { width, height, depth } = extent(item)
   const grip = gripAnchor(item)
   return { width, height, depth, x: at.x - grip.x, y: at.y - grip.y, z: at.z - grip.z }
 }

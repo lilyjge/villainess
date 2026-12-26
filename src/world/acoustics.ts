@@ -67,7 +67,7 @@ export function hear(s: State, p: Body, e: Event, familiar?: Familiar): Sound | 
     s,
     p,
     e.at,
-    levels[e.kind === 'noise' ? e.sound : e.voice.volume],
+    e.kind === 'noise' ? (e.level ?? levels[e.sound]) : levels[e.voice.volume],
   )
   if (level < 20) return null
   const sound: Sound = {

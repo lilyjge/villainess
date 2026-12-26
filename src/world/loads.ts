@@ -27,7 +27,11 @@ export function supports(room: Room, proposed?: Test | Map<Item, Box>) {
           : null) ?? resting(item)
     if (!box) continue
     boxes.set(item, box)
-    if (supported(room, box)) roots.add(item)
+    // A free body carries its own contact state. Analytic support checks
+    // still apply to a proposed placement on the same tick.
+    const free =
+      item.momentum && !(proposed instanceof Map ? proposed.has(item) : proposed?.item === item)
+    if (free || supported(room, box)) roots.add(item)
     else if (!clearVolume(room, box)) return null
   }
   return stack(boxes, roots)

@@ -29,7 +29,18 @@ export type Hand = 'left' | 'right'
 // Only the bottom item is gripped. The other pieces keep their own
 // identity at fixed offsets from its base while the hand keeps it level.
 export type Location = { at: XYZ } | { owner: string; hand: Hand; loadOffset?: XYZ }
+export type Rotation = XYZ & { w: number }
+export type Momentum = {
+  velocity: XYZ // metres per second at the centre of mass
+  angular: XYZ // radians per second in world space
+  quiet: number // consecutive ticks in slow, supported contact
+  sounded?: number
+}
 export type Item = Size & {
+  rotation?: Rotation
+  momentum?: Momentum
+  restitution?: number
+  rollingFriction?: number
   id: string
   label: string
   color: number
@@ -80,6 +91,7 @@ export type Room = {
   followHand?: boolean
   contactRoutes?: boolean
   carryLoads?: boolean
+  dynamics?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -252,7 +264,8 @@ export type Change =
   | { kind: 'lid'; angle: number; at: XYZ }
   | { kind: 'panel'; from: XYZ; to: XYZ; at: XYZ }
   | { kind: 'door'; open: boolean; at: XYZ }
-  | { kind: 'noise'; sound: 'step' | 'knock' | 'slide'; at: XYZ }
+  | { kind: 'impact'; item: string; at: XYZ; impulse: number }
+  | { kind: 'noise'; sound: 'step' | 'knock' | 'slide'; at: XYZ; level?: number }
   | { kind: 'voice'; voice: Voice; at: XYZ }
   | { kind: 'word'; voice: Voice; at: XYZ; maskedFor?: string[] }
   | { kind: 'touch'; touch: Touch }

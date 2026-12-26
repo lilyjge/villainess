@@ -1,0 +1,21 @@
+# Loose objects
+
+A room opts in with `dynamics: true`. The same world runs in Node and in both views. Everything uses metres, kilograms, seconds and a vertical Y axis. The simulator decides contacts even when nobody is looking.
+
+## Model
+
+A placed object starts on a support. A hand can carry one object or keep a supported stack level. Opening the grip or applying an impulse releases the constraints. `impulse(item, J, point)` in [rigid.ts](../src/world/rigid.ts) takes a vector in N·s and an optional world contact point. It adds J divided by mass to the centre velocity and applies the torque impulse in the object's principal axes. An initially falling body can start with zero impulse. The simulator accepts boxes and circular cylinders. Their mass distribution is uniform.
+
+[Rapier rigid bodies](https://rapier.rs/docs/user_guides/javascript/rigid_bodies/) run three substeps per 60 Hz tick with continuous collision detection. Gravity is 9.81 m/s². [Collision shapes](https://rapier.rs/docs/user_guides/javascript/colliders/) include the tabletop, legs, apron, shelf, cases and lids, screens in their current positions, walls, the moon opening, ground, carried loads and people. The collision model uses the lesser friction coefficient and greater restitution at a contact. The defaults of 0.45 friction, 0.16 restitution and 0.02 rolling resistance are editable estimates. Geometric proxies, a small angular damping term and speed loss for rolling cylinders limit precision.
+
+An incoming impulse can dislodge a previously placed object. Quiet bodies sleep after 20 slow supported ticks. Save data includes centre velocity, angular velocity, orientation and sleep state. The solver is rebuilt from that state each tick in stable order, so there is no extra trajectory to reconstruct on seek. A restored sleeper needs a supporting contact. A study waits for loose objects to settle for up to ten seconds after the last bodily action. A longer roll can continue from the saved state.
+
+The event record includes the affected item, position and an estimate of net collision impulse over a substep. Local hearing gets an attenuated knock with approximate strength and direction. It gets no identifier or force value. A screen can mask the sound. The camera uses the same orientation as the solid. A hit test at an empty corner of a rotated bounding box misses.
+
+## Reproduce
+
+Run `node --test tests/rigid.test.ts` for falling, sliding, sideways impacts, changes of support, rotation, audible evidence, clearance and checkpoint tests. A one-metre fall crosses the ground within one tick of the analytical prediction. With 1 m/s starting speed on a level floor and friction coefficients 0.1, 0.3, 0.6 and 0.9, the stopping distances are within 9 mm of the sliding-friction calculation. Run `node tests/day-dynamics.mjs` to compare two objects over 241 ticks in Node and Chromium, check both camera transforms and restore a view taken before impact.
+
+## Limits
+
+People walk under motor control. The torso uses a capsule for collisions. The route planner reserves additional room for robes. Garden beds and architecture have simplified shapes. Sleeves, hair and skirts use animation controls. Rigidity means a sheet keeps its shape and lacks aerodynamic flutter. Precise placements, lifting and supported sliding remain controlled actions with geometric, grip and load limits. There is no cloth solver, breakage, liquid, injury or general articulated balance simulation. Numerical results are for this solver version and timestep.
