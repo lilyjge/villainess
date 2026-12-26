@@ -37,8 +37,8 @@ test('a planned turn leads the trunk in each direction and yields to a deliberat
   }
 })
 test('the moving wrist swings opposite the same leg, then settles without snapping into a fold', () => {
-  function sample(balanced: boolean) {
-    const w = new World({ ...floor, balanced })
+  function sample(balanced: boolean, planted = false) {
+    const w = new World({ ...floor, balanced, planted })
     const p = w.body('a')
     w.enqueue(
       'a',
@@ -78,6 +78,8 @@ test('the moving wrist swings opposite the same leg, then settles without snappi
   }
   const prior = sample(false),
     next = sample(true)
+  const planted = sample(true, true)
+  assert(planted.max < 0.048)
   assert(next.max < prior.max * 0.55 && next.max < 0.048)
   assert(next.span < prior.span - 0.09 && next.span > 0.4)
 })

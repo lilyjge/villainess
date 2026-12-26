@@ -11,7 +11,7 @@ test('a local camera pass can revisit each command and contact from either direc
   const tape = recordRoutines(20)
   const replay = new Replay(tape)
   const run = new Rounds()
-  const landmarks = [0, 91, 92, 93, 283, 442, 684, 685, 686, 753, 855, 1018, 1199, 1200]
+  const landmarks = [0, 91, 92, 93, 283, 442, 672, 673, 674, 753, 855, 1018, 1199, 1200]
   const states = new Map()
   for (let t = 0; t <= replay.end; t++) {
     const s = run.world.state
@@ -26,7 +26,7 @@ test('a local camera pass can revisit each command and contact from either direc
     entries(tape)
       .filter((e) => e.kind === 'contact')
       .map((e) => e.tick),
-    [92, 685],
+    [92, 673],
   )
   assert.ok(tape.turns.length >= 1)
   assert.ok(tape.turns.every((t) => !t.thought && !t.image && t.speech))

@@ -1,4 +1,5 @@
 import { angle, clamp, distance } from '../core/plan.ts'
+import { footPhase } from './footing.ts'
 import { hz } from '../core/gait.ts'
 import type { Body } from './types.ts'
 
@@ -11,7 +12,8 @@ export function carryThrough(p: Body) {
   const walking = p.active?.command.action === 'walk' && !!p.active.path.length
   const direction = walking ? 1 / 0.62 : -1 / 0.82
   c.release = clamp(c.release + direction / hz)
-  const desired = p.motion * Math.cos(p.stride + 0.12)
+  const drive = p.feet ? p.motion * (1 - 0.46 * clamp(Math.abs(p.turn) / 4)) : p.motion
+  const desired = drive * Math.cos((p.feet ? footPhase(p.feet) : p.stride) + 0.12)
   c.swing += (desired - c.swing) * 0.39
   if (Math.abs(c.swing) < 0.0001 && p.motion < 0.0001) c.swing = 0
 }

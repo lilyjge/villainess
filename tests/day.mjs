@@ -24,6 +24,7 @@ for (const file of [
   'door',
   'hall',
   'drape',
+  'footing',
   'seated',
   'face',
   'detail',

@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from 'three'
 import { tau, type Gait } from '../core/gait.ts'
 import { clamp, ease, mix } from '../core/plan.ts'
 import type { Posture } from '../world/posture.ts'
+import { limb, type Footing } from '../world/footing.ts'
 import type { Inclination } from '../world/head.ts'
 import type { Shape } from '../world/expression.ts'
 import { Rig, rotation, v } from './rig.ts'
@@ -25,6 +26,7 @@ export type Motion = Gait & {
   time: number
   carrying: boolean
   swing?: number
+  feet?: Footing
   pose(): Pose
   headTurn(t: number, p: Pose): { drift: number; rest: number; aside: number; yaw: number }
   gripTarget?: { x: number; y: number; z: number }
@@ -54,9 +56,44 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   const hipX = 0.018 * sway * walk + 0.005 * drift * (1 - walk)
   const hipY = -(0.011 + 0.016 * Math.cos(phase) ** 2) * walk - 0.018 * p.bow - 0.005 * p.reach
   const counter = 0.068 * walk * Math.cos(phase)
+  const feet =
+    a.feet && !a.sitting ? { _L: limb(a, a.feet, 'left'), _R: limb(a, a.feet, 'right') } : undefined
+  const hipRotation = rotation(0.054 * p.bow, -counter + 0.015 * drift, -hipX * 0.78)
+  let lateral = hipX,
+    fore = -0.044 * p.bow,
+    sink = 0
+  if (feet) {
+    // Bring the pelvis a little toward a late support foot. Solve for the
+    // remaining vertical drop from the actual hip sockets and leg lengths.
+    const sockets = sleeves.map((key) => {
+      const foot = feet[key]
+      const thigh = r.origin('Thigh' + key),
+        shin = r.origin('Shin' + key),
+        ankle = r.origin('Foot' + key)
+      const socket = thigh
+        .clone()
+        .sub(r.origin('Hips'))
+        .applyQuaternion(hipRotation)
+        .add(r.origin('Hips'))
+      const length = thigh.distanceTo(shin) + shin.distanceTo(ankle) - 0.0004
+      const dx = foot.x - socket.x - hipX,
+        dz = foot.z - socket.z + 0.044 * p.bow
+      const reach = Math.hypot(dx, dz)
+      const shift = clamp(0.54 * (reach - 0.275) - foot.lift, 0, 0.066) / (reach || 1)
+      lateral += dx * shift
+      fore += dz * shift
+      return { foot, socket, length, ankle }
+    })
+    for (const { foot, socket, length, ankle } of sockets) {
+      const planar = (foot.x - socket.x - lateral) ** 2 + (foot.z - socket.z - fore) ** 2
+      const required =
+        socket.y + hipY - ankle.y - foot.lift - Math.sqrt(Math.max(0, length ** 2 - planar))
+      sink = clamp(Math.max(sink, required), 0, 0.078)
+    }
+  }
   r.hip(
-    v(hipX, hipY - (a.sitting?.drop ?? 0), -0.044 * p.bow - (a.sitting?.back ?? 0)),
-    rotation(0.054 * p.bow, -counter + 0.015 * drift, -hipX * 0.78),
+    v(lateral, hipY - sink - (a.sitting?.drop ?? 0), fore - (a.sitting?.back ?? 0)),
+    hipRotation,
   )
   r.rotate(
     'Spine',
@@ -104,11 +141,25 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     const advance = u < Math.PI ? 0.209 - (0.418 * u) / Math.PI : mix(-0.209, 0.209, ease(swing))
     const ankle = r.origin('Foot' + suffix).clone()
     ankle.x += sign * walk * 0.014
-    ankle.z += walk * advance
-    ankle.y += walk * 0.069 * lift
+    const foot = feet?.[suffix]
+    if (foot) ankle.set(foot.x, ankle.y + foot.lift, foot.z)
+    else {
+      ankle.z += walk * advance
+      ankle.y += walk * 0.069 * lift
+    }
     r.solve('Thigh' + suffix, 'Shin' + suffix, 'Foot' + suffix, ankle, v(sign * 0.044, 0, 1))
-    r.rotate('Foot' + suffix, 0.225 * Math.sin(swing * tau) * lift * walk, sign * 0.014 * walk, 0)
-    r.rotate('Toe' + suffix, 0.05 * lift * walk, sign * 0.014 * walk, 0)
+    r.rotate(
+      'Foot' + suffix,
+      foot ? foot.roll : 0.225 * Math.sin(swing * tau) * lift * walk,
+      foot ? foot.yaw : sign * 0.014 * walk,
+      0,
+    )
+    r.rotate(
+      'Toe' + suffix,
+      foot ? foot.roll * 0.31 : 0.05 * lift * walk,
+      foot ? foot.yaw : sign * 0.014 * walk,
+      0,
+    )
     r.rotate(
       'Hem' + suffix,
       -0.78 * advance * walk + 0.014 * Math.sin(t * 1.9 + sign) + 0.018 * p.bow,
@@ -117,7 +168,7 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     )
     // The two weighted halves of the train rise as the planted foot reaches
     // its furthest point, keeping the cream lining above the paving.
-    r.liftHem('Hem' + suffix, walk * (0.005 + 0.023 * (advance / 0.209) ** 2))
+    r.liftHem('Hem' + suffix, sink + walk * (0.005 + 0.023 * (advance / 0.209) ** 2))
     r.orient('Clavicle' + suffix, chest)
     const armStride = a.swing === undefined ? walk * sign * Math.cos(phase) : a.swing * sign
     arms(r, a, p, suffix, breath, armStride, turn, chest)

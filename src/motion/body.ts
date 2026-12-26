@@ -1,6 +1,7 @@
 import { Quaternion, type PerspectiveCamera } from 'three'
 import { durations, hz } from '../core/gait.ts'
 import { clamp, ease } from '../core/plan.ts'
+import { footPhase } from '../world/footing.ts'
 import { posture } from '../world/posture.ts'
 import { inclination, type Inclination } from '../world/head.ts'
 import { faceAt } from '../world/expression.ts'
@@ -112,7 +113,8 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     yaw: p.yaw,
     motion: p.motion,
     swing: p.carriage?.swing,
-    stride: p.stride,
+    feet: p.feet,
+    stride: p.feet ? footPhase(p.feet) : p.stride,
     turn: p.turn,
     time,
     carrying,

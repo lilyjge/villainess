@@ -229,6 +229,7 @@ export class Rounds {
       passing: 'yield',
       timedOffers: true,
       balanced: true,
+      planted: true,
       northHall,
       bench,
     })

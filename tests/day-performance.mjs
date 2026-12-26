@@ -29,6 +29,7 @@ await visualWorker(async (page, { browser }) => {
       const room = court(undefined, true, true, true).setup
       room.passing = 'yield'
       room.balanced = true
+      room.planted = true
       room.pacedSpeech = true
       const cast = room.people
       room.people = Array.from({ length: count }, (_, i) => ({

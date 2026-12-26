@@ -154,6 +154,7 @@ type DayScene = {
   passing?: Room['passing']
   timedOffers?: boolean
   balanced?: boolean
+  planted?: boolean
   northHall?: boolean
   bench?: boolean
 }
@@ -168,6 +169,7 @@ export function dayScene({
   passing,
   timedOffers,
   balanced,
+  planted,
   northHall,
   bench,
 }: DayScene) {
@@ -182,5 +184,6 @@ export function dayScene({
   if (passing) trial.setup.passing = passing
   if (timedOffers) trial.setup.timedOffers = true
   if (balanced) trial.setup.balanced = true
+  if (planted) trial.setup.planted = true
   return trial
 }

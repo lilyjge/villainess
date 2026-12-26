@@ -1,6 +1,7 @@
 import type { Trial } from '../content/recordings.ts'
 import type { Eyes } from '../perception/eyes.ts'
 import { begin } from '../review.ts'
+import { feetReady } from '../world/footing.ts'
 import { seatTicks } from '../world/posture.ts'
 import { hz, type State } from '../world/types.ts'
 import { clockStep, collect, type PrivateSample } from './continuous.ts'
@@ -249,6 +250,7 @@ export function openShared(
             !a.body.utterance &&
             !a.body.expression &&
             !a.body.head &&
+            feetReady(a.body) &&
             !a.channel.sensors.listening.busy &&
             !a.body.queue.length,
         )

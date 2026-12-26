@@ -137,6 +137,7 @@ def setup(args):
         "passing": "yield",
         "timedOffers": True,
         "balanced": True,
+        "planted": True,
     }
     if getattr(args, "setting", None):
         layout = json.loads(args.setting.read_text())

@@ -1,3 +1,4 @@
+import type { Footing } from './footing.ts'
 import type { Carriage } from './carriage.ts'
 import type { HeadRequest, HeadMotion } from './head.ts'
 import type { Order, Queued } from './sequence.ts'
@@ -58,6 +59,7 @@ export type Room = {
   passing?: boolean | 'yield'
   timedOffers?: boolean
   balanced?: boolean
+  planted?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -149,6 +151,7 @@ export type Body = Required<Spawn> &
     expression?: Display
     head?: HeadMotion
     carriage?: Carriage
+    feet?: Footing
     speechFrom?: number
     speechUntil?: number
     utterance?: Utterance

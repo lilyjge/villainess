@@ -59,22 +59,28 @@ Text measures compact UTF-8 packets with the image array emptied. It excludes in
 
 ### Walking in company
 
-`node tests/day-walks.mjs` compares the earlier contact response with anticipation and adjacent stops enabled. Each run uses five local routines for five minutes. The default ten seeds start at 109, with both the gallery and Qing profiles. `node tests/day-walks.mjs 35 140` repeats on 35 additional seeds. A blocked second counts one second for one walker. The longest pause measures consecutive ticks with negligible displacement during a walk, including turns.
+`node tests/day-walks.mjs 10 109 --bench` compares contact response alone with anticipation, sharing a passage and accepting an adjacent position at a named stop. Five local routines walk for five minutes in each setup with the north hall and bench. `node tests/day-walks.mjs 35 140 --bench` uses 35 more seeds. The table counts a blocked second per walker and the longest time without gaining 10 cm along the remaining route, including bends.
 
-| Seeds and policy | Completed walks | Abandoned walks | Seconds blocked | Longest pause |
+| Seeds and policy | Completed walks | Abandoned walks | Seconds blocked | Longest delay |
 | --- | ---: | ---: | ---: | ---: |
-| 109–118, earlier | 1,953 | 407 | 905 | 1.63 s |
-| 109–118, passing | 2,345 | 103 | 295 | 1.55 s |
-| 140–174, earlier | 6,729 | 1,563 | 3,282 | 1.70 s |
-| 140–174, passing | 8,275 | 293 | 1,034 | 1.78 s |
+| 109–118, contact | 1,770 | 400 | 927 | 31.83 s |
+| 109–118, passing | 2,194 | 83 | 178 | 3.75 s |
+| 140–174, contact | 6,279 | 1,315 | 3,062 | 43.77 s |
+| 140–174, passing | 7,610 | 299 | 674 | 3.75 s |
 
-The two larger samples covered 66.0 and 66.2 km respectively. Body centres never approached closer than 65 cm. Paths diverge after the first different encounter, so the number of attempted walks can change. The tests measure crowd movement. They cannot establish social realism or predict how frequently a hosted person chooses to walk. The right-hand bias, proximity thresholds, constant velocity estimate and disc collision model are simplifications. A person can still get blocked and replan.
+The two larger samples covered 67.5 and 68.5 km respectively. Body centres never approached closer than 65 cm. A walker abandons a route after 3.75 seconds without progress and can try again. That limit accounts for the bound on delays. Paths diverge after a different encounter, so the number of attempted walks can change. These tests cannot establish social realism or predict how much a hosted person will walk.
+
+[Passing](../src/world/passing.ts) uses local geometry and estimates velocity only for figures in view. It can plan a short arc around someone standing still. In an oncoming encounter, people can share a wider opening or one can step aside for the nearer walker. A floor axis breaks symmetric ties. The clearance discs, side preference, constant velocity estimate and thresholds are approximations. Both walkers arrived without contact in [30 controlled pairs](../tests/passing.test.ts) on two axes with staggered starts across five opening widths. The [offscreen check](../tests/day-passing.mjs) changes a visible bystander's position, then repeats with a partition. The position changed steering and input only after the walker could see the person.
 
 ### Walking, sleeves and turns
 
 Studies of [arm swing](https://pubmed.ncbi.nlm.nih.gov/19181900/) and [eye, head and trunk coordination in turns](https://pubmed.ncbi.nlm.nih.gov/11204402/) motivated two details in [the motor controller](../src/world/carriage.ts). A turn has a short head lead in the intended direction. It uses the next motor step, never the future position of another person. An explicit look or a glance toward a sound has priority. Wrist swing counters the legs. Slowing to turn damps the swing without abruptly folding both hands together. Carried and reaching hands retain separate targets.
 
 Run `node --test tests/carriage.test.ts` for the actual rig, opposing arm swing, deliberate gaze, grips and restores. In the first comparison at 60 Hz the largest wrist displacement on a walk with reversals fell from 111 to 38 mm in one tick. These settings describe the existing long-sleeved figure. They do not infer personality from gait. Earlier recordings retain the original controller.
+
+New runs use [world-space foot placements](../src/world/footing.ts). One ankle stays planted while the other swings to a predicted landing. The shoulder and hem use the same phase, and footstep sound starts at the landing. The [pose solver](../src/motion/animate.ts) shifts the pelvis to keep both legs within reach. The support foot is measured from the current rig. Turning, braking and sitting use the same constraints. This is a flat-floor walk with approximate slipper shapes and no dynamic cloth collision solver.
+
+`node tests/day-footing.mjs 300` and `node tests/day-footing.mjs 300 --qing` sampled 180,000 body poses in total at 60 Hz. In the first 20 seconds of each run the checks also evaluated the actual exported soles and lower garment at every tick for all five people. The support shoe moved less than 0.001 mm per tick in this sample. The smallest projected gap between the soles was 11.7 mm and the lowest hem clearance was 6.3 mm. The fastest swinging ankle moved 68 mm in a tick. [Cancellation, mid-step restores and seating](../tests/footing.test.ts) run with `npm test`.
 
 ## Private beliefs and corrections
 
