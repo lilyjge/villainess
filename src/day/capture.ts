@@ -52,11 +52,30 @@ export class LocalLog {
   }
   export(residents: Person[], setting?: Setting, local = true): Tape {
     this.boundary()
+    const first = this.history[0]
+    // A saved excerpt can begin in the middle of paced speech. Preserve
+    // just the still sounding suffix, with the actual unit schedule in the
+    // body. A new speaker onset at this boundary already has its own turn.
+    const carry: Turn[] = []
+    for (const [seat, p] of first.people.entries()) {
+      if (
+        !p.utterance ||
+        this.turns.some((t) => t.tick === first.tick && t.seat === seat && t.speech)
+      )
+        continue
+      const { volume, parts } = p.utterance
+      carry.push({
+        seat,
+        tick: first.tick,
+        speech: { volume, text: parts.map((u) => u.text).join('') },
+        result: { status: 'finished', spoken: true },
+      })
+    }
     return {
       version: 1,
       ...(local ? { local: true, title: setting?.title ?? 'A day at court' } : {}),
       frames: this.history.slice(),
-      turns: this.turns.slice(),
+      turns: [...carry, ...this.turns],
       cast: profiles(residents),
       setting,
       usage: { model: 'recorded', attempts: 0, images: 0, tokens: 0, retries: 0, unreported: 0 },

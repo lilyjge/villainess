@@ -1,6 +1,6 @@
 import './style.css'
 import { feltWork } from '../world/effort.ts'
-import { use, edit, configuration, type Draft } from './setup.ts'
+import { use, edit, configuration } from './setup.ts'
 import { ActionCamera } from './camera.ts'
 import { receipts } from './usage.ts'
 import { connect } from './live.ts'
@@ -38,7 +38,8 @@ import { Viewer } from '../viewer.ts'
 import type { Shot } from '../view.ts'
 import type { State } from '../world/types.ts'
 import { cast } from './room.ts'
-import { Rounds } from './rounds.ts'
+import type { Rounds } from './rounds.ts'
+import { localStart, playLocally, type Start } from './resume.ts'
 import { Practice } from './practice.ts'
 import { direct } from './direct.ts'
 import { type Belief, type Profile, Replay, type Tape, type Turn } from './tape.ts'
@@ -157,12 +158,12 @@ async function start() {
     captions = ''
     redraw = true
   }
-  function guide(on: boolean) {
+  function guide(on: boolean, keepMotion = false) {
     if (!practice || receiving) return
     if (on) {
       if (!panel.hidden) inspect()
       firstPerson(true)
-      control.join(seat)
+      control.join(seat, keepMotion)
       $('#hint').textContent =
         'WASD to step · Q/E to turn · X to stop · Enter to speak · G to watch'
       $('#mode').textContent = 'Local control · No calls'
@@ -232,10 +233,12 @@ async function start() {
     lastView = -1
     if (follow && !first) shot(lens.shot === 'portrait' ? 'portrait' : 'figure', true)
   }
-  let preview: Draft | undefined
-  function load(recording?: Tape, local?: Draft) {
+  let preview: Start | undefined
+  let origin: { tick: number; seat: number } | undefined
+  function load(recording?: Tape, local?: Start) {
     const session = recording ? new Replay(recording) : undefined
-    const habits = session ? undefined : new Rounds(local?.residents, 109, local?.setting)
+    const habits = session ? undefined : playLocally(local)
+    if (!local?.moment) origin = undefined
     control.join(undefined)
     preview = local
     replay = session
@@ -269,7 +272,8 @@ async function start() {
     )
     $('#local').hidden = !replay
     $('#record').hidden = !!replay || !tape
-    seek.hidden = !replay
+    $('#timeline').hidden = seek.hidden = !replay
+    $('#continue').hidden = !!state.floor && !recording?.setting
     seek.min = String(replay?.start ?? 0)
     seek.max = String(replay?.end ?? 0)
     $('#mode').textContent = replay
@@ -298,6 +302,7 @@ async function start() {
         load(next)
       }
       receiving = running
+      $<HTMLButtonElement>('#continue').disabled = running
       $('#mode').textContent = label
       if (replay && next) {
         seek.max = String(replay.end)
@@ -782,7 +787,29 @@ async function start() {
   $('#preview').onclick = () => localPreview(false)
   $('#asRole').onclick = () => localPreview(true)
   $('#local').onclick = () => load()
-  $('#record').onclick = () => load(tape)
+  $('#continue').onclick = () => {
+    if (!replay || receiving || $('#continue').hidden) return
+    const selection = { tick: state.tick, seat }
+    const episode = replay.tape
+    try {
+      const start = localStart(episode.cast, episode.setting, state)
+      load(undefined, start)
+      origin = selection
+      choose(selection.seat, false)
+      guide(true, true)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Could not continue this recording locally.')
+    }
+  }
+  $('#record').onclick = () => {
+    const back = origin
+    load(tape)
+    if (back) {
+      pause(true)
+      jump(back.tick)
+      choose(back.seat)
+    }
+  }
   $('#speed').onclick = () => {
     speed = speed === 2 ? 0.5 : speed * 2
     $('#speed').textContent = speed + '×'
@@ -825,7 +852,7 @@ async function start() {
     if (e.code === 'Space') {
       e.preventDefault()
       toggle()
-    } else if (e.key === 'g' && practice) $('#guide').click()
+    } else if (e.key === 'g' && !receiving) $(practice ? '#guide' : '#continue').click()
     else if (e.key === 'h') hide()
     else if (e.key === 'f' || e.key === '5') $('#first').click()
     else if (e.key === 'i' && practice?.seat === undefined) inspect()

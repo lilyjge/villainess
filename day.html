@@ -210,7 +210,12 @@
               <i data-icon="notebook-text"></i><span>Inspect</span>
             </button>
           </div>
-          <input id="seek" hidden type="range" min="0" value="0" aria-label="Seek recording" />
+          <div id="timeline" class="row" hidden>
+            <input id="seek" hidden type="range" min="0" value="0" aria-label="Seek recording" />
+            <button id="continue" title="Take over this resident in a local copy. No calls. (G)">
+              <i data-icon="hand"></i>Take part here
+            </button>
+          </div>
         </section>
         <div id="hint">
           Auto follows the action · Drag to orbit · Scroll to zoom · Shift-drag to pan

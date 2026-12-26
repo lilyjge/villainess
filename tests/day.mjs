@@ -38,6 +38,7 @@ for (const file of [
   'first',
   'practice',
   'guide',
+  'continue',
   'light',
   'materials',
   'camera',

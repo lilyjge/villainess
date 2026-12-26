@@ -126,11 +126,11 @@ export function direct(current: () => Practice | undefined, state: () => State, 
     const request = target()
     if (uv && request) current()?.point(eyes(), uv, request)
   }
-  function join(seat: number | undefined) {
+  function join(seat: number | undefined, keepMotion = false) {
     drag = undefined
     const guide = current()
     const active = seat !== undefined && !!guide
-    guide?.guide(seat)
+    guide?.guide(seat, keepMotion)
     const card = el('practice')
     card.hidden = !active
     document.querySelector('main')!.classList.toggle('guiding', active)

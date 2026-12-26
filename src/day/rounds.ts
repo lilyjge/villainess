@@ -235,7 +235,7 @@ export class Rounds {
   get guided() {
     return this.guide
   }
-  guideSeat(seat?: number) {
+  guideSeat(seat?: number, keepMotion = false) {
     if (seat === this.guide) return
     const { people } = this.world.state
     if (seat !== undefined && !people[seat]) throw Error('Unknown resident')
@@ -249,7 +249,7 @@ export class Rounds {
     if (seat !== undefined) {
       this.minds[seat].takingOver()
       const id = people[seat].id
-      this.world.cancel(id)
+      if (!keepMotion) this.world.cancel(id)
     }
   }
   known(seat: number) {
@@ -290,9 +290,9 @@ export class Rounds {
   // optical feedback and can still be played by stepping the World alone.
   observe(eyes: Pick<Eyes, 'arrange' | 'projections' | 'listen'>) {
     const s = this.world.state
-    if (s.tick || this.sensors) throw Error('Attach listeners before starting the day')
+    if (this.sensors) throw Error('The listeners already have a camera')
     if (!s.responsive) return
-    s.socialGaze = 'motion'
+    s.socialGaze ??= 'motion'
     eyes.arrange(s)
     eyes.projections.enableSpeechMotion(s.people.map((p) => p.id))
     this.sensors = eyes
@@ -313,6 +313,9 @@ export class Rounds {
           attended = true
         if (mind.response.active) return
       }
+      // A saved local pause can outlive the listener who initiated it.
+      if (p.paused?.reason === 'listening' && !p.active && !p.queue.length && world.resume(p.id))
+        return
       mind.decide(world, p, !!this.sensors)
     })
     const changed =

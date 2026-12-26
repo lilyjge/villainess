@@ -83,9 +83,9 @@ export class Practice {
       'R ' + load('right'),
     ].join(' · ')
   }
-  guide(seat?: number) {
+  guide(seat?: number, keepMotion = false) {
     if (seat === this.seat) return
-    this.run.guideSeat(seat)
+    this.run.guideSeat(seat, keepMotion)
     this.log.input()
     this.until = 0
   }
