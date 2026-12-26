@@ -9,10 +9,13 @@ import {
 import type { WebGLRenderer, PerspectiveCamera, Scene } from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
+import { ContactShade, applyShade, fullscreen, viewDepth } from './occlusion.ts'
+
 // Close views use the render pass's existing depth. Keep the focal plane and
 // anything in front of it sharp, then feather distant scenery with a disk blur.
-// The wide shot and additional performers use the direct path.
+// The court also uses the same depth for nearby occluders at half resolution.
 export class DepthOfField {
+  private shade: ContactShade
   private available: boolean
   private size = new Vector2()
   private target: WebGLRenderTarget
@@ -26,7 +29,11 @@ export class DepthOfField {
       depthTexture: depth,
       samples: Math.min(4, renderer.capabilities.maxSamples),
     })
+    this.shade = new ContactShade(depth, this.size)
     this.uniforms = {
+      shade: { value: this.shade.texture },
+      grid: { value: this.shade.grid },
+      amount: { value: 0 },
       sceneMap: { value: this.target.texture },
       depthMap: { value: depth },
       size: { value: this.size },
@@ -40,19 +47,13 @@ export class DepthOfField {
         uniforms: this.uniforms,
         depthTest: false,
         depthWrite: false,
-        vertexShader: `
-        varying vec2 vUv;
-        void main(){ vUv=uv;gl_Position=vec4(position.xy,0.,1.); }
-      `,
-        fragmentShader: `
-        varying vec2 vUv;
-        uniform sampler2D sceneMap,depthMap;
-        uniform float near,far,focus,strength;
-        uniform vec2 size;
-        float distanceAt(vec2 uv){
-          float z=texture2D(depthMap,uv).x;
-          return near*far/(far-z*(far-near));
-        }
+        vertexShader: fullscreen,
+        fragmentShader:
+          viewDepth +
+          applyShade +
+          `
+        uniform sampler2D sceneMap;
+        uniform float focus,strength;
         void main(){
           vec3 color=texture2D(sceneMap,vUv).rgb;
           float depth=distanceAt(vUv);
@@ -70,6 +71,7 @@ export class DepthOfField {
             }
             color=mix(color,sum/total,smoothstep(.45,1.5,radius));
           }
+          if(amount>0.)color*=contact(depth);
           gl_FragColor=vec4(color,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -84,8 +86,10 @@ export class DepthOfField {
     camera: PerspectiveCamera,
     focus: number,
     solo: boolean,
+    contact = false,
   ) {
-    if (!this.available || !solo || focus >= 7.2) {
+    const blur = solo && focus < 7.2
+    if (!this.available || (!blur && !contact)) {
       renderer.render(scene, camera)
       return
     }
@@ -94,12 +98,14 @@ export class DepthOfField {
     this.uniforms.focus.value = focus
     this.uniforms.near.value = camera.near
     this.uniforms.far.value = camera.far
-    this.uniforms.strength.value = Math.min(1, (7.2 - focus) / 1.25)
+    this.uniforms.strength.value = blur ? Math.min(1, (7.2 - focus) / 1.25) : 0
+    this.uniforms.amount.value = contact ? Math.min(1, Math.max(0.48, focus / 3)) : 0
     renderer.setRenderTarget(this.target)
     renderer.render(scene, camera)
-    renderer.setRenderTarget(null)
     // Keep the stage's draw statistics across the full-screen pass.
     renderer.info.autoReset = false
+    if (contact) this.shade.render(renderer, camera, this.size)
+    renderer.setRenderTarget(null)
     this.quad.render(renderer)
     renderer.info.autoReset = true
   }

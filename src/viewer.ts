@@ -119,6 +119,7 @@ export class Viewer {
       lens.camera,
       lens.camera.position.distanceTo(lens.focus),
       lens.shot === 'portrait',
+      !!s.westRooms || !!s.floor,
     )
     this.draws++
     return true
