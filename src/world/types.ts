@@ -98,7 +98,7 @@ export type Room = {
   followHand?: boolean
   contactRoutes?: boolean
   carryLoads?: boolean
-  loadDynamics?: boolean
+  loadDynamics?: boolean | 'impacts'
   dynamics?: boolean
   avoidance?: boolean
   coldPerSecond?: number

@@ -1,5 +1,5 @@
-// Three surfaces and two cylinders on the same recorded walk. The only
-// input change is material or shape. No character or object-specific code.
+// Keep the walk fixed while changing material and shape. Then give a
+// second resident a chance to disturb a load on the same support.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -19,16 +19,34 @@ for (const [name, data] of Object.entries({
   slip: { friction: 0.18 },
   short: { ...round, height: 0.08 },
   tall: { ...round, height: 0.2 },
+  tap: { width: 0.075, depth: 0.075, height: 0.1, friction: 0.42 },
+  toss: { width: 0.075, depth: 0.075, height: 0.1, friction: 0.42 },
+  roll: { shape: 'cylinder', width: 0.075, depth: 0.075, height: 0.1, friction: 0.42 },
 })) {
   const room = structuredClone(setting)
   Object.assign(room.room.items[1], data)
+  const toss = name === 'toss' || name === 'roll'
+  if (toss) {
+    room.stations[1].x = 0.255
+    room.room.items.push({
+      id: 'incoming',
+      label: 'sample',
+      width: 0.047,
+      depth: 0.047,
+      height: 0.047,
+      grip: 0.032,
+      color: 0x9f7944,
+      kg: 0.115,
+      location: { owner: 'b', hand: 'right' },
+    })
+  }
   const run = new Rounds(residents, 109, room),
     w = run.world,
     s = w.state,
     log = new LocalLog(run)
   const states = []
-  const record = (command) => {
-    if (!w.enqueue('a', command)) throw Error('invalid instruction')
+  const record = (command, id = 'a') => {
+    if (!w.enqueue(id, command)) throw Error('invalid instruction')
     log.input()
   }
   const until = (tick) => {
@@ -39,11 +57,44 @@ for (const [name, data] of Object.entries({
     }
   }
   record({ action: 'reach', hand: 'right', at: { x: 0.087, y: 1.05, z: 0.156 } })
-  until(180)
-  record({ action: 'walk', to: room.places.Back, facing: Math.PI, pitch: 0.87 })
-  until(500)
-  record({ action: 'place', hand: 'right', at: { x: -2, y: 1.015, z: -1.405 } })
-  until(690)
+  if (toss) {
+    until(183)
+    record({ action: 'release', side: 'right', power: 1 }, 'b')
+    until(396)
+    assert.ok('loadOffset' in s.items[2].location)
+    assert.ok('at' in s.items[1].location && s.items[1].location.at.y < 0.001)
+    assert.deepEqual(
+      w.events
+        .filter((e) => e.tick > 183 && e.kind === 'transfer')
+        .map((e) => [e.actor, e.item, e.release ?? 'settled']),
+      [
+        ['b', 'incoming', 'toss'],
+        ['a', 'sample', 'slip'],
+        ['a', 'incoming', 'settled'],
+      ],
+    )
+  } else if (name === 'tap') {
+    until(183)
+    record({ action: 'offer', hand: 'right', at: { x: 0.1, y: 1.21, z: 0.06 }, holdTicks: 200 })
+    until(297)
+    record(
+      {
+        action: 'strike',
+        limb: 'hand',
+        side: 'right',
+        power: 0.22,
+        toward: { x: 0.013, y: 1.27, z: -0.0475 },
+      },
+      'b',
+    )
+    until(525)
+  } else {
+    until(180)
+    record({ action: 'walk', to: room.places.Back, facing: Math.PI, pitch: 0.87 })
+    until(500)
+    record({ action: 'place', hand: 'right', at: { x: -2, y: 1.015, z: -1.405 } })
+    until(690)
+  }
   const tape = log.export(residents, room)
   assert.deepEqual(
     w.events.filter((e) => e.kind === 'fail'),
@@ -56,7 +107,10 @@ for (const [name, data] of Object.entries({
     slips,
     w.events.filter((e) => e.kind === 'transfer' && e.release === 'slip').map((e) => e.tick),
   )
-  assert.equal(slips.length, ['smooth', 'slip', 'tall'].includes(name) ? 1 : 0)
+  assert.equal(
+    slips.length,
+    ['smooth', 'slip', 'tall', 'tap', 'toss', 'roll'].includes(name) ? 1 : 0,
+  )
   if (out) {
     const dir = join(out, name)
     await mkdir(dir, { recursive: true })
@@ -71,8 +125,7 @@ await visualWorker(async (page) => {
     const { Viewer } = await import('/src/viewer.ts')
     const { Eyes } = await import('/src/perception/eyes.ts')
     const { loadModel, v } = await import('/src/motion/rig.ts')
-    const { center } = await import('/src/world/orientation.ts')
-    const { itemVolume } = await import('/src/world/geometry.ts')
+    const { itemPose } = await import('/src/world/surfaces.ts')
     const { scene } = await loadModel('/models/consort-day.glb')
     const eyes = new Eyes(scene)
     const viewer = new Viewer(document.body.appendChild(document.createElement('canvas')), scene)
@@ -97,10 +150,10 @@ await visualWorker(async (page) => {
         for (const stage of [eyes.stage, viewer.stage]) {
           stage.pose(s)
           for (const [i, item] of s.items.entries()) {
-            const surface = itemVolume(s, item)
+            const surface = itemPose(s, item)
             if (!surface) throw Error('missing base ' + tick)
             const mid = stage.loads[i].localToWorld(v(0, item.height / 2, 0))
-            const delta = mid.distanceTo(center(item, surface))
+            const delta = mid.distanceTo(surface.at)
             if ('at' in item.location) free = Math.max(free, delta)
             else deviation = Math.max(deviation, delta)
             poses++

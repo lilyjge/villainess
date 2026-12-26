@@ -57,7 +57,7 @@ export function localStart(cast: Person[], setting: Setting | undefined, current
   }
   moment.contactRoutes = true
   moment.carryLoads = true
-  moment.loadDynamics = true
+  moment.loadDynamics = 'impacts'
   if (!moment.interoception) {
     moment.interoception = true
     for (const p of moment.people) p.work = atEase()

@@ -60,7 +60,7 @@ Run `node --test tests/surfaces.test.ts`. A 0.1 kg box or cylinder approaches at
 
 With `loadDynamics` a moving support can lose static contact. For each layer [the calculation](../src/world/stability.ts) combines the masses and centres of the pieces it is carrying. It checks that the required tangential acceleration is within the friction limit and that the centre of pressure falls inside the base of the box or cylinder. The effective downward acceleration in the moving frame is 9.81 plus the upward acceleration of the support, in m/s². See [slipping and tipping](https://engineeringstatics.org/Chapter_09-slipping-vs--tipping.html) for the two equilibrium checks.
 
-When a condition fails, the released pieces enter the rigid-body solver at their previous positions and velocity. They can slide, fall, roll or settle in a different position. A sleeping upright piece fully supported on a suitable surface can participate in a later lift. The static estimate assumes a level bottom and uses the same coefficient for static and sliding friction. It does not yet resolve external blows to an attached piece, rotation of a held support or every force transmitted to the hand during a slip.
+When a condition fails, the released pieces enter the rigid-body solver at their previous positions and velocity. They can slide, fall, roll or settle in a different position. A sleeping upright piece fully supported on a suitable surface can participate in a later lift. The static estimate assumes a level bottom and uses the same coefficient for static and sliding friction. The base stays level. Touch approximates pressure at the grip. There is no force feedback through articulated fingers.
 
 Run `node --test tests/stability.test.ts` and `node tests/day-stability.mjs`. The material change from 0.45 to 0.30 produced an 8 mm shift. At 0.18 the load fell. The walk, lift, placement and both room views used the same commands. With the original friction and two upright cylinders 62 mm across and 210 g each, the 80 mm cylinder stayed upright. The 200 mm one toppled. A check of 4,600 object poses compares the two renderers to physical centres. Use the [camera list](../scripts/load-shots.json) to compare both heights and listen to the tall one.
 
@@ -71,6 +71,18 @@ npm run day:record -- test-results/day/supports/tall scripts/load-shots.json Tal
 cd test-results/day
 ffmpeg -i Short.mp4 -i Tall.mp4 -filter_complex '[0:v]crop=958:1080:480:0[left];[1:v]crop=958:1080:480:0[right];[left]pad=962:1080:0:0:color=0x321b0e[l];[l][right]hstack=inputs=2[v]' -map '[v]' -map 1:a -c:v libx264 -preset fast -crf 16 -pix_fmt yuv420p -c:a copy -movflags +faststart Balance.mp4
 ```
+
+### External impacts on a load
+
+New days and local continuations use `loadDynamics: "impacts"`. The older boolean mode preserves the initial static calculation. An actual contact can disturb a carried piece. In the [first pass](../src/world/rigid.ts), the solver tests for a force on a piece resting on the gripped base. Above the small impulse threshold it discards the tentative result, [releases the piece and everything resting on it](../src/world/stability.ts), and calculates the tick again with their original positions, velocities and finite masses. Repetition is bounded by the number of attached pieces. Only the accepted pass produces pressure and impact events. Siblings remain supported until they too are disturbed. A hand or foot strike uses the same support links and a single impulse at the first contact point.
+
+The threshold in N·s is the greater of 0.0001 or mass in kg times 0.025 m/s. It filters steady reactions and numerical noise. The exact transition between sticking and sliding may differ for a compliant real surface or a gentle, sustained push. A large transient can cause a slip and renewed support even if the piece hardly moves. The hand can feel a blow at the gripped base but it cannot lose grip from impact. A person who hears the knock gets no identifier.
+
+Run `node --test tests/loaded-impact.test.ts`. In 36 centred impacts on frictionless material, a 115 g body at 4 m/s hit a supported 210 g box or cylinder. Horizontal momentum error was below 0.0001 kg·m/s on each axis. The ratio of separation to closing speed stayed within 0.03 of 0.16. The checks include off-centre blows, an item resting on another, a near miss, a moving base, a tap during an offer and a restore in flight.
+
+Run `.venv/bin/python -B -m tests.loaded_replay` to hold the speech and movement fixed and change the colour of a carried piece. The second resident’s complete inputs differ in the open and match behind a screen. The incoming piece lands on the support in the open trial. With a screen it hits the screen. The carrier hears a knock in both conditions and feels pressure on the hand only in the open one. The controls are recorded. The outcome comes from the solver.
+
+`node tests/day-stability.mjs test-results/day/loaded` compares physical centres with 6,884 poses in the two renderers, including the five earlier trials, a tap and two tosses. To film the toss with the carrier’s sound, run `npm run day:record -- test-results/day/loaded/toss scripts/impact-shots.json Impact --sound`. The example starts with a rectangular load. The incoming object displaces it at tick 216 and finds fresh support at tick 243. Replacing the load with a cylinder gives a different trajectory.
 
 ## Protective movement
 

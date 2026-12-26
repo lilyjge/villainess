@@ -189,7 +189,7 @@ type DayScene = {
   leanReach?: boolean
   gatherSleeves?: boolean
   carryLoads?: boolean
-  loadDynamics?: boolean
+  loadDynamics?: Room['loadDynamics']
   contactRoutes?: boolean
   followHand?: boolean
   dynamics?: boolean
@@ -256,7 +256,7 @@ export function dayScene({
   if (leanReach) trial.setup.leanReach = true
   if (gatherSleeves) trial.setup.gatherSleeves = true
   if (carryLoads) trial.setup.carryLoads = true
-  if (loadDynamics) trial.setup.loadDynamics = true
+  if (loadDynamics) trial.setup.loadDynamics = loadDynamics
   if (contactRoutes) trial.setup.contactRoutes = true
   if (followHand) trial.setup.followHand = true
   if (dynamics) trial.setup.dynamics = true

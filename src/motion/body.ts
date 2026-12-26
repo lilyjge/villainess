@@ -215,7 +215,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
         weight: 1,
         pinch: 1,
         point: false,
-        guided: s.loadDynamics,
+        guided: !!s.loadDynamics,
       }
     }
   // A short onset, changing syllable rhythm and a closed mouth at the end.

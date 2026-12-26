@@ -4,13 +4,14 @@ import R from '@dimforge/rapier3d-compat'
 import { hall } from '../core/plan.ts'
 import { top } from './geometry.ts'
 import { guided, itemPose, skin, supportSoles, type Previous } from './surfaces.ts'
-import { Surfaces } from './kinematics.ts'
+import { disturbance, Surfaces } from './kinematics.ts'
 import { center, extent, rotate, upright } from './orientation.ts'
-import { releaseUnstable, settle } from './stability.ts'
+import { loadedPiece, loosen, releaseUnstable, settle } from './stability.ts'
 import { solids } from './solids.ts'
 import {
   hz,
   type Event,
+  type Emit,
   type Body,
   type Item,
   type Momentum,
@@ -178,11 +179,12 @@ export function sweepContact(
   to: XYZ,
   radius: number,
   kg: number,
+  emit: Emit,
 ) {
   const w = new R.World(zero())
   try {
     const surfaces = room(s, w, actor)
-    const loose = insert(s, w)
+    const loose = insert(s, w, surfaces)
     w.updateSceneQueries()
     const delta = minus(to, from)
     const hit = w.castShape(from, upright, delta, new R.Ball(radius), 1, false)
@@ -193,6 +195,25 @@ export function sweepContact(
       n = times(hit.normal1, -1)
     const item = loose.find((part) => part.collider.handle === hit.collider.handle)?.i
     const velocity = times(delta, hz)
+    const piece = surfaces.load(hit.collider.handle)
+    const load = piece && loadedPiece(s, piece)
+    if (piece && load) {
+      const { x, y, z } = load.pieces.get(piece)!
+      // Compute the impulse on a provisional body before committing.
+      // A separating pad or a brush below the solver tolerance has no effect.
+      const sample: Item = {
+        ...piece,
+        location: { at: { x, y, z } },
+        momentum: { velocity: load.root.supportVelocity ?? zero(), angular: zero(), quiet: 0 },
+      }
+      const magnitude = collide(sample, point, n, velocity, kg)
+      if (magnitude > disturbance(piece)) {
+        loosen(load, emit)
+        piece.momentum = sample.momentum
+        return { time: hit.toi, point, item: piece, magnitude }
+      }
+      return { time: hit.toi, point, magnitude }
+    }
     const magnitude = item
       ? collide(item, point, n, velocity, kg)
       : kg * Math.max(0, dot(velocity, n))
@@ -260,7 +281,19 @@ function insert(s: State, w: R.World, surfaces = new Surfaces()) {
     if (!pose) continue
     const { at: start, q } = pose
     if (guided(s, i)) {
-      surfaces.add(w, shape(i), pose, surfaces.previous?.get(i)?.[0])
+      const l = i.location
+      const held = s.loadDynamics === 'impacts' && 'owner' in l
+      const carrier = held && !l.loadOffset ? s.people.find((p) => p.id === l.owner) : undefined
+      surfaces.add(
+        w,
+        shape(i),
+        pose,
+        surfaces.previous?.get(i)?.[0],
+        carrier && held
+          ? { person: carrier, site: l.hand === 'left' ? 'left hand' : 'right hand' }
+          : undefined,
+        held ? i : undefined,
+      )
       continue
     }
     const m = i.momentum
@@ -436,6 +469,12 @@ export function advanceRigid(
   changed: boolean,
   start?: { poses: Previous; nearby: boolean },
 ) {
+  const velocities =
+    s.loadDynamics === 'impacts' && start
+      ? new Map(
+          s.items.flatMap((i) => (i.supportVelocity ? [[i, i.supportVelocity] as const] : [])),
+        )
+      : undefined
   if (s.loadDynamics) releaseUnstable(s, events, start?.poses)
   if (s.momentum) supportSoles(s, events, !!start?.nearby)
   if (
@@ -456,6 +495,24 @@ export function advanceRigid(
     })
   )
     return
+  // Solve tentatively with every statically supported piece. On a
+  // forceful contact, discard that pass and resolve the same tick with
+  // the affected pieces free. Every repeat removes at least one link.
+  for (;;) {
+    const struck = solve(s, events, start?.poses)
+    if (!struck) return
+    const load = loadedPiece(s, struck)
+    if (!load) throw Error('Missing carried support')
+    loosen(
+      load,
+      (p, e) => events.push({ actor: p.id, tick: s.tick, ...e }),
+      start?.poses,
+      velocities,
+    )
+  }
+}
+
+function solve(s: State, events: Event[], previous?: Previous) {
   const w = new R.World({ x: 0, y: -9.81, z: 0 })
   const queue = s.momentum ? new R.EventQueue(false) : undefined
   try {
@@ -477,7 +534,7 @@ export function advanceRigid(
     settings.numSolverIterations = s.momentum ? 1 : 4
     settings.numInternalPgsIterations = s.momentum ? 8 : 2
     settings.maxCcdSubsteps = 3
-    const surfaces = room(s, w, undefined, start?.poses)
+    const surfaces = room(s, w, undefined, previous)
     const free = insert(s, w, surfaces)
     for (let k = 0; k < steps; k++) {
       surfaces.advance((k + 1) / steps)
@@ -485,7 +542,8 @@ export function advanceRigid(
       w.step(queue)
       free.forEach((part, i) => contacts(w, part, prior[i]))
     }
-    if (queue) surfaces.feel(queue, w.timestep, s.tick, events)
+    const struck = queue && surfaces.feel(queue, w.timestep, s.tick, events)
+    if (struck) return struck
     for (const part of free) integrate(s, events, part)
     if (s.loadDynamics)
       for (const { i } of free) if (i.momentum && asleep(i.momentum)) settle(s, events, i)

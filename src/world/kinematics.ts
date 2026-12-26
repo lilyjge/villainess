@@ -2,7 +2,7 @@
 // transfer momentum to a free body without being displaced by the solver.
 import R from '@dimforge/rapier3d-compat'
 import { travel } from '../core/motor.ts'
-import type { Body, Event, Rotation, Touch } from './types.ts'
+import type { Body, Event, Item, Rotation, Touch } from './types.ts'
 import type { Previous, SurfacePose } from './surfaces.ts'
 
 type Movement = { body: R.RigidBody; from: SurfacePose; to: SurfacePose }
@@ -24,15 +24,28 @@ export function pressure(site: Touch['site'], impulse: number): Touch {
   return { site, direction: 'against', strength: Math.min(1, Math.sqrt(impulse / 0.65)) }
 }
 
+// Short impact threshold in N·s. At 720 Hz gravity alone changes a
+// free velocity by about 0.014 m/s. Ignore the small resting reaction.
+export const disturbance = (load: Item) => Math.max(0.0001, 0.025 * load.kg)
+
 export class Surfaces {
   private moves: Movement[] = []
   private patches = new Map<number, Patch>()
+  private loads = new Map<number, Item>()
+  private grips = new Set<number>()
   readonly previous?: Previous
   constructor(previous?: Previous) {
     this.previous = previous
   }
 
-  add(w: R.World, shape: R.ColliderDesc, to: SurfacePose, from?: SurfacePose, patch?: Patch) {
+  add(
+    w: R.World,
+    shape: R.ColliderDesc,
+    to: SurfacePose,
+    from?: SurfacePose,
+    patch?: Patch,
+    item?: Item,
+  ) {
     const { at, q } = to
     let body: R.RigidBody | undefined
     if (
@@ -51,9 +64,11 @@ export class Surfaces {
       )
       this.moves.push({ body, from, to })
     } else shape.setTranslation(at.x, at.y, at.z).setRotation(q)
-    if (patch) shape.setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
+    if (patch || item) shape.setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS)
     const collider = w.createCollider(shape, body)
     if (patch) this.patches.set(collider.handle, patch)
+    if (item && patch) this.grips.add(collider.handle)
+    else if (item) this.loads.set(collider.handle, item)
   }
 
   advance(t: number) {
@@ -61,6 +76,10 @@ export class Surfaces {
       body.setNextKinematicTranslation(travel(from.at, to.at, t))
       body.setNextKinematicRotation(orientation(from.q, to.q, t))
     }
+  }
+
+  load(handle: number) {
+    return this.loads.get(handle)
   }
 
   patch(handle: number) {
@@ -71,15 +90,28 @@ export class Surfaces {
   // projectile id, pose, witness list or inferred intention leaves here.
   feel(queue: R.EventQueue, dt: number, tick: number, events: Event[]) {
     const felt = new Map<Body, Map<Touch['site'], number>>()
+    let disturbed: Item | undefined
     queue.drainContactForceEvents((e) => {
-      const patch = this.patch(e.collider1()) ?? this.patch(e.collider2())
+      if (disturbed) return
+      const a = e.collider1(),
+        b = e.collider2()
+      const impulse = e.totalForceMagnitude() * dt
+      const load = this.load(a) ?? this.load(b)
+      // Ignore solver noise and steady contact. Release just the first
+      // affected pile. Later contacts may change once it has finite mass.
+      if (load && impulse > disturbance(load)) {
+        disturbed = load
+        return
+      }
+      const patch = this.patch(a) ?? this.patch(b)
       if (!patch) return
+      if ((this.grips.has(a) || this.grips.has(b)) && impulse < 0.005) return
       const { person, site } = patch
       const sensations = felt.get(person) ?? new Map()
-      const impulse = e.totalForceMagnitude() * dt
       sensations.set(site, (sensations.get(site) ?? 0) + impulse)
       felt.set(person, sensations)
     })
+    if (disturbed) return disturbed
     for (const [person, hits] of felt)
       for (const [site, value] of hits) {
         if (value > 0.015)

@@ -224,7 +224,7 @@ def setup(args):
         "avoidance": True,
         "contactRoutes": True,
         "carryLoads": True,
-        "loadDynamics": True,
+        "loadDynamics": "impacts",
     }
     if getattr(args, "setting", None):
         layout = json.loads(args.setting.read_text())

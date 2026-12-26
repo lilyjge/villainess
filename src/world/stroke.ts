@@ -190,7 +190,7 @@ export function drive(s: State, p: Body, c: StrokeCommand, emit: Emit): boolean 
   }
   if (c.action === 'strike' && !a.committed && span(m.at, at) > 1e-7) {
     const leg = foot(c)
-    const hit = sweepContact(s, p, m.at, at, pad[c.limb], leg ? 2.1 : 0.65)
+    const hit = sweepContact(s, p, m.at, at, pad[c.limb], leg ? 2.1 : 0.65, emit)
     if (hit) {
       m.at = travel(m.at, at, hit.time)
       m.stopped = s.tick

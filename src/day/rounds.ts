@@ -401,7 +401,7 @@ export class Rounds {
       avoidance: true,
       contactRoutes: true,
       carryLoads: true,
-      loadDynamics: true,
+      loadDynamics: 'impacts',
       northHall,
       bench,
       screens,

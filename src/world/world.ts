@@ -364,7 +364,7 @@ export class World {
         (typeof s.turnTaking !== 'boolean' ||
           (s.turnTaking && (!s.pacedSpeech || !s.competingSpeech)))) ||
       (s.loadDynamics !== undefined &&
-        (typeof s.loadDynamics !== 'boolean' ||
+        ((typeof s.loadDynamics !== 'boolean' && s.loadDynamics !== 'impacts') ||
           (s.loadDynamics && (!s.dynamics || !s.momentum || !s.carryLoads)))) ||
       (s.carryLoads !== undefined && typeof s.carryLoads !== 'boolean') ||
       (s.contactRoutes !== undefined && typeof s.contactRoutes !== 'boolean') ||

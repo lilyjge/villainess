@@ -6,7 +6,16 @@ import { assembly, type Pieces } from './cargo.ts'
 import { carriedBox, held, itemVolume, overlaps, resting, spaceFree, top } from './geometry.ts'
 import { fitsOn, loadAbove, stack, supports, underPressure } from './loads.ts'
 import type { Previous } from './surfaces.ts'
-import { hz, type Box, type Event, type Item, type State, type XYZ } from './types.ts'
+import {
+  hz,
+  type Box,
+  type Change,
+  type Emit,
+  type Event,
+  type Item,
+  type State,
+  type XYZ,
+} from './types.ts'
 
 const still = { x: 0, y: 0, z: 0 }
 const rate = (a: XYZ, b: XYZ) => ({ x: (b.x - a.x) * hz, y: (b.y - a.y) * hz, z: (b.z - a.z) * hz })
@@ -47,6 +56,51 @@ function centroid(group: Set<Item>, pieces: Pieces) {
   return { x: x / mass, y: y / mass, z: z / mass }
 }
 
+function separate(root: Item, item: Item, at: XYZ, velocity: XYZ): Change {
+  const from = item.location
+  const to = { at }
+  item.location = to
+  item.momentum = { velocity: { ...velocity }, angular: { ...still }, quiet: 0 }
+  return { kind: 'transfer', item: item.id, via: root.id, release: 'slip', from, to }
+}
+
+// A hand constrains only the base. A brief external blow can set a
+// supported piece and its descendants free without opening the fingers.
+export function loadedPiece(s: State, item: Item) {
+  const l = item.location
+  if (s.loadDynamics !== 'impacts' || !('owner' in l) || !l.loadOffset) return
+  const carrier = s.people.find((p) => p.id === l.owner)!
+  const root = held(s, carrier, l.hand)!
+  const base = carriedBox(s, root)
+  if (!base) return
+  const pieces = assembly(s, root, base)
+  const tree = stack(pieces, new Set([root]))
+  if (!tree) throw Error('Unsupported load')
+  return { carrier, root, pieces, group: loadAbove(tree, item) }
+}
+type Load = NonNullable<ReturnType<typeof loadedPiece>>
+
+export function loosen(
+  load: Load,
+  emit: Emit,
+  previous?: Previous,
+  prior?: ReadonlyMap<Item, XYZ>,
+) {
+  const { carrier, root, group, pieces } = load
+  // A pad acts at the current pose. For a new rigid solve, rewind to
+  // the start of this tick, with the velocity at the preceding tick.
+  const velocity = (prior ? prior.get(root) : root.supportVelocity) ?? still
+  for (const child of group) {
+    const b = pieces.get(child)!
+    const before = previous?.get(child)?.[0].at
+    const at = before
+      ? { x: before.x, y: before.y - b.height * 0.5, z: before.z }
+      : { x: b.x, y: b.y, z: b.z }
+    emit(carrier, separate(root, child, at, velocity))
+  }
+  if (pieces.size === group.size + 1) delete root.supportVelocity
+}
+
 export function releaseUnstable(s: State, events: Event[], previous?: Previous) {
   for (const root of s.items) {
     const loc = root.location,
@@ -80,23 +134,9 @@ export function releaseUnstable(s: State, events: Event[], previous?: Previous) 
       if (!lost) continue
       for (const child of group) {
         remaining.delete(child)
-        const from = child.location
         const b = pieces.get(child)!
-        const to = {
-          at: { x: b.x - motion.x / hz, y: b.y - motion.y / hz, z: b.z - motion.z / hz },
-        }
-        child.location = to
-        child.momentum = { velocity: { ...prior }, angular: { ...still }, quiet: 0 }
-        events.push({
-          tick: s.tick,
-          actor: loc.owner,
-          kind: 'transfer',
-          item: child.id,
-          via: root.id,
-          release: 'slip',
-          from,
-          to,
-        })
+        const at = { x: b.x - motion.x / hz, y: b.y - motion.y / hz, z: b.z - motion.z / hz }
+        events.push({ tick: s.tick, actor: loc.owner, ...separate(root, child, at, prior) })
       }
     }
     if (remaining.size > 1) root.supportVelocity = motion
