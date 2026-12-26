@@ -114,6 +114,8 @@ With both saved ledgers, `.venv/bin/python -B -m tests.brief GALLERY_DIRECTORY Q
 
 The earlier recordings use the original court and two west rooms. The current routines add an enterable north hall and bench. Distant roofs are scenic. Only the protagonist has a new master. The other residents use independent poses and tints of that model. The [agent design](cognition.md) distinguishes prior hosted evidence from later tests with recorded decisions. The newer cues, beliefs, gestures, motion tracking and physical controls have been tested locally. Their effect on open-ended model behaviour still needs a fresh hosted comparison.
 
+In the current local viewer a walker may [glance at someone passing](cognition.md#looking-at-someone-on-the-way-past), then look ahead again. The actor you guide stays under your control. The viewer uses only the resident’s own camera to trigger these glances.
+
 ## Film or verify
 
 ```sh

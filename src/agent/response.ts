@@ -30,6 +30,9 @@ export class ListeningPause {
   constructor(seed: number) {
     this.offset = seed % 11
   }
+  get hearing() {
+    return !!this.turn
+  }
   get active() {
     return !!this.exchange
   }

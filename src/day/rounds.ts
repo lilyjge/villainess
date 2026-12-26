@@ -2,6 +2,7 @@ import { distance } from '../core/plan.ts'
 import { hear } from '../perception/sensors.ts'
 import type { Sound } from '../perception/evidence.ts'
 import type { Body, Command, Event } from '../world/types.ts'
+import { PassingLook } from '../agent/passing-look.ts'
 import { ListeningPause } from '../agent/response.ts'
 import type { Eyes } from '../perception/eyes.ts'
 import { Visits } from '../agent/visits.ts'
@@ -39,11 +40,13 @@ export class Habit {
   private places: NonNullable<Profile['destinations']>
   readonly listening = new Listening()
   readonly response: ListeningPause
+  readonly looking: PassingLook
   readonly visits: Visits
   choice?: ReturnType<Visits['choose']>
   constructor(person: Routine, seed: number, profile: Profile) {
     this.seed = seed
     this.response = new ListeningPause(seed)
+    this.looking = new PassingLook(seed)
     this.visits = new Visits(profile, seed)
     this.places = profile.destinations ?? {}
     const known = (name: string) => Object.hasOwn(this.places, name)
@@ -212,6 +215,7 @@ export class Habit {
     this.acknowledge = undefined
     this.respond = undefined
     this.response.clear()
+    this.looking.clear()
     this.choice = undefined
     this.destination = ''
     this.activity = ''
@@ -316,6 +320,13 @@ export class Rounds {
         if (mind.response.step(world, p, (sector) => this.sensors!.listen(world.state, p, sector)))
           attended = true
         if (mind.response.active) return
+        const { tick } = world.state
+        if (
+          !mind.response.hearing &&
+          mind.looking.due(tick) &&
+          mind.looking.observe(p, tick, (sector) => this.sensors!.listen(world.state, p, sector))
+        )
+          attended = true
       }
       // A saved local pause can outlive the listener who initiated it.
       if (p.paused?.reason === 'listening' && !p.active && !p.queue.length && world.resume(p.id))

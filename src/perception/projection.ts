@@ -1,11 +1,11 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three'
-import { silhouette } from './orient.ts'
+import { silhouette, type Search } from './orient.ts'
 import { Appearances } from './appearance.ts'
 import { SpeechMotion } from './speech-motion.ts'
 import { Glimpses } from './glimpse.ts'
 import { field, Pursuit } from './pursuit.ts'
 import { hz } from '../core/gait.ts'
-import type { Sector, XYZ } from '../world/types.ts'
+import type { XYZ } from '../world/types.ts'
 import type { Sight } from './evidence.ts'
 import { depthAt, flow, type Surface } from './flow.ts'
 
@@ -36,7 +36,7 @@ export class Projections {
     this.movement.clear()
     for (const id of ids) this.movement.set(id, new SpeechMotion())
   }
-  orient(actor: string, frame: number, tick: number, sector: Sector) {
+  orient(actor: string, frame: number, tick: number, sector: Search) {
     const surface = this.records.get(actor)?.get(frame)
     if (surface?.tick === tick) return silhouette(surface, sector, this.movement.get(actor))
   }

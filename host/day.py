@@ -256,6 +256,7 @@ def setup(args):
             "sceneMemory": situated,
             "appearanceMemory": situated,
             "visitMemory": situated,
+            "passingLooks": situated,
             "localRoutes": [
                 not getattr(args, "live", False) or bool(p.get("routine")) for p in cast
             ],

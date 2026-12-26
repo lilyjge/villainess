@@ -12,7 +12,8 @@ export function distance(view: Surface, x: number, y: number) {
   return (near * far) / (far - depthAt(view, x, y) * (far - near))
 }
 
-export function contours(view: Surface, sector?: Sector) {
+export type Search = Sector & { headroom?: boolean }
+export function contours(view: Surface, sector?: Search) {
   const { width, height, inverse } = view
   const project = inverse.clone().invert()
   const point = (x: number, y: number) =>
@@ -53,6 +54,15 @@ export function contours(view: Surface, sector?: Sector) {
     }
     const near = (side: number, up: number) => Math.abs(offset(side, up)) < 0.18
     if (![-0.11, 0, 0.11].every((side) => offset(side, 0.3) > 0.14)) return
+    // A folded sleeve in profile can have the outline and elevation
+    // of a seated head. Check for another continuous surface just above
+    // it, allowing for a small lateral displacement and depth difference.
+    if (sector?.headroom && c.y < 1.38) {
+      for (const side of [-0.18, -0.12, -0.06, 0, 0.06, 0.12, 0.18]) {
+        if ([0.33, 0.41, 0.49].filter((up) => Math.abs(offset(side, up)) < 0.345).length >= 2)
+          return
+      }
+    }
     for (const up of [-0.05, 0, 0.07])
       if (!(offset(-0.165, up) > 0.14 && offset(0.165, up) > 0.14)) return
     // A railing post can have a cap the size of a head. Test for a
@@ -93,7 +103,7 @@ export function contours(view: Surface, sector?: Sector) {
   return unique
 }
 
-export function silhouette(view: Surface, sector: Sector, motion?: SpeechMotion): XYZ | undefined {
+export function silhouette(view: Surface, sector: Search, motion?: SpeechMotion): XYZ | undefined {
   const unique = contours(view, sector)
   if (!motion || sector.heard === undefined || unique.length < 2) return unique[0]?.point
   return motion.choose(sector.heard, unique)

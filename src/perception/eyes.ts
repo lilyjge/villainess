@@ -13,7 +13,8 @@ import {
 } from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { Stage } from '../art/stage.ts'
-import type { Sector, State } from '../world/types.ts'
+import type { Search } from './orient.ts'
+import type { State } from '../world/types.ts'
 import type { Vision } from './sensors.ts'
 import { rgbPNG } from './png.ts'
 import { Projections } from './projection.ts'
@@ -178,7 +179,7 @@ export class Eyes {
   }
   // Only a visible depth contour from the listener's own camera can
   // refine a coarse bearing. Keep the RGB samples in local optical memory.
-  listen(s: State, p: State['people'][number], sector: Sector) {
+  listen(s: State, p: State['people'][number], sector: Search) {
     this.sample(s, p, s.tick, 1)
     return this.projections.orient(p.id, s.tick, s.tick, sector)
   }

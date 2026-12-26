@@ -177,7 +177,14 @@ export type Body = Required<Spawn> &
     speechUntil?: number
     utterance?: Utterance
     ear?: Ear
-    glance?: { start: number; from: Gaze; yaw: number; sector?: Sector; patch?: XYZ }
+    glance?: {
+      start: number
+      from: Gaze
+      yaw: number
+      sector?: Sector
+      patch?: XYZ
+      passing?: number
+    }
     fixation?: {
       until: number
       target: XYZ | Gaze

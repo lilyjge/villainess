@@ -123,7 +123,13 @@ export function articulate(voice: Voice, now: number): Utterance | null {
 // A brief orienting reflex, with no information beyond the same bearing
 // and intelligibility available to the listener. Never seek a hidden actor.
 export function notice(s: State, p: Body, e: Event, delay: number) {
-  if (p.fixation || p.glance || p.recovery || (p.speechUntil ?? 0) > s.tick || p.gaze.pitch > 0.53)
+  if (
+    p.fixation ||
+    (p.glance && p.glance.passing === undefined) ||
+    p.recovery ||
+    (p.speechUntil ?? 0) > s.tick ||
+    p.gaze.pitch > 0.53
+  )
     return
   if (p.active && !['walk', 'wait'].includes(p.active.command.action)) return
   const sound = hear(s, p, e)
@@ -132,10 +138,10 @@ export function notice(s: State, p: Body, e: Event, delay: number) {
   const walking = p.active?.command.action === 'walk'
   if (!side && (!s.socialGaze || walking)) return
   const offset = side * (walking ? 0.53 : 0.94)
-  const from = { ...p.gaze }
-  p.glance = { start: s.tick + delay, from, yaw: clamp(from.yaw + offset, -1.12, 1.12) }
+  const from = { ...(p.glance?.from ?? p.gaze) }
+  p.glance = { start: s.tick + delay, from, yaw: clamp(p.gaze.yaw + offset, -1.12, 1.12) }
   if (s.socialGaze) {
-    p.glance.sector = { side, heading: p.yaw + from.yaw }
+    p.glance.sector = { side, heading: p.yaw + p.gaze.yaw }
     if (s.socialGaze === 'motion') p.glance.sector.heard = s.tick
   }
 }
@@ -154,6 +160,17 @@ export function validGlance(p: Body, s: State) {
   )
     return false
   const { sector, patch } = g
+  if (g.passing !== undefined)
+    return (
+      !sector &&
+      !!s.socialGaze &&
+      g.start <= s.tick &&
+      Number.isSafeInteger(g.passing) &&
+      g.passing >= 0 &&
+      g.passing <= 60 &&
+      !!patch &&
+      [patch.x, patch.y, patch.z].every(Number.isFinite)
+    )
   if (sector === undefined) return patch === undefined
   if (
     !s.socialGaze ||
@@ -181,7 +198,8 @@ export function orient(p: Body, tick: number) {
   const age = tick - start
   if (age < 0) return
   let to = from
-  if (age < 76) {
+  const duration = p.glance.passing ?? 76
+  if (age < duration) {
     if (patch) {
       const goal = bearingTo(p, patch)
       // Keep the current fixation when already looking at the source.
@@ -195,7 +213,7 @@ export function orient(p: Body, tick: number) {
   }
   const dx = to.yaw - p.gaze.yaw,
     dy = to.pitch - p.gaze.pitch
-  const k = Math.min(1, (age < 76 ? 0.068 : 0.043) / (Math.hypot(dx, dy) || 0.01))
+  const k = Math.min(1, (age < duration ? 0.068 : 0.043) / (Math.hypot(dx, dy) || 0.01))
   p.gaze = { yaw: p.gaze.yaw + dx * k, pitch: p.gaze.pitch + dy * k }
-  if (k === 1 && age >= 76) delete p.glance
+  if (k === 1 && age >= duration) delete p.glance
 }

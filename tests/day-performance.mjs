@@ -16,6 +16,7 @@ await visualWorker(async (page, { browser }) => {
       import('/src/day/room.ts'),
     ])
     const model = (await loadModel('/models/consort-day.glb')).scene
+    const { PassingLook } = await import('/src/agent/passing-look.ts')
     const canvas = document.createElement('canvas')
     canvas.style = 'display:block;position:fixed;inset:0;width:100vw;height:100vh;'
     document.body.append(canvas)
@@ -26,12 +27,15 @@ await visualWorker(async (page, { browser }) => {
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
     const raf = () => new Promise((resolve) => requestAnimationFrame(resolve))
     window.testCourt = async ({ count, observe, view, ms }) => {
-      const room = court(undefined, true, true, true).setup
+      const room = court(undefined, true, true, true, true, true).setup
       room.passing = 'yield'
       room.balanced = true
       room.planted = true
       room.interoception = true
       room.pacedSpeech = true
+      room.socialGaze = 'motion'
+      room.contactRoutes = true
+      room.lowReach = true
       const cast = room.people
       room.people = Array.from({ length: count }, (_, i) => ({
         ...cast[i % 5],
@@ -49,6 +53,7 @@ await visualWorker(async (page, { browser }) => {
           b = i < 5 ? 2 : -3.7
         world.enqueue(p.id, walk(a), walk(b), walk(a))
       }
+      const looking = s.people.map((_, i) => new PassingLook(109 + 113 * i))
       viewer.arrange(s)
       viewer.exterior(view === 'palace')
       viewer.frame('gallery', s, 0)
@@ -57,6 +62,7 @@ await visualWorker(async (page, { browser }) => {
       viewer.lens.spin = true
       if (observe) {
         sensors.arrange(s)
+        sensors.projections.enableAppearances(s.people.map((p) => p.id))
         sensors.projections.enableTracking(s.people.map((p) => p.id))
         sensors.projections.enableSpeechMotion(s.people.map((p) => p.id))
       }
@@ -86,6 +92,9 @@ await visualWorker(async (page, { browser }) => {
             for (const [i, p] of s.people.entries())
               if (s.tick % 10 === Math.floor((i * 10) / count)) {
                 const image = sensors.read(s, p, s.tick)
+                looking[i].observe(p, s.tick, (sector) =>
+                  sensors.projections.orient(p.id, s.tick, s.tick, sector),
+                )
                 if (image.width !== 448 || image.height !== 280) throw Error('Wrong exposure')
                 if (j >= 48) captures++
               }
