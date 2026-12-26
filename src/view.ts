@@ -36,6 +36,9 @@ export class Lens {
   get heading() {
     return this.yaw
   }
+  track(yaw: number) {
+    this.targetYaw = yaw
+  }
   get detached() {
     return this.anchor !== null
   }

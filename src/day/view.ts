@@ -1,6 +1,7 @@
 import './style.css'
 import qing from './qing.json' with { type: 'json' }
 import { connect } from './live.ts'
+import { entries, speakingTime } from './journal.ts'
 import {
   createIcons,
   Flower2,
@@ -19,6 +20,7 @@ import {
   ScanFace,
   Eye,
   Download,
+  MessagesSquare,
 } from 'lucide'
 import { artworkReady } from '../art/paint.ts'
 import { loadModel } from '../motion/rig.ts'
@@ -50,6 +52,7 @@ const icons = () =>
       ScanFace,
       Eye,
       Download,
+      MessagesSquare,
     },
     nameAttr: 'data-icon',
   })
@@ -122,6 +125,8 @@ async function start() {
   const viewer = new Viewer($('#garden'), scene)
   const lens = viewer.lens
   const seek = $<HTMLInputElement>('#seek'),
+    journal = $('#journal'),
+    filter = $<HTMLInputElement>('#filter'),
     panel = $('#inspector'),
     eye = $<HTMLImageElement>('#eye')
   const shots = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-shot]'))
@@ -140,7 +145,9 @@ async function start() {
     redraw = true
   let captions = '',
     current: Turn | undefined
+  let trackFace = false
   function shot(mode: Shot | 'estate', snap = false) {
+    trackFace = mode === 'portrait'
     const exterior = mode === 'estate'
     viewer.exterior(exterior)
     lens.maxHeight = exterior ? 23 : 14
@@ -172,6 +179,11 @@ async function start() {
     rounds = replay ? undefined : new Rounds()
     state = replay ? replay.at(0) : rounds!.world.state
     residents = recording?.cast ?? cast
+    closeLog()
+    filter.value = ''
+    $('#log').hidden = !replay
+    captions = ''
+    $('#voices').replaceChildren()
     $('#people').replaceChildren(
       ...residents.map((p, i) => {
         const b = document.createElement('button')
@@ -209,6 +221,7 @@ async function start() {
         if (replay && next) {
           seek.max = String(replay.end)
           inspection = -1
+          if (!journal.hidden) listEntries()
         }
         for (const id of ['local', 'open', 'restart'])
           $<HTMLButtonElement>('#' + id).disabled = running
@@ -227,10 +240,56 @@ async function start() {
     pause(!paused)
   }
   function inspect() {
+    closeLog()
     panel.hidden = !panel.hidden
     pressed($('#inspect'), !panel.hidden)
     inspection = -1
   }
+  function closeLog() {
+    journal.hidden = true
+    pressed($('#log'), false)
+  }
+  function listEntries() {
+    if (!replay) return
+    const needle = filter.value.trim().toLocaleLowerCase()
+    const list = $('#entries')
+    const buttons = []
+    for (const event of entries(replay.tape)) {
+      const { seat: i, tick, words, kind } = event
+      const role = residents[i].role
+      if (needle && !(role + ' ' + words + ' ' + kind).toLocaleLowerCase().includes(needle))
+        continue
+      const button = document.createElement('button')
+      const head = document.createElement('small')
+      const time = document.createElement('time')
+      time.textContent = clock(tick)
+      head.textContent = role + (kind === 'normal' ? '' : ' · ' + kind)
+      head.style.color = colors[i]
+      button.append(time, head, document.createTextNode(words))
+      button.dataset.tick = String(tick)
+      button.dataset.kind = kind
+      button.onclick = () => {
+        pause(true)
+        jump(tick)
+        choose(i)
+        for (const child of list.children) pressed(child as HTMLElement, child === button)
+        if (window.innerWidth <= 640) closeLog()
+      }
+      buttons.push(button)
+    }
+    list.replaceChildren(...buttons)
+    if (!buttons.length)
+      list.textContent = needle ? 'No matches.' : 'No conversations or exchanges yet.'
+  }
+  filter.oninput = listEntries
+  $('#log').onclick = () => {
+    if (!journal.hidden) return closeLog()
+    if (!panel.hidden) inspect()
+    journal.hidden = false
+    pressed($('#log'), true)
+    listEntries()
+  }
+  $('#closeLog').onclick = closeLog
   function hide() {
     $('main').hidden = !$('main').hidden
     $('#restore').hidden = !$('main').hidden
@@ -242,8 +301,10 @@ async function start() {
       for (const t of replay.tape.turns)
         if (
           t.speech &&
+          t.result.status === 'finished' &&
+          t.result.spoken !== false &&
           t.tick <= now &&
-          now - t.tick < Math.min(540, Math.max(180, t.speech.text.length * 4))
+          now - t.tick < speakingTime(t.speech.text)
         )
           lines.push({ seat: t.seat, tick: t.tick, text: t.speech.text })
     } else
@@ -259,11 +320,13 @@ async function start() {
     captions = key
     $('#voices').replaceChildren(
       ...lines.slice(-2).map((l) => {
-        const p = document.createElement('p'),
+        const p = document.createElement('button'),
           b = document.createElement('strong')
         b.textContent = residents[l.seat].role
         b.style.color = colors[l.seat]
         p.append(b, l.text)
+        p.onclick = () => choose(l.seat)
+        p.title = 'Follow ' + residents[l.seat].role
         return p
       }),
     )
@@ -378,17 +441,33 @@ async function start() {
   }
   window.addEventListener('keydown', (e) => {
     if (editor.open || e.metaKey || e.altKey || e.ctrlKey || e.repeat) return
+    if (e.key === 'Escape') {
+      if (!journal.hidden) closeLog()
+      else if (!panel.hidden) inspect()
+      return
+    }
+    if (e.target === filter) return
     if (e.code === 'Space') {
       e.preventDefault()
       toggle()
     } else if (e.key === 'h') hide()
     else if (e.key === 'i') inspect()
+    else if (e.key === 'l' && replay) $('#log').click()
     else if (e.key === 'r' && !receiving) load(replay?.tape)
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
       choose((seat + (e.key === 'ArrowRight' ? 1 : -1) + residents.length) % residents.length)
     else if (['1', '2', '3', '4'].includes(e.key)) shots[+e.key - 1].click()
   })
-  lens.onManual = () => viewer.refresh()
+  lens.onTap = (x, y) => {
+    const id = viewer.pick(x, y)
+    if (!id) return
+    const i = state.people.findIndex((p) => p.id === id)
+    if (i >= 0) choose(i)
+  }
+  lens.onManual = () => {
+    trackFace = false
+    viewer.refresh()
+  }
   function frame(ms: number) {
     const dt = Math.max(0, Math.min(0.1, (ms - last) / 1000))
     last = ms
@@ -400,6 +479,10 @@ async function start() {
         state = replay.at(Math.min(state.tick + n, replay.end))
         if (!receiving && state.tick === replay.end) pause(true)
       } else for (let i = 0; i < n; i++) rounds!.step()
+    }
+    if (trackFace) {
+      const p = state.people[seat]
+      lens.track(p.yaw + p.gaze.yaw * 0.76 - 0.48)
     }
     viewer.draw(state, seat, dt, redraw)
     redraw = false

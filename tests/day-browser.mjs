@@ -41,6 +41,8 @@ try {
   }
   await ready('dist/Court.html')
   await shot('court')
+  await page.mouse.click(1440 * 0.43, 900 * 0.58)
+  assert.equal(await page.locator('[data-shot=figure]').getAttribute('aria-pressed'), 'true')
   await click('[data-shot=estate]')
   await page.waitForTimeout(550)
   await shot('estate')
@@ -75,6 +77,30 @@ try {
     await seek(1100)
     await page.waitForTimeout(100)
     assert.equal(await page.locator('#hands').innerText(), carrying)
+    await click('#log')
+    await shot('journal')
+    await page.fill('#filter', 'folded fan')
+    const pickup = page.locator('#entries [data-kind=contact]').first()
+    if (await pickup.count()) {
+      const expected = await pickup.getAttribute('data-tick')
+      await pickup.click()
+      await page.waitForFunction((t) => document.querySelector('#seek').value === t, expected)
+      await click('#inspect')
+      await page.waitForFunction(() =>
+        document.querySelector('#hands').textContent.includes('folded fan'),
+      )
+      await shot('picked')
+      await seek(Number(expected) - 1)
+      await page.waitForFunction(
+        () => !document.querySelector('#hands').textContent.includes('folded fan'),
+      )
+    }
+    await click('#setup')
+    assert.equal(
+      await page.inputValue('#name'),
+      await page.locator('#people button[aria-pressed=true]').innerText(),
+    )
+    await page.keyboard.press('Escape')
     await click('#local')
     assert.equal(await page.locator('#seek').isVisible(), false)
   }

@@ -27,7 +27,7 @@ export type Turn = {
   dialogue?: { tick: number; words?: string; speaker?: string }[]
   notes?: { aim: string; text: string; state: string }[]
   image?: { png: string; tick: number }
-  result: { status: string; motion?: string }
+  result: { status: string; motion?: string; spoken?: boolean }
 }
 export type Tape = {
   version: 1

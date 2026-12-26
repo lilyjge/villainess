@@ -237,8 +237,13 @@ output {
   text-align: center;
   width: min(650px, 85vw);
 }
-#voices p {
+#voices button {
   justify-self: center;
+  display: block;
+  height: auto;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
   padding: 5px 14px;
   border-radius: 8px;
   background: #221c1cd9;
@@ -251,7 +256,7 @@ output {
   color: var(--gold);
   margin-right: 9px;
 }
-#inspector {
+:is(#inspector, #journal) {
   position: absolute;
   top: 102px;
   right: 30px;
@@ -350,7 +355,7 @@ code {
     font-size: 12px;
     min-height: 34px;
   }
-  #inspector {
+  :is(#inspector, #journal) {
     right: 14px;
     top: 85px;
   }
@@ -403,19 +408,19 @@ code {
     width: 7px;
     height: 7px;
   }
-  #inspector {
+  :is(#inspector, #journal) {
     top: 128px;
     right: 12px;
     width: min(310px, 88vw);
     max-height: calc(100% - 236px);
   }
-  #voices p {
+  #voices button {
     font-size: 15px;
   }
   #voices {
     width: 92vw;
   }
-  #inspector:not([hidden]) ~ footer #voices {
+  :is(#inspector, #journal):not([hidden]) ~ footer #voices {
     display: none;
   }
   #dock {
@@ -426,7 +431,7 @@ code {
   }
 }
 @media (max-height: 530px) {
-  #inspector {
+  :is(#inspector, #journal) {
     top: 70px;
     max-height: calc(100% - 159px);
   }
@@ -507,5 +512,79 @@ button:disabled {
     grid-column: 2;
     grid-row: 8;
     align-self: end;
+  }
+}
+
+#people {
+  max-width: min(22vw, 240px);
+}
+#people button {
+  height: auto;
+  overflow-wrap: anywhere;
+}
+#people b {
+  flex-shrink: 0;
+}
+#journal:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+#journal .row,
+#filter {
+  flex-shrink: 0;
+}
+#entries {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#entries button {
+  text-align: left;
+  display: block;
+  width: 100%;
+  padding: 10px 9px;
+  min-height: 52px;
+  height: auto;
+  overflow-wrap: anywhere;
+}
+#entries button + button {
+  border-top: 1px solid var(--line);
+}
+#entries time {
+  float: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+#entries small {
+  display: block;
+  margin-bottom: 3px;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+}
+#entries [data-kind='contact'] {
+  color: var(--gold);
+}
+@media (max-width: 640px) {
+  #people {
+    max-width: none;
+  }
+  header:has(#log:not([hidden])) .brand h1 {
+    font-size: 16px;
+  }
+  header:has(#log:not([hidden])) .brand small {
+    font-size: 8px;
+    max-width: 31vw;
+  }
+  header:has(#log:not([hidden])) nav button {
+    padding: 0 5px;
+    font-size: 12px;
+  }
+  nav:has(#stop:not([hidden])) #local,
+  nav:has(#stop:not([hidden])) #open {
+    display: none;
+  }
+  #people button {
+    padding: 0 9px;
   }
 }

@@ -23,6 +23,9 @@
           <button id="local" hidden><i data-icon="flower-2"></i><span>Routines</span></button>
           <button id="stop" hidden>Stop calls</button>
           <button id="download" hidden title="Save recording"><i data-icon="download"></i></button>
+          <button id="log" hidden title="Dialogue and objects (L)">
+            <i data-icon="messages-square"></i><span>Dialogue</span>
+          </button>
           <button id="open" title="Open a recording"><i data-icon="folder-open"></i></button
           ><input id="file" type="file" hidden accept=".json" />
           <button id="setup" title="Court setup">
@@ -32,6 +35,19 @@
         </nav>
       </header>
       <section id="people" class="glass" aria-label="Follow a resident"></section>
+      <aside id="journal" hidden class="glass">
+        <div class="row">
+          <h2>Dialogue &amp; objects</h2>
+          <button id="closeLog" title="Close"><i data-icon="x"></i></button>
+        </div>
+        <input
+          type="search"
+          id="filter"
+          placeholder="Search people, words or objects"
+          aria-label="Search dialogue and objects"
+        />
+        <div id="entries"></div>
+      </aside>
       <aside id="inspector" hidden class="glass">
         <div class="row">
           <h2 id="role"></h2>
@@ -75,7 +91,7 @@
           </div>
           <input id="seek" hidden type="range" min="0" value="0" aria-label="Seek recording" />
         </section>
-        <div id="hint">Drag to orbit · Scroll to zoom · Shift-drag to pan</div>
+        <div id="hint">Select a person · Drag to orbit · Scroll to zoom · Shift-drag to pan</div>
       </footer>
     </main>
     <button id="restore" hidden title="Show controls (H)"><i data-icon="minimize-2"></i></button>

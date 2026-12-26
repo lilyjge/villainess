@@ -1,4 +1,13 @@
-import { NeutralToneMapping, PCFShadowMap, WebGLRenderer, Vector3, type Object3D } from 'three'
+import {
+  NeutralToneMapping,
+  PCFShadowMap,
+  WebGLRenderer,
+  Vector3,
+  Vector2,
+  Raycaster,
+  Mesh,
+  type Object3D,
+} from 'three'
 import { DepthOfField } from './art/depth.ts'
 import { Stage } from './art/stage.ts'
 import { Lens, type Shot } from './view.ts'
@@ -92,6 +101,25 @@ export class Viewer {
   exterior(enabled: boolean) {
     this.stage.exterior = enabled
     this.refresh()
+  }
+  // Resolve only a spectator tap. Use the actual posed geometry and the
+  // spectator's current cutaways. No actor gets this ray or its hit point.
+  pick(x: number, y: number) {
+    const rect = this.canvas.getBoundingClientRect()
+    const ndc = new Vector2(
+      (2 * (x - rect.left)) / rect.width - 1,
+      1 - (2 * (y - rect.top)) / rect.height,
+    )
+    const ray = new Raycaster()
+    ray.setFromCamera(ndc, this.lens.camera)
+    const surfaces: Mesh[] = []
+    this.stage.scene.traverseVisible((o) => {
+      if (o instanceof Mesh && o.layers.test(this.lens.camera.layers)) surfaces.push(o)
+    })
+    const hit = ray.intersectObjects(surfaces, false)[0]
+    if (hit)
+      for (const [id, rig] of this.stage.rigs)
+        if (rig.pieces.some((piece) => piece === hit.object)) return id
   }
   stats() {
     const { calls, triangles } = this.renderer.info.render

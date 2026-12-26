@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { Replay } from '../src/day/tape.ts'
+import { entries } from '../src/day/journal.ts'
 const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
 for (const dir of process.argv.slice(2)) {
   const tape = await json(dir + '/day.json')
@@ -23,6 +24,18 @@ for (const dir of process.argv.slice(2)) {
   console.log('Maximum difference across JS runtimes', error)
   assert.ok(error < 1e-9)
   const contacts = effects.filter((e) => e.kind === 'transfer')
+  const list = entries(tape)
+  const seat = (id) => tape.frames[0].people.findIndex((p) => p.id === id)
+  assert.deepEqual(
+    list.filter((e) => e.kind === 'contact').map((e) => [e.tick, e.seat]),
+    contacts.map((e) => [e.tick, seat(e.actor)]),
+  )
+  assert.deepEqual(
+    list.filter((e) => e.kind !== 'contact').map((e) => [e.tick, e.seat, e.words, e.kind]),
+    effects
+      .filter((e) => e.kind === 'voice')
+      .map((e) => [e.tick, seat(e.actor), e.voice.text, e.voice.volume]),
+  )
   for (const e of [...contacts, ...contacts.slice().reverse()]) {
     for (const [tick, expected] of [
       [e.tick, e.to],
