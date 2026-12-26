@@ -1,6 +1,7 @@
 // Spectator only. Select from visible performances on the current tick.
 // There is no script, look-ahead, private evidence, or effect on a person.
 import { angle, architecture, crosses, distance, rect } from '../core/plan.ts'
+import { torso } from '../world/posture.ts'
 import { obstructs } from '../world/geometry.ts'
 import { contactTick, hz, type Body, type State } from '../world/types.ts'
 
@@ -8,6 +9,7 @@ type Framing = 'walk' | 'voice' | 'hands' | 'gesture' | 'rest'
 const priority = { hands: 5, gesture: 4, voice: 3, walk: 2, rest: 1 }
 function activity(p: Body, tick: number): Framing {
   const action = p.active?.command
+  if (action?.action === 'sit' || action?.action === 'stand') return 'gesture'
   if (action && 'at' in action) return 'hands'
   if (action?.action === 'bow' || action?.action === 'point') return 'gesture'
   if ((p.speechUntil ?? 0) > tick || action?.action === 'speak') return 'voice'
@@ -30,14 +32,15 @@ const garden = [
 function framing(s: State, seat: number, kind: Framing, narrow: boolean, existing: number) {
   const p = s.people[seat]
   const c = p.active?.command
-  const hand = c && 'at' in c ? (p.active?.contactAt ?? c.at) : undefined
+  const hand = c && c.action !== 'sit' && 'at' in c ? (p.active?.contactAt ?? c.at) : undefined
   const { height, tilt, side } = composition(kind)
   const dist = height * 2 * (narrow ? 1.23 : 1)
   const pull = hand ? Math.min(0.34, 0.22 / Math.max(0.01, distance(p, hand))) : 0
+  const chest = torso(p, kind === 'walk' ? 0.98 : 1.32)
   const center = {
-    x: p.x + (hand ? pull * (hand.x - p.x) : 0),
-    z: p.z + (hand ? pull * (hand.z - p.z) : 0),
-    y: kind === 'walk' ? 0.98 : 1.32,
+    x: chest.x + (hand ? pull * (hand.x - chest.x) : 0),
+    z: chest.z + (hand ? pull * (hand.z - chest.z) : 0),
+    y: chest.y,
   }
   const preferred = angle(p.yaw + (kind === 'voice' ? p.gaze.yaw * 0.56 : 0))
   const bias = c && 'hand' in c && c.hand === 'left' ? 1 : -1
@@ -81,8 +84,8 @@ function framing(s: State, seat: number, kind: Framing, narrow: boolean, existin
     height,
     tilt,
     blocked,
-    x: center.x - p.x,
-    z: center.z - p.z,
+    x: center.x - chest.x,
+    z: center.z - chest.z,
     y: kind === 'walk' ? 0.18 : kind === 'gesture' ? 0.19 : kind === 'hands' ? 0.03 : 0,
   }
 }

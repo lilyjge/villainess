@@ -1,4 +1,5 @@
 import { Listening } from './listening.ts'
+import { seatTicks } from '../world/posture.ts'
 import { held } from '../world/geometry.ts'
 import { contactTick } from '../world/types.ts'
 import type { Body, Command, Event, Hand, State } from '../world/types.ts'
@@ -38,6 +39,16 @@ function proprioception(s: State, p: Body): Self {
     sense: 'body',
     tick: s.tick,
     activity: activity(p.active?.command),
+    ...(p.support
+      ? {
+          posture:
+            p.support.descent === seatTicks
+              ? 'seated'
+              : c?.action === 'sit'
+                ? 'lowering'
+                : 'rising',
+        }
+      : {}),
     ...(s.pacedSpeech ? { speaking: !!p.utterance } : {}),
     ...(offering ? { offering } : {}),
     hands: { left: load('left'), right: load('right') },
@@ -113,7 +124,11 @@ export class Sensors {
         height,
         png,
         luma: [...luma],
-        moving: this.moved || p.active?.command.action === 'bow' || p.motion > 0.01,
+        moving:
+          this.moved ||
+          !!(p.support && p.support.descent < seatTicks) ||
+          p.active?.command.action === 'bow' ||
+          p.motion > 0.01,
       })
       this.moved = false
     }

@@ -1,3 +1,4 @@
+import type { SeatPlan } from './seat.ts'
 import type { Support } from './posture.ts'
 import type { Display, Expression } from './expression.ts'
 import type { Point, Rect } from '../core/plan.ts'
@@ -84,6 +85,8 @@ export type Manipulation =
     }
 export type Command =
   | Manipulation
+  | { action: 'sit'; at: XYZ }
+  | { action: 'stand' }
   | { action: 'walk'; to: Point; facing?: number; pitch?: number; allowNear?: boolean }
   | { action: 'turn'; yaw: number }
   | { action: 'look'; gaze: Gaze }
@@ -98,6 +101,7 @@ export type Active = {
   start: number
   committed: boolean
   path: Point[]
+  seat?: SeatPlan
   blocked: number
   steering?: { until: number; yaw: number; pace: number }
   hinge?: number

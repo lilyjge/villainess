@@ -165,7 +165,7 @@ export class Lens {
     this.targetEl = tilt
     this.pan.set(x, y, z)
   }
-  tick(dt: number, point: Point, immediate = false, head?: Vector3) {
+  tick(dt: number, point: Point, immediate = false, head?: Vector3, drop = 0) {
     const k = immediate ? 1 : 1 - Math.exp(-9 * dt)
     if (this.spin) this.targetYaw = angle(this.targetYaw + dt * 0.29)
     this.yaw = angle(this.yaw + angle(this.targetYaw - this.yaw) * k)
@@ -177,7 +177,7 @@ export class Lens {
     const body = ease((this.height - 0.72) / 1.92)
     const headTarget = frames.portrait.focus + (head && !this.anchor ? head.y - 1.52 : 0)
     const y = mix(
-      mix(headTarget, frames.figure.focus, body),
+      mix(headTarget, frames.figure.focus - drop * 0.45, body),
       frames.gallery.focus,
       ease((this.height - 2.64) / 2.76),
     )

@@ -12,6 +12,8 @@ import {
 } from './geometry.ts'
 import { moveSlide, movePanel } from './slide.ts'
 import { transition, validDisplay, finishFace, type Expression } from './expression.ts'
+import { findSeat, seatClear, validSupport } from './seat.ts'
+import { seatTicks, torso } from './posture.ts'
 import { anticipate } from './passing.ts'
 import { contact, indicate, moveLid } from './contact.ts'
 import { articulate, notice, orient, speechTicks } from './acoustics.ts'
@@ -50,6 +52,10 @@ function validate(cmd: Command) {
   )
     return false
   switch (cmd.action) {
+    case 'stand':
+      return true
+    case 'sit':
+      return validPoint(cmd.at) && Number.isFinite(cmd.at.y)
     case 'walk':
       return (
         validPoint(cmd.to) &&
@@ -158,6 +164,7 @@ export class World {
         ![p.gaze.pitch, p.gaze.yaw].every(Number.isFinite)
       )
         throw new Error('Invalid body properties')
+      if (!validSupport(s, p)) throw Error('Invalid body support')
       if (p.expression !== undefined && !validDisplay(p.expression, s.tick))
         throw Error('Invalid facial movement')
       if (p.utterance) {
@@ -379,7 +386,7 @@ export class World {
       p.speechUntil = this.state.tick + speechTicks(voice.text)
     } else if (this.state.westRooms)
       p.speechUntil = this.state.tick + Math.min(360, Math.max(60, voice.text.length * 4))
-    this.emit(p, { kind: 'voice', voice, at: { x: p.x, y: 1.53, z: p.z } })
+    this.emit(p, { kind: 'voice', voice, at: torso(p, 1.53) })
     if (this.state.responsive && !this.state.pacedSpeech) this.signalVoice()
     return true
   }
@@ -396,7 +403,7 @@ export class World {
     this.emit(p, {
       kind: 'word',
       voice: { text, volume: line.volume },
-      at: { x: p.x, y: 1.53, z: p.z },
+      at: torso(p, 1.53),
     })
     if (this.state.responsive) this.signalVoice()
     if (!line.parts.length) delete p.utterance
@@ -423,6 +430,13 @@ export class World {
     const path = command.action === 'walk' ? this.nav.route(p, command.to) : []
     if (!path) return this.fail(p, 'blocked path')
     p.active = { command, start: this.state.tick - 1, committed: false, path, blocked: 0 }
+    if (command.action === 'sit') {
+      const plan = findSeat(this.state, p, command.at)
+      if (typeof plan === 'string') return this.fail(p, plan)
+      if (!this.nav.clearPath(p, plan.stance)) return this.fail(p, 'blocked path')
+      p.active.seat = plan
+      if (distance(p, plan.stance) > 1e-7) p.active.path = [plan.stance]
+    }
     if (command.action === 'point' && command.toward) {
       const why = indicate(this.state, p, command.hand, command.toward)
       if (why) return this.fail(p, why)
@@ -512,6 +526,33 @@ export class World {
     const c = a.command,
       age = this.state.tick - a.start
     switch (c.action) {
+      case 'sit': {
+        const plan = a.seat!
+        if (!p.support) {
+          const dest = a.path[0]
+          if (dest) {
+            this.travel(p, Math.atan2(dest.x - p.x, dest.z - p.z))
+            return false
+          }
+          if (!p.fixation) this.look(p, { yaw: 0, pitch: 0.07 })
+          if (!this.travel(p, plan.yaw) || p.motion > 0.005 || Math.abs(p.turn) > 0.03) return false
+          const failure = seatClear(this.state, p, plan.height)
+          if (failure) {
+            this.fail(p, failure)
+            return false
+          }
+          p.support = { surface: plan.surface, height: plan.height, descent: 0 }
+        }
+        if (++p.support.descent === seatTicks) {
+          p.last = 'contact'
+          return true
+        }
+        return false
+      }
+      case 'stand':
+        if (p.support && --p.support.descent > 0) return false
+        delete p.support
+        return true
       case 'walk': {
         const steer = this.state.passing ? anticipate(this.state, p, this.nav) : undefined
         const dest = a.path[0]
@@ -585,6 +626,15 @@ export class World {
       if (p.expression && this.state.tick >= finishFace(p.expression)) delete p.expression
       if (p.recovery && this.state.tick - p.recovery.tick >= releaseTicks) delete p.recovery
       p.cold = clamp(p.cold + (this.state.coldPerSecond ?? 0) / hz)
+      // Interrupted halfway through a transfer, recover to the feet first.
+      // A seated person may talk, look or reach without losing support.
+      if (
+        !p.active &&
+        p.support &&
+        (p.support.descent < seatTicks ||
+          ['walk', 'turn', 'sit', 'bow'].includes(p.queue[0]?.action))
+      )
+        this.begin(p, { action: 'stand' })
       if (!p.active && p.queue.length && !(p.utterance && p.queue[0].action === 'speak'))
         this.begin(p, p.queue.shift()!)
       const action = p.active?.command.action
@@ -596,7 +646,8 @@ export class World {
           p.gaze.pitch += clamp(0.065 - p.gaze.pitch, -0.027, 0.027)
         }
       }
-      if (action !== 'walk' && action !== 'turn') advanceGait(p, 1 / hz, p.yaw)
+      if (action !== 'walk' && action !== 'turn' && (action !== 'sit' || p.support))
+        advanceGait(p, 1 / hz, p.yaw)
       if (p.active && this.act(p)) {
         p.active = null
         p.revision++

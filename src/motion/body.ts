@@ -58,7 +58,9 @@ export function poseBody(rig: Rig, s: State, p: Body) {
         const local = (pnt: { x: number; y: number; z: number }) =>
           v(pnt.x - p.x, pnt.y, pnt.z - p.z).applyAxisAngle(up, -p.yaw)
         arms[key] = {
-          target: tip ? local(tip) : v(side(hand) * 0.678, 1.36, 0.115),
+          target: tip
+            ? local(tip)
+            : v(side(hand) * 0.678, 1.36 - (sitting?.drop ?? 0), 0.115 - (sitting?.back ?? 0)),
           direction: tip && c.toward ? local(c.toward).sub(local(tip)).normalize() : undefined,
           weight: bell(age / c.ticks, 0.28, 0.72) * fade,
           pinch: 0,
@@ -87,7 +89,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     // Clear a rim on the approach and lift, with no change at the exact grip.
     goal.y += 0.12 * Math.sin(reach * Math.PI)
     const target = item ? rest.lerp(goal, reach) : goal
-    lean = Math.max(lean, reach * clamp((goal.z - 0.29) * 6))
+    lean = Math.max(lean, reach * clamp((goal.z + (sitting?.back ?? 0) - 0.29) * 6))
     arms[key] = { target, weight: item ? 1 : reach, pinch: item ? 1 : 0, point: false }
   }
   // A short onset, changing syllable rhythm and a closed mouth at the end.

@@ -1,3 +1,4 @@
+import { torso } from './posture.ts'
 import { clearance, crosses, distance } from '../core/plan.ts'
 import {
   atGrip,
@@ -5,7 +6,8 @@ import {
   contains,
   footprint,
   held,
-  inFront,
+  seatedVolume,
+  obstructsSeated,
   lidPoint,
   onLid,
   obstructs,
@@ -58,6 +60,11 @@ function transfer(body: Body, item: Item, to: Location, emit: Emit) {
   }
 }
 
+function shoulderAt(p: Body, hand: Hand) {
+  const at = torso(p, 1.35),
+    side = hand === 'left' ? 0.123 : -0.123
+  return { x: at.x + Math.cos(p.yaw) * side, y: at.y, z: at.z - Math.sin(p.yaw) * side }
+}
 export function approach(
   s: State,
   body: Body,
@@ -65,8 +72,10 @@ export function approach(
   moving?: number,
 ): Failure | null {
   const { hand, at } = cmd
-  const shoulder = inFront(body, hand === 'left' ? 0.123 : -0.123, 1.35, 0)
-  const forward = (at.x - body.x) * Math.sin(body.yaw) + (at.z - body.z) * Math.cos(body.yaw)
+  const shoulder = shoulderAt(body, hand)
+  const center = torso(body, 1.35)
+  const forward = (at.x - center.x) * Math.sin(body.yaw) + (at.z - center.z) * Math.cos(body.yaw)
+  if (body.support && at.y < body.support.height + 0.18 && forward < 0.54) return 'blocked motion'
   if (forward < -0.05 || Math.hypot(distance(shoulder, at), at.y - shoulder.y) > body.reach)
     return 'out of reach'
   if (
@@ -74,12 +83,13 @@ export function approach(
     s.people.some(
       (p) =>
         p !== body &&
-        crosses(shoulder, at, {
-          left: p.x - 0.16,
-          right: p.x + 0.16,
-          far: p.z - 0.14,
-          near: p.z + 0.14,
-        }),
+        ((p.support && obstructs(shoulder, at, seatedVolume(p, p.support.height))) ||
+          crosses(shoulder, at, {
+            left: p.x - 0.16,
+            right: p.x + 0.16,
+            far: p.z - 0.14,
+            near: p.z + 0.14,
+          })),
     ) ||
     s.panels.some(
       (p, i) =>
@@ -95,7 +105,7 @@ export function approach(
 // bulky object can shorten the extension. No semantic target is inferred.
 export function indicate(s: State, body: Body, hand: Hand, toward: XYZ): Failure | null {
   if (held(s, body, hand)) return 'occupied'
-  const shoulder = inFront(body, hand === 'left' ? 0.123 : -0.123, 1.35, 0)
+  const shoulder = shoulderAt(body, hand)
   const dx = toward.x - shoulder.x,
     dy = toward.y - shoulder.y,
     dz = toward.z - shoulder.z
@@ -153,7 +163,10 @@ function operate(s: State, body: Body, cmd: Manipulation, emit: Emit): Failure |
     body.active!.handEnd = contactTick + ticks + 25
   } else if (door) {
     if (door.open === open) return null
-    if (!open && s.people.some((p) => crosses(p, p, footprint(door, clearance))))
+    if (
+      !open &&
+      (obstructsSeated(s, door) || s.people.some((p) => crosses(p, p, footprint(door, clearance))))
+    )
       return 'obstruction'
     door.open = open
     emit(body, { kind: 'door', open, at })

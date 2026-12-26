@@ -34,6 +34,7 @@ export type Self = {
   tick: number
   activity: Activity
   speaking?: boolean
+  posture?: 'lowering' | 'seated' | 'rising'
   offering?: { hand: 'left' | 'right'; phase: 'lifting' | 'extended' | 'lowering' }
   hands: Record<'left' | 'right', 'light load' | 'heavy load' | 'empty'>
   last: Effect | null

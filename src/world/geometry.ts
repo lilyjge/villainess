@@ -8,6 +8,7 @@ import {
   navigation,
   rect,
 } from '../core/plan.ts'
+import { seatBack, torso } from './posture.ts'
 import type { Point } from '../core/plan.ts'
 import type { Body, Box, Chest, Hand, Item, Panel, Room, State, XYZ } from './types.ts'
 
@@ -62,12 +63,38 @@ export function blocksStep(s: State, actor: Body, to: Point) {
   // already committed in stable seat order. Never tunnel through a waiting body.
   const dx = to.x - actor.x,
     dz = to.z - actor.z
-  return s.people.some((other) => {
-    if (other === actor) return false
+  function crowded(other: Point) {
     const along = ((other.x - actor.x) * dx + (other.z - actor.z) * dz) / (dx * dx + dz * dz || 1)
     const t = Math.min(1, Math.max(0, along))
     return distance(other, { x: actor.x + t * dx, z: actor.z + t * dz }) < clearance * 2
-  })
+  }
+  return s.people.some(
+    (other) => other !== actor && (crowded(other) || (other.support && crowded(seatCenter(other)))),
+  )
+}
+
+function seatCenter(p: Body) {
+  return { x: p.x - seatBack * Math.sin(p.yaw), z: p.z - seatBack * Math.cos(p.yaw) }
+}
+
+export function seatedVolume(p: Body, height: number): Box {
+  const side = Math.abs(Math.sin(p.yaw)) > 0.5
+  const back = seatCenter(p)
+  const inset = 0.19
+  return {
+    x: back.x + inset * Math.sin(p.yaw),
+    z: back.z + inset * Math.cos(p.yaw),
+    y: height,
+    height: 1.75 - height,
+    width: side ? 0.74 : 0.5,
+    depth: side ? 0.5 : 0.74,
+  }
+}
+export function obstructsSeated(room: Room, b: Box) {
+  return (
+    'people' in room &&
+    (room as State).people.some((p) => p.support && overlaps(b, seatedVolume(p, p.support.height)))
+  )
 }
 
 export function inFront(body: Body, lateral: number, y: number, forward: number): XYZ {
@@ -79,9 +106,10 @@ export function inFront(body: Body, lateral: number, y: number, forward: number)
 // Recompute the angle to an earlier point as the observer moves. There is
 // deliberately no lookup of the person or item that occupied the point.
 export function bearingTo(p: Body, point: XYZ) {
+  const eye = torso(p, 1.596)
   return {
-    yaw: angle(Math.atan2(point.x - p.x, point.z - p.z) - p.yaw),
-    pitch: Math.atan2(1.596 - point.y, distance(p, point)),
+    yaw: angle(Math.atan2(point.x - eye.x, point.z - eye.z) - p.yaw),
+    pitch: Math.atan2(eye.y - point.y, distance(eye, point)),
   }
 }
 
@@ -210,10 +238,13 @@ export function atGrip(item: Item, at: XYZ): Box {
 }
 
 export function spaceFree(room: Room, b: Box, except: Item) {
-  return !room.items.some((i) => {
-    const other = resting(i)
-    return i !== except && other && overlaps(b, other)
-  })
+  return (
+    !obstructsSeated(room, b) &&
+    !room.items.some((i) => {
+      const other = resting(i)
+      return i !== except && other && overlaps(b, other)
+    })
+  )
 }
 
 export function throughWall(a: Point, b: Point, room?: Room) {

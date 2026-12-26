@@ -6,6 +6,7 @@ import {
   clearVolume,
   footprint,
   overlaps,
+  obstructsSeated,
   railAxis,
   resting,
   spaceFree,
@@ -42,6 +43,7 @@ export function movePanel(s: State, body: Body, cmd: Manipulation, emit: Emit): 
   const span = sweep(panel, { ...panel, [axis]: target })
   if (
     !clearVolume(s, span, panel) ||
+    obstructsSeated(s, span) ||
     s.people.some((p) => crosses(p, p, footprint(span, clearance))) ||
     s.items.some((i) => {
       const shape = resting(i)

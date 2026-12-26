@@ -1,3 +1,4 @@
+import { posture, torso } from './world/posture.ts'
 import {
   NeutralToneMapping,
   PCFShadowMap,
@@ -104,7 +105,13 @@ export class Viewer {
     const p = s.people[seat],
       wide = lens.shot === 'gallery'
     const head = wide ? undefined : stage.rigs.get(p.id)!.world('Head', new Vector3())
-    lens.tick(dt, wide ? this.focus : p, immediate, head)
+    lens.tick(
+      dt,
+      wide ? this.focus : torso(p, 1.32),
+      immediate,
+      head,
+      p.support ? posture(p.support).drop : 0,
+    )
     stage.tick(s.tick / hz, lens.camera.position, lens.focus, lens.detached ? undefined : head)
     this.depth.render(
       this.renderer,

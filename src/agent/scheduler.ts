@@ -102,7 +102,7 @@ export class Scheduler {
     const duration =
       'ticks' in c
         ? c.ticks
-        : 'at' in c
+        : 'at' in c && c.action !== 'sit'
           ? handTicks(c, a)
           : c.action === 'bow'
             ? durations.bow * hz

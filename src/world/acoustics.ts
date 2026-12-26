@@ -1,4 +1,5 @@
 import { angle, clamp, distance } from '../core/plan.ts'
+import { torso } from './posture.ts'
 import { obstructs, throughWall } from './geometry.ts'
 import type { Body, Event, State, Utterance, Voice } from './types.ts'
 import type { Sound } from '../perception/evidence.ts'
@@ -12,14 +13,14 @@ export function hear(s: State, p: Body, e: Event, familiar?: Familiar): Sound | 
   if (e.kind === 'voice' && s.pacedSpeech) return null
   if ((e.kind !== 'noise' && e.kind !== 'voice' && e.kind !== 'word') || p.id === e.actor)
     return null
-  const ear = { x: p.x, y: 1.55, z: p.z }
+  const ear = torso(p, 1.55)
   const r = Math.hypot(distance(ear, e.at), ear.y - e.at.y)
   let loss = 20 * Math.log10(Math.max(1, r))
   if (throughWall(ear, e.at, s)) loss += 31
   for (const panel of s.panels) if (!panel.open && obstructs(ear, e.at, panel)) loss += panel.loss
   const level = levels[e.kind === 'noise' ? e.sound : e.voice.volume] - loss
   if (level < 20) return null
-  const a = angle(Math.atan2(e.at.x - p.x, e.at.z - p.z) - p.yaw - p.gaze.yaw)
+  const a = angle(Math.atan2(e.at.x - ear.x, e.at.z - ear.z) - p.yaw - p.gaze.yaw)
   const sound: Sound = {
     tick: e.tick,
     sense: 'hearing',
