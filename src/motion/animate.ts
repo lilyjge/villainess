@@ -47,6 +47,7 @@ export type Motion = Gait & {
   bend?: number
   incline?: true
   gatherSleeves?: boolean
+  meeting?: number
   face?: Shape
   aim?: { yaw: number; pitch: number; horizontal: number; vertical: number }
   head?: Inclination
@@ -371,6 +372,15 @@ function arms(
         gatherUp,
       )
     if (fit) turn.slerp(fit.wrist, control.shaft!.weight)
+    if (a.meeting) {
+      // Tip both sets of fingers inward with room for the cuffs. Rotate
+      // about the vertical so a precision grip stays centred on a shaft.
+      const grip = offset.clone().applyQuaternion(turn)
+      const radius = Math.max(0.0001, Math.hypot(grip.x, grip.z))
+      const limit = Math.asin(clamp((sign * control.target.x - 0.089) / radius, -0.945, 0))
+      const adjust = Math.min(0, limit - sign * Math.atan2(grip.x, grip.z))
+      turn.premultiply(rotation(0, sign * adjust * a.meeting, 0))
+    }
     wrist.lerp(control.target.clone().sub(offset.applyQuaternion(turn)), control.weight)
     // Interpolate through a palm-down ready position. Otherwise a small
     // change in aim can flip the shortest wrist rotation by half a turn.
@@ -419,6 +429,7 @@ function arms(
       0.021 * Math.sin(a.time * 1.6 + sign),
   )
   if (contact) cuff.slerp(lifted?.cuff ?? rotation(0.94, -sign * 0.98, -sign * 0.47), gatherUp)
+  if (a.meeting) cuff.slerp(rotation(0.027, -sign * 1.062, sign * 0.043), ease(a.meeting / 0.66))
   r.orient('Cuff' + suffix, cuff)
   const pinch = Math.max(
     control?.pinch ?? Math.max(carry, fold * 0.16),

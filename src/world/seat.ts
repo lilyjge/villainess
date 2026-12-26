@@ -5,6 +5,7 @@ import { angle, clamp, clearance, distance, type Point } from '../core/plan.ts'
 import {
   atGrip,
   held,
+  hitsSitter,
   clearVolume,
   contains,
   obstructs,
@@ -60,6 +61,8 @@ export function seatClear(s: State, p: Body, height: number): Failure | null {
   if (
     s.items.some((i) => {
       const b = itemVolume(s, i)
+      if (b && p.support && 'owner' in i.location && i.location.owner === p.id)
+        return hitsSitter(p, b, p)
       return b && overlaps(b, volume)
     })
   )

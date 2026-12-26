@@ -1,3 +1,4 @@
+import { carryPose, gripPairs, nearTorso, opposite } from './change.ts'
 import { assembly, freeHand, holdLevel, mass, sameGrip, type Pieces } from './cargo.ts'
 import { stack, supports, topsAt, underPressure, loadAbove } from './loads.ts'
 import { aimGrip } from './bend.ts'
@@ -256,12 +257,24 @@ function canGrip(body: Body, item: Item, kg = item.kg) {
   return item.grip <= body.span && kg <= body.lift + 1e-9
 }
 
-function clearOffer(s: State, giver: Body, pieces: Pieces) {
+function clearOffer(s: State, giver: Body, pieces: Pieces, changing = false) {
   const group = new Set(pieces.keys())
   for (const [item, b] of pieces) {
-    if (b.y < 0 || !clearVolume(s, b) || !spaceFree(s, b, item, group)) return false
+    if (
+      b.y < 0 ||
+      !clearVolume(s, b) ||
+      !spaceFree(s, b, item, group, changing ? giver : undefined)
+    )
+      return false
     for (const p of s.people) {
-      if (overlaps(b, { x: p.x, z: p.z, y: 0, width: 0.32, height: 1.68, depth: 0.28 }))
+      if (
+        overlaps(
+          b,
+          changing && p === giver
+            ? nearTorso(p)
+            : { x: p.x, z: p.z, y: 0, width: 0.32, height: 1.68, depth: 0.28 },
+        )
+      )
         return false
       const c = p.active?.command
       if (
@@ -286,6 +299,70 @@ function accessible(body: Body, hand: Hand, at: XYZ, target: Item, all: Pieces) 
   for (const [other, b] of all)
     if (other !== target && (contains(b, at, tolerance) || obstructs(shoulder, at, b))) return false
   return true
+}
+
+// A change of hands uses the properties of the item already held. The
+// initial plan checks whether there is a second grip on an exposed part.
+// A later change in the world can still prevent the transfer at contact.
+export function startChange(s: State, p: Body, hand: Hand): Failure | null {
+  const root = held(s, p, hand)
+  if (!root) return 'empty hand'
+  const other = opposite(hand)
+  if (held(s, p, other)) return 'occupied'
+  const rest = p.steady?.[hand] ?? carryPose(p, hand)
+  const pieces = assembly(s, root, atGrip(root, rest))
+  if (!canGrip(p, root, mass(pieces))) return 'grip'
+  if (!clearOffer(s, p, pieces, true)) return 'blocked motion'
+  let why: Failure = 'grip'
+  for (const { points } of gripPairs(p, hand, root, pieces.size > 1)) {
+    const fail =
+      approach(s, p, { hand, at: points[hand] }) ??
+      approach(s, p, { hand: other, at: points[other] })
+    if (fail) {
+      why = fail
+      continue
+    }
+    const onTarget = assembly(s, root, atGrip(root, points[hand]))
+    if (!accessible(p, other, points[other], root, onTarget)) {
+      why = 'obstruction'
+      continue
+    }
+    p.active!.change = points
+    const diameter = shaft(root)
+    if (diameter) p.active!.shaft = diameter
+    ;(p.steady ??= {})[hand] = rest
+    if (s.followHand && !p.fixation)
+      p.fixation = { target: points[hand], until: s.tick + contactTick + 10 }
+    return null
+  }
+  return why
+}
+
+export function changeHands(s: State, p: Body, hand: Hand, emit: Emit): Failure | null {
+  const points = p.active!.change
+  const other = opposite(hand)
+  const root = held(s, p, hand)
+  if (!root) return 'empty hand'
+  if (held(s, p, other)) return 'occupied'
+  if (!points || !p.steady?.[hand] || !sameGrip(p, hand, points[hand])) return 'blocked motion'
+  const fail =
+    approach(s, p, { hand, at: points[hand] }) ?? approach(s, p, { hand: other, at: points[other] })
+  if (fail) return fail
+  const box = atGrip(root, points[hand])
+  const pieces = assembly(s, root, box)
+  if (!canGrip(p, root, mass(pieces))) return 'grip'
+  if (
+    !clearOffer(s, p, pieces, true) ||
+    !contains(box, points[other], tolerance) ||
+    !accessible(p, other, points[other], root, pieces)
+  )
+    return 'blocked motion'
+  anchor(p, root, points[other], box)
+  transfer(p, root, { owner: p.id, hand: other }, emit, pieces)
+  freeHand(p, hand)
+  holdLevel(p, other, box, root)
+  touch(p, hand, emit, 0)
+  return null
 }
 
 // Contact is resolved once, with current geometry. A command contains a fixed

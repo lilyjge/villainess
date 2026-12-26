@@ -116,11 +116,17 @@ export function seatedVolume(p: Body, height: number): Box {
     depth: side ? 0.5 : 0.74,
   }
 }
-export function obstructsSeated(room: Room, b: Box) {
-  return (
-    'people' in room &&
-    (room as State).people.some((p) => p.support && overlaps(b, seatedVolume(p, p.support.height)))
-  )
+// The envelope used for people walking past a seat includes the
+// sitter's lap. A load under that person's control can move above
+// the knees, but cannot pass through the trunk.
+export function hitsSitter(p: Body, b: Box, carrier?: Body) {
+  if (!p.support || !overlaps(b, seatedVolume(p, p.support.height))) return false
+  if (p !== carrier || b.y < p.support.height + 0.18) return true
+  const { x, z } = torso(p, 1.22)
+  return overlaps(b, { x, z, y: p.support.height, width: 0.32, height: 1.22, depth: 0.28 })
+}
+export function obstructsSeated(room: Room, b: Box, carrier?: Body) {
+  return 'people' in room && (room as State).people.some((p) => hitsSitter(p, b, carrier))
 }
 
 export function inFront(body: Body, lateral: number, y: number, forward: number): XYZ {
@@ -149,9 +155,7 @@ export function held(room: Room, body: Body, hand: Hand) {
 // Furniture contacts and hand contacts share the same boxes. A loose
 // prop with no simulated grip trajectory still follows the rig.
 export function itemVolume(room: Room, item: Item) {
-  return (
-    resting(item) ?? (room.carryLoads && 'people' in room ? carriedBox(room as State, item) : null)
-  )
+  return resting(item) ?? ('people' in room ? carriedBox(room as State, item) : null)
 }
 export function carriedBox(s: State, item: Item): Box | null {
   const l = item.location
@@ -337,7 +341,13 @@ export function atGrip(item: Item, at: XYZ): Box {
   return { width, height, depth, x: at.x - grip.x, y: at.y - grip.y, z: at.z - grip.z }
 }
 
-export function spaceFree(room: Room, b: Box, except: Item, moving?: ReadonlySet<Item>) {
+export function spaceFree(
+  room: Room,
+  b: Box,
+  except: Item,
+  moving?: ReadonlySet<Item>,
+  carrier?: Body,
+) {
   return (
     !(
       room.lowReach &&
@@ -345,7 +355,7 @@ export function spaceFree(room: Room, b: Box, except: Item, moving?: ReadonlySet
       'people' in room &&
       (room as State).people.some((p) => crosses(p, p, footprint(b, groundClearance)))
     ) &&
-    !obstructsSeated(room, b) &&
+    !obstructsSeated(room, b, carrier) &&
     !room.items.some((i) => {
       const other = itemVolume(room, i)
       return i !== except && !moving?.has(i) && other && overlaps(b, other)

@@ -50,6 +50,7 @@ for (const file of [
   'footing',
   'effort',
   'grip',
+  'change',
   'writing',
   'seated',
   'face',

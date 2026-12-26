@@ -116,6 +116,7 @@ export type Command =
   | Manipulation
   | { action: 'sit'; at: XYZ }
   | { action: 'stand' }
+  | { action: 'switch'; hand: Hand } // hand currently carrying the load
   | {
       action: 'walk'
       to: Point
@@ -155,6 +156,7 @@ export type Active = {
   writing?: Writing
   slide?: { item: string; origin: XYZ; progress: number }
   indication?: XYZ // position of the extended index finger
+  change?: Record<Hand, XYZ> // two contact points for a change of hands
   grip?: XYZ
   contactAt?: XYZ // hand position after a contacted surface moved
   released?: number // tick when another hand took the load
@@ -202,7 +204,7 @@ export type Body = Required<Spawn> &
       hand?: Hand
       motion?: { tick: number; velocity: XYZ; walking?: true }
     }
-    steady?: Partial<Record<Hand, XYZ>> // achieved grip on a loaded surface
+    steady?: Partial<Record<Hand, XYZ>> // last achieved grip for a swept load
     revision: number
     active: Active | null
     bend?: number // current depth shared by sensors, contacts and rig

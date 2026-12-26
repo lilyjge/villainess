@@ -1,6 +1,7 @@
 import { Quaternion, type PerspectiveCamera } from 'three'
 import { durations, hz } from '../core/gait.ts'
 import { clamp, ease } from '../core/plan.ts'
+import { carryOffset, together } from '../world/change.ts'
 import { footPhase } from '../world/footing.ts'
 import { recoveryTime, liftTicks, waistAim } from '../world/bend.ts'
 import { posture, crouch } from '../world/posture.ts'
@@ -76,11 +77,8 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     const item = held(s, p, hand)
     carrying ||= !!item
     const key = suffix(hand)
-    const rest = v(side(hand) * 0.24, 1.22, 0.275)
-    if (sitting) {
-      rest.y -= sitting.drop
-      rest.z -= sitting.back
-    }
+    const offset = carryOffset(hand, sitting)
+    const rest = v(offset.x, offset.y, offset.z)
     if (p.bend) {
       const b = p.bend
       rest.x += side(hand) * 0.038 * b
@@ -99,6 +97,22 @@ export function poseBody(rig: Rig, s: State, p: Body) {
         point: false,
         shaft: diameter ? { diameter, weight: 1 } : undefined,
       }
+    if (c?.action === 'switch') {
+      const point = a?.change?.[hand]
+      if (point && !item) {
+        const grip = v(point.x - p.x, point.y, point.z - p.z).applyAxisAngle(up, -p.yaw)
+        const close =
+          fade * ease((hand === c.hand ? contactTick + 12 - age : age - contactTick + 12) / 12)
+        arms[key] = {
+          target: grip,
+          weight: fade * together(age),
+          point: false,
+          pinch: close,
+          shaft: a?.shaft ? { diameter: a.shaft, weight: close } : undefined,
+        }
+      }
+      continue
+    }
     if (!c || !('hand' in c) || c.hand !== hand) continue
     if (c.action === 'point') {
       if (!item) {
@@ -168,7 +182,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
       const at = p.steady[hand]
       if (!at) continue
       const target = v(at.x - p.x, at.y, at.z - p.z).applyAxisAngle(up, -p.yaw)
-      arms[suffix(hand)] = { target, weight: 1, pinch: 1, point: false }
+      arms[suffix(hand)] = { ...arms[suffix(hand)], target, weight: 1, pinch: 1, point: false }
     }
   // A short onset, changing syllable rhythm and a closed mouth at the end.
   // These curves are evaluated from the original tick even after a seek.
@@ -205,6 +219,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     bend: p.bend,
     incline: a?.incline,
     gatherSleeves: s.gatherSleeves,
+    meeting: a?.change ? fade * together(age) : undefined,
     face: p.expression ? faceAt(p.expression, s.tick) : undefined,
     gaze: {
       pitch: aim?.pitch ?? nominal,

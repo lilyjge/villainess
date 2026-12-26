@@ -2,6 +2,7 @@
 // size, surface properties and offset. The renderer follows the reached
 // grip. No named props or scene graph queries enter collision decisions.
 import { distance, ease, mix } from '../core/plan.ts'
+import { carryPose, together } from './change.ts'
 import { posture, seatBack, shoulderAt } from './posture.ts'
 import { recoveryTime, liftTicks } from './bend.ts'
 import { stack } from './loads.ts'
@@ -18,6 +19,7 @@ import {
 } from './geometry.ts'
 import {
   contactTick,
+  exchangeTicks,
   handTicks,
   lowerOfferTicks,
   type Body,
@@ -51,13 +53,19 @@ export function holdLevel(p: Body, hand: Hand, b: Box, item: Item) {
   ;(p.steady ??= {})[hand] = { x: b.x + a.x, y: b.y + a.y, z: b.z + a.z }
 }
 
+function hasLoad(s: State, p: Body, hand: Hand) {
+  return s.items.some(
+    ({ location: l }) =>
+      'owner' in l && l.owner === p.id && l.hand === hand && l.loadOffset !== undefined,
+  )
+}
+
 const hands = ['left', 'right'] as const
 const point = (v: XYZ) => v && [v.x, v.y, v.z].every(Number.isFinite)
 export function validHands(s: State) {
   for (const p of s.people) {
     if (p.steady === undefined) continue
     if (
-      !s.carryLoads ||
       !p.steady ||
       !Object.keys(p.steady).length ||
       Object.keys(p.steady).some((key) => key !== 'left' && key !== 'right')
@@ -67,7 +75,7 @@ export function validHands(s: State) {
       const at = p.steady[hand]
       if (at === undefined) continue
       const root = held(s, p, hand)
-      if (!point(at) || !root?.bearingKg || root.grip > p.span) return false
+      if (!point(at) || !root || root.grip > p.span) return false
       // Include the full seated setback during a blocked transition.
       if (
         distance(p, at) > p.reach + seatBack + 0.123 + 0.001 ||
@@ -76,11 +84,14 @@ export function validHands(s: State) {
       )
         return false
       const boxes = assembly(s, root, atGrip(root, at))
-      if (boxes.size < 2 || mass(boxes) > p.lift + 1e-9 || !stack(boxes, new Set([root])))
+      if (
+        mass(boxes) > p.lift + 1e-9 ||
+        (boxes.size > 1 && (!s.carryLoads || !stack(boxes, new Set([root]))))
+      )
         return false
       const group = new Set(boxes.keys())
       for (const [item, b] of boxes) {
-        if (b.y < -0.001 || !clearVolume(s, b) || !spaceFree(s, b, item, group)) return false
+        if (b.y < -0.001 || !clearVolume(s, b) || !spaceFree(s, b, item, group, p)) return false
         for (const [other, c] of boxes) if (other !== item && overlaps(b, c)) return false
       }
     }
@@ -88,7 +99,15 @@ export function validHands(s: State) {
   for (const item of s.items) {
     const l = item.location
     if (!('owner' in l) || l.loadOffset === undefined) continue
-    if (!point(l.loadOffset) || !carriedBox(s, item)) return false
+    const p = s.people.find((p) => p.id === l.owner)
+    if (
+      !s.carryLoads ||
+      !p ||
+      !held(s, p, l.hand)?.bearingKg ||
+      !point(l.loadOffset) ||
+      !carriedBox(s, item)
+    )
+      return false
   }
   return true
 }
@@ -108,16 +127,28 @@ export function desiredGrip(s: State, p: Body, hand: Hand, root: Item): XYZ {
   const rim = 0.5 * (Math.abs(sn) * root.width + Math.abs(cs) * root.depth)
   const across = side * (0.225 + 0.038 * bend)
   const forward = Math.max(0.28, 0.16 + rim + front) + 0.172 * bend - (sit?.back ?? 0)
-  const rest = {
-    x: p.x + sn * forward + cs * across,
-    y: 1.22 - 1.019 * bend - (sit?.drop ?? 0),
-    z: p.z + cs * forward - sn * across,
-  }
-  if (!a || !command || !('hand' in command) || command.hand !== hand || !('at' in command))
-    return rest
+  const loose = !root.bearingKg || !hasLoad(s, p, hand)
+  const rest = loose
+    ? carryPose(p, hand)
+    : {
+        x: p.x + sn * forward + cs * across,
+        y: 1.22 - 1.019 * bend - (sit?.drop ?? 0),
+        z: p.z + cs * forward - sn * across,
+      }
+  if (!a || !command || !('hand' in command)) return rest
   const tick = p.recovery?.tick ?? s.tick
   const fade = p.recovery ? 1 - ease((s.tick - tick) / recoveryTime(p)) : 1
   const age = tick - a.start
+  if (command.action === 'switch' && a.change) {
+    const reach = fade * together(age)
+    const point = a.change[hand]
+    return {
+      x: mix(rest.x, point.x, reach),
+      y: mix(rest.y, point.y, reach) + 0.036 * Math.sin(Math.PI * reach),
+      z: mix(rest.z, point.z, reach),
+    }
+  }
+  if (command.hand !== hand || !('at' in command)) return rest
   const withdraw = command.action === 'offer' ? lowerOfferTicks : a.bend ? liftTicks : 44
   const reach =
     fade * ease(age / (contactTick - 5)) * ease((handTicks(command, a) - age) / withdraw)
@@ -161,7 +192,7 @@ function clear(s: State, p: Body, root: Item, at: XYZ, to: XYZ, swept: Box[]) {
       span.y < -0.001 ||
       throughWall(b, { x: b.x + to.x - at.x, z: b.z + to.z - at.z }, s) ||
       !clearVolume(s, span) ||
-      !spaceFree(s, span, item, members)
+      !spaceFree(s, span, item, members, p)
     )
       return false
     if (
@@ -207,5 +238,15 @@ export function advanceHands(s: State, p: Body, checkOnly = false): Hand | undef
     if (length > 1e-9 && !clear(s, p, root, at, to, swept)) return hand
     next[hand] = to
   }
-  if (!checkOnly) Object.assign(p.steady, next)
+  if (!checkOnly) {
+    Object.assign(p.steady, next)
+    // A lone article normally follows the rig. Return to that attachment
+    // when it is back at the same resting grip, never through a barrier.
+    const active = p.recovery?.active ?? p.active
+    if (!active?.change || (!p.recovery && s.tick - active.start >= exchangeTicks))
+      for (const hand of hands) {
+        if (!next[hand] || !sameGrip(p, hand, carryPose(p, hand))) continue
+        if (!hasLoad(s, p, hand)) freeHand(p, hand)
+      }
+  }
 }

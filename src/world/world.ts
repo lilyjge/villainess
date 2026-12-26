@@ -16,6 +16,7 @@ import { feetReady, standing, stepFeet, validFeet } from './footing.ts'
 import { guidedStep, validGap } from './follow.ts'
 import { atRest, followGaze, validAim } from './eye-head.ts'
 import { carryThrough, turnLead } from './carriage.ts'
+import { validChange } from './change.ts'
 import { advanceHands, validHands } from './cargo.ts'
 import { supports } from './loads.ts'
 import { moveSlide, movePanel } from './slide.ts'
@@ -25,7 +26,7 @@ import { findSeat, seatClear, validSupport } from './seat.ts'
 import { adjust, prepareBend, recover, validBend } from './bend.ts'
 import { seatTicks, torso } from './posture.ts'
 import { aroundContact, validEncounters, anticipate, stalled } from './passing.ts'
-import { contact, indicate, moveLid, touch } from './contact.ts'
+import { changeHands, startChange, contact, indicate, moveLid, touch } from './contact.ts'
 import { prepare, remainder, type Move, type Order, type Queued } from './sequence.ts'
 import { canStart, validTiming } from './turns.ts'
 import { validEar } from './masking.ts'
@@ -37,7 +38,7 @@ import {
   speechTicks,
   validGlance,
 } from './acoustics.ts'
-import { contactTick, handTicks, hz, slideLimit } from './types.ts'
+import { contactTick, exchangeTicks, handTicks, hz, slideLimit } from './types.ts'
 import type {
   Body,
   Command,
@@ -73,6 +74,8 @@ function validate(cmd: Command) {
   )
     return false
   switch (cmd.action) {
+    case 'switch':
+      return !!cmd.hand
     case 'stand':
       return true
     case 'sit':
@@ -370,6 +373,7 @@ export class World {
       ids.add(item.id)
     }
     if (!supports(s) || !validHands(s)) throw new Error('Invalid item or location')
+    if (s.people.some((p) => !validChange(s, p))) throw Error('Invalid change of hands')
   }
   private emit: Emit = (body, change) => {
     this.events.push({ tick: this.state.tick, actor: body.id, ...structuredClone(change) })
@@ -655,6 +659,10 @@ export class World {
     p.active = { command, start: this.state.tick - 1, committed: false, path, blocked: 0 }
     if (order) p.active.order = order
     if (this.state.lowReach || this.state.leanReach) prepareBend(this.state, p)
+    if (command.action === 'switch') {
+      const failure = startChange(this.state, p, command.hand)
+      if (failure) return this.fail(p, failure)
+    }
     if (command.action === 'write') startWriting(p, command)
     if (command.action === 'sit') {
       const plan = findSeat(this.state, p, command.at)
@@ -883,7 +891,10 @@ export class World {
       }
       default: {
         if (!a.committed && age >= contactTick) {
-          const failure = contact(this.state, p, c, this.emit)
+          const failure =
+            c.action === 'switch'
+              ? changeHands(this.state, p, c.hand, this.emit)
+              : contact(this.state, p, c, this.emit)
           if (failure) {
             this.fail(p, failure)
             return false
@@ -891,6 +902,7 @@ export class World {
           a.committed = true
           p.revision++
         }
+        if (c.action === 'switch') return age >= exchangeTicks
         if (c.action === 'slide' && a.slide) {
           const failure = moveSlide(this.state, p, c, this.emit)
           if (failure) {
@@ -940,6 +952,7 @@ export class World {
         !p.active &&
         !p.recovery?.bend &&
         p.queue.length &&
+        !(p.recovery && (p.recovery.active.change || p.queue[0].action === 'switch')) &&
         !(p.utterance && p.queue[0].action === 'speak')
       )
         this.next(p, p.queue.shift()!)
@@ -961,7 +974,8 @@ export class World {
       if (
         stopped &&
         command &&
-        (('hand' in command && command.hand === stopped) ||
+        (command.action === 'switch' ||
+          ('hand' in command && command.hand === stopped) ||
           command.action === 'sit' ||
           p.active?.bend)
       ) {
