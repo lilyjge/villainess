@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .character import Session
 from .cognition import GUIDANCE, VOICES, Attention, SituatedTurn
 from .court import finish
+from .expression import FACIAL_MOVEMENT, VisibleChoice
 from .locomotion import (
     HANDOVERS,
     POINTING,
@@ -127,6 +128,11 @@ class Rehearsal(Script):
         reply = finish(action=action, delay=3 + index % 3)
         if "mayRevise" in packet:
             reply["finish"]["belief"] = None
+            reply["finish"]["face"] = (
+                {"smile": 0, "knit": 0, "lift": 0.12, "widen": 0.22, "holdSeconds": 0.7}
+                if action and action["action"] == "look"
+                else None
+            )
         return 650 + (seat * 113 + serial * 71) % 410, reply
 
 
@@ -179,6 +185,7 @@ def setup(args):
             "approach": True,
             "coordinated": True,
             "movingScreens": True,
+            "facialMovement": True,
             "interpretation": getattr(args, "memory", "situated") == "situated",
             "slide": True,
             "pointing": True,
@@ -365,6 +372,9 @@ were only intended.
                             PerspectiveTurn, policy=Attention(partners=voices, beliefs=2)
                         )
                         session.instructions += INTERPRETATION
+                        if config["schedule"].get("facialMovement"):
+                            session.reply = VisibleChoice
+                            session.instructions += FACIAL_MOVEMENT
                 elif config["memory"] == "recent-completions":
                     session.turn_type = CourtTurn
                 else:

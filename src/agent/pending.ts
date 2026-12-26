@@ -1,12 +1,14 @@
 import type { Projections } from '../perception/projection.ts'
 import type { Run } from '../perception/run.ts'
 import type { Active, Voice } from '../world/types.ts'
+import type { Expression } from '../world/expression.ts'
 import type { Ticket } from '../world/world.ts'
 import { issue, type Decision, type Packet } from './controller.ts'
 
 export type Volition = {
   action: Decision['action'] | { action: 'stop'; activity: string } | null
   speech: Voice | null
+  face?: Expression | null
 }
 
 export const activityRef = (a: Active | null) => (a ? 'activity:' + a.start : null)
@@ -91,6 +93,7 @@ export class Pending {
       if (!answer) return { status: 'timeout' } as const
       const body = world.body(id)
       const a = answer.action
+      if (answer.face) world.express(id, answer.face)
       const spoken = !!answer.speech && world.say(id, answer.speech)
       const result = (motion: 'none' | 'issued' | 'obsolete' | 'rejected') =>
         ({ status: 'finished', spoken, motion }) as const

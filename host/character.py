@@ -206,7 +206,9 @@ class Session:
 
 
 def motion(final):
-    return final and {k: final[k] for k in ("action", "speech", "reconsiderAfterSeconds")}
+    return final and {
+        k: final[k] for k in ("action", "speech", "reconsiderAfterSeconds", "face") if k in final
+    }
 
 
 def signature(db):

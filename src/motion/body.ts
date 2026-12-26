@@ -1,6 +1,7 @@
 import { Quaternion, type PerspectiveCamera } from 'three'
 import { durations, hz } from '../core/gait.ts'
 import { clamp, ease } from '../core/plan.ts'
+import { faceAt } from '../world/expression.ts'
 import { held, gripAnchor as anchor } from '../world/geometry.ts'
 import {
   contactTick,
@@ -102,6 +103,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     time,
     carrying,
     arms,
+    face: p.expression ? faceAt(p.expression, s.tick) : undefined,
     gaze: {
       pitch: p.gaze.pitch * 0.76 + nod,
       lower,

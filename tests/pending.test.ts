@@ -189,3 +189,19 @@ test('the non-targeted point retains the archived command encoding', () => {
   pending.finish(serial, { action: { action: 'point', hand: 'right' }, speech: null })
   assert.equal(JSON.stringify(a.queue[0]), '{"action":"point","ticks":60,"hand":"right"}')
 })
+
+test('a face moves independently of an obsolete command but cannot cross lives', () => {
+  const { pending, packet, run, a } = fixture()
+  const world = run.world
+  const face = { smile: 0.62, widen: 0, knit: 0, lift: 0.1, holdSeconds: 1 }
+  const serial = pending.begin(packet)
+  world.enqueue(a.id, { action: 'wait', ticks: 180 })
+  const result = pending.finish(serial, { action: choice.action, speech: null, face })
+  assert.equal(result.motion, 'obsolete')
+  assert.equal(a.expression?.to.smile, 0.62)
+  const second = pending.begin(packet)
+  world.state.life++
+  const late = pending.finish(second, { action: null, speech: null, face: { ...face, smile: 0 } })
+  assert.equal(late.status, 'expired')
+  assert.equal(a.expression?.to.smile, 0.62)
+})

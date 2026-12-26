@@ -86,9 +86,11 @@ export class Habit {
       )
       if (voice.words && this.random() < 0.65) {
         this.lastSpoke = tick
+        world.express(p.id, { smile: 0.45, lift: 0.05, knit: 0, widen: 0, holdSeconds: 1.36 })
         issue({ action: 'bow', lowerEyes: this.random() < 0.7 })
       } else if (!voice.words && this.person.words?.length && this.random() < 0.48) {
         this.lastSpoke = tick
+        world.express(p.id, { smile: 0.13, lift: 0.16, knit: 0, widen: 0.23, holdSeconds: 0.55 })
         const text = this.person.words[Math.floor(this.random() * this.person.words.length)]
         issue({
           action: 'speak',

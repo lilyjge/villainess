@@ -1,3 +1,4 @@
+import type { Display, Expression } from './expression.ts'
 import type { Point, Rect } from '../core/plan.ts'
 import { contact, durations, hz, type Gait } from '../core/gait.ts'
 
@@ -121,6 +122,7 @@ export function handTicks(command: Manipulation, active: Active) {
 export type Effect = 'grasp' | 'release' | 'contact' | 'arrive' | 'speak'
 export type Body = Required<Spawn> &
   Gait & {
+    expression?: Display
     speechFrom?: number
     speechUntil?: number
     utterance?: Utterance
@@ -161,6 +163,7 @@ export type Change =
   | { kind: 'finish' | 'pause' | 'resume' | 'cancel' }
   | { kind: 'move'; to: Point; yaw: number }
   | { kind: 'gaze'; gaze: Gaze }
+  | { kind: 'expression'; face: Expression }
   | { kind: 'transfer'; item: string; from: Location; to: Location }
   | { kind: 'shift'; item: string; from: { at: XYZ }; to: { at: XYZ }; first: boolean }
   | { kind: 'lid'; angle: number; at: XYZ }

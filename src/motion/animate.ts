@@ -1,6 +1,7 @@
 import { Quaternion, Vector3 } from 'three'
 import { tau, type Gait } from '../core/gait.ts'
 import { clamp, ease, mix } from '../core/plan.ts'
+import type { Shape } from '../world/expression.ts'
 import { Rig, rotation, v } from './rig.ts'
 
 const up = v(0, 1, 0)
@@ -25,6 +26,7 @@ export type Motion = Gait & {
   headTurn(t: number, p: Pose): { drift: number; rest: number; aside: number; yaw: number }
   gripTarget?: { x: number; y: number; z: number }
   arms?: Partial<Record<'_L' | '_R', Arm>>
+  face?: Shape
   gaze?: { pitch: number; lower: number; speaking: boolean; articulation?: number }
 }
 
@@ -124,9 +126,14 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     'LookDown',
     a.gaze ? a.gaze.lower + 0.35 * a.gaze.pitch : 0.08 + 0.5 * p.reach + 0.18 * p.bow,
   )
-  r.expression('Smile', 0.09 + 0.32 * p.bow)
-  r.expression('Worry', 0.47 * p.glance)
-  r.expression('Surprise', 0.41 * p.eyes)
+  const face = a.face
+  const smile = 0.09 + 0.32 * p.bow
+  const worry = face?.lift ?? 0
+  const knit = face?.knit ?? 0
+  r.expression('Smile', face ? mix(smile * (1 - worry - knit), 1, face.smile) : smile)
+  r.expression('Angry', knit)
+  r.expression('Worry', 0.47 * p.glance + worry)
+  r.expression('Surprise', 0.41 * p.eyes + (face?.widen ?? 0) * (1 - blink))
   r.expression(
     'MouthOpen',
     a.gaze?.articulation ?? (a.gaze?.speaking ? 0.32 + 0.2 * Math.sin(21 * t) : 0.16 * p.eyes),

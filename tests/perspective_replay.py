@@ -71,6 +71,7 @@ class Control(Script):
                 )
         reply = finish(speech=statement, delay=2)
         reply["finish"]["belief"] = belief
+        reply["finish"]["face"] = None
         return 600, reply
 
 

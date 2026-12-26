@@ -82,3 +82,17 @@ At most two impressions compete in the same four slots as pending intentions and
 
 - Run `.venv/bin/python -B -m unittest tests.test_perspective` for differing private accounts, missed corrections, old versions, absent sources, atomic updates and cue competition.
 - Run `.venv/bin/python -B -m tests.perspective_replay` for a full local worker and replay. A test instrument uses green pixels in a private view of the workbench to pick a side. It records an impression and later retracts it on hearing a correction. Moving the sample 46 cm flips the visible choice. Behind an opaque partition the complete requests match, including images and timings. The other worker faces away and receives identical inputs within both pairs. This exercises the mechanism using recorded rules. It does not measure the decision model's judgment.
+
+## Facial movement as visible evidence
+
+A [review of context in face perception](https://pmc.ncbi.nlm.nih.gov/articles/PMC3487423/) describes influences beyond the features of a face. [Research on smile movement](https://pmc.ncbi.nlm.nih.gov/articles/PMC2668537/) compares deliberate and spontaneous displays over time. Both motivate leaving the interpretation to the observer and animating the movement through onset and recovery. The channels and times here are choices for this rig.
+
+In new sessions using the default memory policy, a resident can deliberately change her face during a decision, alongside a physical action and a line of speech. Leave `face` null to let the earlier movement continue. Each channel ranges from 0 to 1. The engine eases from the current pose, holds the new pose for 0 to 8 seconds and returns to rest. All zeroes relax the face early. Only the visible movement reaches another person's camera. A smile does not set a private feeling or change a relationship score.
+
+```json
+{"face":{"smile":0.65,"knit":0,"lift":0.12,"widen":0.08,"holdSeconds":1.5}}
+```
+
+- The [physical state](../src/world/expression.ts) combines brow motions within a shared range. The [pose](../src/motion/animate.ts) adds eyelid movement and articulation independently. Opposing brow movements and extreme simultaneous poses are approximations of the available blend shapes. The same pose appears after a seek. In the local routines, a greeting and a bow exercise these controls.
+- Run `node --test tests/expression.test.ts tests/pending.test.ts` and `.venv/bin/python -B -m unittest tests.test_expression` for saved poses, overlap with walking and speech, obsolete commands and private information.
+- Run `node tests/day-face.mjs` for portrait checks and two people facing each other at 1.3 m. With identical words, a smile and drawn brows produce different private images at ticks 30, 60, 90 and 120. The timing, targets and words match. Behind a screen the complete requests also match. Pixel differences do not establish recognition at this resolution.

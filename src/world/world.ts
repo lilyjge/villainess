@@ -11,6 +11,7 @@ import {
   validRail,
 } from './geometry.ts'
 import { moveSlide, movePanel } from './slide.ts'
+import { transition, validDisplay, finishFace, type Expression } from './expression.ts'
 import { anticipate } from './passing.ts'
 import { contact, indicate, moveLid } from './contact.ts'
 import { articulate, notice, orient, speechTicks } from './acoustics.ts'
@@ -157,6 +158,8 @@ export class World {
         ![p.gaze.pitch, p.gaze.yaw].every(Number.isFinite)
       )
         throw new Error('Invalid body properties')
+      if (p.expression !== undefined && !validDisplay(p.expression, s.tick))
+        throw Error('Invalid facial movement')
       if (p.utterance) {
         const { volume, parts } = p.utterance
         if (
@@ -351,6 +354,14 @@ export class World {
     p.gaze = { yaw: p.gaze.yaw + k * dx, pitch: p.gaze.pitch + k * dy }
     this.emit(p, { kind: 'gaze', gaze: p.gaze })
     return k === 1
+  }
+  express(id: string, face: Expression) {
+    const p = this.body(id)
+    const next = transition(p.expression, this.state.tick, face)
+    if (!next) return false
+    p.expression = next
+    this.emit(p, { kind: 'expression', face })
+    return true
   }
   // Independent vocal and tactile onsets can coincide with a movement.
   say(id: string, voice: Voice) {
@@ -571,6 +582,7 @@ export class World {
   step() {
     this.state.tick++
     for (const p of this.state.people) {
+      if (p.expression && this.state.tick >= finishFace(p.expression)) delete p.expression
       if (p.recovery && this.state.tick - p.recovery.tick >= releaseTicks) delete p.recovery
       p.cold = clamp(p.cold + (this.state.coldPerSecond ?? 0) / hz)
       if (!p.active && p.queue.length && !(p.utterance && p.queue[0].action === 'speak'))

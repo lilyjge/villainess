@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { faceAt } from '../src/world/expression.ts'
 import { Replay } from '../src/day/tape.ts'
 import { entries } from '../src/day/journal.ts'
 const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
@@ -19,6 +20,7 @@ for (const dir of process.argv.slice(2)) {
       for (const key of ['x', 'z', 'yaw', 'motion', 'stride'])
         error = Math.max(error, Math.abs(other[key] - p[key]))
       assert.deepEqual(other.gaze, p.gaze)
+      assert.deepEqual(faceAt(other.expression, actual.tick), faceAt(p.expression, state.tick))
     }
   }
   console.log('Maximum difference across JS runtimes', error)
