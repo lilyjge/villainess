@@ -232,6 +232,7 @@ try {
   assert.equal(await page.title(), 'A day at court')
   if (process.argv[2]) {
     await ready(process.argv[2])
+    assert.equal(await page.locator('#auto').getAttribute('aria-pressed'), 'true')
     const seek = (t) =>
       page.locator('#seek').evaluate((el, t) => {
         el.value = t

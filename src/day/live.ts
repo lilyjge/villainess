@@ -113,6 +113,7 @@ export function connect(
       const done = ['finished', 'stopped', 'error'].includes(change.status) && after >= change.total
       lock(!done)
       el('download').hidden = !done || change.status !== 'finished'
+      el('download').onclick = () => location.assign('recording?id=' + encodeURIComponent(id))
       const model = change.spec.mode === 'subscription'
       const status = done
         ? change.message
@@ -168,7 +169,6 @@ export function connect(
       alert('Could not stop calls. Check the launcher terminal.')
     }
   }
-  el('download').onclick = () => location.assign('recording?id=' + encodeURIComponent(id))
   live.onclick = () => launch('subscription')
   dry.onclick = () => launch('rehearsal')
   void poll()

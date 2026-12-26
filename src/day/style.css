@@ -635,3 +635,55 @@ button:disabled {
     padding: 0 9px;
   }
 }
+
+#library {
+  width: 500px;
+}
+#categories {
+  justify-content: flex-start;
+}
+#savedDays {
+  margin-top: 12px;
+  overflow-y: auto;
+  max-height: min(48dvh, 390px);
+  overscroll-behavior: contain;
+}
+#savedDays button {
+  display: grid;
+  width: 100%;
+  height: auto;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  padding: 13px 10px;
+  gap: 5px 12px;
+  border-top: 1px solid var(--line);
+  border-radius: 6px;
+}
+#savedDays strong {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+#savedDays div,
+#savedDays time {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#savedDays div {
+  grid-column: 1/-1;
+  color: var(--gold);
+}
+#libraryStatus:empty {
+  display: none;
+}
+#importDay {
+  margin-top: 14px;
+}
+@media (max-width: 540px) {
+  #library {
+    padding: 16px;
+  }
+  #savedDays button {
+    grid-template-columns: 1fr;
+  }
+}

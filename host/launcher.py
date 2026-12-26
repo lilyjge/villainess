@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .day import Resident, play
+from .library import entry, recordings
 from .store import compact
 from .usage import breakdown, read_calls
 
@@ -173,6 +174,18 @@ def application(origin, token, root):
     @app.get(base + "progress")
     def progress(after: int = 0):
         return current.progress(max(after, 0)) if current else {"status": "idle"}
+
+    @app.get(base + "library")
+    def library():
+        return recordings(root)
+
+    @app.get(base + "playback")
+    def playback(id: str):
+        if entry(root, id) is None:
+            raise HTTPException(404)
+        return FileResponse(
+            root / id / "day.json", media_type="application/json", filename="day.json"
+        )
 
     @app.get(base + "recording")
     async def recording(id: str):

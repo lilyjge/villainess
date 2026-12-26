@@ -3,6 +3,7 @@ import { use, edit, configuration, type Draft } from './setup.ts'
 import { ActionCamera } from './camera.ts'
 import { receipts } from './usage.ts'
 import { connect } from './live.ts'
+import { library } from './library.ts'
 import { entries, speakingTime } from './journal.ts'
 import {
   createIcons,
@@ -186,6 +187,7 @@ async function start() {
     viewer.arrange(state)
     choose(0, false)
     shot('gallery', true)
+    if (recording?.usage.model && recording.usage.model !== 'recorded') setAuto(true)
     pause(false)
   }
   let receiving = false
@@ -481,7 +483,10 @@ async function start() {
   const restart = () => {
     const resume = automatic
     load(replay?.tape, preview)
-    if (resume) setAuto(true)
+    if (automatic !== resume) {
+      if (resume) setAuto(true)
+      else shot('gallery', true)
+    }
   }
   $('#restart').onclick = restart
   $('#auto').onclick = () => {
@@ -509,23 +514,17 @@ async function start() {
     pause(true)
     jump(+seek.value)
   }
-  const file = $<HTMLInputElement>('#file')
-  $('#open').onclick = () => file.click()
-  file.onchange = async () => {
-    const selected = file.files?.[0]
-    if (!selected) return
-    try {
-      const next = JSON.parse(await selected.text())
-      load(next)
-      tape = next
-      use(next.cast, next.setting)
-    } catch {
-      alert('Could not open this recording. Choose day.json from a court session.')
-    }
-    file.value = ''
-  }
+  const archive = library((next, url) => {
+    if (receiving) return
+    load(next)
+    tape = next
+    use(next.cast, next.setting)
+    const download = $('#download')
+    download.hidden = !url
+    if (url) download.onclick = () => location.assign(url)
+  })
   window.addEventListener('keydown', (e) => {
-    if (editor.open || e.metaKey || e.altKey || e.ctrlKey || e.repeat) return
+    if (editor.open || archive.open || e.metaKey || e.altKey || e.ctrlKey || e.repeat) return
     if (e.key === 'Escape') {
       if (!journal.hidden) closeLog()
       else if (!panel.hidden) inspect()
@@ -561,7 +560,7 @@ async function start() {
   function frame(ms: number) {
     const dt = Math.max(0, Math.min(0.1, (ms - last) / 1000))
     last = ms
-    if (!paused && !editor.open) {
+    if (!paused && !editor.open && !archive.open) {
       acc += dt * speed * 60
       const n = Math.floor(acc)
       acc -= n
