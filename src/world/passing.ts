@@ -260,7 +260,12 @@ export function anticipate(s: State, p: Body, nav: Floor) {
   for (const q of s.people) {
     if (q === p || !visible(s, p, q, nav)) continue
     const v = q.motion * speed
-    others.push({ x: q.x, z: q.z, vx: Math.sin(q.yaw) * v, vz: Math.cos(q.yaw) * v })
+    others.push({
+      x: q.x,
+      z: q.z,
+      vx: q.velocity?.x ?? Math.sin(q.yaw) * v,
+      vz: q.velocity?.z ?? Math.cos(q.yaw) * v,
+    })
   }
   if (!others.length) return
   const { to, facing } = a.command

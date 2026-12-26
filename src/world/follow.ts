@@ -1,3 +1,4 @@
+import { walkingLimits } from '../core/walking.ts'
 import { hz, speed } from '../core/gait.ts'
 import { clamp } from '../core/plan.ts'
 import type { Body } from './types.ts'
@@ -25,7 +26,7 @@ export function guidedStep(p: Body, tick: number, gap: number) {
   const pace = clamp(
     (0.86 * radial + 2.8 * (closing - 0.015)) / speed,
     0,
-    clamp((closing * hz) / speed),
+    clamp((closing * hz) / speed, 0, p.velocity ? walkingLimits.fast / speed : 1),
   )
   // A sub-step adjustment should not keep the feet shuffling in place.
   return {

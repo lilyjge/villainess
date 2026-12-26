@@ -52,7 +52,7 @@ function arm(s: State, p: Body, hand: Hand) {
 export function exert(s: State, p: Body, prior: Pick<Body, 'x' | 'z' | 'yaw'>) {
   const w = p.work!
   const load = arm(s, p, 'left') + arm(s, p, 'right')
-  const travel = clamp((distance(p, prior) * hz) / speed)
+  const travel = clamp((distance(p, prior) * hz) / speed, 0, p.velocity ? 1.5 : 1)
   const turning = clamp((Math.abs(angle(p.yaw - prior.yaw)) * hz) / 4.05)
   const seated = p.support?.descent === seatTicks
   const changing = (p.support && !seated) || p.bend
@@ -66,7 +66,7 @@ export function exert(s: State, p: Body, prior: Pick<Body, 'x' | 'z' | 'yaw'>) {
   const seconds = drive > w.air ? 4.8 : seated ? 6 : 9
   w.air = clamp(w.air + (drive - w.air) / (seconds * hz))
   w.phase = (w.phase + (w.air * 1.34) / hz) % tau
-  const recovery = (seated ? 1 / 42 : (1 - travel) / 116) * w.legs
+  const recovery = (seated ? 1 / 42 : (1 - Math.min(1, travel)) / 116) * w.legs
   w.legs = clamp(w.legs + (((1 - w.legs) * work) / 315 - recovery) / hz)
 }
 

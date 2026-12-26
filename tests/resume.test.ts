@@ -17,7 +17,7 @@ test('local play from a recording preserves mid-reach, original time and the con
   const tape = recordRoutines(20)
   const original = JSON.stringify(tape)
   const source = new Replay(tape)
-  for (const tick of [91, 92, 93, 672, 673, 674]) {
+  for (const tick of [91, 92, 93, 682, 683, 684]) {
     const start = localStart(tape.cast, undefined, source.at(tick))
     const run = playLocally(start)
     const local = new Practice(run)
@@ -34,7 +34,7 @@ test('local play from a recording preserves mid-reach, original time and the con
       entries(fresh)
         .filter((e) => e.kind === 'contact')
         .map((e) => e.tick),
-      [92, 673].filter((t) => t > tick && t <= tick + 90),
+      [92, 683].filter((t) => t > tick && t <= tick + 90),
     )
     for (const t of [tick + 70, tick, tick + 1]) {
       assert.deepEqual(continued.at(t).items, source.at(t).items)

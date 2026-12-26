@@ -355,6 +355,7 @@ export class Rounds {
       timedOffers: true,
       balanced: true,
       planted: true,
+      momentum: true,
       interoception: true,
       eyeHead: true,
       lowReach: true,

@@ -210,6 +210,7 @@ def setup(args):
         "timedOffers": True,
         "balanced": True,
         "planted": True,
+        "momentum": True,
         "interoception": True,
         "eyeHead": True,
         "lowReach": True,

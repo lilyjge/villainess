@@ -2,6 +2,7 @@ import type { Trial } from '../content/recordings.ts'
 import type { Eyes } from '../perception/eyes.ts'
 import { begin } from '../review.ts'
 import { moving } from '../world/rigid.ts'
+import { rolling } from '../core/walking.ts'
 import { feetReady } from '../world/footing.ts'
 import { seatTicks } from '../world/posture.ts'
 import { hz, type State } from '../world/types.ts'
@@ -349,6 +350,7 @@ export function openShared(
             !a.body.prepared &&
             !a.body.expression &&
             !a.body.head &&
+            !rolling(a.body) &&
             feetReady(a.body) &&
             !a.channel.sensors.listening.busy &&
             !a.body.queue.length,

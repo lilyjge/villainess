@@ -2,6 +2,8 @@
 // physical state and the original cast and layout. No future turns, model
 // notes, histories, remote connection, or unfinished inference cross it.
 import { profiles, type Person, type Setting } from '../content/setting.ts'
+import { speed } from '../core/gait.ts'
+import { atRestOnFoot } from '../core/walking.ts'
 import { atEase } from '../world/effort.ts'
 import type { State } from '../world/types.ts'
 import { World } from '../world/world.ts'
@@ -31,6 +33,21 @@ export function localStart(cast: Person[], setting: Setting | undefined, current
   moment.gatherSleeves = true
   moment.followHand = true
   moment.dynamics = true
+  if (!moment.momentum) {
+    moment.momentum = true
+    for (const p of moment.people) {
+      // Old archives lack a measured velocity. Estimate a moving
+      // start only on an active, unobstructed walk.
+      const walking =
+        p.active?.command.action === 'walk' && p.active.path.length && !p.active.blocked
+      p.velocity = walking
+        ? {
+            x: Math.sin(p.yaw) * speed * p.motion,
+            z: Math.cos(p.yaw) * speed * p.motion,
+          }
+        : atRestOnFoot()
+    }
+  }
   moment.contactRoutes = true
   moment.carryLoads = true
   if (!moment.interoception) {

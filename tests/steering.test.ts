@@ -35,7 +35,7 @@ test('tap to take a measured step or turn, hold to walk without keyboard repeat'
   const { p, advance, keys, save } = start()
   keys('w', true)
   keys('w', false)
-  advance(60)
+  advance(65)
   assert.ok(Math.abs(p.z + 11.48) < 1e-8)
   keys('q', true)
   advance(4)
@@ -51,22 +51,26 @@ test('tap to take a measured step or turn, hold to walk without keyboard repeat'
   advance(55)
   keys('w', false)
   const z = p.z
-  assert.ok(z < -13.5 && z > -13.61)
-  advance(70)
-  assert.equal(p.z, z)
+  assert.ok(z < -13.26 && z > -13.28)
+  advance(24)
+  const stopped = p.z
+  assert.ok(z - stopped > 0.15 && z - stopped < 0.16)
+  advance(46)
+  assert.equal(p.z, stopped)
   assert.ok(save().frames.length < 18)
 })
 
 test('hold a direction across the initial pivot and combine keys without turning in circles', () => {
   const { p, advance, keys } = start()
   keys('sa', true)
-  advance(120)
+  advance(140)
   assert.ok(p.x < 12 && p.z > -10)
   assert.ok(Math.abs(angle(p.yaw + Math.PI / 4)) < 1e-8)
   keys('a', false)
   advance(38)
   keys('s', false)
-  assert.ok(Math.abs(p.yaw) < 1e-8)
+  // Momentum carries a small lateral component through a change of course.
+  assert.ok(Math.abs(p.yaw) < 0.02)
   assert.ok(p.z > -9.45)
 })
 
@@ -93,8 +97,10 @@ test('a curve, concurrent look, release and focus loss survive replay at every t
     assert.deepEqual([a.x, a.z, a.yaw, a.gaze.pitch, a.gaze.yaw, a.motion, a.stride], trace[i])
   }
   assert.ok(distance(p, { x: trace[0][0], z: trace[0][1] }) > 1.5)
-  assert.equal(trace[149][0], p.x)
-  assert.equal(trace[149][1], p.z)
+  const braking = distance(p, { x: trace[149][0], z: trace[149][1] })
+  assert.ok(braking > 0.15 && braking < 0.16)
+  assert.equal(trace[169][0], p.x)
+  assert.equal(trace[169][1], p.z)
   assert.ok(!rounds.world.events.some((e) => e.kind === 'fail'))
 })
 
@@ -125,7 +131,10 @@ test('explicit stop, a new task or handing back control retires the held walk', 
     advance(16)
     if (action === 'release') assert.equal(practice.seat, undefined)
     else {
-      assert.equal(p.z, at)
+      assert.ok(at - p.z > 0.07 && at - p.z < 0.09)
+      const stopped = p.z
+      advance(12)
+      assert.equal(stopped, p.z)
       assert.equal(p.active?.command.action, action === 'bow' ? 'bow' : undefined)
     }
   }

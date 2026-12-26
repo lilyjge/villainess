@@ -180,6 +180,7 @@ type DayScene = {
   timedOffers?: boolean
   balanced?: boolean
   planted?: boolean
+  momentum?: boolean
   interoception?: boolean
   eyeHead?: boolean
   lowReach?: boolean
@@ -208,6 +209,7 @@ export function dayScene({
   timedOffers,
   balanced,
   planted,
+  momentum,
   interoception,
   eyeHead,
   lowReach,
@@ -237,6 +239,7 @@ export function dayScene({
   if (timedOffers) trial.setup.timedOffers = true
   if (balanced) trial.setup.balanced = true
   if (planted) trial.setup.planted = true
+  if (momentum) trial.setup.momentum = true
   if (interoception) trial.setup.interoception = true
   if (eyeHead) trial.setup.eyeHead = true
   if (lowReach) trial.setup.lowReach = true

@@ -12,6 +12,14 @@ An incoming impulse can dislodge a previously placed object. Quiet bodies sleep 
 
 The event record includes the affected item, position and an estimate of net collision impulse over a substep. Local hearing gets an attenuated knock with approximate strength and direction. It gets no identifier or force value. A screen can mask the sound. The camera uses the same orientation as the solid. A hit test at an empty corner of a rotated bounding box misses.
 
+## Starting, turning and stopping on foot
+
+New days use `momentum: true`. A [ground velocity](../src/core/walking.ts) in metres per second survives a seek or change of control. Each step limits the change in velocity, approaches the requested direction and checks for contact. Tight bends reduce the approach speed. The brake looks ahead along the path and inverts the discrete sum of the remaining decelerating steps. Short trips can finish without reaching cruising speed. The same calculation applies to a deliberate walk, a follower, a keyboard step and a walk to sit down.
+
+[Measurements of speed over different distances](https://elifesciences.org/articles/81939) and [observations of curved paths](https://pmc.ncbi.nlm.nih.gov/articles/PMC8307777/) motivate these behaviours. The parameters are estimates for this model. A relaxed walker targets 1.06 m/s. Someone catching up can reach 1.43 m/s. The limits on acceleration, planned braking, changing direction and an abrupt halt are 1.65, 2.1, 2.75 and 3.45 m/s². Hard contact can stop travel in a single tick. A body already walking waits until it has stopped before starting stationary work. There is no simulated loss of balance. A new local continuation from an old recording estimates velocity from current gait and facing when necessary. Playing the archive itself retains its original acceleration rules.
+
+Run `node --test tests/walking.test.ts tests/steering.test.ts`. Trips of 0.13 m, 0.45 m and 4 m from rest reached 0.48, 0.91 and 1.06 m/s. Cancelling at normal speed took another 0.154 m, close to 0.163 m from the continuous braking formula. The other checks cover approaching a right angle, coasting toward a barrier, coincident steering and gaze, saving in the middle of a stop and handing back control. In `node tests/day-footing.mjs 300` and the same command with `--qing`, 180,000 poses had less than 0.001 mm of measured support shoe drift, at least 11.7 mm between soles and at least 7.0 mm of hem clearance in the mesh samples.
+
 ## Driving a movement
 
 A release opens either hand. Power zero drops the load. A greater input drives the hand forward and upwards before the fingers open. The mass relative to lifting capacity and accumulated arm effort reduce the excursion. Each piece of a stack leaves the actual grip with the preceding velocity and can then move independently.

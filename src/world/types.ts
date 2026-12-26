@@ -83,6 +83,7 @@ export type Room = {
   timedOffers?: boolean
   balanced?: boolean
   planted?: boolean
+  momentum?: boolean
   interoception?: boolean
   eyeHead?: boolean
   lowReach?: boolean

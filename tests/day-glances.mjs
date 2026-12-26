@@ -80,9 +80,11 @@ await visualWorker(async (page) => {
           throw Error('passing seek ' + t)
       }
       const yaw = poses.map((p) => p.gaze.yaw)
+      const start = poses.findIndex((p) => p.glance?.passing !== undefined)
       return {
         trace: JSON.stringify(poses),
-        start: poses.findIndex((p) => p.glance?.passing !== undefined),
+        start,
+        distance: start < 0 ? undefined : poses[start].z - poses[0].z,
         last: poses.findLastIndex((p) => p.glance?.passing !== undefined),
         peak: yaw.reduce((m, y) => (Math.abs(y) > Math.abs(m) ? y : m), 0),
         end: poses.at(-1).gaze.yaw,
@@ -177,7 +179,12 @@ await visualWorker(async (page) => {
         assert.equal(person.peak, 0)
       } else {
         assert.ok(!same && person.peak * sign > 0.18)
-        assert.ok(person.start >= 10 && person.start <= 55 && person.last < 115)
+        // A walk now starts from rest. The lower silhouette comes into
+        // range one visual sample later, still within the first metre.
+        assert.ok(
+          person.start >= 10 && person.start <= (mode === 'seated' ? 75 : 55) && person.last < 115,
+        )
+        if (person.distance !== undefined) assert.ok(person.distance > 0 && person.distance < 1)
         if (mode === 'interrupt') assert.equal(person.last, 52)
         assert.ok(Math.abs(person.end) < 0.01)
       }

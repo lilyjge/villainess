@@ -1,4 +1,5 @@
 import { angle, clamp, distance } from './plan.ts'
+import { groundedStep, rolling } from './walking.ts'
 import type { Point } from './plan.ts'
 
 export const hz = 60
@@ -10,10 +11,17 @@ export const tau = 2 * Math.PI
 
 // Both manual input and queued walks use the same acceleration, foot placement,
 // turn rate and braking. A shared world can veto a step before it lands.
-export type Gait = Point & { yaw: number; turn: number; motion: number; stride: number }
+export type Gait = Point & {
+  yaw: number
+  turn: number
+  motion: number
+  stride: number
+  velocity?: Point
+}
 type Step = {
   dest?: Point
   last?: boolean
+  rest?: readonly Point[]
   dir?: Point
   pace?: number
   obstructed?: (to: Point) => boolean
@@ -22,7 +30,7 @@ export function advanceGait(
   body: Gait,
   dt: number,
   targetYaw: number,
-  { dest, last, dir, obstructed, pace = 1 }: Step = {},
+  { dest, last, rest, dir, obstructed, pace = 1 }: Step = {},
 ) {
   const dist = dest ? distance(body, dest) : 0
   let arrived = false,
@@ -35,7 +43,24 @@ export function advanceGait(
   body.turn += (step / Math.max(dt, 1e-5) - body.turn) * (1 - Math.exp(-14 * dt))
   const ready = Math.abs(diff) < 0.43
   const moving = !!dest || !!dir
-  if (moving && ready) {
+  if (body.velocity && (moving || rolling(body))) {
+    const target = dest ?? (dir ? { x: body.x + dir.x, z: body.z + dir.z } : undefined)
+    const result = groundedStep(
+      body as Gait & { velocity: Point },
+      dt,
+      target,
+      rest,
+      pace * speed,
+      diff,
+      obstructed,
+    )
+    const before = body.stride
+    body.stride = (body.stride + (result.travel * Math.PI) / stanceLength) % tau
+    footfall = body.stride < before || (before < Math.PI && body.stride >= Math.PI)
+    body.motion += (clamp(result.travel / (dt * speed)) - body.motion) * (1 - Math.exp(-16 * dt))
+    arrived = result.arrived
+    blocked = result.blocked
+  } else if (moving && ready) {
     const dx = dest ? dest.x - body.x : dir!.x,
       dz = dest ? dest.z - body.z : dir!.z
     const unit = dest ? dist : Math.hypot(dx, dz)

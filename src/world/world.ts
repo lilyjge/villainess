@@ -1,4 +1,5 @@
 import { clamp, distance, type Point } from '../core/plan.ts'
+import { atRestOnFoot, rolling, walkingLimits } from '../core/walking.ts'
 import { advanceGait, durations } from '../core/gait.ts'
 import {
   bearingTo,
@@ -163,6 +164,7 @@ function initial(data: Setup, life: number): State {
     ...(room.eyeHead ? { neck: atRest(p) } : {}),
     ...(room.interoception ? { work: atEase() } : {}),
     ...(room.planted ? { feet: standing(p) } : {}),
+    ...(room.momentum ? { velocity: atRestOnFoot() } : {}),
     ...(room.balanced ? { carriage: { release: 0, swing: 0 } } : {}),
     revision: 0,
     stride: 0,
@@ -247,6 +249,16 @@ export class World {
             !Number.isFinite(aside.yaw)))
       )
         throw Error('Invalid movement through a crowd')
+      if (
+        s.momentum
+          ? s.momentum !== true ||
+            !p.velocity ||
+            !validPoint(p.velocity) ||
+            Math.hypot(p.velocity.x, p.velocity.z) > walkingLimits.fast + 1e-6 ||
+            (!!p.support && rolling(p))
+          : p.velocity !== undefined
+      )
+        throw Error('Invalid ground velocity')
       if (s.eyeHead ? s.eyeHead !== true || !validAim(p) : p.neck !== undefined)
         throw Error('Invalid head aim')
       if (s.interoception ? s.interoception !== true || !validWork(p.work) : p.work !== undefined)
@@ -712,16 +724,25 @@ export class World {
       dest = a.path[0]
     const from = { x: p.x, z: p.z }
     const prior = p.steady
-      ? { ...from, yaw: p.yaw, stride: p.stride, motion: p.motion, turn: p.turn }
+      ? {
+          ...from,
+          yaw: p.yaw,
+          stride: p.stride,
+          motion: p.motion,
+          turn: p.turn,
+          ...(p.velocity ? { velocity: atRestOnFoot() } : {}),
+        }
       : undefined
     let attempt: Point | undefined
     const { blocked, arrived, footfall, diff } = advanceGait(p, 1 / hz, steer?.yaw ?? yaw, {
       dest: steer ? { x: p.x + Math.sin(steer.yaw), z: p.z + Math.cos(steer.yaw) } : dest,
       pace: p.work ? (guidedPace ?? steer?.pace ?? 1) * comfort(p) : (guidedPace ?? steer?.pace),
       last: a.path.length === 1,
+      rest: p.velocity && !steer && a.path.length > 1 ? a.path.slice(1) : undefined,
       obstructed: (to) => {
         attempt = to
         return (
+          !!(p.velocity && !this.nav.clearPath(p, to)) ||
           !!(steer && (!this.nav.clearPath(p, to) || !this.nav.clearPath(to, dest))) ||
           !!(a.command.action === 'walk' && a.command.trail && !this.nav.clearPath(p, to)) ||
           blocksStep(this.state, p, to)
@@ -824,6 +845,27 @@ export class World {
     if (dest && !a.path.length) p.last = 'arrive'
     return dest ? !a.path.length : Math.abs(diff) < 0.02
   }
+  // A cancelled walk can take another step before stopping. Keep the
+  // same vetoes on ground, contact and carried loads during braking.
+  private stopFeet(p: Body) {
+    if (!rolling(p)) {
+      advanceGait(p, 1 / hz, p.yaw)
+      return
+    }
+    const before = { x: p.x, z: p.z, motion: p.motion, stride: p.stride }
+    const { footfall } = advanceGait(p, 1 / hz, p.yaw, {
+      obstructed: (to) => !this.nav.clearPath(p, to) || blocksStep(this.state, p, to),
+    })
+    const resistance = p.steady && advanceHands(this.state, p, true)
+    if (resistance) {
+      Object.assign(p, before)
+      p.velocity = atRestOnFoot()
+      touch(p, resistance, this.emit, 0.6)
+    } else if (footfall && !p.feet)
+      this.emit(p, { kind: 'noise', sound: 'step', at: { x: p.x, z: p.z, y: 0.01 } })
+    this.emit(p, { kind: 'move', to: { x: p.x, z: p.z }, yaw: p.yaw })
+  }
+
   private act(p: Body) {
     const a = p.active!
     const c = a.command,
@@ -870,7 +912,7 @@ export class World {
         if (c.follow !== undefined) {
           const step = guidedStep(p, this.state.tick, c.follow)
           if (!step) {
-            advanceGait(p, 1 / hz, p.yaw)
+            this.stopFeet(p)
             return true
           }
           a.path = [step.to]
@@ -1000,6 +1042,7 @@ export class World {
         !p.active &&
         !p.recovery?.bend &&
         p.queue.length &&
+        (!rolling(p) || p.queue[0]?.action === 'walk') &&
         !(
           p.recovery &&
           (p.recovery.active.stroke ||
@@ -1021,7 +1064,7 @@ export class World {
         }
       }
       if (action !== 'walk' && action !== 'turn' && (action !== 'sit' || p.support))
-        advanceGait(p, 1 / hz, p.yaw)
+        this.stopFeet(p)
       const finished = p.active && this.act(p)
       const stopped = p.steady && advanceHands(this.state, p)
       const command = p.active?.command
