@@ -6,32 +6,19 @@ import json
 import subprocess
 import time
 from contextlib import closing
-from functools import partial
 from pathlib import Path
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .character import Session
-from .cognition import GUIDANCE, VOICES, Attention, SituatedTurn
+from .cognition import SituatedTurn
 from .court import finish
-from .expression import FACIAL_MOVEMENT, VisibleChoice
-from .locomotion import (
-    HANDOVERS,
-    POINTING,
-    SLIDING,
-    WALKING,
-    CourtChoice,
-    ExchangeChoice,
-    GestureChoice,
-    PhysicalChoice,
-    WalkChoice,
-)
-from .mind import PERSON, Turn
+from .locomotion import CourtChoice
+from .mind import Turn
 from .model import Model
-from .perspective import INTERPRETATION, PersonalChoice, PerspectiveTurn, recorded_basis
-from .posture import POSTURE, PURSUIT, PostureChoice, WatchingChoice
-from .sequence import SEQUENCES, SequenceChoice
+from .perspective import recorded_basis
+from .repertoire import configure
 from .shared import run
 from .smoke import smoke
 from .social_cases import Script
@@ -50,18 +37,6 @@ class Resident(BaseModel):
     knownPlaces: list[Annotated[str, Field(min_length=1, max_length=100)]] | None = Field(
         default=None, max_length=100
     )
-
-
-class CourtTurn(Turn):
-    """Retain the latest revision of finished business alongside ongoing plans."""
-
-    def __init__(self, life, dispatch, activity):
-        super().__init__(life, dispatch, activity, images=2, reads=2)
-        recent = [n for n in life.intentions() if n["state"] == "complete"]
-        self.context["intentions"].extend(
-            {key: n[key] for key in ("ref", "id", "tick", "state", "aim", "text")}
-            for n in recent[:3]
-        )
 
 
 class DayStore(Store):
@@ -175,9 +150,11 @@ def setup(args):
         )
         if check.returncode:
             raise ValueError("Invalid layout or cast. " + check.stderr.strip()[:250])
+    memory = getattr(args, "memory", "situated")
+    situated = memory == "situated"
     return {
         "scene": scene,
-        "memory": getattr(args, "memory", "situated"),
+        "memory": memory,
         "backgrounds": [
             {"identity": p["identity"], "sections": [{"title": "My duties", "text": p["goal"]}]}
             for p in cast
@@ -191,11 +168,11 @@ def setup(args):
             "coordinated": True,
             "movingScreens": True,
             "facialMovement": True,
-            "tracking": getattr(args, "memory", "situated") == "situated",
-            "sequences": getattr(args, "memory", "situated") == "situated",
-            "sceneMemory": getattr(args, "memory", "situated") == "situated",
-            "seating": getattr(args, "memory", "situated") == "situated",
-            "interpretation": getattr(args, "memory", "situated") == "situated",
+            "tracking": situated,
+            "sequences": situated,
+            "sceneMemory": situated,
+            "seating": situated,
+            "interpretation": situated,
             "slide": True,
             "pointing": True,
             "turns": [args.turns] * len(cast),
@@ -357,83 +334,8 @@ async def play(args, publish=None, stopped=None, compare_opening=None):
             tape = Recording(send, directory, config, publish)
             session = Day(model, tape.send, playback=args.replay, script=script)
             tape.session = session
-            if "setting" in config["scene"]:
-                session.instructions = "You are one person. " + PERSON + Day.context
-            if config["schedule"].get("approach"):
-                session.reply = WalkChoice
-                session.instructions += WALKING
-            if config["schedule"].get("slide"):
-                session.reply = PhysicalChoice
-                session.instructions += SLIDING
-            if config["schedule"].get("pointing"):
-                session.reply = GestureChoice
-                session.instructions += POINTING
-            if config["scene"].get("timedOffers"):
-                session.reply = ExchangeChoice
-                session.instructions += HANDOVERS
-            if config["schedule"].get("detailOnRequest"):
-                session.instructions += """
-The observe read gives a fresh, sharper view from your eyes. Time passes and the
-new image replaces the old aim. Use it sparingly for small details.
-"""
-            if config["schedule"].get("movingScreens"):
-                session.instructions += """
-Open and close can move a sliding panel. Aim at a reachable patch of its face.
-Your hand must follow the stroke. After a partial movement, look and aim again.
-"""
-            if config["schedule"].get("coordinated"):
-                session.instructions += """
-A deliberate look during walking, waiting, a gesture or hand motion lets that action
-continue. You briefly direct your gaze to that spot or angle. A hand movement normally
-draws your gaze to its intended contact. Neither follows a moving person automatically.
-"""
-            if config["scene"].get("pacedSpeech"):
-                session.instructions += """
-You hear phrases over time and may miss parts of a sentence. Give others time to finish.
-If self.speaking, your own earlier line is in progress. You can move or listen as it
-continues. Another line cannot start until you finish speaking. Words marked unspoken
-were only intended.
-"""
-            if config["scene"].get("competingSpeech"):
-                session.instructions += """
-Masked sounds are voices you could not separate from other speech. You can
-turn toward a voice to help pick it out. Only audible words are supplied.
-"""
-            voices = config["scene"].get("voiceMemory", False)
-            if voices:
-                session.instructions += VOICES
+            configure(session, config)
             if config.get("memory"):
-                if config["memory"] == "situated":
-                    session.turn_type = partial(SituatedTurn, policy=Attention(partners=voices))
-                    session.instructions += GUIDANCE
-                    if config["schedule"].get("interpretation"):
-                        session.reply = PersonalChoice
-                        scenes = config["schedule"].get("sceneMemory", False)
-                        session.turn_type = partial(
-                            PerspectiveTurn,
-                            policy=Attention(partners=voices, beliefs=2, scenes=scenes),
-                        )
-                        if scenes:
-                            from .scenes import FAMILIARITY
-
-                            session.instructions += FAMILIARITY
-                        session.instructions += INTERPRETATION
-                        if config["schedule"].get("facialMovement"):
-                            session.reply = VisibleChoice
-                            session.instructions += FACIAL_MOVEMENT
-                            if config["schedule"].get("seating"):
-                                session.reply = PostureChoice
-                                session.instructions += POSTURE
-                                if config["schedule"].get("tracking"):
-                                    session.reply = WatchingChoice
-                                    session.instructions += PURSUIT
-                                    if config["schedule"].get("sequences"):
-                                        session.reply = SequenceChoice
-                                        session.instructions += SEQUENCES
-                elif config["memory"] == "recent-completions":
-                    session.turn_type = CourtTurn
-                else:
-                    raise ValueError("Unknown memory policy")
                 halt = store.db.execute("SELECT * FROM halt").fetchone()
                 if halt:
                     tape.boundary, tape.reason = halt

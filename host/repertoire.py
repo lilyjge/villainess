@@ -1,0 +1,124 @@
+"""Build one decision contract from the recorded features of a session.
+
+A feature pairs instructions and a strict answer type. Earlier contracts
+remain replayable, including their exact text and order of properties.
+"""
+
+from functools import partial
+
+from .cognition import GUIDANCE, VOICES, Attention, SituatedTurn
+from .expression import FACIAL_MOVEMENT, VisibleChoice
+from .locomotion import (
+    HANDOVERS,
+    POINTING,
+    SLIDING,
+    WALKING,
+    ExchangeChoice,
+    GestureChoice,
+    PhysicalChoice,
+    WalkChoice,
+)
+from .mind import PERSON, Turn
+from .perspective import INTERPRETATION, PersonalChoice, PerspectiveTurn
+from .posture import POSTURE, PURSUIT, PostureChoice, WatchingChoice
+from .sequence import SEQUENCES, SequenceChoice
+
+DETAIL = """
+The observe read gives a fresh, sharper view from your eyes. Time passes and the
+new image replaces the old aim. Use it sparingly for small details.
+"""
+SCREENS = """
+Open and close can move a sliding panel. Aim at a reachable patch of its face.
+Your hand must follow the stroke. After a partial movement, look and aim again.
+"""
+COORDINATION = """
+A deliberate look during walking, waiting, a gesture or hand motion lets that action
+continue. You briefly direct your gaze to that spot or angle. A hand movement normally
+draws your gaze to its intended contact. Neither follows a moving person automatically.
+"""
+SPEECH = """
+You hear phrases over time and may miss parts of a sentence. Give others time to finish.
+If self.speaking, your own earlier line is in progress. You can move or listen as it
+continues. Another line cannot start until you finish speaking. Words marked unspoken
+were only intended.
+"""
+MASKING = """
+Masked sounds are voices you could not separate from other speech. You can
+turn toward a voice to help pick it out. Only audible words are supplied.
+"""
+
+
+class CourtTurn(Turn):
+    """Retain the latest revision of finished business alongside ongoing plans."""
+
+    def __init__(self, life, dispatch, activity):
+        super().__init__(life, dispatch, activity, images=2, reads=2)
+        recent = [n for n in life.intentions() if n["state"] == "complete"]
+        self.context["intentions"].extend(
+            {key: n[key] for key in ("ref", "id", "tick", "state", "aim", "text")}
+            for n in recent[:3]
+        )
+
+
+# Each row extends the previous strict response type. Append capabilities
+# here instead of branching in the session loop or changing old schemas.
+SITUATED = (
+    ("facialMovement", VisibleChoice, FACIAL_MOVEMENT),
+    ("seating", PostureChoice, POSTURE),
+    ("tracking", WatchingChoice, PURSUIT),
+    ("sequences", SequenceChoice, SEQUENCES),
+)
+
+
+def configure(session, config):
+    scene, timing = config["scene"], config["schedule"]
+    if "setting" in scene:
+        session.instructions = "You are one person. " + PERSON + session.context
+
+    for flags, name, schema, guidance in (
+        (timing, "approach", WalkChoice, WALKING),
+        (timing, "slide", PhysicalChoice, SLIDING),
+        (timing, "pointing", GestureChoice, POINTING),
+        (scene, "timedOffers", ExchangeChoice, HANDOVERS),
+        (timing, "detailOnRequest", None, DETAIL),
+        (timing, "movingScreens", None, SCREENS),
+        (timing, "coordinated", None, COORDINATION),
+        (scene, "pacedSpeech", None, SPEECH),
+        (scene, "competingSpeech", None, MASKING),
+        (scene, "voiceMemory", None, VOICES),
+    ):
+        if flags.get(name):
+            if schema:
+                session.reply = schema
+            session.instructions += guidance
+
+    memory = config.get("memory")
+    if not memory:
+        return
+    if memory == "recent-completions":
+        session.turn_type = CourtTurn
+        return
+    if memory != "situated":
+        raise ValueError("Unknown memory policy")
+
+    voices = scene.get("voiceMemory", False)
+    session.instructions += GUIDANCE
+    if not timing.get("interpretation"):
+        session.turn_type = partial(SituatedTurn, policy=Attention(partners=voices))
+        return
+
+    scenes = timing.get("sceneMemory", False)
+    session.turn_type = partial(
+        PerspectiveTurn, policy=Attention(partners=voices, beliefs=2, scenes=scenes)
+    )
+    if scenes:
+        from .scenes import FAMILIARITY
+
+        session.instructions += FAMILIARITY
+    session.reply = PersonalChoice
+    session.instructions += INTERPRETATION
+    for name, schema, guidance in SITUATED:
+        if not timing.get(name):
+            break
+        session.reply = schema
+        session.instructions += guidance
