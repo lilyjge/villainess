@@ -85,11 +85,14 @@ class Wait(Reply):
     action: Literal["wait"]
 
 
+BodyCommand = Manipulate | Aim | Walk | BodyTurn | Gaze | Point | Bow | Wait | Attempt | Stop
+
+
 class Final(Reply):
     thought: str | None
     sources: list[str]
     notes: list[Note]
-    action: Manipulate | Aim | Walk | BodyTurn | Gaze | Point | Bow | Wait | Attempt | Stop | None
+    action: BodyCommand | None
     speech: Speech | None
     reconsiderAfterSeconds: float | None
 

@@ -262,6 +262,10 @@ Use separate Codex sessions and Git worktrees for `codex/milestone-7` and `codex
 
 ## 7. Embodiment and consciousness
 
+**Ready for review · 26 December 2026 UTC.** [The study](docs/milestone-7.md) keeps the milestone 6 turn and senses as the default. The 123 controls showed that stopping before a long memory search can prevent a grasp or release. In all six hosted errands the actor delivered once when we replayed three turns and let her last movement finish. She completed the greeting in three of the five longer recordings. In one she stopped mid-bow and marked the greeting complete. Dated reminders helped with both returning visitors but also led her to share a previous visitor's delivery instructions with someone else.
+
+**Reproduce.** After [setup](README.md#rehearse-without-a-subscription), run `node tests/embodiment.mjs`, `.venv/bin/python -B -m host.embodiment` and `.venv/bin/python -B -m host.embodiment --replay`. Open `test-results/embodiment/controls/review.html`. Compare **walk-long-A-basic** with B and C, then the visible and hidden weight in **weight-0-left-space** and **weight-1-left-space**. The [hosted replay](docs/milestone-7.md#replay-the-local-hosted-study) needs no new calls. The 144-attempt limit covered 28 complete trials and part of the last body C errand. Its full greeting remains unobserved. Test more examples before generalizing from one run per condition or enabling the optional inputs by default.
+
 How should one character sense and control her body while she thinks? Use the milestone 6 character as the baseline. Keep other actors’ behavior scripted so each comparison changes one thing at a time.
 
 **When can she act?** Compare milestone 6’s option A (private reads, one final response) with option B (an early command ends the turn) and option C (commands during deliberation). Use the same corridor walk and spoken errand. Vary the timing of contact and the length of recall. Compare reaction distance, missed cues, repeated effects, continuity of intentions and cost. Hold body feedback fixed first, then test how richer awareness changes the result.
