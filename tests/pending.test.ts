@@ -182,3 +182,10 @@ test('invalid look leaves a prior hand target alone and the earlier serial polic
     assert.equal(run.world.events.filter((e) => e.kind === 'transfer').length, Number(coordinated))
   }
 })
+
+test('the non-targeted point retains the archived command encoding', () => {
+  const { pending, packet, a } = fixture()
+  const serial = pending.begin(packet)
+  pending.finish(serial, { action: { action: 'point', hand: 'right' }, speech: null })
+  assert.equal(JSON.stringify(a.queue[0]), '{"action":"point","ticks":60,"hand":"right"}')
+})

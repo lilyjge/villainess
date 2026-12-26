@@ -86,7 +86,8 @@ export function controls(run: Run, depth: Projections, id: string) {
     }
     switch (request.action) {
       case 'point':
-        return { action: 'point', hand: request.hand, ticks: request.ticks }
+        // The original non-targeted gesture is archived byte for byte.
+        return { action: 'point', ticks: request.ticks, hand: request.hand }
       case 'look':
       case 'turn':
       case 'wait':
