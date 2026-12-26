@@ -56,7 +56,10 @@ export class Stage extends Architecture {
     this.furniture.clear()
     const cases = s.cases.map(chest)
     this.lids = cases.map((c) => c.lid)
-    this.screens = s.panels.map((p) => panel(p, !!(s.floor || s.westRooms)))
+    // Old private images must retain the old pattern. A spectator can
+    // see the closer craftsmanship without changing a decision packet.
+    const detailed = s.joinery === true || (this.spectator && !!s.westRooms)
+    this.screens = s.panels.map((p) => panel(p, !!(s.floor || s.westRooms), detailed))
     this.panels = s.panels
     this.surfaces.forEach((layer) => layer?.dispose())
     this.loads = s.items.map(portable)

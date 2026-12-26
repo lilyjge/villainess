@@ -191,6 +191,7 @@ type DayScene = {
   northHall?: boolean
   bench?: boolean
   screens?: boolean
+  joinery?: boolean
 }
 export function dayScene({
   setting,
@@ -217,12 +218,14 @@ export function dayScene({
   northHall,
   bench,
   screens,
+  joinery,
 }: DayScene) {
   const cast = profiles(residents)
   if (setting && !setting.room?.floor) throw Error('A custom setting needs explicit floor bounds')
   const trial = setting
     ? populate(setting, cast)
     : court(cast, !!decorate, !!responsive, northHall, bench, screens)
+  if (joinery) trial.setup.joinery = true
   if (pacedSpeech) trial.setup.pacedSpeech = true
   if (voiceMemory) trial.setup.voiceMemory = voiceMemory
   if (pacedSpeech && competingSpeech) trial.setup.competingSpeech = true

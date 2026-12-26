@@ -43,6 +43,7 @@ await visualWorker(async (page, { browser }) => {
       room.eyeHead = true
       room.followHand = true
       room.carryLoads = true
+      room.joinery = true
       const cast = room.people
       room.people = Array.from({ length: count }, (_, i) => ({
         ...cast[i % 5],

@@ -326,6 +326,7 @@ export class Rounds {
       northHall,
       bench,
       screens,
+      joinery: !setting,
     })
     this.world = new World(this.trial.setup)
     this.minds = residents.map(

@@ -42,6 +42,7 @@ for (const file of [
   'passing',
   'door',
   'screens',
+  'joinery',
   'hall',
   'drape',
   'bend',

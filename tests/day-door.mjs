@@ -10,9 +10,10 @@ await visualWorker(async (page) => {
       const { loadModel, v } = await import('/src/motion/rig.ts')
       const { dayScene } = await import('/src/day/room.ts')
       const eyes = new Eyes((await loadModel('/models/consort-day.glb')).scene)
-      const run = (color, move) => {
+      const run = (color, move, fine) => {
         const trial = dayScene({ setting, residents: residents.slice(0, 1), pacedSpeech: true })
         const s = trial.setup
+        if (fine) s.joinery = true
         const at = { x: 13, y: 1.015, z: -11.3 }
         Object.assign(s.people[0], { x: 13.24, z: -9.54, gaze: { yaw: 0.51, pitch: 0.55 } })
         s.tables[0].z = at.z
@@ -26,7 +27,7 @@ await visualWorker(async (page) => {
           depth: 0.06,
           loss: 46,
           finish: 'lattice',
-          rail: { closed: 13, opened: 13.8 },
+          rail: { closed: 13, opened: 13.8, ...(fine ? { pull: 0.08 } : {}) },
         })
         const view = openShared(eyes, trial, {
           turns: [6],
@@ -92,12 +93,13 @@ await visualWorker(async (page) => {
           last: view.snapshot().panels.at(-1).x,
         }
       }
-      const pair = (move) => {
-        const a = run(0xff1010, move),
-          b = run(0x0063ee, move)
+      const pair = (move, fine) => {
+        const a = run(0xff1010, move, fine),
+          b = run(0x0063ee, move, fine)
         const { requests, ...rest } = a
         return {
           move,
+          fine,
           ticks: requests.map((e) => e.packet.tick),
           match: requests.map((e, i) => JSON.stringify(e) === JSON.stringify(b.requests[i])),
           sameImage: requests.map(
@@ -106,7 +108,7 @@ await visualWorker(async (page) => {
           ...rest,
         }
       }
-      return [pair(true), pair(false)]
+      return [false, true].flatMap((fine) => [pair(true, fine), pair(false, fine)])
     },
     { setting, residents },
   )

@@ -111,6 +111,10 @@ The older `open` flag models a pocket door that retracts entirely. Omit it for a
 
 `node tests/day-door.mjs` opens a screen in the workroom, looks at its new position and closes it from a second private view. The revealed load differs in colour at tick 180. Without opening the panel, all six requests match. Ten sampled hand positions stay within 2 mm of the moving patch. `node --test tests/doors.test.ts` also covers both axes, competing hands, obstructions, sound, interruption and restoration.
 
+The built-in palace uses `"joinery": true`. Add this to `room` in another setting to apply [the detailed woodwork](../src/art/joinery.ts) to panels with `"finish": "lattice"` measuring at least 0.53 m across, 1.6 m high and 28 mm thick. The beveled rails, paper and recessed pulls fit on both sides of the same opaque slab. Fixed panels subdivide by width. A moving leaf keeps its own travel and handle location. The geometry follows [the approved fittings](../references/palace/07-screen-doors-and-railing.png). Existing palace recordings keep their original private renderer when replayed headlessly. Their spectator view can show finer detail.
+
+Run `node tests/day-joinery.mjs` for fixed views of the chamber, gallery and near side of a pull, physical bounds on both renderers and an earlier camera before and after scene changes. `node tests/day-door.mjs` compares the full observer input with both finishes.
+
 ### Placing a pair of sliding screens
 
 Put `doorways` alongside `room` and `places` in a layout. Give each doorway a unique name. The point is the middle of the gap, facing the side with the two standing positions. This example fits a floor covering +4 to +12 on X and −11 to −3 on Z.

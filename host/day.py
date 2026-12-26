@@ -216,7 +216,9 @@ def setup(args):
             raise ValueError("Expected a setting")
         scene["setting"] = layout
     else:
-        scene.update(decorate=True, responsive=True, northHall=True, bench=True, screens=True)
+        scene.update(
+            decorate=True, responsive=True, northHall=True, bench=True, screens=True, joinery=True
+        )
     if "setting" in scene or any(
         {"knownPlaces", "familiar", "favourite", "startAt", "fabric", "callWords"} & p.keys()
         for p in cast

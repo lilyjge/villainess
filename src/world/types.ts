@@ -60,6 +60,7 @@ export type Room = {
   canopies?: (Point & { bays: number; yaw: number })[]
   // When the west wing is furnished, its partitions replace the solid block.
   westRooms?: boolean | 'screens'
+  joinery?: boolean
   responsive?: boolean
   pacedSpeech?: boolean
   voiceMemory?: boolean | 'phrases'

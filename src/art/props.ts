@@ -1,5 +1,6 @@
 import type { Group } from 'three'
 import { Batch, gilt, inks, painting, silkPanel, solid } from './paint.ts'
+import { fretwork } from './joinery.ts'
 import { flower } from './furniture.ts'
 import { caseParts, top } from '../world/geometry.ts'
 import type { Box, Chest, Item, Panel } from '../world/types.ts'
@@ -68,10 +69,10 @@ export function chest(c: Chest) {
 }
 
 const plum = silkPanel([135, 226, 508, 211, 134, 675, 507, 678])
-export function panel(p: Panel, align = false): Group {
+export function panel(p: Panel, align = false, detailed = false): Group {
   if (align && p.depth > p.width) {
     const rail = p.rail && { ...p.rail, closed: -p.rail.closed, opened: -p.rail.opened }
-    const wing = panel({ ...p, width: p.depth, depth: p.width, rail })
+    const wing = panel({ ...p, width: p.depth, depth: p.width, rail }, false, detailed)
     wing.rotation.y = Math.PI / 2
     return wing
   }
@@ -91,6 +92,12 @@ export function panel(p: Panel, align = false): Group {
     const post = b.finish()
     post.position.set(p.x, p.y, p.z)
     return post
+  }
+  if (detailed && p.finish === 'lattice' && w >= 0.53 && h >= 1.6 && d >= 0.028) {
+    fretwork(b, p)
+    const group = b.finish(p.open === undefined && !p.rail)
+    group.position.set(p.x, p.y, p.z)
+    return group
   }
   const border = Math.min(w, h) * 0.044
   // On a recessed pull, the collision face is the outer lip. The

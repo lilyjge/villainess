@@ -19,6 +19,7 @@ await visualWorker(async (page) => {
     const study = {
       title: 'Study',
       room: {
+        joinery: true,
         floor: { left: -4, right: 4, near: 4, far: -4 },
         panels: [],
         items: [],
