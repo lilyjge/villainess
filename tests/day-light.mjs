@@ -46,9 +46,18 @@ await visualWorker(async (page) => {
       hidden = sample(true),
       open = sample(true, true),
       restored = sample(false)
+    // Remove only the near-field occlusion. This should brighten a
+    // local patch beneath the shoes, independently of the key light.
+    const shade = viewer.stage.grounding.mesh
+    shade.visible = false
+    const lifted = sample(false)
+    shade.visible = true
     const changed = (b) => b.reduce((n, c, i) => n + Number(Math.abs(c - full[i]) > 1), 0)
     return {
       changed: changed(hidden),
+      feet: changed(lifted),
+      darker: lifted.filter((v, i) => v < full[i] - 1).length,
+      privatePass: !!eyes.stage.grounding,
       removed: changed(open),
       restored: changed(restored),
       same: sight() === prior,
@@ -59,4 +68,7 @@ await visualWorker(async (page) => {
   assert.ok(result.removed > 10000)
   assert.equal(result.restored, 0)
   assert.equal(result.same, true)
+  assert.equal(result.privatePass, false)
+  assert.ok(result.feet > 50 && result.feet < 24000)
+  assert.equal(result.darker, 0)
 })

@@ -5,6 +5,7 @@ import { itemBase, lookFromEyes, poseBody } from '../motion/body.ts'
 import type { Body, Panel, State, XYZ } from '../world/types.ts'
 import { objectOrigin } from '../world/orientation.ts'
 import { obstructs } from '../world/geometry.ts'
+import { Grounding } from './grounding.ts'
 import { CostumeLight } from './costume.ts'
 import { Architecture } from './set.ts'
 import { shade } from './paint.ts'
@@ -20,6 +21,7 @@ export class Stage extends Architecture {
   private gaze = new Map<string, ReturnType<typeof poseBody>>()
   private pool: Rig[] = []
   private finish = new CostumeLight()
+  private grounding?: Grounding
   private model: Object3D
   private spectator: boolean
   private lids: Group[] = []
@@ -63,7 +65,7 @@ export class Stage extends Architecture {
     this.screens = s.panels.map((p) => panel(p, !!(s.floor || s.westRooms), detailed))
     this.panels = s.panels
     this.surfaces.forEach((layer) => layer?.dispose())
-    this.loads = s.items.map(portable)
+    this.loads = s.items.map((item) => portable(item, this.spectator && !!(s.floor || s.westRooms)))
     this.surfaces = s.items.map((item, i) =>
       item.marks ? markingSurface(this.loads[i], item) : undefined,
     )
@@ -74,6 +76,12 @@ export class Stage extends Architecture {
       ...this.loads,
     ])
       this.furniture.add(group)
+    this.grounding?.dispose()
+    this.grounding = undefined
+    if (this.spectator && (s.westRooms || s.floor)) {
+      this.grounding = new Grounding(2 * s.people.length + s.items.length)
+      this.scene.add(this.grounding.mesh)
+    }
     this.rigs.clear()
     this.gaze.clear()
     while (this.pool.length < s.people.length) {
@@ -96,7 +104,12 @@ export class Stage extends Architecture {
     })
   }
   pose(s: State) {
-    for (const p of s.people) this.gaze.set(p.id, poseBody(this.rigs.get(p.id)!, s, p))
+    this.grounding?.begin()
+    for (const p of s.people) {
+      const rig = this.rigs.get(p.id)!
+      this.gaze.set(p.id, poseBody(rig, s, p))
+      this.grounding?.feet(rig)
+    }
     s.cases.forEach((c, i) => (this.lids[i].rotation.x = -c.angle))
     this.panels = s.panels
     s.panels.forEach((p, i) => {
@@ -105,11 +118,14 @@ export class Stage extends Architecture {
     })
     s.items.forEach((item, i) => {
       const load = this.loads[i]
-      load.position.copy(objectOrigin(item, itemBase(item, this.rigs, s.items)))
+      const base = itemBase(item, this.rigs, s.items)
+      this.grounding?.load(s, item, base)
+      load.position.copy(objectOrigin(item, base))
       if (item.rotation) load.quaternion.copy(item.rotation)
       else load.quaternion.identity()
       this.surfaces[i]?.draw(item)
     })
+    this.grounding?.finish()
     if (!s.floor) this.petals.tick(s.tick / hz)
   }
   eyes(camera: PerspectiveCamera, p: Body) {

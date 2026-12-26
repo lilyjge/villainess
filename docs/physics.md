@@ -12,6 +12,8 @@ An incoming impulse can dislodge a previously placed object. Quiet bodies sleep 
 
 The event record includes the affected item, position and an estimate of net collision impulse over a substep. Local hearing gets an attenuated knock with approximate strength and direction. It gets no identifier or force value. A screen can mask the sound. The camera uses the same orientation as the solid. A hit test at an empty corner of a rotated bounding box misses.
 
+[Near shadows](../src/art/grounding.ts) use the posed heel, toe and oriented shapes, with softer edges as the gap grows. They approximate diffuse occlusion on the paving and tabletops. Other receiving surfaces still use the main light and screen depth. Only the spectator sees the extra pass. Run `node --test tests/grounding.test.ts` and `node tests/day-light.mjs` to check the footprint against rotated objects, changing height and private views.
+
 ## Listening to movement
 
 The optional [sound monitor](../src/day/sound.ts) uses the same distance, facing, wall and screen path as [personal hearing](../src/world/acoustics.ts). It includes the listener’s own steps. There is no transmission below the simulation’s threshold. Turning the spectator camera leaves the path unchanged. Seeking or switching ears clears pending sounds. During playback the world steps through each contact, even when the next pose is a saved checkpoint.

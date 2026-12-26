@@ -196,9 +196,23 @@ export function panel(p: Panel, align = false, detailed = false): Group {
   return group
 }
 
-export function portable(item: Item) {
+export function portable(item: Item, close = false) {
   const { width: w, height: h, depth: d, color } = item
   const b = new Batch('Portable')
+  // In a close spectator shot keep the folding edges, binding and
+  // fastener at distinct heights, inside the original volume. Old eye
+  // exposures retain their exact silhouette and pattern below.
+  if (close && item.finish === 'pleated' && !item.pigment && !item.shape) {
+    b.box(0, h / 2, 0, w * 0.997, h * 0.81, d * 0.87, color, solid)
+    for (const i of [-1, 1]) {
+      b.box(0, h / 2, i * d * 0.456, w, h * 0.948, d * 0.082, inks.dark)
+      for (let n = 1; n < 7; n++)
+        b.box(0, h / 2, i * d * 0.063 * n, w * 0.99, h * 0.888, d * 0.03, 0xc18a4a)
+    }
+    b.cyl(-w * 0.426, h / 2, 0, Math.min(w * 0.07, d * 0.155), h, inks.gold, gilt)
+    b.box(-w * 0.275, h / 2, 0, w * 0.062, h, d, inks.red)
+    return b.finish()
+  }
   if (item.shape === 'cylinder') {
     const tip = item.pigment ? Math.min(h * 0.18, w * 0.87) : 0
     b.cyl(0, tip + (h - tip) / 2, 0, w / 2, h - tip, color, solid)
@@ -222,5 +236,5 @@ export function portable(item: Item) {
       b.box(0, h * y, 0, w * 1.01, h * 0.04, d * 1.01, inks.bronze, gilt)
     b.cyl(0, h, 0, d * 0.19, 0.0005, inks.gold, gilt)
   }
-  return b.finish(false)
+  return b.finish(close)
 }
