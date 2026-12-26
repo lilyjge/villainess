@@ -69,7 +69,8 @@ export function entries(tape: Tape) {
           seat,
           tick: e.tick,
           kind: 'contact',
-          words: item.label + ' · moved with ' + root.label,
+          words:
+            item.label + (e.release === 'slip' ? ' · slipped on ' : ' · moved with ') + root.label,
         })
         continue
       }

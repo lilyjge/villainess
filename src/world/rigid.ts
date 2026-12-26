@@ -6,6 +6,7 @@ import { top } from './geometry.ts'
 import { guided, itemPose, skin, supportSoles, type Previous } from './surfaces.ts'
 import { Surfaces } from './kinematics.ts'
 import { center, extent, rotate, upright } from './orientation.ts'
+import { releaseUnstable, settle } from './stability.ts'
 import { solids } from './solids.ts'
 import {
   hz,
@@ -41,6 +42,22 @@ export function validRigid(s: State, i: Item) {
     !(Number.isFinite(i.restitution) && i.restitution >= 0 && i.restitution <= 1)
   )
     return false
+  if (i.supportVelocity !== undefined) {
+    const l = i.location
+    if (
+      !s.loadDynamics ||
+      !i.bearingKg ||
+      !('owner' in l) ||
+      l.loadOffset ||
+      !finite(i.supportVelocity) ||
+      speed(i.supportVelocity) > 3.241 ||
+      !s.items.some(
+        ({ location: r }) =>
+          'owner' in r && r.owner === l.owner && r.hand === l.hand && r.loadOffset,
+      )
+    )
+      return false
+  }
   if (q === undefined && m === undefined) return true
   if (!s.dynamics) return false
   if (
@@ -419,6 +436,7 @@ export function advanceRigid(
   changed: boolean,
   start?: { poses: Previous; nearby: boolean },
 ) {
+  if (s.loadDynamics) releaseUnstable(s, events, start?.poses)
   if (s.momentum) supportSoles(s, events, !!start?.nearby)
   if (
     !start?.nearby &&
@@ -469,6 +487,8 @@ export function advanceRigid(
     }
     if (queue) surfaces.feel(queue, w.timestep, s.tick, events)
     for (const part of free) integrate(s, events, part)
+    if (s.loadDynamics)
+      for (const { i } of free) if (i.momentum && asleep(i.momentum)) settle(s, events, i)
   } finally {
     queue?.free()
     w.free()

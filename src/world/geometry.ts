@@ -367,6 +367,9 @@ export function spaceFree(
     !obstructsSeated(room, b, carrier) &&
     !room.items.some((i) => {
       const other = itemVolume(room, i)
+      // The rigid solver allows a thin compression layer at a resting
+      // contact. Do not count it as an obstruction to placing a support.
+      if (room.loadDynamics && i.momentum && other && other.y >= top(b) - 0.0005) return false
       return i !== except && !moving?.has(i) && other && overlaps(b, other)
     })
   )

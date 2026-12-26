@@ -26,6 +26,7 @@ type Pose = {
 }
 type Arm = {
   cradle?: boolean
+  guided?: boolean
   surface?: number
   shaft?: Shaft
   target: Vector3
@@ -418,11 +419,21 @@ function arms(
       handTurn.slerp(turn, ease((control.weight - 0.16) / 0.84))
     } else handTurn.slerp(turn, control.weight)
   }
+  // A guided grip already follows a swept path. Keep the lifted cuff
+  // and elbow pose without applying a second arc to the wrist.
   const lifted =
     a.gatherSleeves && contact && control
-      ? gatherSleeve(r, suffix, sign, shoulder, wrist, control.target, contact)
+      ? gatherSleeve(
+          r,
+          suffix,
+          sign,
+          shoulder,
+          control.guided ? wrist.clone() : wrist,
+          control.target,
+          contact,
+        )
       : undefined
-  if (contact && !lifted) {
+  if (contact && !lifted && !control?.guided) {
     // Keep the older gesture for recordings made with the original hand.
     const arch = Math.sin(contact * Math.PI)
     wrist.y += 0.242 * arch * (1 - contact)

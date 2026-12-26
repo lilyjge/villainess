@@ -41,6 +41,7 @@ export type Momentum = {
 export type Item = Size & {
   rotation?: Rotation
   momentum?: Momentum
+  supportVelocity?: XYZ // m/s at the last tick of static loaded contact
   restitution?: number
   rollingFriction?: number
   id: string
@@ -95,6 +96,7 @@ export type Room = {
   followHand?: boolean
   contactRoutes?: boolean
   carryLoads?: boolean
+  loadDynamics?: boolean
   dynamics?: boolean
   avoidance?: boolean
   coldPerSecond?: number
@@ -279,7 +281,7 @@ export type Change =
       from: Location
       to: Location
       via?: string
-      release?: 'drop' | 'toss'
+      release?: 'drop' | 'toss' | 'slip'
     }
   | { kind: 'shift'; item: string; from: { at: XYZ }; to: { at: XYZ }; first: boolean }
   | { kind: 'mark'; item: string; glyph: Glyph; first: boolean }

@@ -60,6 +60,7 @@ for (const file of [
   'grip',
   'change',
   'dynamics',
+  'stability',
   'stroke',
   'physics',
   'sound',

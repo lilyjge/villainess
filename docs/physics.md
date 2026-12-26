@@ -36,6 +36,22 @@ The [moving surfaces](../src/world/surfaces.ts) include sliding screens, hinged 
 
 Run `node --test tests/surfaces.test.ts`. A 0.1 kg box or cylinder approaches at 4.5 m/s. The walker approaches, stands still or recedes at 1.06 m/s. Across 19 starting distances per direction and shape, the average absolute difference from the normal rebound calculation was under 0.08 m/s for each shape. A partition and a near miss both prevented touch. Other tests include stepping onto a low object, striking one with the side of a shoe and restoring partway through a step.
 
+### Slipping and tipping
+
+With `loadDynamics` a moving support can lose static contact. For each layer [the calculation](../src/world/stability.ts) combines the masses and centres of the pieces it is carrying. It checks that the required tangential acceleration is within the friction limit and that the centre of pressure falls inside the base of the box or cylinder. The effective downward acceleration in the moving frame is 9.81 plus the upward acceleration of the support, in m/s². See [slipping and tipping](https://engineeringstatics.org/Chapter_09-slipping-vs--tipping.html) for the two equilibrium checks.
+
+When a condition fails, the released pieces enter the rigid-body solver at their previous positions and velocity. They can slide, fall, roll or settle in a different position. A sleeping upright piece fully supported on a suitable surface can participate in a later lift. The static estimate assumes a level bottom and uses the same coefficient for static and sliding friction. It does not yet resolve external blows to an attached piece, rotation of a held support or every force transmitted to the hand during a slip.
+
+Run `node --test tests/stability.test.ts` and `node tests/day-stability.mjs`. The material change from 0.45 to 0.30 produced an 8 mm shift. At 0.18 the load fell. The walk, lift, placement and both room views used the same commands. With the original friction and two upright cylinders 62 mm across and 210 g each, the 80 mm cylinder stayed upright. The 200 mm one toppled. A check of 4,600 object poses compares the two renderers to physical centres. Use the [camera list](../scripts/load-shots.json) to compare both heights and listen to the tall one.
+
+```sh
+node tests/day-stability.mjs test-results/day/supports
+npm run day:record -- test-results/day/supports/short scripts/load-shots.json Short
+npm run day:record -- test-results/day/supports/tall scripts/load-shots.json Tall --sound
+cd test-results/day
+ffmpeg -i Short.mp4 -i Tall.mp4 -filter_complex '[0:v]crop=958:1080:480:0[left];[1:v]crop=958:1080:480:0[right];[left]pad=962:1080:0:0:color=0x321b0e[l];[l][right]hstack=inputs=2[v]' -map '[v]' -map 1:a -c:v libx264 -preset fast -crf 16 -pix_fmt yuv420p -c:a copy -movflags +faststart Balance.mp4
+```
+
 ## Protective movement
 
 A room can set `avoidance: true`. A brief [protective movement](../src/world/brace.ts) can follow a visual warning or strong head or trunk pressure. Pressure alone gives no direction. In a free stance the upper body leans and the head turns. During a constrained manipulation the response is limited to the face and head. The physics proxy, eye socket, ears and skeleton move together, and actions continue. A warning never cancels an incoming collision.

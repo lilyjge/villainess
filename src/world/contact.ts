@@ -71,6 +71,7 @@ function anchor(body: Body, item: Item, at: XYZ, b: Box) {
 export function transfer(body: Body, item: Item, to: Location, emit: Emit, pieces?: Pieces) {
   const from = item.location
   delete item.momentum
+  delete item.supportVelocity
   item.location = to
   const c = body.active?.command
   emit(body, {

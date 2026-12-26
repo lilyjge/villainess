@@ -197,7 +197,14 @@ export function beforeMotion(s: State) {
       if (s.items.some((i) => nearBody(p, parts, i))) nearby = true
     }
   }
-  if (!nearby && !s.items.some((i) => i.momentum) && !s.people.some((p) => p.active?.stroke)) return
+  const carrying = s.loadDynamics && s.items.some(({ location: l }) => 'owner' in l && l.loadOffset)
+  if (
+    !nearby &&
+    !carrying &&
+    !s.items.some((i) => i.momentum) &&
+    !s.people.some((p) => p.active?.stroke)
+  )
+    return
   for (const p of s.people) if (!poses.has(p)) poses.set(p, skin(p, s.tick))
   for (const p of s.panels)
     if (p.rail && !p.open)

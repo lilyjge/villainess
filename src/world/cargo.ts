@@ -63,6 +63,14 @@ function hasLoad(s: State, p: Body, hand: Hand) {
 
 const hands = ['left', 'right'] as const
 const point = (v: XYZ) => v && [v.x, v.y, v.z].every(Number.isFinite)
+// A loose body can slide across the moving top and be pushed clear.
+// Resolve it with the moving surface solver instead of counting small
+// numerical contact overlap as an immovable wall in the hand sweep.
+function movingPieces(s: State, pieces: Pieces) {
+  const group = new Set(pieces.keys())
+  if (s.loadDynamics) for (const i of s.items) if (i.momentum) group.add(i)
+  return group
+}
 export function validHands(s: State) {
   for (const p of s.people) {
     if (p.steady === undefined) continue
@@ -90,7 +98,7 @@ export function validHands(s: State) {
         (boxes.size > 1 && (!s.carryLoads || !stack(boxes, new Set([root]))))
       )
         return false
-      const group = new Set(boxes.keys())
+      const group = movingPieces(s, boxes)
       for (const [item, b] of boxes) {
         if (b.y < -0.001 || !clearVolume(s, b) || !spaceFree(s, b, item, group, p)) return false
         for (const [other, c] of boxes) if (other !== item && overlaps(b, c)) return false
@@ -128,7 +136,7 @@ export function desiredGrip(s: State, p: Body, hand: Hand, root: Item): XYZ {
   const rim = 0.5 * (Math.abs(sn) * root.width + Math.abs(cs) * root.depth)
   const across = side * (0.225 + 0.038 * bend)
   const forward = Math.max(0.28, 0.16 + rim + front) + 0.172 * bend - (sit?.back ?? 0)
-  const loose = !root.bearingKg || !hasLoad(s, p, hand)
+  const loose = !root.bearingKg || (!hasLoad(s, p, hand) && !(s.loadDynamics && p.steady?.[hand]))
   const rest = loose
     ? carryPose(p, hand)
     : {
@@ -187,7 +195,7 @@ function sweep(b: Box, dx: number, dy: number, dz: number): Box {
 
 function clear(s: State, p: Body, root: Item, at: XYZ, to: XYZ, swept: Box[]) {
   const group = assembly(s, root, atGrip(root, at))
-  const members = new Set(group.keys())
+  const members = movingPieces(s, group)
   const local: Box[] = []
   for (const [item, b] of group) {
     const span = sweep(b, to.x - at.x, to.y - at.y, to.z - at.z)
@@ -254,7 +262,8 @@ export function advanceHands(s: State, p: Body, checkOnly = false): Hand | undef
     )
       for (const hand of hands) {
         if (!next[hand] || !sameGrip(p, hand, carryPose(p, hand))) continue
-        if (!hasLoad(s, p, hand)) freeHand(p, hand)
+        if (!hasLoad(s, p, hand) && !(s.loadDynamics && held(s, p, hand)?.bearingKg))
+          freeHand(p, hand)
       }
   }
 }

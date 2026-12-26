@@ -208,7 +208,14 @@ export function poseBody(rig: Rig, s: State, p: Body) {
       const at = p.steady[hand]
       if (!at) continue
       const target = v(at.x - p.x, at.y, at.z - p.z).applyAxisAngle(up, -p.yaw)
-      arms[suffix(hand)] = { ...arms[suffix(hand)], target, weight: 1, pinch: 1, point: false }
+      arms[suffix(hand)] = {
+        ...arms[suffix(hand)],
+        target,
+        weight: 1,
+        pinch: 1,
+        point: false,
+        guided: s.loadDynamics,
+      }
     }
   // A short onset, changing syllable rhythm and a closed mouth at the end.
   // These curves are evaluated from the original tick even after a seek.

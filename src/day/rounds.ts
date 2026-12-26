@@ -308,7 +308,7 @@ export class Habit {
   effect(e: Event) {
     this.visits.effect(e)
     if (e.kind === 'voice') this.remarks.remember(e.voice.text, e.tick)
-    if (e.kind === 'transfer' && 'at' in e.to) this.jobClosed = true
+    if (e.kind === 'transfer' && 'at' in e.to && !e.via) this.jobClosed = true
     if (e.kind === 'fail' && e.why !== 'blocked path') {
       this.activity = 'Reconsidering'
       this.next = e.tick + 180
@@ -378,6 +378,7 @@ export class Rounds {
       avoidance: true,
       contactRoutes: true,
       carryLoads: true,
+      loadDynamics: true,
       northHall,
       bench,
       screens,
