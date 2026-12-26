@@ -7,12 +7,12 @@ import type { Sector, XYZ } from '../world/types.ts'
 // An intelligible voice supplies one quadrant. Look for an upright contour
 // in that sector of this eye's visible depth image. No actor list, timbre,
 // hidden geometry or skin / clothing colours. A similar shape can fool it.
-function distance(view: Surface, x: number, y: number) {
+export function distance(view: Surface, x: number, y: number) {
   const { near, far } = view
   return (near * far) / (far - depthAt(view, x, y) * (far - near))
 }
 
-export function silhouette(view: Surface, sector: Sector, motion?: SpeechMotion): XYZ | undefined {
+export function contours(view: Surface, sector?: Sector) {
   const { width, height, inverse } = view
   const project = inverse.clone().invert()
   const point = (x: number, y: number) =>
@@ -34,7 +34,9 @@ export function silhouette(view: Surface, sector: Sector, motion?: SpeechMotion)
     const c = point(mid, y)
     if (c.y < 1.04 || c.y > 1.69) return
     const bearing = Math.atan2(c.x - eyeX, c.z - eyeZ)
-    const error = Math.abs(angle(bearing - sector.heading - (sector.side * Math.PI) / 2))
+    const error = sector
+      ? Math.abs(angle(bearing - sector.heading - (sector.side * Math.PI) / 2))
+      : Math.abs(mid / width - 0.5)
     if (error > 0.84) return
     const w = point(left, y).distanceTo(point(right, y))
     if (w < 0.124 || w > 0.26) return
@@ -82,12 +84,17 @@ export function silhouette(view: Surface, sector: Sector, motion?: SpeechMotion)
     }
   }
   patches.sort((a, b) => a.score - b.score)
-  if (!motion || sector.heard === undefined || patches.length < 2) return patches[0]?.point
   // Several rows can describe the same contour. Only compare distinct spots.
   const unique: typeof patches = []
   for (const patch of patches) {
     const { x, z } = patch.point
     if (!unique.some(({ point }) => Math.hypot(x - point.x, z - point.z) < 0.36)) unique.push(patch)
   }
+  return unique
+}
+
+export function silhouette(view: Surface, sector: Sector, motion?: SpeechMotion): XYZ | undefined {
+  const unique = contours(view, sector)
+  if (!motion || sector.heard === undefined || unique.length < 2) return unique[0]?.point
   return motion.choose(sector.heard, unique)
 }

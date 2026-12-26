@@ -600,7 +600,11 @@ async function start() {
           if (entry.kind === 'sight') {
             line(
               entry.tick,
-              entry.picture ? 'Inspected an earlier, similar view' : 'Reminded of a similar view',
+              entry.cue
+                ? (entry.picture ? 'Looked back after seeing ' : 'Reminded by ') + entry.cue
+                : entry.picture
+                  ? 'Inspected an earlier, similar view'
+                  : 'Reminded of a similar view',
               focus,
             )
             if (entry.picture) {

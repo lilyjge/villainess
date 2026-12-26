@@ -27,6 +27,7 @@ class Attention:
     reads: int = 2
     partners: bool = True
     scenes: bool = False
+    appearances: bool = False
     exchanges: bool = False
 
     def __post_init__(self):
@@ -131,7 +132,7 @@ def returning_voice(voices, utterances, notes, policy, after):
     return None
 
 
-def recollect(life, now, personal, utterances, policy, after=-1):
+def recollect(life, now, personal, utterances, policy, after=-1, *, appearances=()):
     # Work with the latest revision of each note. Closed and declined
     # intentions may be remembered but cannot become pending work again.
     plans = life.recent(now, "note", policy.candidates)
@@ -139,7 +140,11 @@ def recollect(life, now, personal, utterances, policy, after=-1):
     voices = life.spoken(now, policy.candidates, now - policy.horizon)
     reminder = returning_voice(voices, utterances, by_id.values(), policy, after)
     picture = None
-    if policy.scenes:
+    if policy.appearances and appearances:
+        from .scenes import resemblance
+
+        picture = resemblance(life, now, appearances, voices, policy)
+    if policy.scenes and not picture:
         from .scenes import Views
 
         picture = life.indexes.setdefault(Views, Views()).recall(life, now)
@@ -155,6 +160,8 @@ def recollect(life, now, personal, utterances, policy, after=-1):
         and abs(v["tick"] - picture["tick"]) <= 2 * 60
     ]
     phrase = min(nearby, key=lambda v: abs(v["tick"] - picture["tick"]), default=None)
+    if picture and picture.get("cue") and len(nearby) > 1:
+        phrase = None
     goals = features(personal.get("goal", ""))
     signals = [features(line.get("words", "")) for line in utterances]
     cues = set().union(*signals)
@@ -303,7 +310,15 @@ class SituatedTurn(Turn):
         previous = self.context["recent"]
         start = previous[-1]["opened"] if previous else now - policy.conversation
         new_words = [v for v in dialogue if v["tick"] >= start]
-        recall = recollect(life, now, self.context["personal"], new_words, policy, start)
+        recall = recollect(
+            life,
+            now,
+            self.context["personal"],
+            new_words,
+            policy,
+            start,
+            appearances=dispatch.get("appearanceCues", ()),
+        )
         self.context["dialogue"] = dialogue
         self.context["intentions"] = [e for e in recall if e["kind"] == "note"]
         self.context["recalled"] = [

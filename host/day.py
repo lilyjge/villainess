@@ -244,6 +244,7 @@ def setup(args):
             "writing": situated,
             "glimpses": situated,
             "sceneMemory": situated,
+            "appearanceMemory": situated,
             "exchangeMemory": situated,
             "seating": situated,
             "interpretation": situated,

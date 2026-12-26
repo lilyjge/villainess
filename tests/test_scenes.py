@@ -87,3 +87,33 @@ class FamiliarScene(unittest.TestCase):
         status = Views().recall(a, 960)
         self.assertEqual(set(status), {"kind", "tick", "ref"})
         self.assertLess(status["tick"], 960)
+
+    def test_appearance_requires_own_dated_frame_and_disambiguates_no_speakers(self):
+        a = self.history(gap=12, words=False)
+        a.sample([voice(122, "Dark thread."), voice(195, "Red pencil.")])
+        data = dispatch(960, 17, 2)
+        data["packet"]["images"] = [a.image("frame:17")]
+        data["appearanceCues"] = [{"tick": 180, "frame": 4}]
+        self.assertFalse(SituatedTurn(a, data, None).packet()["recalled"])
+
+        def turn():
+            return SituatedTurn(a, data, None, policy=Attention(appearances=True)).packet()
+
+        p = turn()
+        self.assertNotIn("appearanceCues", str(p))
+        (cue,) = p["recalled"]
+        self.assertEqual((cue["tick"], cue["ref"]), (180, "frame:4"))
+        self.assertIn("similar colours", cue["cue"])
+        for missing in [
+            {"tick": 180, "frame": 2},
+            {"tick": 1200, "frame": 21},
+            {"tick": 181, "frame": 4},
+            {"tick": 180, "frame": 1040},
+            {"tick": 240, "frame": 5},
+            {"tick": 0, "frame": "1"},
+        ]:
+            data["appearanceCues"] = [missing]
+            self.assertFalse(turn()["recalled"])
+        a.db.execute("DELETE FROM history WHERE ref='frame:4'")
+        data["appearanceCues"] = [{"tick": 180, "frame": 4}]
+        self.assertFalse(turn()["recalled"])

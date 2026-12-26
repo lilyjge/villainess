@@ -24,10 +24,16 @@ export type Window = {
   tracking?: boolean
   sequences?: boolean
   retrace?: boolean
+  appearanceMemory?: boolean
   glimpses?: boolean
 }
 type Route = { seat: number; serial: number; decision: number }
-type Arrival = Route & Dispatch & { activity: string | null; kind: 'open' | 'view' }
+type Arrival = Route &
+  Dispatch & {
+    activity: string | null
+    kind: 'open' | 'view'
+    appearanceCues?: { tick: number; frame: number }[]
+  }
 type Answer = Parameters<Scheduler['finish']>[1]
 
 // A host may keep several requests in flight. It drives one absolute tick,
@@ -51,6 +57,7 @@ export function openShared(
     tracking = false,
     sequences = false,
     retrace = false,
+    appearanceMemory = false,
     glimpses = false,
   }: Window,
 ) {
@@ -87,6 +94,7 @@ export function openShared(
     },
     (s) => {
       eyes.arrange(s)
+      if (appearanceMemory) eyes.projections.enableAppearances(s.people.map((p) => p.id))
       if (tracking) eyes.projections.enableTracking(s.people.map((p) => p.id))
       if (s.socialGaze === 'motion') eyes.projections.enableSpeechMotion(s.people.map((p) => p.id))
     },
@@ -166,10 +174,12 @@ export function openShared(
     }
     const status = tracking && eyes.projections.tracker(a.body.id)?.status
     if (status) Object.assign(packet.personal, { tracking: status })
+    const cues = appearanceMemory && eyes.projections.similarAppearance(a.body.id, tick())
     a.route = { seat: a.seat, serial, decision: ++sequence }
     return {
       ...a.route,
       kind: 'open',
+      ...(cues && cues.length ? { appearanceCues: cues } : {}),
       packet: describe(packet),
       activity: ongoing(a.body),
     }

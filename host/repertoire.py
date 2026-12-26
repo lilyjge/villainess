@@ -139,7 +139,13 @@ def _recorded_contract(session, config):
     exchanges = timing.get("exchangeMemory", False)
     session.turn_type = partial(
         PerspectiveTurn,
-        policy=Attention(partners=voices, beliefs=2, scenes=scenes, exchanges=exchanges),
+        policy=Attention(
+            partners=voices,
+            beliefs=2,
+            scenes=scenes,
+            exchanges=exchanges,
+            appearances=timing.get("appearanceMemory", False),
+        ),
     )
     if scenes:
         from .scenes import FAMILIARITY

@@ -146,6 +146,40 @@ class Views:
         return {"tick": earlier.tick, "ref": earlier.ref, "kind": "sight"}
 
 
+def resemblance(life, now, cues, voices, policy):
+    """Resolve candidate dates only against THIS observer's dated evidence.
+
+    Prefer an old, clearly heard phrase near a matching sight. A voice in
+    that interval need not belong to anyone visible then or here today.
+    """
+    found = []
+    for c in cues[:6]:
+        frame, tick = c.get("frame"), c.get("tick")
+        if type(frame) is not int or type(tick) is not int or frame < 1:
+            continue
+        if not 13 * SECOND <= now - tick <= min(policy.horizon, 180 * SECOND):
+            continue
+        past = life.inspect(f"frame:{frame}")
+        if not past or past["kind"] != "sight" or past["tick"] != tick:
+            continue
+        words = [
+            abs(v["tick"] - tick)
+            for v in voices
+            if v.get("words")
+            and now - v["tick"] > policy.conversation
+            and abs(v["tick"] - tick) <= 2 * SECOND
+        ]
+        found.append((words[0] if len(words) == 1 else 3 * SECOND, -tick, past["ref"]))
+    if found:
+        _, date, ref = min(found)
+        return {
+            "tick": -date,
+            "ref": ref,
+            "kind": "sight",
+            "cue": "similar colours on an upright outline",
+        }
+
+
 FAMILIARITY = """
 A recalled sight marked view is a dated cue from a similar picture in your own
 past. Two places or moments can look alike. Earlier words recalled with it

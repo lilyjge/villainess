@@ -27,7 +27,7 @@ type Reminder = {
   reason: 'cue' | 'recent' | 'maintained' | 'voice' | 'view' | 'topic' | 'goal' | 'adjacent'
 } & (
   | ({ kind: 'belief' } & Belief)
-  | { kind: 'sight'; ref: string; picture?: string }
+  | { kind: 'sight'; ref: string; picture?: string; cue?: string }
   | { kind: 'hearing'; words: string; speaker?: string }
   | { kind: 'output'; words: string; ref: string }
   | {
@@ -64,6 +64,7 @@ function validReminder(e: Reminder, now: number, focus: Reminder[]) {
         typeof e.ref === 'string' &&
         /^frame:[1-9][0-9]*$/.test(e.ref) &&
         e.reason === 'view' &&
+        (e.cue == null || (typeof e.cue === 'string' && e.cue.length <= 100)) &&
         (e.picture == null ||
           (typeof e.picture === 'string' && e.picture.startsWith('data:image/png;base64,')))
       )

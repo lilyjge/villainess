@@ -1,5 +1,6 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three'
 import { silhouette } from './orient.ts'
+import { Appearances } from './appearance.ts'
 import { SpeechMotion } from './speech-motion.ts'
 import { Glimpses } from './glimpse.ts'
 import { field, Pursuit } from './pursuit.ts'
@@ -22,6 +23,14 @@ export class Projections {
     this.followers.clear()
     for (const id of ids) this.followers.set(id, new Pursuit())
   }
+  private looks = new Map<string, Appearances>()
+  enableAppearances(ids: string[]) {
+    this.looks.clear()
+    for (const id of ids) this.looks.set(id, new Appearances())
+  }
+  similarAppearance(actor: string, tick: number) {
+    return this.looks.get(actor)?.earlier(tick) ?? []
+  }
   private movement = new Map<string, SpeechMotion>()
   enableSpeechMotion(ids: string[]) {
     this.movement.clear()
@@ -34,9 +43,11 @@ export class Projections {
   colors(actor: string, frame: number, pixels: Uint8Array) {
     const follower = this.tracker(actor)
     const movement = this.movement.get(actor)
-    if (!follower && !movement) return
+    const looks = this.looks.get(actor)
+    if (!follower && !movement && !looks) return
     const surface = this.records.get(actor)?.get(frame)
     if (!surface) throw Error('Missing paired depth exposure')
+    looks?.see(frame, surface, pixels)
     movement?.see(surface, pixels)
     follower?.see(field(frame, surface, pixels), this.leases.has(actor))
   }
@@ -122,6 +133,7 @@ export class Projections {
     this.leases.clear()
     this.followers.clear()
     this.records.clear()
+    this.looks.clear()
     this.movement.clear()
   }
 }
