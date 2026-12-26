@@ -13,6 +13,7 @@ import {
 } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { Drape } from './drape.ts'
 import { clamp } from '../core/plan.ts'
 
 export const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
@@ -33,6 +34,7 @@ export function rotation(x = 0, y = 0, z = 0) {
 
 type Influence = { weights: number[]; index: number }
 export class Rig {
+  readonly drape = new Drape()
   private readonly joints = new Map<string, Joint>()
   private readonly morphs = new Map<string, Influence[]>()
   private readonly fabrics = new Map<MeshStandardMaterial, MeshStandardMaterial>()

@@ -1,6 +1,7 @@
 import { Quaternion, Vector3 } from 'three'
 import { tau, type Gait } from '../core/gait.ts'
 import { clamp, ease, mix } from '../core/plan.ts'
+import type { Posture } from '../world/posture.ts'
 import type { Shape } from '../world/expression.ts'
 import { Rig, rotation, v } from './rig.ts'
 
@@ -26,6 +27,7 @@ export type Motion = Gait & {
   headTurn(t: number, p: Pose): { drift: number; rest: number; aside: number; yaw: number }
   gripTarget?: { x: number; y: number; z: number }
   arms?: Partial<Record<'_L' | '_R', Arm>>
+  sitting?: Posture
   face?: Shape
   gaze?: { pitch: number; lower: number; speaking: boolean; articulation?: number }
 }
@@ -35,6 +37,8 @@ export type Motion = Gait & {
 export function animate(r: Rig, a: Motion, offset = 0) {
   const t = a.time + offset,
     p = a.pose()
+  r.drape.pose(r.pieces, a.sitting)
+  const lean = a.sitting?.lean ?? 0
   const walk = a.motion,
     phase = a.stride,
     sway = Math.sin(phase + 0.05)
@@ -48,24 +52,24 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   const hipY = -(0.011 + 0.016 * Math.cos(phase) ** 2) * walk - 0.018 * p.bow - 0.005 * p.reach
   const counter = 0.068 * walk * Math.cos(phase)
   r.hip(
-    v(hipX, hipY, -0.044 * p.bow),
+    v(hipX, hipY - (a.sitting?.drop ?? 0), -0.044 * p.bow - (a.sitting?.back ?? 0)),
     rotation(0.054 * p.bow, -counter + 0.015 * drift, -hipX * 0.78),
   )
   r.rotate(
     'Spine',
-    0.218 * p.bow + 0.009 * breath + 0.04 * p.reach,
+    lean + 0.218 * p.bow + 0.009 * breath + 0.04 * p.reach,
     0.012 * drift - 0.055 * p.glance,
     hipX * 0.48,
   )
   const chest = rotation(
-    0.385 * p.bow + 0.016 * walk - 0.009 * breath + 0.079 * p.reach,
+    lean + 0.385 * p.bow + 0.016 * walk - 0.009 * breath + 0.079 * p.reach,
     counter * 0.9 - 0.13 * p.glance + 0.016 * drift + 0.105 * p.reach,
     0.024 * turn + 0.014 * drift,
   )
   r.orient('Chest', chest)
   r.rotate(
     'Neck',
-    0.49 * p.bow + 0.096 * p.reach,
+    lean * 0.51 + 0.49 * p.bow + 0.096 * p.reach,
     0.08 * turn - 0.28 * p.glance + 0.04 * drift - 0.44 * aside,
     0.015 * breath + 0.016 * turn,
   )
@@ -167,6 +171,7 @@ function arms(
     .sub(r.origin('Chest'))
     .applyQuaternion(chest)
     .add(r.at('Chest'))
+  if (a.sitting) folded.y += 0.03 * a.sitting.weight
   wrist.lerp(folded, fold)
   const fingerAxis = r
     .origin('Grip' + suffix)
@@ -250,7 +255,9 @@ function arms(
     'Cuff' + suffix,
     0.115 * stride - 0.064 * bend + 0.019 * breath,
     -1.09 * sign * fold * (1 - (control?.weight ?? 0)) + 0.11 * turn,
-    0.045 * sign * fold + 0.06 * turn + 0.021 * Math.sin(a.time * 1.6 + sign),
+    (0.045 + 0.74 * (a.sitting?.weight ?? 0)) * sign * fold +
+      0.06 * turn +
+      0.021 * Math.sin(a.time * 1.6 + sign),
   )
   r.expression('Pinch' + suffix, control?.pinch ?? Math.max(carry, fold * 0.16))
   if (a.arms) {

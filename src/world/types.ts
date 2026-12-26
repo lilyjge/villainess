@@ -1,3 +1,4 @@
+import type { Support } from './posture.ts'
 import type { Display, Expression } from './expression.ts'
 import type { Point, Rect } from '../core/plan.ts'
 import { contact, durations, hz, type Gait } from '../core/gait.ts'
@@ -122,6 +123,7 @@ export function handTicks(command: Manipulation, active: Active) {
 export type Effect = 'grasp' | 'release' | 'contact' | 'arrive' | 'speak'
 export type Body = Required<Spawn> &
   Gait & {
+    support?: Support
     expression?: Display
     speechFrom?: number
     speechUntil?: number

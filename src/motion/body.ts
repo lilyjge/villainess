@@ -1,6 +1,7 @@
 import { Quaternion, type PerspectiveCamera } from 'three'
 import { durations, hz } from '../core/gait.ts'
 import { clamp, ease } from '../core/plan.ts'
+import { posture } from '../world/posture.ts'
 import { faceAt } from '../world/expression.ts'
 import { held, gripAnchor as anchor } from '../world/geometry.ts'
 import {
@@ -36,6 +37,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
   const bowPhase = c?.action === 'bow' ? age / (durations.bow * hz) : 0
   const bow = bell(bowPhase, 0.42, 0.56) * fade
   const lower = c?.action === 'bow' && c.lowerEyes ? bell(bowPhase / 0.4, 0.38, 0.72) * fade : 0
+  const sitting = p.support ? posture(p.support) : undefined
   const arms: Motion['arms'] = {}
   let carrying = false,
     lean = 0
@@ -44,6 +46,10 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     carrying ||= !!item
     const key = suffix(hand)
     const rest = v(side(hand) * 0.24, 1.22, 0.275)
+    if (sitting) {
+      rest.y -= sitting.drop
+      rest.z -= sitting.back
+    }
     if (item) arms[key] = { target: rest, weight: 1, pinch: 1, point: false }
     if (!c || !('hand' in c) || c.hand !== hand) continue
     if (c.action === 'point') {
@@ -103,6 +109,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     time,
     carrying,
     arms,
+    sitting,
     face: p.expression ? faceAt(p.expression, s.tick) : undefined,
     gaze: {
       pitch: p.gaze.pitch * 0.76 + nod,
