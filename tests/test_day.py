@@ -39,7 +39,7 @@ class Court(unittest.IsolatedAsyncioTestCase):
             residents = spec["scene"]["residents"]
             self.assertEqual(spec["schedule"]["turns"], [8] * 5)
             for person, background in zip(residents, spec["backgrounds"], strict=True):
-                self.assertEqual(set(person), {"role", "goal", "identity"})
+                self.assertEqual(set(person) - {"familiar"}, {"role", "goal", "identity"})
                 self.assertEqual(background["identity"], person["identity"])
                 self.assertEqual([s["text"] for s in background["sections"]], [person["goal"]])
         self.args.people = 2

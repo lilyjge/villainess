@@ -1,10 +1,11 @@
+import type { Draft } from './setup.ts'
 import type { State } from '../world/types.ts'
-import { profiles, type Tape, type Turn } from './tape.ts'
+import type { Tape, Turn } from './tape.ts'
 
 type Change = {
   id: string
   events: { frame: State; turn: Turn | null }[]
-  spec: { mode: string; limit: number; residents: Tape['cast'] }
+  spec: Draft & { mode: string; limit: number }
   status: string
   message: string
   total: number
@@ -16,13 +17,14 @@ const number = (id: string) => el<HTMLInputElement>(id).valueAsNumber
 // A live page is a passive observer of a separate offscreen worker.
 // Neither pausing playback nor closing this page changes the host clock.
 export function connect(
-  cast: () => Tape['cast'],
-  update: (tape: Tape | undefined, busy: boolean, label: string) => void,
+  configuration: () => Draft,
+  update: (tape: Tape | undefined, busy: boolean, label: string, restore?: boolean) => void,
 ) {
   let id = '',
     after = 0,
     stream: Tape | undefined,
-    busy = false
+    busy = false,
+    launched = ''
   const stop = el<HTMLButtonElement>('stop'),
     live = el<HTMLButtonElement>('begin'),
     dry = el<HTMLButtonElement>('rehearse')
@@ -96,6 +98,8 @@ export function connect(
         stream = {
           version: 1,
           cast: change.spec.residents,
+          title: change.spec.setting?.title,
+          setting: change.spec.setting,
           frames: [],
           turns: [],
           usage: change.usage,
@@ -125,7 +129,8 @@ export function connect(
       const cost = model
         ? (change.usage.attempts ?? 0) + ' / ' + change.spec.limit + ' calls'
         : 'No calls'
-      update(stream, !done, status + ' · ' + cost)
+      // Keep the full editable cast when only a subset joined this run.
+      update(stream, !done, status + ' · ' + cost, launched !== change.id)
       if (!done) setTimeout(poll, 350)
     } catch {
       update(stream, busy, 'Connection interrupted · Check launcher')
@@ -136,15 +141,15 @@ export function connect(
     if (busy || !dialog.querySelector('form')!.reportValidity()) return
     lock(true)
     try {
-      const residents = profiles(cast().slice(0, number('count')))
+      const draft = configuration()
       const session = await post('start', {
         mode,
         seconds: number('seconds'),
         interval: number('interval'),
         limit: number('limit'),
-        residents,
+        ...draft,
       })
-      id = session.id
+      launched = id = session.id
       after = 0
       stream = undefined
       stop.disabled = false

@@ -184,6 +184,7 @@ class Recording:
         self.data = {"version": 1, "cast": config["scene"]["residents"], "frames": [], "turns": []}
         if "setting" in config["scene"]:
             self.data["title"] = config["scene"]["setting"]["title"]
+            self.data["setting"] = config["scene"]["setting"]
 
     def send(self, op, **args):
         # This part runs on the host thread, outside the offloaded clock pulse.

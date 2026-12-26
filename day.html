@@ -104,8 +104,9 @@
         </div>
         <p id="cost"></p>
         <p>
-          Only a subscription run interprets these goals. Local routines and rehearsals use fixed
-          instructions. Recordings include everyone’s private views and notes.
+          Subscription runs send each person’s views, speech, goals and relevant history to the
+          model service. Rehearsals stay local and follow fixed instructions. Saved recordings
+          include private views and notes.
         </p>
         <div class="row">
           <button id="ordinary" type="button">Gallery roles</button>
@@ -117,6 +118,14 @@
           >Personal background<textarea required id="identity" maxlength="900"></textarea>
         </label>
         <label>Private goal<textarea required id="aim" maxlength="900"></textarea></label>
+        <details id="knowledge">
+          <summary>Familiar voices and places</summary>
+          <h3>Voices this person recognizes</h3>
+          <div id="familiar"></div>
+          <h3>Known destinations</h3>
+          <div id="knownPlaces"></div>
+          <button type="button" id="allPlaces">Use all places</button>
+        </details>
         <section id="launch" hidden>
           <div class="row">
             <label>Residents<input id="count" type="number" min="1" max="5" value="5" /></label>
@@ -127,6 +136,14 @@
             <label>Call cap<input id="limit" type="number" min="8" max="400" value="100" /></label>
           </div>
           <p id="estimate"></p>
+          <details id="layout">
+            <summary id="layoutName">Palace layout</summary>
+            <div class="row">
+              <button type="button" id="pickLayout">Import layout</button>
+              <input id="layoutFile" type="file" hidden accept=".json" />
+              <button type="button" id="resetLayout">Use palace</button>
+            </div>
+          </details>
           <p>
             The cap includes two image checks, private reads and retries. Use
             <strong>Stop calls</strong> to finish outstanding work. Pausing or closing this page
@@ -144,7 +161,7 @@
           </p>
           <code>npm run day -- --live --cast ~/Downloads/court.json --limit 80</code>
         </section>
-        <div class="row">
+        <div class="row" id="castFiles">
           <button type="button" id="pickCast">Import cast</button>
           <input id="profileFile" type="file" hidden accept=".json" />
           <button class="primary" type="button" id="save">

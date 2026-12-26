@@ -324,7 +324,7 @@ label {
   margin: 10px 0;
 }
 select,
-input:not([type='range']),
+input:not([type='range'], [type='checkbox']),
 textarea,
 code {
   display: block;
@@ -338,6 +338,32 @@ code {
 }
 textarea {
   min-height: 72px;
+}
+summary {
+  color: var(--gold);
+  cursor: pointer;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+#knowledge,
+#layout {
+  font-size: 13px;
+}
+#knowledge > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+}
+#knowledge label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin: 2px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#knowledge input {
+  accent-color: var(--gold);
 }
 code {
   overflow-wrap: anywhere;
@@ -508,10 +534,10 @@ button:disabled {
     grid-row: 4/9;
     align-self: start;
   }
-  dialog:has(#launch:not([hidden])) form > :last-child {
+  dialog:has(#launch:not([hidden])) #castFiles {
     grid-column: 2;
-    grid-row: 8;
-    align-self: end;
+    grid-row: 9;
+    align-self: start;
   }
 }
 

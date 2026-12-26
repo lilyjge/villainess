@@ -30,6 +30,7 @@ class Launch(BaseModel):
     seconds: int = Field(ge=10, le=180)
     limit: int = Field(ge=8, le=400)
     interval: int = Field(ge=2, le=12)
+    setting: dict | None = None
 
 
 class Show:
@@ -65,10 +66,15 @@ class Show:
 
     def perform(self):
         cast = self.directory / "court.json"
-        cast.write_text(compact([p.model_dump() for p in self.spec.residents]))
+        cast.write_text(compact([p.model_dump(exclude_none=True) for p in self.spec.residents]))
+        layout = None
+        if self.spec.setting is not None:
+            layout = self.directory / "setting.json"
+            layout.write_text(compact(self.spec.setting))
         live = self.spec.mode == "subscription"
         args = SimpleNamespace(
             cast=cast,
+            setting=layout,
             people=len(self.spec.residents),
             seconds=self.spec.seconds,
             speed=0.75,
@@ -111,7 +117,7 @@ class Show:
             "usage": self.usage,
             "events": self.events[after : after + 60],
             "total": len(self.events),
-            "spec": self.spec.model_dump(),
+            "spec": self.spec.model_dump(exclude_none=True),
         }
 
 

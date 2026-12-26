@@ -1,5 +1,7 @@
 # Run a different place
 
+In the local launcher open **Setup → Palace layout → Import layout**, choose the workroom file, then use **Import cast** for the worker profiles. Open **Familiar voices and places** to change what the selected resident knows. Choose **Free rehearsal** to see the result. Switching to either court preset restores the palace. If you import a cast from a different layout, use **Use all places** or select the new destinations for each affected resident.
+
 The palace is one set of starting data. [A small workroom](../tests/fixtures/workroom.json) uses the same people, clocks, sensory contracts, physical actions and replay in a room beyond the gallery's bounds. It is a geometry fixture built from the existing meshes. Run this from the project root with a fresh output folder.
 
 ```sh

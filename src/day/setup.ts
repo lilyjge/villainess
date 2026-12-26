@@ -1,0 +1,145 @@
+import qing from './qing.json' with { type: 'json' }
+import { cast, dayScene, places } from './room.ts'
+import { profiles, type Person, type Setting } from '../content/setting.ts'
+import { World } from '../world/world.ts'
+
+export type Draft = { residents: Person[]; setting?: Setting }
+const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+const which = el<HTMLSelectElement>('which')
+const fields = ['name', 'identity', 'aim'].map((id) => el<HTMLInputElement>(id))
+const count = el<HTMLInputElement>('count')
+const layoutFile = el<HTMLInputElement>('layoutFile')
+const profileFile = el<HTMLInputElement>('profileFile')
+let draft = profiles(cast)
+let setting: Setting | undefined
+
+// Draft data is detached from any running world and imported recording.
+// Changing the selected person or their prior beliefs never rewrites a turn.
+export function use(data: Person[], layout?: Setting) {
+  draft = profiles(data)
+  setting = layout
+  const capacity = Math.min(draft.length, setting?.stations?.length ?? draft.length)
+  count.max = count.value = String(capacity)
+  count.dispatchEvent(new Event('input', { bubbles: true }))
+  el('layoutName').textContent = layout ? 'Layout · ' + layout.title : 'Palace layout'
+  edit(0)
+}
+el('ordinary').onclick = () => use(cast)
+el('qing').onclick = () => use(qing)
+
+function boxes<T>(
+  id: string,
+  choices: { text: string; key: T }[],
+  selected: T[] | undefined,
+  update: (values: T[]) => void,
+) {
+  const container = el(id)
+  const inputs = choices.map(({ key, text }) => {
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.checked = selected?.includes(key) ?? true
+    input.onchange = () =>
+      update(choices.filter((_, i) => inputs[i].input.checked).map((c) => c.key))
+    const label = document.createElement('label')
+    label.append(input, text)
+    return { input, label }
+  })
+  container.replaceChildren(...inputs.map((c) => c.label))
+  if (!inputs.length) container.textContent = 'None available'
+}
+
+export function edit(seat: number) {
+  const i = Math.min(seat, draft.length - 1)
+  which.replaceChildren(...draft.map((p, index) => new Option(p.role, String(index))))
+  which.value = String(i)
+  const p = draft[i]
+  fields[0].value = p.role
+  fields[1].value = p.identity
+  fields[2].value = p.goal
+  const others = draft.map((person, key) => ({ text: person.role, key })).filter((c) => c.key !== i)
+  boxes('familiar', others, p.familiar, (values) => (p.familiar = values))
+  const names = Object.keys(setting?.places ?? places)
+  const options = names.map((key) => ({ text: key, key }))
+  boxes('knownPlaces', options, p.knownPlaces, (values) => (p.knownPlaces = values))
+}
+
+fields.forEach(
+  (field, i) =>
+    (field.oninput = () => {
+      const p = draft[which.selectedIndex]
+      p[(['role', 'identity', 'goal'] as const)[i]] = field.value
+      if (!i) which.options[which.selectedIndex].text = field.value
+    }),
+)
+which.onchange = () => edit(which.selectedIndex)
+el('allPlaces').onclick = () => {
+  delete draft[which.selectedIndex].knownPlaces
+  edit(which.selectedIndex)
+}
+
+el('pickCast').onclick = () => profileFile.click()
+profileFile.onchange = async () => {
+  const file = profileFile.files?.[0]
+  if (!file) return
+  try {
+    use(JSON.parse(await file.text()), setting)
+  } catch {
+    alert('Choose a court.json file with one to five roles, backgrounds and private goals.')
+  }
+  profileFile.value = ''
+}
+el('pickLayout').onclick = () => layoutFile.click()
+layoutFile.onchange = async () => {
+  const file = layoutFile.files?.[0]
+  if (!file) return
+  try {
+    const layout: Setting = JSON.parse(await file.text())
+    if (!layout?.room?.floor) throw Error('Choose a layout with a floor plan.')
+    const residents = profiles(cast.slice(0, layout.stations.length))
+    new World(dayScene({ setting: layout, residents }).setup)
+    use(draft, layout)
+  } catch (e) {
+    alert(e instanceof Error ? e.message : 'Could not read this layout.')
+  }
+  layoutFile.value = ''
+}
+el('resetLayout').onclick = () => use(draft)
+
+function validCast(size: number) {
+  const data = draft.slice(0, size)
+  const invalid = data.findIndex((p) => [p.goal, p.identity, p.role].some((s) => !s.trim()))
+  if (invalid >= 0) {
+    edit(invalid)
+    throw Error('Please complete all three fields.')
+  }
+  return profiles(data)
+}
+export function configuration(): Draft {
+  const residents = validCast(count.valueAsNumber)
+  const names = setting?.places ?? places
+  const invalid = residents.findIndex((p) => p.knownPlaces?.some((k) => !Object.hasOwn(names, k)))
+  if (invalid >= 0) {
+    edit(invalid)
+    el<HTMLDetailsElement>('knowledge').open = true
+    throw Error(
+      'The selected resident knows places from another layout. Select their destinations for this layout or restore the original layout.',
+    )
+  }
+  const data = { residents, setting }
+  new World(dayScene({ ...data, decorate: true, responsive: true }).setup)
+  return data
+}
+el('save').onclick = () => {
+  try {
+    const data = validCast(draft.length)
+    const link = document.createElement('a')
+    link.download = 'court.json'
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+    )
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  } catch (e) {
+    alert(e instanceof Error ? e.message : 'Invalid cast')
+  }
+}

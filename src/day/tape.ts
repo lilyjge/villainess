@@ -1,6 +1,6 @@
 import type { State, Voice } from '../world/types.ts'
 import { World } from '../world/world.ts'
-import { profiles, type Person as Profile } from '../content/setting.ts'
+import { profiles, type Person as Profile, type Setting } from '../content/setting.ts'
 export { profiles, type Profile }
 
 type Reminder = {
@@ -38,6 +38,7 @@ export type Turn = {
 export type Tape = {
   version: 1
   title?: string
+  setting?: Setting
   cast: Profile[]
   frames: State[]
   turns: Turn[]

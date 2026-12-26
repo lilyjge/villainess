@@ -1,5 +1,5 @@
 import './style.css'
-import qing from './qing.json' with { type: 'json' }
+import { use, edit, configuration } from './setup.ts'
 import { connect } from './live.ts'
 import { entries, speakingTime } from './journal.ts'
 import {
@@ -30,7 +30,7 @@ import type { Shot } from '../view.ts'
 import type { State } from '../world/types.ts'
 import { cast } from './room.ts'
 import { Rounds } from './rounds.ts'
-import { profiles, type Profile, Replay, type Tape, type Turn } from './tape.ts'
+import { type Profile, Replay, type Tape, type Turn } from './tape.ts'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>(id)!
 const icons = () =>
@@ -63,62 +63,6 @@ const clock = (tick: number) =>
 const colors = ['#bad7ff', '#99e1c8', '#f29ab0', '#f1cc7a', '#c4a1e7']
 const pressed = (el: HTMLElement, value: boolean) => el.setAttribute('aria-pressed', String(value))
 const editor = $<HTMLDialogElement>('#settings')
-const which = $<HTMLSelectElement>('#which')
-const fields = ['#name', '#identity', '#aim'].map((id) => $<HTMLInputElement>(id))
-const count = $<HTMLInputElement>('#count')
-let draft: Profile[] = profiles(cast)
-function use(data: Profile[]) {
-  draft = profiles(data)
-  count.max = count.value = String(draft.length)
-  count.dispatchEvent(new Event('input', { bubbles: true }))
-  edit(0)
-}
-$('#ordinary').onclick = () => use(cast)
-$('#qing').onclick = () => use(qing)
-function edit(i: number) {
-  which.replaceChildren(...draft.map((p, index) => new Option(p.role, String(index))))
-  which.value = String(i)
-  const p = draft[i]
-  fields[0].value = p.role
-  fields[1].value = p.identity
-  fields[2].value = p.goal
-}
-fields.forEach(
-  (field, i) =>
-    (field.oninput = () => {
-      const p = draft[which.selectedIndex]
-      p[(['role', 'identity', 'goal'] as const)[i]] = field.value
-      if (!i) which.options[which.selectedIndex].text = field.value
-    }),
-)
-which.onchange = () => edit(which.selectedIndex)
-const profileFile = $<HTMLInputElement>('#profileFile')
-$('#pickCast').onclick = () => profileFile.click()
-profileFile.onchange = async () => {
-  const file = profileFile.files?.[0]
-  if (!file) return
-  try {
-    use(JSON.parse(await file.text()))
-  } catch {
-    alert('Choose a court.json file with one to five roles, backgrounds and private goals.')
-  }
-  profileFile.value = ''
-}
-$('#save').onclick = () => {
-  const invalid = draft.findIndex((p) => [p.goal, p.identity, p.role].some((s) => !s.trim()))
-  if (invalid >= 0) {
-    edit(invalid)
-    alert('Please complete all three fields.')
-    return
-  }
-  const link = document.createElement('a')
-  link.download = 'court.json'
-  link.href = URL.createObjectURL(
-    new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' }),
-  )
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-}
 async function start() {
   icons()
   const [{ scene }] = await Promise.all([loadModel('/models/consort-day.glb'), artworkReady])
@@ -132,7 +76,7 @@ async function start() {
   const shots = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-shot]'))
   const embedded = $('#episode')
   let tape: Tape | undefined = embedded ? JSON.parse(embedded.textContent!) : undefined
-  if (tape) use(tape.cast)
+  if (tape) use(tape.cast, tape.setting)
   let eyes: Eyes | undefined, rounds: Rounds | undefined, replay: Replay | undefined
   let residents: Profile[] = cast,
     state: State,
@@ -212,25 +156,22 @@ async function start() {
   }
   let receiving = false
   if (document.querySelector('meta[name="local-court"]')) {
-    connect(
-      () => draft,
-      (next, running, label) => {
-        if (next && tape !== next) {
-          tape = next
-          if (!editor.open) use(next.cast)
-          load(next)
-        }
-        receiving = running
-        $('#mode').textContent = label
-        if (replay && next) {
-          seek.max = String(replay.end)
-          inspection = -1
-          if (!journal.hidden) listEntries()
-        }
-        for (const id of ['local', 'open', 'restart'])
-          $<HTMLButtonElement>('#' + id).disabled = running
-      },
-    )
+    connect(configuration, (next, running, label, restore) => {
+      if (next && tape !== next) {
+        tape = next
+        if (restore && !editor.open) use(next.cast, next.setting)
+        load(next)
+      }
+      receiving = running
+      $('#mode').textContent = label
+      if (replay && next) {
+        seek.max = String(replay.end)
+        inspection = -1
+        if (!journal.hidden) listEntries()
+      }
+      for (const id of ['local', 'open', 'restart'])
+        $<HTMLButtonElement>('#' + id).disabled = running
+    })
   }
   function jump(tick: number) {
     if (!replay) return
@@ -455,7 +396,7 @@ async function start() {
           (u.unreported ? ' · ' + u.unreported + ' missing reports' : '') +
           (u.medianMs ? ' · ' + (u.medianMs / 1000).toFixed(1) + 's median' : '')
         : 'No subscription calls in this mode.'
-    edit(Math.min(seat, draft.length - 1))
+    edit(seat)
     editor.showModal()
   }
   $('#inspect').onclick = $('#close').onclick = inspect
@@ -482,7 +423,7 @@ async function start() {
       const next = JSON.parse(await selected.text())
       load(next)
       tape = next
-      use(next.cast)
+      use(next.cast, next.setting)
     } catch {
       alert('Could not open this recording. Choose day.json from a court session.')
     }
