@@ -134,6 +134,14 @@ The [recorder](../scripts/record-day.mjs) uses the local browser and FFmpeg to r
 
 Run `node tests/day-life.mjs --seconds 300 --qing --out test-results/day/walk` to record a five-minute preview through the same private cameras as the interactive page. Pick a fresh directory. Drop `--qing` for the opening routines. Change `--seed 109` to vary the walk. This check is offline. The saved `day.json` contains local movements and speech, including physical checkpoints for seeking. Use the recorder above with that directory to frame a clip.
 
+For the 41.5 s **Morning** cut and a five-minute interactive companion, run the commands below. The [camera list](../scripts/routines-shots.json) assumes the opening English cast with working eyes and seed 109 at `40ca286`. Reuse the recorded file to keep the same actions on other hardware. The last seconds show the attendant stopping to listen at the garden rail. Seek to 02∶34 in the interactive replay or select the line in **L** to watch from another angle.
+
+```sh
+node tests/day-life.mjs --seconds 300 --seed 109 --out test-results/day/walkthrough
+npm run day:record -- test-results/day/walkthrough scripts/routines-shots.json Morning
+npm run day:build -- test-results/day/walkthrough/day.json test-results/day/Morning.html
+```
+
 At `d07a8ae` with the default seed the five Qing routines walked 920 metres in total, with three greeting pauses and eight nods. There were 104 completed walks, seven failed attempts and 3,703 camera samples. The opening routines originally used 4,004 samples and delivered the fan at tick 673. With a [check for a nearby listener](cognition.md#looking-up-before-speaking) they used 3,924 samples, spoke nine prepared lines and delivered the fan at tick 686. In each run all 487 sampled states matched after seeking backward. The checks cover reproducibility on this machine. A greeting is a visible response to a signal and cannot establish what either person understood.
 
 On the M4 with Metal and Chromium 148 at 1920 × 1080, a four-second orbit averaged 120 fps with one, five or ten walkers. The five-person exterior also averaged 120 fps. Adding staggered first-person rendering, RGB compression and motion and gesture processing at six pictures per second per walker gave 110 fps with five people and 61 with ten. The 95th percentile frame times were 16.5 and 24.9 ms respectively. These are local measurements of the same rig in different wardrobes. They exclude the time spent transferring, storing and interpreting a picture on the host. Run the benchmark on the target device to check how well it handles the extra cameras.
