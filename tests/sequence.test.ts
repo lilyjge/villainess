@@ -168,11 +168,11 @@ function setup() {
   const pending = new Pending(run, projections, id, true)
   const { world } = run
   const person = world.body(id)
-  function open() {
+  function open(changeHands = false) {
     run.channel(id).inspect = true
     if (world.state.tick) run.advance(10)
     const packet = run.input(id)!
-    packet.actions = [...packet.actions, 'sequence']
+    packet.actions = [...packet.actions, 'sequence', ...(changeHands ? ['switch'] : [])]
     const serial = pending.begin(packet)
     return (action: Reply) => {
       const outcome = pending.finish(serial, { action, speech: null })
@@ -191,6 +191,29 @@ const plan: Reply = {
     { action: 'bow', lowerEyes: true },
   ],
 }
+test('a change requires the capability in this packet, alone or as a later step', () => {
+  const change = { action: 'switch', fromHand: 'right' } as const
+  for (const grouped of [false, true]) {
+    for (const bad of [undefined, { frame: 1, uv: [0.5, 0.5] }, { fromHand: 'north' }, {}]) {
+      const { world, open } = setup()
+      const motion = { ...change, ...bad }
+      const action = (
+        grouped ? { action: 'sequence', sequence: [{ action: 'wait' }, motion] } : motion
+      ) as Reply
+      const ok = bad && !Object.keys(bad).length
+      assert.equal(open(!!bad)(action), ok ? 'issued' : 'rejected')
+      const commands = world.body(id).queue
+      assert.equal(commands.length, ok ? (grouped ? 2 : 1) : 0)
+      if (ok) {
+        const last = commands.at(-1)!
+        assert(last.action === 'switch')
+        assert.equal(last.hand, 'right')
+        assert(!('frame' in last))
+      }
+    }
+  }
+})
+
 test('a delayed stop belongs to a sequence through its next step, never to anything later', () => {
   for (const replace of [false, true]) {
     const { open, run, world, person } = setup()

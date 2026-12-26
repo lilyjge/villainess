@@ -60,7 +60,7 @@ class Handoff(Script):
         return 100, response
 
 
-async def run(root, green, screen):
+async def bench(root, green, screen, script, turns=3, loss=33):
     fixtures = Path("tests/fixtures")
     setting = json.loads((fixtures / "carry.json").read_text())
     room = setting["room"]
@@ -74,7 +74,7 @@ async def run(root, green, screen):
                 "width": 2.2,
                 "depth": 0.032,
                 "height": 1.8,
-                "loss": 33,
+                "loss": loss,
                 "finish": "lattice",
             }
         )
@@ -87,19 +87,28 @@ async def run(root, green, screen):
         live=False,
         replay=False,
         people=2,
-        turns=3,
-        seconds=9,
-        limit=12,
+        turns=turns,
+        seconds=(turns * 5 + 3) // 2,
+        limit=turns * 4,
         speed=1,
         interval=2.5,
         compact=True,
     )
-    handoff = Handoff()
-    with patch("host.day.Rehearsal", return_value=handoff):
+    with patch("host.day.Rehearsal", return_value=script):
         await play(args)
     before = (args.out / "day.json").read_bytes()
     data = json.loads(before)
     effects = json.loads((args.out / "archives/day.json").read_bytes())["effects"]
+    args.replay = True
+    await play(args)
+    assert (args.out / "day.json").read_bytes() == before
+    await asyncio.to_thread(subprocess.run, ["node", "tests/day-replay.mjs", args.out], check=True)
+    return data, effects
+
+
+async def run(root, green, screen):
+    handoff = Handoff()
+    data, effects = await bench(root, green, screen, handoff)
     changes = [(e["tick"], e["item"], e.get("via")) for e in effects if e["kind"] == "transfer"]
     failures = [e for e in effects if e["kind"] == "fail"]
     ends = [i["location"] for i in data["frames"][-1]["items"]]
@@ -120,10 +129,6 @@ async def run(root, green, screen):
     assert ends[0] == {"owner": "a", "hand": "right"}
     assert ends[1]["owner"] == ("b" if accept else "a")
     assert ("loadOffset" in ends[1]) != accept
-    args.replay = True
-    await play(args)
-    assert (args.out / "day.json").read_bytes() == before
-    await asyncio.to_thread(subprocess.run, ["node", "tests/day-replay.mjs", args.out], check=True)
     return handoff.inputs
 
 

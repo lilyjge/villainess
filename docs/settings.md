@@ -74,6 +74,16 @@ In a new day (`carryLoads`), try the [loaded board](../tests/fixtures/carry.json
 Run `node --test tests/cargo.test.ts` for changes to capacity, movement and obstacles. `node tests/day-cargo.mjs` uses private pictures for pickup and handoff with two different loads. `.venv/bin/python -B -m tests.cargo_replay` changes the colour in the complete recorded loop. A local control accepts one colour. When a screen covers the view, both versions have identical receiver inputs including timing and speech.
 - The capability flag belongs to the [session](../host/day.py), independent of the scene. Earlier recordings retain their original schema and geometry. To add a related movement, route the private request through [controls](../src/perception/actions.ts), implement contact and interruption in [world](../src/world/world.ts) and derive the pose from its saved state. Preserve the outcomes of completed parts when a later action fails.
 
+### Using the other hand
+
+In a [new day](../host/change.py) the `handChange` flag allows a resident to request this movement on its own or in a sequence.
+
+```json
+{"fromHand":"right","action":"switch"}
+```
+
+Specify the hand that carries the load when the movement starts. A picture, item name and recipient are unnecessary. With the workbench above, take the board in the right hand, then use **Move… → Change hands**. The board and its contents move together. Try stopping before and after the [new grip](cognition.md#changing-hands). Each piece keeps its actual owner and hand on replay. This also works seated if the movement clears the lap.
+
 ### Offering an object to another person
 
 When a person holds an object they can extend the occupied hand into open air. The following request is relative to the person's current body. The three numbers are leftward displacement, height above the floor and forward displacement in metres.
@@ -186,7 +196,7 @@ The [workroom check](../tests/sequence_replay.py) shows how to use a single priv
 
 ### Extending the decision interface
 
-The host builds a versioned response from the [session's capabilities](../host/repertoire.py). A stored schedule determines the allowed vocabulary and exact instructions for replay. Leave earlier response types and guidance intact. For a new command, add a strict response type, pair it with guidance in the table and enable it in the schedule for fresh sessions. Keep the physical implementation and private observations independent of the model. A host request cannot directly pass an object key, the location of another person or world coordinates. Exercise both the selected action and rejected, hidden and interrupted cases. [Retracing](cognition.md#finding-the-way-back) is an example of associating a personal observation with locomotion without changing any setting file.
+The host builds a versioned response from the [session's capabilities](../host/repertoire.py). A stored schedule determines the allowed vocabulary and exact instructions for replay. Leave earlier response types and guidance intact. For a new command, add a strict response type, pair it with guidance in the table and enable it in the schedule for fresh sessions. For a compact day, add its schema to `COMPACT` as well. New guidance after the base set is appended in order. Keep the physical implementation and private observations independent of the model. A host request cannot directly pass an object key, the location of another person or world coordinates. Exercise both the selected action and rejected, hidden and interrupted cases. [Retracing](cognition.md#finding-the-way-back) is an example of associating a personal observation with locomotion without changing any setting file.
 
 ### Writing and carrying information
 

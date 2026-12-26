@@ -6,8 +6,9 @@ remain replayable, including their exact text and order of properties.
 
 from functools import partial
 
-from .brief import EDITION, GAPS, DailyChoice, DailyFollowing
+from .brief import EDITION, GAPS, DailyChanging, DailyChoice, DailyFollowing
 from .brief import guidance as day_guidance
+from .change import CHANGE, ChangingChoice
 from .cognition import GUIDANCE, VOICES, Attention, SituatedTurn
 from .expression import FACIAL_MOVEMENT, VisibleChoice
 from .follow import FOLLOW, FollowingChoice
@@ -90,7 +91,16 @@ SITUATED = (
     ("headMovement", HeadChoice, HEAD_MOVEMENT),
     ("writing", WritingChoice, WRITING),
     ("following", FollowingChoice, FOLLOW),
+    ("handChange", ChangingChoice, CHANGE),
 )
+
+# Compact guidance consolidates the original set through writing. Reuse
+# each subsequent extension's own guidance in both forms of the contract.
+COMPACT = {
+    WritingChoice: DailyChoice,
+    FollowingChoice: DailyFollowing,
+    ChangingChoice: DailyChanging,
+}
 
 
 def configure(session, config):
@@ -98,13 +108,15 @@ def configure(session, config):
     edition = config.get("guidance")
     if edition is None:
         return
-    following = session.reply is FollowingChoice
-    if edition != EDITION or not (following or session.reply is WritingChoice):
+    if edition != EDITION or session.reply not in COMPACT:
         raise ValueError("Unknown or incomplete guidance edition")
     session.instructions = day_guidance(config["scene"])
-    if following:
-        session.instructions += FOLLOW
-    session.reply = DailyFollowing if following else DailyChoice
+    for _, schema, guidance in SITUATED:
+        if schema in COMPACT and schema is not WritingChoice:
+            session.instructions += guidance
+        if schema is session.reply:
+            break
+    session.reply = COMPACT[session.reply]
 
 
 def _recorded_contract(session, config):
@@ -157,6 +169,7 @@ def _recorded_contract(session, config):
             scenes=scenes,
             exchanges=exchanges,
             appearances=timing.get("appearanceMemory", False),
+            pending_grip=timing.get("pendingGrip", False),
         ),
     )
     if scenes:

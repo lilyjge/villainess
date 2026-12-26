@@ -29,6 +29,7 @@ class Attention:
     scenes: bool = False
     appearances: bool = False
     exchanges: bool = False
+    pending_grip: bool = False
 
     def __post_init__(self):
         if (
@@ -39,6 +40,37 @@ class Attention:
             or self.beliefs < 0
         ):
             raise ValueError("Invalid focus limits")
+
+
+LOAD_MOVEMENTS = ("reach", "accept", "place", "switch")
+
+
+def prediction_source(life, recent):
+    """Keep a pending comparison through a decision to continue moving.
+
+    The subsequent opening can resolve the comparison only if the character
+    still felt the ongoing movement when they last chose to wait. A stop,
+    another primary movement or a settled hand retires that comparison.
+    """
+    if not recent or recent[-1].get("action"):
+        return recent[-1:]
+    request = next((r for r in reversed(recent[:-1]) if r.get("action")), None)
+    if not request:
+        return []
+    movement = request["action"]
+    verb = movement["action"]
+    if verb not in (*LOAD_MOVEMENTS, "sequence"):
+        return []
+    previous = life.recent(recent[-1]["opened"], "body", 1, request["tick"] + 1)
+    if not previous:
+        return []
+    body = previous[0]
+    if verb == "sequence":
+        if body.get("step", {}).get("total") != len(movement["sequence"]):
+            return []
+    elif body.get("activity") != verb:
+        return []
+    return [request]
 
 
 def hand_expectation(recent, body):
@@ -54,29 +86,30 @@ def hand_expectation(recent, body):
         # later part. At rest compare only with the intended final load.
         if status:
             steps = steps[: status["index"] - int(status.get("pending", False))]
-        action = next(
-            (m for m in reversed(steps) if m["action"] in ("reach", "accept", "place")), {}
-        )
+        action = next((m for m in reversed(steps) if m["action"] in LOAD_MOVEMENTS), {})
     verb = action.get("action")
-    hand = action.get("hand")
-    if hand not in body["hands"] or verb not in ("reach", "accept", "place"):
+    hand = action.get("fromHand" if verb == "switch" else "hand")
+    if hand not in body["hands"] or verb not in LOAD_MOVEMENTS:
         return None
-    expected = "empty" if verb == "place" else "loaded"
-    felt = "empty" if body["hands"][hand] == "empty" else "loaded"
-    test = (
-        "pending"
-        if body.get("activity") == verb
-        else "consistent"
-        if felt == expected
-        else "unexpected"
+
+    def compare(side, expected):
+        felt = "empty" if body["hands"][side] == "empty" else "loaded"
+        return {"hand": side, "expected": expected, "felt": felt}
+
+    first = compare(hand, "empty" if verb in ("place", "switch") else "loaded")
+    match = first["expected"] == first["felt"]
+    report = {"request": prev["ref"], **first}
+    if verb == "switch":
+        other = "left" if hand == "right" else "right"
+        if other not in body["hands"]:
+            return None
+        second = compare(other, "loaded")
+        report["receiving"] = second
+        match = match and second["expected"] == second["felt"]
+    report["comparison"] = (
+        "pending" if body.get("activity") == verb else "consistent" if match else "unexpected"
     )
-    return {
-        "request": prev["ref"],
-        "hand": hand,
-        "expected": expected,
-        "felt": felt,
-        "comparison": test,
-    }
+    return report
 
 
 def source(life, ref, now):
@@ -317,6 +350,7 @@ class SituatedTurn(Turn):
         # Keep the current conversation available, but trigger a reminder
         # only when a new cue arrives. Include speech heard during a call.
         previous = self.context["recent"]
+        self.expected = prediction_source(life, previous) if policy.pending_grip else previous[-1:]
         start = previous[-1]["opened"] if previous else now - policy.conversation
         new_words = [v for v in dialogue if v["tick"] >= start]
         recall = recollect(
@@ -372,9 +406,13 @@ class SituatedTurn(Turn):
             if "ref" in origin:
                 refs.add(origin["ref"])
         packet["availableSources"] = sorted(refs)
-        expectation = hand_expectation(self.context["recent"], packet["self"])
+        expectation = hand_expectation(self.expected, packet["self"])
         if expectation:
             packet["handPrediction"] = expectation
+            # A null turn in between can place the source just beyond the
+            # ordinary two recent reports. Keep the original dated citation.
+            if expectation["request"] not in refs:
+                packet["availableSources"] = sorted(refs | {expectation["request"]})
         return packet
 
 

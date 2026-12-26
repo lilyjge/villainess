@@ -208,6 +208,58 @@ class Cognition(unittest.TestCase):
         self.assertNotIn("success", report)
         self.assertEqual(body["hands"]["left"], "light load")
 
+    def test_a_decision_to_continue_preserves_only_unfinished_motor_predictions(self):
+        hands = {"left": "light load", "right": "empty"}
+        action = {"action": "reach", "hand": "left"}
+
+        def packet(activity, movement=None, *, enabled=True, later=0):
+            life = self.observer()
+            life.remember(1, 0, 10, FINAL | {"action": action, "notes": []})
+            life.sample([{"tick": 31, "sense": "body", "activity": activity, "hands": hands}])
+            life.remember(2, 40, 70, FINAL | {"action": movement, "notes": []})
+            if later:
+                life.remember(3, 76, 80, FINAL | {"notes": []})
+            life.sample([{"tick": 91, "sense": "body", "activity": "idle", "hands": hands}])
+            start = dispatch(122, 2, 4)
+            start["packet"]["self"]["hands"] = hands
+            return SituatedTurn(life, start, None, policy=Attention(pending_grip=enabled)).packet()
+
+        for later in (0, 1):
+            confirmed = packet("reach", later=later)
+            self.assertEqual(confirmed["handPrediction"]["comparison"], "consistent")
+            self.assertEqual(confirmed["handPrediction"]["request"], "turn:1")
+            self.assertIn("turn:1", confirmed["availableSources"])
+            self.assertNotIn("handPrediction", packet("idle", later=later))
+        self.assertNotIn("handPrediction", packet("reach", enabled=False))
+        self.assertNotIn("handPrediction", packet("reach", {"action": "stop"}))
+        self.assertNotIn("handPrediction", packet("place"))
+
+    def test_compare_both_grips_only_after_the_transfer_was_attempted(self):
+        change = {"action": "switch", "fromHand": "right"}
+        steps = [{"action": "reach", "hand": "right"}, change]
+        recent = [{"ref": "turn:9", "action": {"action": "sequence", "sequence": steps}}]
+        hands = {"left": "empty", "right": "light load"}
+        body = {"hands": hands, "activity": "idle", "step": {"index": 2, "pending": True}}
+        before = hand_expectation(recent, body)
+        self.assertEqual(before["expected"], "loaded")
+        self.assertEqual(before["comparison"], "consistent")
+        self.assertNotIn("receiving", before)
+        body.pop("step")
+        self.assertEqual(
+            hand_expectation(recent, body | {"activity": "switch"})["comparison"], "pending"
+        )
+        for a, b in (("light load", "light load"), ("empty", "empty"), ("empty", "heavy load")):
+            hands.update(left=a, right=b)
+            self.assertEqual(hand_expectation(recent, body)["comparison"], "unexpected")
+        hands.update(left="light load", right="empty")
+        after = hand_expectation(recent, body)
+        self.assertEqual(after["comparison"], "consistent")
+        self.assertEqual(
+            after["receiving"], {"hand": "left", "expected": "loaded", "felt": "loaded"}
+        )
+        self.assertEqual(after, hand_expectation([{"ref": "turn:9", "action": change}], body))
+        self.assertNotIn("success", after)
+
     def test_a_line_attempted_while_still_speaking_is_not_remembered_as_said(self):
         life = self.observer()
         speech = {"volume": "normal", "text": "Leave it there."}

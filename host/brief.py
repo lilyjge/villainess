@@ -4,6 +4,7 @@ The session records the edition. Extensions can inherit the same validation
 and append their own instructions. Keep older editions stable for replay.
 """
 
+from .change import ChangingChoice
 from .follow import FollowingChoice
 from .writing import WritingChoice
 
@@ -32,6 +33,10 @@ class DailyChoice(CompactSchema, WritingChoice):
 
 
 class DailyFollowing(CompactSchema, FollowingChoice):
+    pass
+
+
+class DailyChanging(CompactSchema, ChangingChoice):
     pass
 
 

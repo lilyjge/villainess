@@ -13,6 +13,7 @@ type Attempt =
   | ({ action: 'follow'; gap: number } & Pixel)
   | ({ action: 'look' | 'walk' | 'sit' | 'watch' } & Pixel)
   | { action: 'offer'; extend: [number, number, number]; holdSeconds: number; hand: Hand }
+  | { action: 'switch'; fromHand: Hand }
   | (HandRequest & Pixel)
   | { action: 'walk'; place: string }
   | { action: 'walk'; left: number; forward: number }
@@ -72,6 +73,11 @@ const radians = (degrees: number) => (degrees * Math.PI) / 180
 // Only the body's own controller translates relative turns or image points.
 // The model cannot pass a command, an object identifier or a world position.
 function translate(a: Attempt, packet: Packet, yaw: number, speech: Voice | null): Request | null {
+  if (a.action === 'switch') {
+    if (!packet.actions.includes('switch') || 'frame' in a || 'uv' in a || 'offset' in a)
+      return null
+    return { action: 'switch', hand: a.fromHand }
+  }
   if ('frame' in a) {
     if (!packet.targets.some((i) => a.frame === i.frame)) return null
     if (a.action === 'point')

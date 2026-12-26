@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readTape, type Turn } from '../src/day/tape.ts'
+import { recordRoutines } from '../src/day/capture.ts'
 import { paper, stone } from '../src/content/reach.ts'
 import { gallery } from '../src/content/storage.ts'
 import { opposite } from '../src/world/change.ts'
@@ -7,6 +9,35 @@ import { carriedBox, handMass, held, overlaps } from '../src/world/geometry.ts'
 import { World } from '../src/world/world.ts'
 import { contactTick, exchangeTicks, type Hand, type Item, type Panel } from '../src/world/types.ts'
 import room from './fixtures/carry.json' with { type: 'json' }
+
+test('replay distinguishes a missing second load from a match or an unfinished attempt', () => {
+  const fixture = recordRoutines(2)
+  const prediction = {
+    hand: 'right',
+    expected: 'empty',
+    felt: 'empty',
+    comparison: 'unexpected',
+    receiving: { hand: 'left', expected: 'loaded', felt: 'empty' },
+  } as const
+  const check = (patch: Partial<NonNullable<Turn['prediction']>>) =>
+    readTape({
+      ...fixture,
+      turns: [
+        {
+          seat: 0,
+          tick: 10,
+          prediction: { ...prediction, ...patch },
+          result: { status: 'finished' },
+        },
+      ],
+    })
+  check({})
+  check({ comparison: 'pending' })
+  check({ receiving: undefined, comparison: 'consistent' })
+  assert.throws(() => check({ comparison: 'consistent' }), /Invalid turn/)
+  assert.throws(() => check({ hand: 'left' }), /Invalid turn/)
+  assert.throws(() => check({ expected: 'loaded' }), /Invalid turn/)
+})
 
 const shaft = {
   ...stone,

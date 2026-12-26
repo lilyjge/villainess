@@ -2,6 +2,7 @@ import unittest
 
 from pydantic import ValidationError
 
+from host.change import ChangingChoice
 from host.follow import FollowingChoice
 from host.model import InvalidReply
 from host.posture import PostureChoice, WatchingChoice
@@ -64,14 +65,45 @@ class PostureTest(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 check(**invalid)
 
+    def test_changing_hands_uses_only_own_hand_without_picture(self):
+        for side in ("right", "left"):
+            change = {"fromHand": side, "action": "switch"}
+            for grouped in (False, True):
+
+                def answer(request, grouped=grouped, side=side):
+                    if grouped:
+                        request = {
+                            "sequence": [{"action": "point", "hand": side}, request],
+                            "action": "sequence",
+                        }
+                    finish = decision(None) | {"action": request, "head": None, "face": None}
+                    return {"choice": {"finish": finish}}
+
+                valid = answer(change)
+                choice = ChangingChoice.model_validate(valid)
+                choice.check(PACKET)
+                self.assertEqual(choice.model_dump(), valid)
+                with self.assertRaises(ValidationError):
+                    FollowingChoice.model_validate(valid)
+                for patch in ({"fromHand": "both"}, {"frame": 0}, {"item": 1}, {"owner": "other"}):
+                    with self.assertRaises(ValidationError):
+                        ChangingChoice.model_validate(answer(change | patch))
+
     def test_schema_has_distinct_initial_keys(self):
+        self.alternatives("ChangingFinal", ChangingChoice)
+        self.alternatives("ChangingSequence", ChangingChoice)
         self.alternatives("FollowingFinal", FollowingChoice)
         for base, cls in [("PostureFinal", PostureChoice), ("WatchingFinal", WatchingChoice)]:
             self.alternatives(base, cls)
 
     def alternatives(self, base, cls):
         defs = cls.model_json_schema()["$defs"]
-        arms = defs[base]["properties"]["action"]["anyOf"]
+        fields = defs[base]["properties"]
+        arms = (
+            fields["sequence"]["items"]["anyOf"]
+            if "sequence" in fields
+            else fields["action"]["anyOf"]
+        )
         first = [
             next(iter(defs[a["$ref"].split("/")[-1]]["properties"])) for a in arms if "$ref" in a
         ]

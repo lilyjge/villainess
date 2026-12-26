@@ -121,6 +121,34 @@ function validMotion(m: ShortMovement, now: number) {
     ['ahead', 'ahead left', 'ahead right'].includes(m.where)
   )
 }
+type HandFeedback = {
+  hand: 'left' | 'right'
+  expected: 'empty' | 'loaded'
+  felt: 'empty' | 'loaded'
+}
+function validFeedback(grip: HandFeedback) {
+  return (
+    grip &&
+    (grip.hand === 'left' || grip.hand === 'right') &&
+    ['empty', 'loaded'].includes(grip.expected) &&
+    ['empty', 'loaded'].includes(grip.felt)
+  )
+}
+function validPrediction(grip: NonNullable<Turn['prediction']>) {
+  if (!validFeedback(grip)) return false
+  const other = grip.receiving
+  if (
+    other !== undefined &&
+    (!validFeedback(other) ||
+      grip.hand === other.hand ||
+      grip.expected !== 'empty' ||
+      other.expected !== 'loaded')
+  )
+    return false
+  const same = grip.expected === grip.felt && (!other || other.expected === other.felt)
+  return grip.comparison === 'pending' || grip.comparison === (same ? 'consistent' : 'unexpected')
+}
+
 export type Turn = {
   seat: number
   tick: number
@@ -137,12 +165,12 @@ export type Turn = {
   notes?: { aim: string; text: string; state: string }[]
   focus?: Reminder[]
   belief?: Belief & { basis: string }
-  prediction?: {
-    hand: 'left' | 'right'
-    expected: 'empty' | 'loaded'
-    felt: 'empty' | 'loaded'
-    comparison: 'consistent' | 'pending' | 'unexpected'
-  } | null
+  prediction?:
+    | (HandFeedback & {
+        receiving?: HandFeedback
+        comparison: 'consistent' | 'pending' | 'unexpected'
+      })
+    | null
   image?: { png: string; tick: number }
   earlierImage?: { png: string; tick: number }
   result: {
@@ -305,6 +333,7 @@ export function readTape(t: Tape) {
           turn.action.sequence.some(
             (s) => typeof s?.action !== 'string' || s.action === 'sequence',
           ))) ||
+      (turn.prediction != null && !validPrediction(turn.prediction)) ||
       (turn.belief && !isBelief(turn.belief, turn.tick)) ||
       (turn.focus &&
         (!Array.isArray(turn.focus) ||

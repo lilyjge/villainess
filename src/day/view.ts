@@ -646,14 +646,19 @@ async function start() {
       const prediction = turn?.prediction
       if (prediction) {
         heading(focus, 'Hand feedback at decision')
-        const feedback = document.createElement('p')
-        feedback.textContent = [
-          prediction.hand + ' hand',
-          'expected ' + prediction.expected,
-          'felt ' + prediction.felt,
-          prediction.comparison,
-        ].join(' · ')
-        focus.append(feedback)
+        for (const grip of [prediction, prediction.receiving]) {
+          if (!grip) continue
+          const feedback = document.createElement('p')
+          feedback.textContent = [
+            grip.hand + ' hand',
+            'expected ' + grip.expected,
+            'felt ' + grip.felt,
+          ].join(' · ')
+          focus.append(feedback)
+        }
+        const comparison = document.createElement('p')
+        comparison.textContent = 'Comparison · ' + prediction.comparison
+        focus.append(comparison)
       }
       if (turn?.focus?.length) {
         heading(focus, 'Recalled at ' + clock(turn.opened ?? turn.tick))

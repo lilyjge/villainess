@@ -9,11 +9,13 @@ from host.brief import (
     EDITION,
     GAPS,
     INITIAL,
+    DailyChanging,
     DailyChoice,
     DailyFollowing,
     guidance,
     without_labels,
 )
+from host.change import CHANGE, ChangingChoice
 from host.day import Day
 from host.follow import FOLLOW, FollowingChoice
 from host.locomotion import CourtChoice, ExchangeChoice
@@ -43,9 +45,9 @@ class Contracts(unittest.TestCase):
 
     def test_daily_guide_keeps_every_action_and_order(self):
         full, brief = current()
-        self.assertIs(full.reply, FollowingChoice)
-        self.assertIs(brief.reply, DailyFollowing)
-        self.assertEqual(brief.instructions, BRIEF + FOLLOW)
+        self.assertIs(full.reply, ChangingChoice)
+        self.assertIs(brief.reply, DailyChanging)
+        self.assertEqual(brief.instructions, BRIEF + FOLLOW + CHANGE)
         flags = {flag: True for flag, _, _ in SITUATED if flag != "following"}
         prior = {
             "scene": {"timedOffers": True},
@@ -54,6 +56,12 @@ class Contracts(unittest.TestCase):
         }
         self.assertIs(contract(prior).reply, WritingChoice)
         self.assertIs(contract(prior | {"guidance": EDITION}).reply, DailyChoice)
+        prior["schedule"].update(following=True, handChange=False)
+        self.assertIs(contract(prior).reply, FollowingChoice)
+        older = contract(prior | {"guidance": EDITION})
+        self.assertIs(older.reply, DailyFollowing)
+        self.assertNotIn(CHANGE, older.instructions)
+        self.assertTrue(older.instructions.endswith(FOLLOW))
         self.assertLess(len(BRIEF), len(full.instructions) / 2)
         self.assertEqual(brief.turn_type.keywords, full.turn_type.keywords)
         canonical = full.reply.model_json_schema()

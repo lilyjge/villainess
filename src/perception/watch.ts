@@ -5,7 +5,7 @@ import type { Cue, Self, Sight } from './evidence.ts'
 import type { Projections } from './projection.ts'
 
 type Compare = (a: Sight, b: Sight, ignoreWithin: number) => ReturnType<Projections['change']>
-const manual = ['reach', 'place', 'offer', 'accept', 'open', 'close', 'slide', 'write']
+const manual = ['reach', 'place', 'offer', 'accept', 'open', 'close', 'slide', 'write', 'switch']
 
 // This selector keeps observing during an outstanding call. A local selection
 // is only a candidate for attention. The separate scheduler decides whether to

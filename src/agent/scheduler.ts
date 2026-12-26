@@ -6,7 +6,7 @@ import { picture, type Focus, type Selection, type Trigger } from '../perception
 import type { Projections } from '../perception/projection.ts'
 import type { Cue, Image } from '../perception/evidence.ts'
 import { durations } from '../core/gait.ts'
-import { hz, handTicks } from '../world/types.ts'
+import { hz, exchangeTicks, handTicks } from '../world/types.ts'
 import { Pending, type Volition } from './pending.ts'
 import type { Decision, Packet } from './controller.ts'
 
@@ -115,9 +115,11 @@ export class Scheduler {
         ? c.ticks
         : 'at' in c && c.action !== 'sit'
           ? handTicks(c, a)
-          : c.action === 'bow'
-            ? durations.bow * hz
-            : 0
+          : c.action === 'switch'
+            ? exchangeTicks
+            : c.action === 'bow'
+              ? durations.bow * hz
+              : 0
     const end = a.start + duration
     return end > this.next && end - this.next <= hz / 4 ? Math.min(end, this.wake) : this.next
   }
