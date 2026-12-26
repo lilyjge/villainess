@@ -2,6 +2,7 @@ import { Matrix4, Vector3, type PerspectiveCamera } from 'three'
 import { silhouette, type Search } from './orient.ts'
 import { Appearances } from './appearance.ts'
 import { SpeechMotion } from './speech-motion.ts'
+import { gestureSamples } from './gesture.ts'
 import { Glimpses } from './glimpse.ts'
 import { field, Pursuit } from './pursuit.ts'
 import { hz } from '../core/gait.ts'
@@ -39,6 +40,12 @@ export class Projections {
   orient(actor: string, frame: number, tick: number, sector: Search) {
     const surface = this.records.get(actor)?.get(frame)
     if (surface?.tick === tick) return silhouette(surface, sector, this.movement.get(actor))
+  }
+  gestures(actor: string, frame: number, tick: number, heading: number) {
+    const view = this.records.get(actor)?.get(frame)
+    if (view?.tick !== tick) return []
+    const light = this.movement.get(actor)?.light(view)
+    return light ? gestureSamples(view, light, heading) : []
   }
   colors(actor: string, frame: number, pixels: Uint8Array) {
     const follower = this.tracker(actor)

@@ -39,7 +39,8 @@ await visualWorker(async (page) => {
           },
         })
         const practice = new Practice(r)
-        const looks = [],
+        const indications = [],
+          looks = [],
           unknown = [],
           snapshots = []
         const start = performance.now()
@@ -47,6 +48,8 @@ await visualWorker(async (page) => {
           practice.step()
           for (const [seat, p] of s.people.entries()) {
             const g = p.glance
+            if (g?.indicated !== undefined && g.start === i)
+              indications.push({ seat, tick: s.tick })
             if (g?.passing === undefined || g.start !== i || !g.patch) continue
             const distance = Math.min(
               ...s.people
@@ -87,6 +90,7 @@ await visualWorker(async (page) => {
           checks: snapshots.length,
           elapsed: +elapsed.toFixed(2),
           looks: looks.length,
+          indications,
           out,
           example: looks.slice(0, 4),
           unknown,

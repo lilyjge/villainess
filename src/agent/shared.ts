@@ -6,6 +6,7 @@ import { seatTicks } from '../world/posture.ts'
 import { hz, type State } from '../world/types.ts'
 import { clockStep, collect, type PrivateSample } from './continuous.ts'
 import { PassingLook } from './passing-look.ts'
+import { JointLook } from './joint-look.ts'
 import { Visits } from './visits.ts'
 import { PathMemory } from '../perception/path-memory.ts'
 import { ongoing } from './pending.ts'
@@ -28,6 +29,7 @@ export type Window = {
   retrace?: boolean
   visitMemory?: boolean
   passingLooks?: boolean
+  gestureLooks?: boolean
   localRoutes?: boolean[]
   appearanceMemory?: boolean
   glimpses?: boolean
@@ -64,6 +66,7 @@ export function openShared(
     retrace = false,
     visitMemory = false,
     passingLooks = false,
+    gestureLooks = false,
     localRoutes = [],
     appearanceMemory = false,
     glimpses = false,
@@ -114,6 +117,10 @@ export function openShared(
     body,
     seat,
     channel: run.channel(body.id),
+    gestures:
+      gestureLooks && world.state.socialGaze === 'motion'
+        ? new JointLook(109 + 113 * seat)
+        : undefined,
     looking: passingLooks && world.state.socialGaze ? new PassingLook(109 + 113 * seat) : undefined,
     visits: visitMemory
       ? new Visits(trial.profiles?.get(body.id) ?? {}, 109 + 113 * seat)
@@ -345,6 +352,17 @@ export function openShared(
             if (
               a.looking?.observe(a.body, tick(), (sector) =>
                 eyes.projections.orient(a.body.id, sight.frame, tick(), sector),
+              )
+            )
+              moved = true
+            if (
+              a.gestures?.observe(a.body, tick(), () =>
+                eyes.projections.gestures(
+                  a.body.id,
+                  sight.frame,
+                  tick(),
+                  a.body.yaw + a.body.gaze.yaw,
+                ),
               )
             )
               moved = true

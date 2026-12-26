@@ -37,6 +37,9 @@ for (const dir of process.argv.slice(2)) {
       const other = actual.people[i]
       for (const key of ['x', 'z', 'yaw', 'motion', 'stride']) pose(other[key], p[key], key)
       pose(other.gaze, p.gaze)
+      // A fresh exposure can start an eye movement at this very boundary.
+      if (p.glance?.indicated !== undefined && p.glance.start < state.tick)
+        pose(other.glance, p.glance)
       const offset = (who) =>
         who.head && inclination(who.head, actual.tick, who.gaze.pitch, who.gaze.yaw)
       if (other.head?.start !== actual.tick) pose(offset(other), offset(p))

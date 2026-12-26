@@ -97,7 +97,8 @@ await visualWorker(async (page) => {
             sign,
             language,
             hearing: heard.map((l) => l.words),
-            samples: sight.length,
+            samples: sight.filter(([, sector]) => sector.heard !== undefined).length,
+            scans: sight.filter(([, sector]) => sector.heard === undefined).map(([t]) => t),
             pause: times('pause'),
             resume: times('resume'),
             nod: times('gesture'),
@@ -128,6 +129,12 @@ await visualWorker(async (page) => {
       if (hidden) {
         assert.equal(t.hearing.length === 0, t.mode === 'silent')
         assert.equal(t.samples === 0, t.mode === 'silent')
+        // Stationary visual sampling continues independently of speech.
+        if (t.mode === 'silent')
+          assert.deepEqual(
+            t.scans,
+            Array.from({ length: 16 }, (_, i) => 9 + 20 * i),
+          )
         assert.deepEqual([t.pause, t.nod, t.resume], [[], [], []])
       } else {
         assert.ok(t.peak * t.sign > 0.22)

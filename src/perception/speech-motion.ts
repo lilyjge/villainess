@@ -19,6 +19,11 @@ export class SpeechMotion {
       this.history.shift()
   }
 
+  light(view: Surface) {
+    const latest = this.history.at(-1)
+    return latest?.view === view ? latest.light : undefined
+  }
+
   choose(heard: number, candidates: Candidate[]) {
     // By the time a glance begins, a silent listener may have turned too.
     // Only examine samples through the first exposure after the heard unit.

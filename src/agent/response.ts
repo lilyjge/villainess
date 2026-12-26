@@ -65,6 +65,9 @@ export class ListeningPause {
     const age = tick - turn.onset
     const quiet = tick - turn.sector.heard
     const ongoing = this.exchange
+    // A previously seen gesture can draw the listener's gaze aside.
+    // Reconsider the conversation when the eyes return.
+    if (ongoing && p.glance?.indicated !== undefined) return false
     if (
       ongoing &&
       (tick - ongoing.seen > 32 || tick - ongoing.onset > 340 || quiet > 65 + this.offset)

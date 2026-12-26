@@ -187,6 +187,7 @@ export type Body = Required<Spawn> &
       sector?: Sector
       patch?: XYZ
       passing?: number
+      indicated?: number
     }
     fixation?: {
       until: number

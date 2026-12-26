@@ -3,6 +3,7 @@ import { hear } from '../perception/sensors.ts'
 import type { Sound } from '../perception/evidence.ts'
 import type { Body, Command, Event } from '../world/types.ts'
 import { PassingLook } from '../agent/passing-look.ts'
+import { JointLook } from '../agent/joint-look.ts'
 import { ListeningPause } from '../agent/response.ts'
 import type { Eyes } from '../perception/eyes.ts'
 import { Visits } from '../agent/visits.ts'
@@ -41,12 +42,14 @@ export class Habit {
   readonly listening = new Listening()
   readonly response: ListeningPause
   readonly looking: PassingLook
+  readonly gestures: JointLook
   readonly visits: Visits
   choice?: ReturnType<Visits['choose']>
   constructor(person: Routine, seed: number, profile: Profile) {
     this.seed = seed
     this.response = new ListeningPause(seed)
     this.looking = new PassingLook(seed)
+    this.gestures = new JointLook(seed)
     this.visits = new Visits(profile, seed)
     this.places = profile.destinations ?? {}
     const known = (name: string) => Object.hasOwn(this.places, name)
@@ -215,6 +218,7 @@ export class Habit {
     this.acknowledge = undefined
     this.respond = undefined
     this.response.clear()
+    this.gestures.clear()
     this.looking.clear()
     this.choice = undefined
     this.destination = ''
@@ -234,7 +238,7 @@ export class Rounds {
   world: World
   minds: Habit[]
   private trial
-  private sensors?: Pick<Eyes, 'listen'>
+  private sensors?: Pick<Eyes, 'listen' | 'projections'>
   private guide?: number
   get guided() {
     return this.guide
@@ -318,10 +322,31 @@ export class Rounds {
       if (i === this.guide) return
       const mind = minds[i]
       if (this.sensors) {
-        if (mind.response.step(world, p, (sector) => this.sensors!.listen(world.state, p, sector)))
+        const sensors = this.sensors
+        const { tick } = world.state
+        let seen = false
+        if (
+          mind.response.step(world, p, (sector) => {
+            seen = true
+            return sensors.listen(world.state, p, sector)
+          })
+        )
+          attended = true
+        if (
+          (seen || (!mind.response.hearing && mind.looking.due(tick))) &&
+          mind.gestures.observe(
+            p,
+            tick,
+            () => {
+              const heading = p.yaw + p.gaze.yaw
+              if (!seen) sensors.listen(world.state, p, { heading, side: 0, headroom: true })
+              return sensors.projections.gestures(p.id, tick, tick, heading)
+            },
+            mind.response.active,
+          )
+        )
           attended = true
         if (mind.response.active) return
-        const { tick } = world.state
         if (
           !mind.response.hearing &&
           mind.looking.due(tick) &&

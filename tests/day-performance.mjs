@@ -17,6 +17,7 @@ await visualWorker(async (page, { browser }) => {
     ])
     const model = (await loadModel('/models/consort-day.glb')).scene
     const { PassingLook } = await import('/src/agent/passing-look.ts')
+    const { JointLook } = await import('/src/agent/joint-look.ts')
     const canvas = document.createElement('canvas')
     canvas.style = 'display:block;position:fixed;inset:0;width:100vw;height:100vh;'
     document.body.append(canvas)
@@ -54,6 +55,7 @@ await visualWorker(async (page, { browser }) => {
         world.enqueue(p.id, walk(a), walk(b), walk(a))
       }
       const looking = s.people.map((_, i) => new PassingLook(109 + 113 * i))
+      const cues = s.people.map((_, i) => new JointLook(109 + 113 * i))
       viewer.arrange(s)
       viewer.exterior(view === 'palace')
       viewer.frame('gallery', s, 0)
@@ -94,6 +96,9 @@ await visualWorker(async (page, { browser }) => {
                 const image = sensors.read(s, p, s.tick)
                 looking[i].observe(p, s.tick, (sector) =>
                   sensors.projections.orient(p.id, s.tick, s.tick, sector),
+                )
+                cues[i].observe(p, s.tick, () =>
+                  sensors.projections.gestures(p.id, s.tick, s.tick, p.yaw + p.gaze.yaw),
                 )
                 if (image.width !== 448 || image.height !== 280) throw Error('Wrong exposure')
                 if (j >= 48) captures++

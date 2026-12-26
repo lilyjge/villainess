@@ -160,6 +160,18 @@ export function validGlance(p: Body, s: State) {
   )
     return false
   const { sector, patch } = g
+  if (g.indicated !== undefined)
+    return (
+      !!s.socialGaze &&
+      !sector &&
+      !patch &&
+      g.passing === undefined &&
+      g.start <= s.tick &&
+      Number.isSafeInteger(g.indicated) &&
+      g.indicated > 0 &&
+      g.indicated <= 60 &&
+      Math.abs(g.yaw) <= 1.12
+    )
   if (g.passing !== undefined)
     return (
       !sector &&
@@ -198,7 +210,7 @@ export function orient(p: Body, tick: number) {
   const age = tick - start
   if (age < 0) return
   let to = from
-  const duration = p.glance.passing ?? 76
+  const duration = p.glance.passing ?? p.glance.indicated ?? 76
   if (age < duration) {
     if (patch) {
       const goal = bearingTo(p, patch)

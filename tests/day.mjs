@@ -22,6 +22,7 @@ for (const file of [
   'response',
   'voices',
   'point',
+  'gesture',
   'offer',
   'cargo',
   'slide',
