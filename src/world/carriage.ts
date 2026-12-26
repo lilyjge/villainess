@@ -9,7 +9,10 @@ export type Carriage = { release: number; swing: number }
 export function carryThrough(p: Body) {
   const c = p.carriage
   if (!c) return
-  const walking = p.active?.command.action === 'walk' && !!p.active.path.length
+  const walking =
+    p.active?.command.action === 'walk' &&
+    !!p.active.path.length &&
+    (p.active.command.follow === undefined || p.motion > 0.06)
   const direction = walking ? 1 / 0.62 : -1 / 0.82
   c.release = clamp(c.release + direction / hz)
   const drive = p.feet ? p.motion * (1 - 0.46 * clamp(Math.abs(p.turn) / 4)) : p.motion

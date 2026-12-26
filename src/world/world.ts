@@ -13,6 +13,7 @@ import {
 import { startWriting, unfinished, validLine, validMedium, validWriting, write } from './writing.ts'
 import { atEase, validWork, exert, comfort } from './effort.ts'
 import { feetReady, standing, stepFeet, validFeet } from './footing.ts'
+import { guidedStep, validGap } from './follow.ts'
 import { atRest, followGaze, validAim } from './eye-head.ts'
 import { carryThrough, turnLead } from './carriage.ts'
 import { advanceHands, validHands } from './cargo.ts'
@@ -79,6 +80,12 @@ function validate(cmd: Command) {
     case 'walk':
       return (
         validPoint(cmd.to) &&
+        (cmd.follow === undefined ||
+          (validGap(cmd.follow) &&
+            cmd.trail?.length === 0 &&
+            cmd.facing === undefined &&
+            cmd.pitch === undefined &&
+            !cmd.allowNear)) &&
         (cmd.trail === undefined ||
           (Array.isArray(cmd.trail) && cmd.trail.length <= 1080 && cmd.trail.every(validPoint))) &&
         (cmd.allowNear === undefined || typeof cmd.allowNear === 'boolean') &&
@@ -204,6 +211,12 @@ export class World {
           Math.abs(p.carriage.swing) > 1.01)
       )
         throw Error('Invalid arm motion')
+      if (
+        p.active?.command?.action === 'walk' &&
+        p.active.command.follow !== undefined &&
+        !validate(p.active.command)
+      )
+        throw Error('Invalid following distance')
       if (!validEncounters(p.active?.encounters)) throw Error('Invalid contact regions')
       const { progress, laneUntil, aside } = p.active ?? {}
       if (
@@ -236,6 +249,7 @@ export class World {
         tracking &&
         (!Number.isSafeInteger(tracking.tick) ||
           tracking.tick > s.tick ||
+          (tracking.walking !== undefined && tracking.walking !== true) ||
           p.fixation!.until - tracking.tick > 10 ||
           !tracking.velocity ||
           !validPoint(tracking.velocity) ||
@@ -488,7 +502,7 @@ export class World {
   }
   // An intentional look can overlap a movement. The target is either a
   // body-relative direction or the first surface seen in a private frame.
-  fixate(id: string, target: Gaze | XYZ, ticks = 75, velocity?: XYZ) {
+  fixate(id: string, target: Gaze | XYZ, ticks = 75, velocity?: XYZ, walking = false) {
     if (!Number.isSafeInteger(ticks) || ticks <= 0) return false
     if (
       velocity &&
@@ -504,7 +518,10 @@ export class World {
     const p = this.body(id)
     delete p.glance
     p.fixation = { until: this.state.tick + ticks, target: structuredClone(target) }
-    if (velocity) p.fixation.motion = { tick: this.state.tick, velocity: { ...velocity } }
+    if (velocity) {
+      p.fixation.motion = { tick: this.state.tick, velocity: { ...velocity } }
+      if (walking) p.fixation.motion.walking = true
+    }
     return true
   }
   aimHand(id: string, command: Manipulation) {
@@ -655,7 +672,7 @@ export class World {
       p.last = 'speak'
     }
   }
-  private travel(p: Body, yaw: number, steer?: { yaw: number; pace: number }) {
+  private travel(p: Body, yaw: number, steer?: { yaw: number; pace: number }, guidedPace?: number) {
     const a = p.active!,
       dest = a.path[0]
     const from = { x: p.x, z: p.z }
@@ -665,7 +682,7 @@ export class World {
     let attempt: Point | undefined
     const { blocked, arrived, footfall, diff } = advanceGait(p, 1 / hz, steer?.yaw ?? yaw, {
       dest: steer ? { x: p.x + Math.sin(steer.yaw), z: p.z + Math.cos(steer.yaw) } : dest,
-      pace: p.work ? (steer?.pace ?? 1) * comfort(p) : steer?.pace,
+      pace: p.work ? (guidedPace ?? steer?.pace ?? 1) * comfort(p) : (guidedPace ?? steer?.pace),
       last: a.path.length === 1,
       obstructed: (to) => {
         attempt = to
@@ -712,6 +729,10 @@ export class World {
           direction: 'against',
           strength: 0.48,
         })
+      if (guidedPace !== undefined) {
+        this.fail(p, 'blocked path')
+        return false
+      }
       // On contact, try stepping clear on our right in the day layouts.
       // Only the next footfall is tested against other bodies. A closed door
       // or a genuinely occupied destination can still stop a walk.
@@ -763,6 +784,7 @@ export class World {
     // Turning to try an alternate step is not progress past an obstacle.
     if (!this.state.passing || p.x !== from.x || p.z !== from.z) a.blocked = 0
     if (footfall && !p.feet) this.emit(p, { kind: 'noise', sound: 'step', at: { ...to, y: 0.01 } })
+    if (guidedPace !== undefined) return false
     if (arrived) a.path.shift()
     if (dest && !a.path.length) p.last = 'arrive'
     return dest ? !a.path.length : Math.abs(diff) < 0.02
@@ -805,6 +827,15 @@ export class World {
         delete p.support
         return true
       case 'walk': {
+        if (c.follow !== undefined) {
+          const step = guidedStep(p, this.state.tick, c.follow)
+          if (!step) {
+            advanceGait(p, 1 / hz, p.yaw)
+            return true
+          }
+          a.path = [step.to]
+          return this.travel(p, step.yaw, undefined, step.pace)
+        }
         const steer = this.state.passing ? anticipate(this.state, p, this.nav) : undefined
         const dest = a.path[0]
         if (dest) {

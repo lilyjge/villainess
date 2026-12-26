@@ -121,6 +121,7 @@ export type Command =
       facing?: number
       pitch?: number
       allowNear?: boolean
+      follow?: number // desired distance to the latest visual fixation
       trail?: Point[]
     }
   | { action: 'turn'; yaw: number }
@@ -198,7 +199,7 @@ export type Body = Required<Spawn> &
       until: number
       target: XYZ | Gaze
       hand?: Hand
-      motion?: { tick: number; velocity: XYZ }
+      motion?: { tick: number; velocity: XYZ; walking?: true }
     }
     steady?: Partial<Record<Hand, XYZ>> // achieved grip on a loaded surface
     revision: number
