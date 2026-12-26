@@ -311,6 +311,8 @@ A [passing glance](docs/cognition.md#looking-at-someone-on-the-way-past) can fol
 
 **Carrying.** A person can carry, set down and offer a [loaded surface](docs/settings.md#movable-supports) using the same contact rules on different objects. A recipient can choose an exposed piece. Run `node --test tests/cargo.test.ts` and `node tests/day-cargo.mjs`. Stacks stay level through turns. Toppling and spills remain open.
 
+**Joint attention.** After two visible signals a listener can [glance toward an extended hand](docs/cognition.md#following-a-visible-gesture). Run `node tests/day-gesture.mjs` and `.venv/bin/python -B -m tests.gesture_replay` with a hidden comparison. The observer can see the indicated side and still miss the intended object.
+
 **West rooms.** Both entrances in a new day use [reusable sliding screens](docs/settings.md#placing-a-pair-of-sliding-screens). A hand can move a leaf while the eyes follow contact. Stopping mid-slide preserves the gap for light, hearing, reach and walking. Check twelve first-person attempts with `node tests/day-screens.mjs`. Earlier recordings retain their measured geometry. Run `node --test tests/encounters.test.ts` to check rerouting after contact with a half-open door or loose object.
 
 **Spoken replies.** A resident can [remember continuous fragments together](docs/cognition.md#remembering-the-rest-of-a-reply) without losing their independent times or sources. Run `.venv/bin/python -B -m tests.exchange_replay` for matched English and Chinese cases. Speech can be obscured, confused or incompletely recalled. A normal reply can [wait for a pause](docs/cognition.md#waiting-for-a-pause) independently of movement. Compare delayed and interrupted speech with `.venv/bin/python -B -m tests.turntaking_replay`.

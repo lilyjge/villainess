@@ -258,6 +258,7 @@ def setup(args):
             "appearanceMemory": situated,
             "visitMemory": situated,
             "passingLooks": situated,
+            "gestureLooks": situated,
             "localRoutes": [
                 not getattr(args, "live", False) or bool(p.get("routine")) for p in cast
             ],
