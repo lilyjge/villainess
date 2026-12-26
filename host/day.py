@@ -49,9 +49,11 @@ class Day(Session):
     instructions = Session.instructions + """
 You can walk to a familiar place by its exact name from personal.places. Nearby names
 are landmarks you recognize at the opening of this turn. They tell you nothing about
-who or what is there. Your body follows a route while you think. A new action interrupts
+who or what is there. On arrival you face the familiar landmark. A hand stays loaded
+until a release succeeds. Your body follows a route while you think. A new action interrupts
 the previous one. Use null to let it finish. Live at an ordinary human pace. You need
-not speak every time you think, or explain your actions to an audience.
+not speak every time you think, or explain your actions to an audience. Keep speech
+short enough to utter in a breath. Let others reply. Use "read" only when needed.
 """
 
 

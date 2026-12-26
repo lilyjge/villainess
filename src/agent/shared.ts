@@ -62,6 +62,7 @@ export function openShared(
     }),
     route: null as Route | null,
     exposure: Infinity,
+    lastEvent: 0,
     next: 0,
     closed: false,
     settled: false,
@@ -83,7 +84,20 @@ export function openShared(
           Object.hasOwn(known, place) &&
           Math.hypot(a.body.x - known[place].x, a.body.z - known[place].z) < 0.85,
       )
-      Object.assign(packet.personal, { nearby })
+      const effort = []
+      for (let i = a.lastEvent; i < world.events.length; i++) {
+        const e = world.events[i]
+        if (e.actor !== a.body.id || e.kind !== 'fail') continue
+        const sensation =
+          e.why === 'out of reach'
+            ? 'My arm could not stretch that far.'
+            : e.why === 'blocked path'
+              ? 'I could not get there.'
+              : 'The movement did not work.'
+        effort.push({ tick: e.tick, sensation })
+      }
+      a.lastEvent = world.events.length
+      Object.assign(packet.personal, { nearby, effort })
     }
     a.route = { seat: a.seat, serial, decision: ++sequence }
     return { ...a.route, kind: 'open', packet, activity: activityRef(a.body.active) }

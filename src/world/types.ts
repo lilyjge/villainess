@@ -57,7 +57,7 @@ export type Manipulation = {
 }
 export type Command =
   | Manipulation
-  | { action: 'walk'; to: Point }
+  | { action: 'walk'; to: Point; facing?: number; pitch?: number }
   | { action: 'turn'; yaw: number }
   | { action: 'look'; gaze: Gaze }
   | { action: 'point'; hand: Hand; ticks: number }

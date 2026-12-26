@@ -16,7 +16,10 @@ function validate(cmd: Command) {
   if ('hand' in cmd && !['left', 'right'].includes(cmd.hand)) return false
   switch (cmd.action) {
     case 'walk':
-      return validPoint(cmd.to)
+      return (
+        validPoint(cmd.to) &&
+        [cmd.facing, cmd.pitch].every((n) => n === undefined || Number.isFinite(n))
+      )
     case 'turn':
       return Number.isFinite(cmd.yaw)
     case 'look':
@@ -275,7 +278,21 @@ export class World {
       // or a genuinely occupied destination can still stop a walk.
       if (++a.blocked === 14 && this.state.westRooms && a.command.action === 'walk') {
         const goal = a.command.to
-        if (distance(p, goal) > 0.75) {
+        const { facing } = a.command
+        if (facing !== undefined && distance(p, goal) < 0.94) {
+          // At a familiar stop, try the next standing space along its frontage.
+          // No remote reservation or knowledge of who occupies the space.
+          for (const side of [-1, 1]) {
+            const beside = {
+              x: goal.x + 0.71 * side * Math.cos(facing),
+              z: goal.z - 0.71 * side * Math.sin(facing),
+            }
+            if (this.nav.clearPath(p, beside) && !blocksStep(this.state, p, beside)) {
+              a.path = [beside]
+              break
+            }
+          }
+        } else if (distance(p, goal) > 0.75) {
           for (const side of [-1, 1]) {
             const pass = {
               x: p.x + side * 0.86 * Math.cos(p.yaw) - 0.1 * Math.sin(p.yaw),
@@ -306,9 +323,19 @@ export class World {
     switch (c.action) {
       case 'walk': {
         const dest = a.path[0]
-        return this.travel(
-          p,
-          distance(p, dest) > 1e-6 ? Math.atan2(dest.x - p.x, dest.z - p.z) : p.yaw,
+        if (dest) {
+          const done = this.travel(
+            p,
+            distance(p, dest) > 1e-6 ? Math.atan2(dest.x - p.x, dest.z - p.z) : p.yaw,
+          )
+          return done && c.facing === undefined
+        }
+        const pitch = clamp(c.pitch ?? 0.07, -0.85, 1.35)
+        const diff = pitch - p.gaze.pitch
+        p.gaze.pitch += clamp(diff, -0.048, 0.048)
+        p.gaze.yaw -= clamp(p.gaze.yaw, -0.066, 0.066)
+        return (
+          this.travel(p, c.facing ?? p.yaw) && Math.abs(diff) < 0.05 && Math.abs(p.gaze.yaw) < 0.01
         )
       }
       case 'turn':

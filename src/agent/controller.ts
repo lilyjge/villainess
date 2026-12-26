@@ -105,8 +105,8 @@ export function issue(
       const known = run.channel(id).destinations
       if (!known || !Object.hasOwn(known, a.place) || !packet.personal.places.includes(a.place))
         return false
-      const { x, z } = known[a.place]
-      return world.enqueue(id, { action: 'walk', to: { x, z } })
+      const { x, z, yaw: facing, pitch } = known[a.place]
+      return world.enqueue(id, { action: 'walk', to: { x, z }, facing, pitch })
     }
     if (a.action === 'try')
       return world.enqueue(id, { action: 'unsupported', capability: a.capability })

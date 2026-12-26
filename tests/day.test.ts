@@ -79,3 +79,24 @@ test('a remembered reach can miss and the same motions can move a different load
     })
   }
 })
+
+test('a known destination permits an adjacent stop and a final gaze when occupied', () => {
+  const { setup } = court(cast.slice(0, 2))
+  const mark = places['Chamber desk']
+  Object.assign(setup.people[0], mark)
+  Object.assign(setup.people[1], { x: mark.x + 1.11, z: mark.z })
+  const w = new World(setup)
+  const p = w.state.people[1]
+  w.enqueue(p.id, {
+    action: 'walk',
+    to: { x: mark.x, z: mark.z },
+    facing: mark.yaw,
+    pitch: mark.pitch,
+  })
+  w.advance(240)
+  assert.equal(p.active, null)
+  assert.equal(p.last, 'arrive')
+  assert.ok(distance(p, mark) > 0.65 && distance(p, mark) < 0.85)
+  assert.ok(Math.abs(Math.cos(p.yaw) + 1) < 0.01)
+  assert.equal(p.gaze.pitch, mark.pitch)
+})

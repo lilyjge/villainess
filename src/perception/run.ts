@@ -8,7 +8,7 @@ import { encode } from './adapter.ts'
 
 export type Profile = {
   context: Context
-  destinations?: Readonly<Record<string, { x: number; z: number }>>
+  destinations?: Readonly<Record<string, { x: number; z: number; yaw?: number; pitch?: number }>>
   familiar?: Familiar
   focus?: Focus
   // A fixed offset within the sampling period can spread GPU work. Never

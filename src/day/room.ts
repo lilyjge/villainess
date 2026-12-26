@@ -6,7 +6,7 @@ import cast from './court.json' with { type: 'json' }
 
 export { cast }
 export type Resident = (typeof cast)[number]
-export type Mark = Point & { yaw: number }
+export type Mark = Point & { yaw: number; pitch?: number }
 const mark = (x: number, z: number, yaw = 0): Mark => ({ x, z, yaw })
 const pi = Math.PI
 export const places: Record<string, Mark> = {
@@ -18,8 +18,8 @@ export const places: Record<string, Mark> = {
   'Plum tree': mark(-2.5, -8.6, -pi / 2),
   'Moon gate': mark(1.68, -9.47, pi),
   'North walk': mark(2.9, -13.15, 0),
-  'Gallery desk': mark(1.157, 3.96, pi),
-  'Chamber desk': mark(-4.873, 2.44, pi),
+  'Gallery desk': { ...mark(1.157, 3.96, pi), pitch: 0.78 },
+  'Chamber desk': { ...mark(-4.873, 2.44, pi), pitch: 0.78 },
 }
 const stations = [
   mark(-0.65, 0.05, pi - 0.2),
