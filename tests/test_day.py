@@ -74,6 +74,26 @@ class Court(unittest.IsolatedAsyncioTestCase):
             smoke.assert_not_awaited()
             worker.assert_not_called()
 
+    async def test_starting_place_checked_even_when_familiarity_is_omitted(self):
+        self.args.cast = self.out / "profiles.json"
+        people = [
+            dict(role=role, identity="New here", goal="Look", startAt="Plum tree", fabric=0x654321)
+            for role in ("Visitor", "Host")
+        ]
+        self.args.cast.write_text(json.dumps(people[:1]))
+        config = setup(self.args)
+        self.assertEqual(config["scene"]["residents"], people[:1])
+        self.args.cast.write_text(json.dumps(people))
+        self.args.live = True
+        with (
+            patch("host.day.smoke", new_callable=AsyncMock) as smoke,
+            patch("host.day.worker") as worker,
+        ):
+            with self.assertRaisesRegex(ValueError, "need more space"):
+                await play(self.args)
+            smoke.assert_not_awaited()
+            worker.assert_not_called()
+
     def test_recorded_walk_consults_only_personal_places_and_current_activity(self):
         control = Rehearsal()
         idle = {

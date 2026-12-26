@@ -374,9 +374,24 @@ summary {
   padding: 6px 0;
   overflow-wrap: anywhere;
 }
+#placement,
 #knowledge,
 #layout {
   font-size: 13px;
+}
+#placement .row {
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+#placement .row label {
+  margin: 0;
+  flex: 1;
+}
+#fabric {
+  height: 36px;
+  padding: 3px;
+  cursor: pointer;
 }
 #knowledge > div {
   display: grid;

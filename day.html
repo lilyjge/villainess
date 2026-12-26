@@ -162,6 +162,15 @@
               >Personal background<textarea required id="identity" maxlength="900"></textarea>
             </label>
             <label>Private goal<textarea required id="aim" maxlength="900"></textarea></label>
+            <details id="placement">
+              <summary>Starting place and robe</summary>
+              <label>Start at<select id="startAt"></select></label>
+              <div class="row">
+                <label>Fabric tint<input type="color" id="fabric" /></label>
+                <button type="button" id="resetFabric">Use original tint</button>
+              </div>
+              <p>Tint mixes with the original blue fabric. A starting place can be unfamiliar.</p>
+            </details>
             <details id="knowledge">
               <summary>Familiar voices and places</summary>
               <h3>Voices this person recognizes</h3>

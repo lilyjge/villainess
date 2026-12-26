@@ -36,7 +36,7 @@ export const palacePlaces: Record<string, Mark> = {
   'North hall': mark(0, north.z - 2.46, 0),
   'North hall desk': { ...mark(2.63, north.z - 3.48, pi), pitch: 0.78 },
 }
-const fabrics = [0xffffff, 0xa3f6bc, 0xffa2b1, 0xffdc8c, 0xd0a3ff]
+export const fabrics = [0xffffff, 0xa3f6bc, 0xffa2b1, 0xffdc8c, 0xd0a3ff]
 export function wing() {
   const panels: Panel[] = []
   // A pair of open doorways on four gallery bays. All wall segments

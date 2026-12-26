@@ -1,6 +1,6 @@
 // A layout supplies dimensions, bodies and known stopping points. Profiles
 // are separate, so the same layout can run with unrelated people and goals.
-import type { Point } from '../core/plan.ts'
+import { clearance, distance, type Point } from '../core/plan.ts'
 import type { Room, Spawn, XYZ } from '../world/types.ts'
 import { navigationFor } from '../world/geometry.ts'
 import { furnishHalls, type Pavilion } from './pavilion.ts'
@@ -20,6 +20,8 @@ export type Person = {
   goal: string
   familiar?: number[]
   knownPlaces?: string[]
+  startAt?: string
+  fabric?: number
 }
 
 function uniqueList<T>(a: T[], valid: (value: T) => boolean) {
@@ -28,13 +30,23 @@ function uniqueList<T>(a: T[], valid: (value: T) => boolean) {
 export function profiles(data: Person[], capacity = 5): Person[] {
   if (!Array.isArray(data) || data.length < 1 || data.length > capacity)
     throw Error('Expected one to ' + capacity + ' residents.')
-  return data.map(({ role, identity, goal, familiar, knownPlaces }) => {
+  return data.map(({ role, identity, goal, familiar, knownPlaces, startAt, fabric }) => {
     if (
       [role, identity, goal].some((s) => typeof s !== 'string' || !s.trim() || s.length > 900) ||
       role.length > 50
     )
       throw Error('Expected a short role, background and goal.')
     const result: Person = { role, identity, goal }
+    if (startAt != null) {
+      if (typeof startAt !== 'string' || !startAt.trim() || startAt.length > 100)
+        throw Error('Expected a named starting place.')
+      result.startAt = startAt
+    }
+    if (fabric != null) {
+      if (!Number.isInteger(fabric) || fabric < 0 || fabric > 0xffffff)
+        throw Error('Expected a fabric colour between 0 and 16777215.')
+      result.fabric = fabric
+    }
     if (familiar != null) {
       if (!uniqueList(familiar, (i) => Number.isInteger(i) && i >= 0 && i < capacity))
         throw Error('Expected familiar voice indices.')
@@ -81,6 +93,29 @@ export function populate(setting: Setting, residents: Person[]): Trial {
       !nav.walkable(mark)
     )
       throw Error('Invalid stopping point: ' + name)
+  // A placement choice changes the body, never its private knowledge.
+  // Keep the station's id, voice, physical measurements and held items.
+  for (const [index, person] of residents.entries()) {
+    const p = people[index]
+    if (person.fabric !== undefined) p.fabric = person.fabric
+    if (person.startAt === undefined) continue
+    if (!Object.hasOwn(places, person.startAt))
+      throw Error('Unknown starting place for ' + person.role)
+    const { x, z, yaw, pitch = 0.06 } = places[person.startAt]
+    Object.assign(p, { x, z, yaw, gaze: { yaw: 0, pitch } })
+  }
+  for (let i = 0; i < people.length; i++)
+    for (let j = 0; j < i; j++)
+      if (
+        (residents[i].startAt || residents[j].startAt) &&
+        distance(people[i], people[j]) < 2 * clearance
+      )
+        throw Error(
+          residents[j].role +
+            ' and ' +
+            residents[i].role +
+            ' need more space. Choose another starting place.',
+        )
   const setup = structuredClone({ ...furnished, people })
   const profiles = new Map(
     people.map((p, i) => {

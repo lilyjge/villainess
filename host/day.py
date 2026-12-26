@@ -34,6 +34,8 @@ class Resident(BaseModel):
     role: str = Field(min_length=1, max_length=50)
     identity: str = Field(min_length=1, max_length=900)
     goal: str = Field(min_length=1, max_length=900)
+    startAt: str | None = Field(default=None, min_length=1, max_length=100)
+    fabric: int | None = Field(default=None, ge=0, le=0xFFFFFF)
     familiar: list[Annotated[int, Field(ge=0, lt=5)]] | None = Field(default=None, max_length=5)
     knownPlaces: list[Annotated[str, Field(min_length=1, max_length=100)]] | None = Field(
         default=None, max_length=100
@@ -149,7 +151,9 @@ def setup(args):
         scene["setting"] = layout
     else:
         scene.update(decorate=True, responsive=True, northHall=True, bench=True)
-    if "setting" in scene or any("knownPlaces" in p or "familiar" in p for p in cast):
+    if "setting" in scene or any(
+        {"knownPlaces", "familiar", "startAt", "fabric"} & p.keys() for p in cast
+    ):
         check = subprocess.run(
             ["node", "scripts/check-setting.mjs"],
             input=compact(scene),

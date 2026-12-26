@@ -63,6 +63,38 @@ test('landmarks and recognized voices are personal and independently mutable', (
   assert.equal(voice(b, a)?.words, undefined)
   assert.deepEqual(layout.stations[0].z, -9.2)
 })
+test('a start and tint override only physical placement, even in an unfamiliar room', () => {
+  const draft = profiles(people)
+  draft[0].startAt = 'Storage'
+  draft[0].fabric = 0xb783c5
+  const { setup, profiles: known } = populate(layout, draft)
+  const w = new World(setup)
+  const [a, b] = w.state.people
+  assert.equal(a.id, 'a')
+  assert.equal(a.voice, 'one')
+  assert.equal(a.x, 10)
+  assert.equal(a.z, -11)
+  assert.equal(a.yaw, 0)
+  assert.equal(a.fabric, 0xb783c5)
+  assert.equal(b.fabric, layout.stations[1].fabric)
+  assert.ok(!known.get(a.id).context.places.includes('Storage'))
+  assert.ok(!Object.hasOwn(known.get(a.id).destinations, 'Storage'))
+  assert.equal(layout.stations[0].x, 13)
+  assert.equal(layout.stations[0].fabric, undefined)
+  assert.equal(profiles(people)[0].startAt, undefined)
+  for (const place of ['toString', 'Nowhere']) {
+    assert.throws(
+      () => populate(layout, [{ ...draft[0], startAt: place }]),
+      /Unknown starting place/,
+    )
+  }
+  for (const place of [42, ' ', 'a'.repeat(101)])
+    assert.throws(() => profiles([{ ...draft[0], startAt: place }]))
+  for (const fabric of [-1, 1.5, '0xffffff', 0x1000000])
+    assert.throws(() => profiles([{ ...draft[0], fabric }]))
+  for (const p of draft) p.startAt = 'Back'
+  assert.throws(() => populate(layout, draft), /need more space/)
+})
 test('same contact logic picks up an unregistered block on an off-origin workbench', () => {
   const { setup } = populate(layout, people)
   const w = new World(setup)

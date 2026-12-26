@@ -1,5 +1,5 @@
 import qing from './qing.json' with { type: 'json' }
-import { cast, dayScene, palacePlaces as places } from './room.ts'
+import { cast, dayScene, fabrics, palacePlaces as places } from './room.ts'
 import { profiles, type Person, type Setting } from '../content/setting.ts'
 import { World } from '../world/world.ts'
 
@@ -8,6 +8,8 @@ const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElem
 const which = el<HTMLSelectElement>('which')
 const fields = ['name', 'identity', 'aim'].map((id) => el<HTMLInputElement>(id))
 const count = el<HTMLInputElement>('count')
+const startAt = el<HTMLSelectElement>('startAt')
+const fabric = el<HTMLInputElement>('fabric')
 const layoutFile = el<HTMLInputElement>('layoutFile')
 const profileFile = el<HTMLInputElement>('profileFile')
 let draft = profiles(cast)
@@ -59,6 +61,13 @@ export function edit(seat: number) {
   const others = draft.map((person, key) => ({ text: person.role, key })).filter((c) => c.key !== i)
   boxes('familiar', others, p.familiar, (values) => (p.familiar = values))
   const names = Object.keys(setting?.places ?? places)
+  startAt.replaceChildren(new Option('Assigned station', ''), ...names.map((n) => new Option(n, n)))
+  if (p.startAt && !names.includes(p.startAt))
+    startAt.add(new Option('Not in this layout · ' + p.startAt, p.startAt))
+  startAt.value = p.startAt ?? ''
+  const tint = p.fabric ?? (setting ? (setting.stations[i]?.fabric ?? 0xffffff) : fabrics[i])
+  fabric.value = '#' + tint.toString(16).padStart(6, '0')
+  el<HTMLButtonElement>('resetFabric').disabled = p.fabric === undefined
   const options = names.map((key) => ({ text: key, key }))
   boxes('knownPlaces', options, p.knownPlaces, (values) => (p.knownPlaces = values))
 }
@@ -72,6 +81,19 @@ fields.forEach(
     }),
 )
 which.onchange = () => edit(which.selectedIndex)
+startAt.onchange = () => {
+  const p = draft[which.selectedIndex]
+  if (startAt.value) p.startAt = startAt.value
+  else delete p.startAt
+}
+fabric.oninput = () => {
+  draft[which.selectedIndex].fabric = Number.parseInt(fabric.value.slice(1), 16)
+  el<HTMLButtonElement>('resetFabric').disabled = false
+}
+el('resetFabric').onclick = () => {
+  delete draft[which.selectedIndex].fabric
+  edit(which.selectedIndex)
+}
 el('allPlaces').onclick = () => {
   delete draft[which.selectedIndex].knownPlaces
   edit(which.selectedIndex)
@@ -117,6 +139,12 @@ function validCast(size: number) {
 export function configuration(): Draft {
   const residents = validCast(count.valueAsNumber)
   const names = setting?.places ?? places
+  const missing = residents.findIndex((p) => p.startAt && !Object.hasOwn(names, p.startAt))
+  if (missing >= 0) {
+    edit(missing)
+    el<HTMLDetailsElement>('placement').open = true
+    throw Error('Pick a starting place in this layout or use the assigned station.')
+  }
   const invalid = residents.findIndex((p) => p.knownPlaces?.some((k) => !Object.hasOwn(names, k)))
   if (invalid >= 0) {
     edit(invalid)
@@ -126,7 +154,9 @@ export function configuration(): Draft {
     )
   }
   const data = { residents, setting }
-  new World(dayScene({ ...data, decorate: true, responsive: true, northHall: true }).setup)
+  new World(
+    dayScene({ ...data, decorate: true, responsive: true, northHall: true, bench: true }).setup,
+  )
   return data
 }
 el('save').onclick = () => {

@@ -70,7 +70,13 @@ const clock = (tick: number) =>
   [Math.floor(tick / 3600), Math.floor(tick / 60) % 60]
     .map((n) => String(n).padStart(2, '0'))
     .join(':')
-const colors = ['#bad7ff', '#99e1c8', '#f29ab0', '#f1cc7a', '#c4a1e7']
+const accents = ['#bad7ff', '#99e1c8', '#f29ab0', '#f1cc7a', '#c4a1e7']
+function labelTint(profile: Profile, seat: number) {
+  const rgb = profile.fabric
+  if (rgb === undefined) return accents[seat]
+  const lighter = (shift: number) => Math.round(120 + (((rgb >>> shift) & 255) * 135) / 255)
+  return 'rgb(' + lighter(16) + ', ' + lighter(8) + ', ' + lighter(0) + ')'
+}
 const pressed = (el: HTMLElement, value: boolean) => el.setAttribute('aria-pressed', String(value))
 const editor = $<HTMLDialogElement>('#settings')
 async function start() {
@@ -88,6 +94,7 @@ async function start() {
   let tape: Tape | undefined = embedded ? JSON.parse(embedded.textContent!) : undefined
   if (tape) use(tape.cast, tape.setting)
   let eyes: Eyes | undefined, rounds: Rounds | undefined, replay: Replay | undefined
+  let colors = accents
   let residents: Profile[] = cast,
     state: State,
     seat = 0,
@@ -208,6 +215,7 @@ async function start() {
     $('[data-shot=estate]').hidden = !!state.floor
     $('[data-shot=gallery] span').textContent = state.floor ? 'Room' : 'Court'
     residents = recording?.cast ?? local?.residents ?? cast
+    colors = residents.map(labelTint)
     closeLog()
     filter.value = ''
     $('#log').hidden = !replay
