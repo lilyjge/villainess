@@ -654,6 +654,8 @@ async function start() {
                 entry.words,
               focus,
             )
+            for (const part of entry.continuation ?? [])
+              line(part.tick, 'Same stretch of sound · ' + part.words, focus)
           } else if (entry.kind === 'belief') {
             line(entry.tick, 'Impression · ' + beliefLine(entry), focus)
           } else {

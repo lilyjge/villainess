@@ -129,7 +129,7 @@ def _recorded_contract(session, config):
     if memory != "situated":
         raise ValueError("Unknown memory policy")
 
-    voices = scene.get("voiceMemory", False)
+    voices = bool(scene.get("voiceMemory"))
     session.instructions += GUIDANCE
     if not timing.get("interpretation"):
         session.turn_type = partial(SituatedTurn, policy=Attention(partners=voices))

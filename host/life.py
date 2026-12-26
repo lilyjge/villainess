@@ -34,7 +34,16 @@ FIELDS = {
         "step",
         "head",
     },
-    "hearing": {"sound", "bearing", "strength", "words", "speaker", "similarVoiceAt", "masked"},
+    "hearing": {
+        "sound",
+        "bearing",
+        "strength",
+        "words",
+        "speaker",
+        "similarVoiceAt",
+        "continuesAt",
+        "masked",
+    },
     "touch": {"site", "direction", "strength"},
     "cold": {"strength"},
 }

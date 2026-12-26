@@ -149,7 +149,7 @@ type DayScene = {
   decorate?: boolean
   responsive?: boolean
   pacedSpeech?: boolean
-  voiceMemory?: boolean
+  voiceMemory?: Room['voiceMemory']
   competingSpeech?: boolean
   socialGaze?: Room['socialGaze']
   passing?: Room['passing']
@@ -185,7 +185,7 @@ export function dayScene({
     ? populate(setting, cast)
     : court(cast, !!decorate, !!responsive, northHall, bench)
   if (pacedSpeech) trial.setup.pacedSpeech = true
-  if (voiceMemory) trial.setup.voiceMemory = true
+  if (voiceMemory) trial.setup.voiceMemory = voiceMemory
   if (pacedSpeech && competingSpeech) trial.setup.competingSpeech = true
   if (socialGaze && trial.setup.responsive) trial.setup.socialGaze = socialGaze
   if (passing) trial.setup.passing = passing

@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from host.court import finish
 from host.day import play
+from host.exchanges import passage
 from host.model import fingerprint
 from host.social_cases import Script
 
@@ -77,7 +78,13 @@ async def trial(root, screen, word, tint):
     mine = [e for e in recalled if e["kind"] == "output"]
     assert len(mine) == 1 and mine[0]["words"] == QUESTION
     nearby = [e for e in recalled if e["reason"] == "adjacent"]
-    assert [e["words"] for e in nearby] == ([] if screen else [word])
+    assert [passage(e) for e in nearby] == ([] if screen else [word])
+    for e in nearby:
+        parts = [e, *e.get("continuation", ())]
+        assert all(p["ref"] in control.last["availableSources"] for p in parts)
+        if word.startswith("等等，"):
+            assert len(parts) >= 2
+            assert parts[0]["words"] == "等等，"
     tape = args.out / "day.json"
     prior = json.loads(tape.read_bytes())
     assert any(mine[0] in t.get("focus", []) for t in prior["turns"] if t["seat"] == 0)
@@ -100,12 +107,14 @@ async def trial(root, screen, word, tint):
 
 async def compare(root):
     for hidden in (False, True):
-        a, b, c = [
+        a, b, c, d, e = [
             await trial(root, hidden, word, tint)
             for word, tint in [
                 ("Near the window.", 0x83B3FF),
                 ("Past the doorway.", 0x83B3FF),
                 ("Near the window.", 0xFFA472),
+                ("等等，我已经收下了。", 0x83B3FF),
+                ("等等，今天不用送了。", 0x83B3FF),
             ]
         ]
         assert [t for t, _ in a] == [t for t, _ in b] == [t for t, _ in c]
@@ -113,6 +122,10 @@ async def compare(root):
         assert (a == b) == hidden
         assert (a == c) == hidden
         assert (a[-1] == b[-1]) == hidden
+        assert [t for t, _ in d] == [t for t, _ in e]
+        assert (d == e) == hidden
+        assert (d[-1] == e[-1]) == hidden
+        assert d[0] == e[0]
 
 
 if __name__ == "__main__":

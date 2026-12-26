@@ -59,7 +59,7 @@ export type Room = {
   westRooms?: boolean
   responsive?: boolean
   pacedSpeech?: boolean
-  voiceMemory?: boolean
+  voiceMemory?: boolean | 'phrases'
   competingSpeech?: boolean
   socialGaze?: boolean | 'motion'
   passing?: boolean | 'yield'

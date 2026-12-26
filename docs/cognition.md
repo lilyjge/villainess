@@ -69,6 +69,18 @@ Across the 159 openings above, a preliminary version surfaced the observer's ear
 
 Use `.venv/bin/python -B -m tests.cognition_replay DIRECTORY...` with original recordings for that comparison. `.venv/bin/python -B -m tests.exchange_replay` uses a separate workroom and fixed choices. A fabric change and a speech change each affect the exposed listener. With a partition blocking both, the complete input fingerprints and decision times match. The question remains available to its speaker in both rooms.
 
+#### Remembering the rest of a reply
+
+[Voice continuity can help listeners report a sequence in noise](https://pubmed.ncbi.nlm.nih.gov/24633644/). [Gaps in talker continuity disrupted attention in an EEG study](https://pubmed.ncbi.nlm.nih.gov/29960089/). [Behavioural and electrophysiological work on speech grouping](https://pubmed.ncbi.nlm.nih.gov/24678304/) also suggests that grouping can affect immediate memory. The following thresholds are design choices.
+
+In new sessions the [listener](../src/perception/listening.ts) can link a phrase to an earlier release by time. The next audible unit must begin at the preceding audible end. Timbre and any recognised voice label have to match. A lost unit leaves a gap. Masking, a simultaneous release or a competing stream can break continuity. A different person with the same timbre can fool it. Hearing the first word says nothing about the rest of the line until it arrives.
+
+[Retrieval](../host/exchanges.py) groups up to four continuous fragments within four seconds and 220 characters into one hearing slot. A change of speaker, simultaneous timestamp, personal reply or the boundary with recent dialogue can separate pieces. All the original words retain their own dates and citations. An earlier sight or an earlier remark can cue the group. Inspect lists each part separately. The observer never learns the speaker from this link.
+
+- Run `node --test tests/phrases.test.ts` and `.venv/bin/python -B -m unittest tests.test_phrases` to check interrupted sound, similar voices, bounds, save validation and citations.
+- In `.venv/bin/python -B -m tests.exchange_replay`, two replies start with the same “等等，” and have different endings. Seven decisions on the exposed side include different private recall at the last opening. Behind a partition all seven complete input fingerprints and their timing match. Each recording replays without calls.
+- For an offline estimate run `.venv/bin/python -B -m tests.speech_audit DIRECTORY...` on the two earlier five-person days. The test [paces their original speech](../tests/day-speech-audit.mjs) at fixed body poses along the recorded walks. The original recordings remain unchanged. Five lines ran into a previous line by the same speaker and three extended beyond the recording. Among 208 remaining speaker–listener pairings, 71 received no words, 81 received part and 56 heard a whole line. For those 56 unambiguous matches, retrieving the first audible fragment would supply 278 of 1,379 non-space characters, including punctuation. Its bounded group supplied 596, including twelve complete lines. This is conditional coverage if that first sound is retrieved. It measures neither comprehension nor the likelihood of repeating an offer.
+
 ### Choosing where to go
 
 [Wittmann and colleagues](https://pubmed.ncbi.nlm.nih.gov/18579085/) studied how novelty can influence choice and its association with striatal activity. Their experiment involved choices under uncertainty. We use a related idea to vary exploration. Time, effort and the value of a familiar stop can outweigh a new destination.

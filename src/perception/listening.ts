@@ -22,10 +22,13 @@ class VoiceTraces {
 // keys are never supplied as names. Do not join across a change in identity,
 // direction or audibility. A partial phrase expires on the listener's clock
 // even if the speaker is now inaudible.
+type Segment = { onset: number; end: number; stream: string; sound: Sound }
 export class Listening {
-  private pending = new Map<string, { first: number; sound: Sound }>()
+  private pending = new Map<string, { first: number; onset: number; sound: Sound }>()
   private traces = new VoiceTraces()
-  private released: { stream: string; sound: Sound }[] = []
+  private released: Segment[] = []
+  private last?: { end: number; timbre: string; tick: number; speaker?: string }
+  private interrupted = false
   get busy() {
     return this.pending.size > 0
   }
@@ -36,7 +39,7 @@ export class Listening {
     const words = phrase.sound.words!.trim()
     if (words) {
       const sound = { ...phrase.sound, tick, words }
-      this.released.push({ stream, sound })
+      this.released.push({ stream, sound, onset: phrase.onset, end: phrase.sound.tick })
       out.push(sound)
     }
   }
@@ -53,12 +56,14 @@ export class Listening {
       old.sound.strength === heard.strength
     if (old && !compatible) this.release(stream, heard.tick, out)
     if (!heard.words) {
+      this.interrupted = true
       out.push(heard)
       return
     }
     const first = compatible ? old.first : heard.tick
     const words = (compatible ? old.sound.words : '') + heard.words
-    this.pending.set(stream, { first, sound: { ...heard, words } })
+    const onset = compatible ? old.onset : heard.tick - unitTicks(heard.words)
+    this.pending.set(stream, { first, onset, sound: { ...heard, words } })
     if (heard.tick - first >= 48 || /[，、。！？,.!?…;；]/u.test(heard.words))
       this.release(stream, heard.tick, out)
   }
@@ -68,11 +73,31 @@ export class Listening {
       if (now - first >= 60 || now - sound.tick >= 48) this.release(stream, now, out)
     // One timestamp must identify a single heard phrase. Don't learn a
     // match from overlapping releases or from words that never arrived.
+    if (this.interrupted || this.released.length > 1 || this.pending.size > 1) this.last = undefined
     if (s.voiceMemory && this.released.length === 1) {
-      const { stream, sound } = this.released[0]
+      const { stream, sound, onset, end } = this.released[0]
       const timbre = s.people.find((p) => p.id === stream)?.voice
       if (timbre) this.traces.compare(timbre, sound)
+      // A word boundary without silence is an acoustic cue. Do not use
+      // utterance IDs, total duration or subsequent text. If any audible
+      // unit was lost, its duration leaves a gap before the next onset.
+      if (s.voiceMemory === 'phrases') {
+        const old = this.last
+        this.last = undefined
+        if (timbre && !this.interrupted && !this.pending.size) {
+          const { tick, speaker } = sound
+          if (
+            old?.timbre === timbre &&
+            old.speaker === speaker &&
+            old.end === onset &&
+            old.tick < tick
+          )
+            sound.continuesAt = old.tick
+          this.last = { end, timbre, tick, speaker }
+        }
+      }
     }
+    this.interrupted = false
     this.released.length = 0
   }
 }

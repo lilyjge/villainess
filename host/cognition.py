@@ -8,7 +8,7 @@ See docs/cognition.md for the behavioural hypotheses and their limits.
 import math
 from dataclasses import dataclass
 
-from .exchanges import exchange, features, related
+from .exchanges import exchange, features, passage, phrases, related
 from .mind import Turn
 
 
@@ -139,6 +139,11 @@ def recollect(life, now, personal, utterances, policy, after=-1, *, appearances=
     by_id = {n["id"]: n for n in plans}
     voices = life.spoken(now, policy.candidates, now - policy.horizon)
     reminder = returning_voice(voices, utterances, by_id.values(), policy, after)
+    truncated = len(voices) >= policy.candidates
+    if any("continuesAt" in v for v in voices):
+        previous = life.recent(now, "output", policy.candidates, now - policy.horizon)
+        breaks = [e["tick"] for e in previous if e.get("speech")]
+        voices = phrases(voices, now - policy.conversation, breaks)
     picture = None
     if policy.appearances and appearances:
         from .scenes import resemblance
@@ -163,7 +168,7 @@ def recollect(life, now, personal, utterances, policy, after=-1, *, appearances=
     if picture and picture.get("cue") and len(nearby) > 1:
         phrase = None
     goals = features(personal.get("goal", ""))
-    signals = [features(line.get("words", "")) for line in utterances]
+    signals = [features(passage(line)) for line in phrases(utterances, now + 1)]
     cues = set().union(*signals)
     for place in personal.get("nearby", []):
         cues.update(features(place))
@@ -172,7 +177,7 @@ def recollect(life, now, personal, utterances, policy, after=-1, *, appearances=
         candidates.append((n, features(n["aim"] + " " + n["text"])))
     for v in voices:
         if v.get("words") and now - v["tick"] > policy.conversation:
-            candidates.append((v, features(v["words"])))
+            candidates.append((v, features(passage(v))))
     if policy.beliefs:
         # Revisions are chronological. A withdrawn or corrected entry
         # suppresses its predecessor, even when the new text is unrelated.
@@ -188,7 +193,9 @@ def recollect(life, now, personal, utterances, policy, after=-1, *, appearances=
         for key in terms:
             frequency[key] = frequency.get(key, 0) + 1
     ranked = []
-    pair = exchange(life, now, policy, voices, signals, goals) if policy.exchanges else None
+    pair = (
+        exchange(life, now, policy, voices, signals, goals, truncated) if policy.exchanges else None
+    )
     if pair:
         mine, adjacent = pair
         weight = 4.4 if mine["reason"] == "topic" else 3.3
@@ -255,12 +262,14 @@ def recollect(life, now, personal, utterances, policy, after=-1, *, appearances=
             }
             record["origin"] = source(life, n["basis"], now)
         elif n["kind"] == "hearing":
-            key = (n.get("speaker"), n["words"])
+            key = (n.get("speaker"), passage(n))
             if key in used or len(used) >= policy.testimony:
                 continue
             used.add(key)
             record = {k: n[k] for k in ("kind", "tick", "ref", "words", "speaker") if k in n}
             record["words"] = record["words"][:220]
+            if "continuation" in n:
+                record["continuation"] = n["continuation"]
         else:
             record = {k: n[k] for k in ("kind", "tick", "ref", "id", "state")}
             record.update(
@@ -346,7 +355,9 @@ class SituatedTurn(Turn):
     def packet(self):
         packet = super().packet()
         refs = set(packet["availableSources"])
-        refs.update(e["ref"] for e in self.context["recalled"])
+        for entry in self.context["recalled"]:
+            refs.add(entry["ref"])
+            refs.update(v["ref"] for v in entry.get("continuation", ()))
         for note in self.context["intentions"]:
             origin = note.get("origin") or {}
             if "ref" in origin:

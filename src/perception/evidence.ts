@@ -27,6 +27,8 @@ export type Sound = {
   speaker?: string
   // A dated resemblance to an earlier sound in this listener's history.
   similarVoiceAt?: number
+  // The previous audible phrase in an uninterrupted stretch of sound.
+  continuesAt?: number
 }
 export type Feeling = { sense: 'touch'; tick: number } & Touch
 export type Cold = { sense: 'cold'; tick: number; strength: number }

@@ -190,7 +190,7 @@ def setup(args):
         "task": "day",
         "residents": cast,
         "pacedSpeech": True,
-        "voiceMemory": True,
+        "voiceMemory": "phrases",
         "competingSpeech": True,
         "socialGaze": "motion",
         "passing": "yield",

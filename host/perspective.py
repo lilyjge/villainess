@@ -96,6 +96,11 @@ def recorded_basis(packet, ref):
                 return {"kind": e.get("kind", e.get("sense"))} | {
                     k: e[k] for k in ("tick", "speaker") if k in e
                 }
+            for part in e.get("continuation", ()):
+                if part["ref"] == ref:
+                    return {"kind": "hearing", "tick": part["tick"]} | (
+                        {"speaker": e["speaker"]} if "speaker" in e else {}
+                    )
     for read in packet.get("reads", []):
         for e in read["results"]:
             if e.get("ref") == ref:

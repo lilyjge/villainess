@@ -22,13 +22,39 @@ const isBelief = (b: Belief, now: number) =>
   (b.revises === null || typeof b.revises === 'string') &&
   (b.origin?.tick == null || (Number.isSafeInteger(b.origin.tick) && b.origin.tick <= now))
 
+type Clause = { tick: number; ref: string; words: string }
+
+function validSequence(parts: Clause[], tick: number, now: number) {
+  if (!Array.isArray(parts) || parts.length < 1 || parts.length > 3) return false
+  const limit = Math.min(tick + 240, now)
+  const seen = new Set()
+  for (const part of parts) {
+    if (
+      !part ||
+      !Number.isSafeInteger(part.tick) ||
+      part.tick <= tick ||
+      part.tick > limit ||
+      typeof part.ref !== 'string' ||
+      !/^sense:[1-9][0-9]*$/.test(part.ref) ||
+      seen.has(part.ref) ||
+      typeof part.words !== 'string' ||
+      !part.words.trim() ||
+      part.words.length > 440
+    )
+      return false
+    tick = part.tick
+    seen.add(part.ref)
+  }
+  return true
+}
+
 type Reminder = {
   tick: number
   reason: 'cue' | 'recent' | 'maintained' | 'voice' | 'view' | 'topic' | 'goal' | 'adjacent'
 } & (
   | ({ kind: 'belief' } & Belief)
   | { kind: 'sight'; ref: string; picture?: string; cue?: string }
-  | { kind: 'hearing'; words: string; speaker?: string }
+  | { kind: 'hearing'; words: string; speaker?: string; continuation?: Clause[] }
   | { kind: 'output'; words: string; ref: string }
   | {
       kind: 'note'
@@ -53,6 +79,7 @@ function validReminder(e: Reminder, now: number, focus: Reminder[]) {
     case 'hearing':
       return (
         typeof e.words === 'string' &&
+        (e.continuation === undefined || validSequence(e.continuation, e.tick, now)) &&
         (e.reason !== 'adjacent' ||
           focus.some(
             (other) =>
