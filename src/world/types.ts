@@ -71,6 +71,7 @@ export type Room = {
   interoception?: boolean
   lowReach?: boolean
   followHand?: boolean
+  contactRoutes?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -135,6 +136,7 @@ export type Active = {
   seat?: SeatPlan
   blocked: number
   progress?: { remaining: number; tick: number }
+  encounters?: Rect[]
   laneUntil?: number
   aside?: { at: Point; yaw: number }
   steering?: { until: number; yaw: number; pace: number }

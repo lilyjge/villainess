@@ -95,6 +95,10 @@ Local previews and recorded routines without prepared routes use the same choice
 
 ### Walking in company
 
+At a blocked step a walker gets a touch cue. After 14 blocked ticks the [motor controller](../src/world/passing.ts) can keep a local estimate of the patch encountered, then try a route around it. The estimate is a geometric approximation clipped to arm’s reach plus body clearance. It stays where contact happened even if somebody moves the obstacle. Up to eight patches last through the current walk. Explicitly retraced footsteps stay on their original route. The simulator still checks every footfall.
+
+In `node --test tests/encounters.test.ts`, a resident travels between each of eight outside stops and each west room in both directions. With one leaf open the earlier controller completed 31 of the 64 trips, the new one 64. Both closed stopped all 32 attempts. A second barrier cannot change the walker’s first response. A loose object on a separate floor uses the same correction. This exercise measures single-person route completion. Crowds and moving obstructions can still force a stop.
+
 `node tests/day-walks.mjs 10 109 --bench` compares contact response alone with anticipation, sharing a passage and accepting an adjacent position at a named stop. Five local routines walk for five minutes in each setup with the north hall and bench. `node tests/day-walks.mjs 35 140 --bench` uses 35 more seeds. The table counts a blocked second per walker and the longest time without gaining 10 cm along the remaining route, including bends.
 
 | Seeds and policy | Completed walks | Abandoned walks | Seconds blocked | Longest delay |

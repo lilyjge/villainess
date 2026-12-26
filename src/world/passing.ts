@@ -1,9 +1,17 @@
 // Short-horizon motor steering. The headless simulation uses a conservative
 // estimate of which torsos are in sight. No routes, action labels or future
 // positions of other walkers are consulted. Actual contacts remain in World.
-import { angle, clamp, clearance, distance, segmentDistance, type Point } from '../core/plan.ts'
+import {
+  angle,
+  clamp,
+  clearance,
+  distance,
+  segmentDistance,
+  type Point,
+  type Rect,
+} from '../core/plan.ts'
 import { speed, hz } from '../core/gait.ts'
-import { navigationFor, obstructs, throughWall } from './geometry.ts'
+import { navigationFor, obstacleAtStep, obstructs, throughWall } from './geometry.ts'
 import type { Body, State } from './types.ts'
 
 type Floor = ReturnType<typeof navigationFor>
@@ -100,6 +108,52 @@ function detour(p: Body, nav: Floor, others: Walker[], tick: number) {
   a.path = path
   a.laneUntil = tick + Math.ceil(1.55 * hz)
   delete a.steering
+  return true
+}
+
+const regionLimit = 8
+export function validEncounters(regions?: Rect[]) {
+  return (
+    regions === undefined ||
+    (Array.isArray(regions) &&
+      regions.length <= regionLimit &&
+      regions.every(
+        (r) =>
+          r &&
+          [r.left, r.right, r.far, r.near].every(Number.isFinite) &&
+          r.left < r.right &&
+          r.far < r.near,
+      ))
+  )
+}
+
+// A failed footfall gives the walker local evidence. Only remember the
+// nearby part of the surface actually met on this walk. If it later moves,
+// the old estimate stays put. No other gate, person or goal is queried.
+export function aroundContact(s: State, p: Body, to: Point) {
+  const a = p.active!
+  if (a.command.action !== 'walk' || a.command.trail || !a.path.length) return false
+  const obstacle = obstacleAtStep(s, p, to)
+  if (!obstacle) return false
+  const extent = Math.min(0.7, p.reach) + clearance
+  const patch = {
+    left: Math.max(obstacle.left, p.x - extent),
+    right: Math.min(obstacle.right, p.x + extent),
+    far: Math.max(obstacle.far, p.z - extent),
+    near: Math.min(obstacle.near, p.z + extent),
+  }
+  const seen = (a.encounters ??= [])
+  if (seen.length === regionLimit) return true
+  seen.push(patch)
+  const path = navigationFor(s, seen).route(p, a.path.at(-1)!)
+  if (path) {
+    a.path = path
+    delete a.steering
+    delete a.laneUntil
+    delete a.aside
+  }
+  // If the remembered contacts seal the passage, wait for it to clear
+  // until the ordinary blocked-walk timeout. Never step through the panel.
   return true
 }
 

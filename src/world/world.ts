@@ -1,4 +1,4 @@
-import { clamp, distance } from '../core/plan.ts'
+import { clamp, distance, type Point } from '../core/plan.ts'
 import { advanceGait, durations } from '../core/gait.ts'
 import {
   bearingTo,
@@ -21,7 +21,7 @@ import { transition, validDisplay, finishFace, type Expression } from './express
 import { findSeat, seatClear, validSupport } from './seat.ts'
 import { adjust, prepareBend, recover, validBend } from './bend.ts'
 import { seatTicks, torso } from './posture.ts'
-import { anticipate, stalled } from './passing.ts'
+import { aroundContact, validEncounters, anticipate, stalled } from './passing.ts'
 import { contact, indicate, moveLid } from './contact.ts'
 import { prepare, remainder, type Move, type Order, type Queued } from './sequence.ts'
 import { canStart, validTiming } from './turns.ts'
@@ -201,6 +201,7 @@ export class World {
           Math.abs(p.carriage.swing) > 1.01)
       )
         throw Error('Invalid arm motion')
+      if (!validEncounters(p.active?.encounters)) throw Error('Invalid contact regions')
       const { progress, laneUntil, aside } = p.active ?? {}
       if (
         (progress !== undefined &&
@@ -276,6 +277,7 @@ export class World {
       (s.turnTaking !== undefined &&
         (typeof s.turnTaking !== 'boolean' ||
           (s.turnTaking && (!s.pacedSpeech || !s.competingSpeech)))) ||
+      (s.contactRoutes !== undefined && typeof s.contactRoutes !== 'boolean') ||
       (s.followHand !== undefined && typeof s.followHand !== 'boolean') ||
       (s.lowReach !== undefined && typeof s.lowReach !== 'boolean') ||
       !Number.isFinite(s.coldPerSecond ?? 0) ||
@@ -646,14 +648,19 @@ export class World {
     const a = p.active!,
       dest = a.path[0]
     const from = { x: p.x, z: p.z }
+    let attempt: Point | undefined
     const { blocked, arrived, footfall, diff } = advanceGait(p, 1 / hz, steer?.yaw ?? yaw, {
       dest: steer ? { x: p.x + Math.sin(steer.yaw), z: p.z + Math.cos(steer.yaw) } : dest,
       pace: p.work ? (steer?.pace ?? 1) * comfort(p) : steer?.pace,
       last: a.path.length === 1,
-      obstructed: (to) =>
-        !!(steer && (!this.nav.clearPath(p, to) || !this.nav.clearPath(to, dest))) ||
-        !!(a.command.action === 'walk' && a.command.trail && !this.nav.clearPath(p, to)) ||
-        blocksStep(this.state, p, to),
+      obstructed: (to) => {
+        attempt = to
+        return (
+          !!(steer && (!this.nav.clearPath(p, to) || !this.nav.clearPath(to, dest))) ||
+          !!(a.command.action === 'walk' && a.command.trail && !this.nav.clearPath(p, to)) ||
+          blocksStep(this.state, p, to)
+        )
+      },
     })
     const to = { x: p.x, z: p.z }
     this.emit(p, { kind: 'move', to, yaw: p.yaw })
@@ -691,6 +698,8 @@ export class World {
         a.command.action === 'walk' &&
         !a.command.trail
       ) {
+        if (this.state.contactRoutes && attempt && aroundContact(this.state, p, attempt))
+          return false
         const goal = a.command.to
         const { facing } = a.command
         if (

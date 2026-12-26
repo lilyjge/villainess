@@ -10,7 +10,7 @@ import {
   segmentDistance,
 } from '../core/plan.ts'
 import { seatBack, torso } from './posture.ts'
-import type { Point } from '../core/plan.ts'
+import type { Point, Rect } from '../core/plan.ts'
 import type { Body, Box, Chest, Hand, Item, Panel, Room, State, XYZ } from './types.ts'
 
 const eps = 1e-6
@@ -41,7 +41,7 @@ export function validRail(p: Panel) {
   )
 }
 
-export function navigationFor(room: Room) {
+export function navigationFor(room: Room, contacts?: readonly Rect[]) {
   const fixed = [
     ...room.tables,
     ...room.cases,
@@ -50,29 +50,37 @@ export function navigationFor(room: Room) {
   const obstacles = fixed.map((b) => footprint(b))
   if (room.floor) {
     if (room.westRooms) throw Error('Use a floor plan or the built-in rooms')
-    return navigation(obstacles, clearance, room.floor)
+    return navigation(obstacles, clearance, room.floor, contacts)
   }
   const walls = Object.values(architecture).filter(
     (r) => !room.westRooms || r !== architecture.rooms,
   )
-  return navigation([...walls, ...obstacles], clearance, room.courtBounds)
+  return navigation([...walls, ...obstacles], clearance, room.courtBounds, contacts)
 }
 
+function panelContact(s: State, actor: Point, to: Point) {
+  for (const p of s.panels) {
+    if (p.open !== false && !p.rail) continue
+    const r = footprint(p, clearance)
+    if (crosses(actor, to, r)) return r
+  }
+}
 export function blockedByPanel(s: State, actor: Point, to: Point) {
-  return s.panels.some(
-    (p) => (p.open === false || p.rail) && crosses(actor, to, footprint(p, clearance)),
-  )
+  return !!panelContact(s, actor, to)
+}
+export function obstacleAtStep(s: State, actor: Point, to: Point) {
+  const panel = panelContact(s, actor, to)
+  if (panel) return panel
+  if (s.lowReach)
+    for (const i of s.items) {
+      const b = resting(i)
+      if (!b || Math.abs(b.y) >= eps) continue
+      const r = footprint(b, groundClearance)
+      if (crosses(actor, to, r)) return r
+    }
 }
 export function blocksStep(s: State, actor: Body, to: Point) {
-  if (blockedByPanel(s, actor, to)) return true
-  if (
-    s.lowReach &&
-    s.items.some((i) => {
-      const b = resting(i)
-      return b && Math.abs(b.y) < eps && crosses(actor, to, footprint(b, groundClearance))
-    })
-  )
-    return true
+  if (obstacleAtStep(s, actor, to)) return true
   // Sweep the leg of this tick against each occupied disc. Earlier moves have
   // already committed in stable seat order. Never tunnel through a waiting body.
   const crowded = (other: Point) => segmentDistance(actor, to, other) < clearance * 2

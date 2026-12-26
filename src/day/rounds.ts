@@ -279,6 +279,7 @@ export class Rounds {
       interoception: true,
       lowReach: true,
       followHand: true,
+      contactRoutes: true,
       northHall,
       bench,
       screens,

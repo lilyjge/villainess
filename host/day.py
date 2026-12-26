@@ -201,6 +201,7 @@ def setup(args):
         "interoception": True,
         "lowReach": True,
         "followHand": True,
+        "contactRoutes": True,
     }
     if getattr(args, "setting", None):
         layout = json.loads(args.setting.read_text())

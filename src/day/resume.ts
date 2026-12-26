@@ -28,6 +28,7 @@ export function localStart(cast: Person[], setting: Setting | undefined, current
   moment.timedOffers = true
   moment.lowReach = true
   moment.followHand = true
+  moment.contactRoutes = true
   if (!moment.interoception) {
     moment.interoception = true
     for (const p of moment.people) p.work = atEase()
