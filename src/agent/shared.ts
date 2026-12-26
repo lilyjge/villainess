@@ -245,6 +245,7 @@ export function openShared(
             !a.body.fixation &&
             !a.body.utterance &&
             !a.body.expression &&
+            !a.body.head &&
             !a.channel.sensors.listening.busy &&
             !a.body.queue.length,
         )

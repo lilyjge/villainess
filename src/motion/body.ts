@@ -2,6 +2,7 @@ import { Quaternion, type PerspectiveCamera } from 'three'
 import { durations, hz } from '../core/gait.ts'
 import { clamp, ease } from '../core/plan.ts'
 import { posture } from '../world/posture.ts'
+import { inclination, type Inclination } from '../world/head.ts'
 import { faceAt } from '../world/expression.ts'
 import { held, gripAnchor as anchor } from '../world/geometry.ts'
 import {
@@ -101,7 +102,11 @@ export function poseBody(rig: Rig, s: State, p: Body) {
   const accent = 0.61 + 0.39 * Math.sin(ageSeconds * 7.8)
   const articulation = s.responsive ? envelope * (0.05 + 0.61 * syllable * accent) : undefined
   const nod = 0.033 * envelope * Math.sin(ageSeconds * 6.5)
+  const head = p.head
+    ? inclination(p.head, s.tick, p.gaze.pitch * 0.76 + 0.645 * bow + nod, p.gaze.yaw)
+    : undefined
   const motion: Motion = {
+    head,
     x: p.x,
     z: p.z,
     yaw: p.yaw,
@@ -139,7 +144,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     }),
   }
   animate(rig, motion, s.westRooms ? s.people.indexOf(p) * 1.831 : 0)
-  return { lower }
+  return { lower, head }
 }
 
 export function itemBase(item: Item, rigs: Map<string, Rig>) {
@@ -154,9 +159,18 @@ export function itemBase(item: Item, rigs: Map<string, Rig>) {
 
 // In the neutral GLB the mid-eye is at (0, 1.596, 0.105). Follow the
 // animated head bone and add the part of pitch carried by the eyes.
-export function lookFromEyes(camera: PerspectiveCamera, rig: Rig, p: Body, lower: number) {
+export function lookFromEyes(
+  camera: PerspectiveCamera,
+  rig: Rig,
+  p: Body,
+  lower: number,
+  head?: Inclination,
+) {
   const q = new Quaternion()
   camera.position.copy(rig.socket('Head', v(0, 0.076, 0.089), q))
+  // The eyes counter a head gesture, leaving a little retinal motion.
+  // A deliberate change of gaze still carries the camera through its full arc.
+  if (head) q.multiply(rotation(head.pitch * 0.84, head.yaw * 0.84, head.roll * 0.18).invert())
   camera.quaternion
     .copy(q)
     .multiply(rotation(p.gaze.pitch * 0.24 + 0.18 * lower))

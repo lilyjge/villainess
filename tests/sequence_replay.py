@@ -50,7 +50,7 @@ class Control(Script):
                 ms = 1650
                 action = {"action": "stop", "activity": packet["activity"]}
         reply = finish(action=action, delay=30 if self.trial == "gap" else 1)
-        reply["finish"].update(belief=None, face=None)
+        reply["finish"].update(belief=None, face=None, head=None)
         return ms, reply
 
 

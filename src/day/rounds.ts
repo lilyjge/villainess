@@ -27,6 +27,8 @@ export class Habit {
   private stops: string[] = []
   private lastSpoke = -1800
   private respond?: Sound
+  private acknowledge?: number
+  private lastSignal = -600
   private jobClosed = false
   private seed: number
   private person: Pick<Routine, 'words' | 'rounds' | 'delivery'>
@@ -63,6 +65,16 @@ export class Habit {
     if (sound.words) {
       this.heard.push(sound)
       if (this.heard.length > 8) this.heard.shift()
+      // A local listener can respond in the middle of a long walk.
+      // No semantic agreement or change of goal follows from the motion.
+      if (
+        sound.bearing === 'ahead' &&
+        sound.strength !== 'faint' &&
+        sound.tick - this.lastSignal > 480 &&
+        this.acknowledge === undefined
+      ) {
+        this.acknowledge = sound.tick + 13 + (this.seed % 12)
+      }
     }
     if (sound.tick - this.lastSpoke < 900) return
     if (sound.words || (!this.respond && sound.sound === 'step' && this.random() < 0.17))
@@ -73,6 +85,17 @@ export class Habit {
     const issue = (...actions: Command[]) => world.enqueue(p.id, ...actions)
     const carrying = held(world.state, p, 'right')
     const job = this.jobClosed ? undefined : this.person.delivery
+    if (this.acknowledge !== undefined && tick >= this.acknowledge) {
+      this.acknowledge = undefined
+      if (
+        !p.utterance &&
+        !p.recovery &&
+        p.gaze.pitch < 0.43 &&
+        (!p.active || ['walk', 'wait', 'look'].includes(p.active.command.action)) &&
+        world.gesture(p.id, { axis: 'pitch', degrees: 6 + (this.seed % 5), cycles: 1 })
+      )
+        this.lastSignal = tick
+    }
     if (p.active || p.queue.length || tick < this.next) return
     const voice = this.respond
     this.respond = undefined

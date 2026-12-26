@@ -207,7 +207,9 @@ class Session:
 
 def motion(final, views=None):
     movement = final and {
-        k: final[k] for k in ("action", "speech", "reconsiderAfterSeconds", "face") if k in final
+        k: final[k]
+        for k in ("action", "speech", "reconsiderAfterSeconds", "face", "head")
+        if k in final
     }
     # A private read can bring back a picture the motion controller did
     # not send on this turn. Verify this exact attachment locally. No

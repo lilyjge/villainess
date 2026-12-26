@@ -46,7 +46,10 @@ class SequenceChoice(WatchingChoice):
             for step in final.action.sequence:
                 # Reuse every single-request validator, including private
                 # evidence, familiar places and limited surface strokes.
-                answer = final.model_dump() | {"action": step.model_dump()}
+                # Concurrent gestures added by later contracts are validated
+                # once at the top level. They are not repeated at each step.
+                answer = final.model_dump(include=set(WatchingFinal.model_fields))
+                answer["action"] = step.model_dump()
                 part = WatchingChoice.model_validate({"choice": {"finish": answer}})
                 part.check(packet)
 

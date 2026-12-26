@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from 'three'
 import { tau, type Gait } from '../core/gait.ts'
 import { clamp, ease, mix } from '../core/plan.ts'
 import type { Posture } from '../world/posture.ts'
+import type { Inclination } from '../world/head.ts'
 import type { Shape } from '../world/expression.ts'
 import { Rig, rotation, v } from './rig.ts'
 
@@ -29,6 +30,7 @@ export type Motion = Gait & {
   arms?: Partial<Record<'_L' | '_R', Arm>>
   sitting?: Posture
   face?: Shape
+  head?: Inclination
   gaze?: { pitch: number; lower: number; speaking: boolean; articulation?: number }
 }
 
@@ -67,19 +69,23 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     0.024 * turn + 0.014 * drift,
   )
   r.orient('Chest', chest)
+  const cue = a.head
+  // Rig rotations are absolute in body space. The neck follows part
+  // of the movement and the head carries the full rotation in aim space.
   r.rotate(
     'Neck',
-    lean * 0.51 + 0.49 * p.bow + 0.096 * p.reach,
-    0.08 * turn - 0.28 * p.glance + 0.04 * drift - 0.44 * aside,
-    0.015 * breath + 0.016 * turn,
+    lean * 0.51 + 0.49 * p.bow + 0.096 * p.reach + (cue?.pitch ?? 0) * 0.27,
+    0.08 * turn - 0.28 * p.glance + 0.04 * drift - 0.44 * aside + (cue?.yaw ?? 0) * 0.27,
+    0.015 * breath + 0.016 * turn + (cue?.roll ?? 0) * 0.27,
   )
-  r.rotate(
-    'Head',
+  const aim = rotation(
     0.645 * p.bow +
       (a.gaze ? a.gaze.pitch : -0.038 * p.glance + 0.28 * p.reach + 0.016 * breath + 0.015 * drift),
     yaw,
     a.gaze ? 0 : 0.017 * breath + 0.017 * drift + 0.052 * p.glance + 0.035 * rest,
   )
+  if (cue) aim.multiply(rotation(cue.pitch, cue.yaw, cue.roll))
+  r.orient('Head', aim)
   r.rotate(
     'Skirt',
     -0.016 * walk + 0.017 * p.bow,
@@ -116,20 +122,25 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     r.rotate(
       'Earring' + suffix,
       0.057 * Math.sin(phase * 2 - 0.8) * walk + 0.05 * breath + 0.09 * p.bow,
-      -0.64 * p.glance + 0.07 * drift - aside,
+      -0.64 * p.glance + 0.07 * drift - aside + (cue?.yaw ?? 0),
       -0.103 * turn - 0.07 * walk * Math.cos(phase - 0.58) + 0.025 * Math.sin(3 * t + sign),
     )
   }
   // Neural decisions never need to drive micro-movements such as breathing or blinking.
   const blink = Math.max(bell((t + 1.27) % 4.98, 0.188), bell((t + 3.58) % 7.68, 0.158))
-  const gaze = 0.765 * p.eyes + 0.11 * Math.sin(t * 0.94) - 0.145 * turn + 0.58 * aside
+  const gaze =
+    0.765 * p.eyes +
+    0.11 * Math.sin(t * 0.94) -
+    0.145 * turn +
+    0.58 * aside +
+    (cue?.yaw ?? 0) * 1.75
   r.expression('Blink', Math.max(blink, a.gaze ? a.gaze.lower * 0.83 : p.bow * 0.99))
   r.expression('LookRight', Math.max(gaze, 0))
   r.expression('LookLeft', Math.max(-gaze, 0))
-  r.expression(
-    'LookDown',
-    a.gaze ? a.gaze.lower + 0.35 * a.gaze.pitch : 0.08 + 0.5 * p.reach + 0.18 * p.bow,
-  )
+  const down = a.gaze ? a.gaze.lower + 0.35 * a.gaze.pitch : 0.08 + 0.5 * p.reach + 0.18 * p.bow
+  const vertical = down - (cue?.pitch ?? 0) * 2.1
+  r.expression('LookDown', vertical)
+  r.expression('LookUp', cue?.pitch ? cue.pitch * 2.1 - Math.max(0, down) : 0)
   const face = a.face
   const smile = 0.09 + 0.32 * p.bow
   const worry = face?.lift ?? 0

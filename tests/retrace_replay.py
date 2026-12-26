@@ -49,7 +49,7 @@ class Controller(Script):
         elif serial == 1:
             words = "Blue thread."
         answer = finish(action=action, speech=words, delay=6)
-        answer["finish"].update(belief=None, face=None)
+        answer["finish"].update(belief=None, face=None, head=None)
         return 280, answer
 
 

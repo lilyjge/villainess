@@ -31,7 +31,7 @@ class Speech(Script):
         if seat and serial == 1:
             words = "West. West. West." if seat == 1 else " ".join([self.word + "."] * 3)
         reply = finish(speech=words, delay=1)
-        reply["finish"].update(belief=None, face=None)
+        reply["finish"].update(belief=None, face=None, head=None)
         return 300, reply
 
 

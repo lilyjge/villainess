@@ -57,6 +57,7 @@ function proprioception(s: State, p: Body): Self {
         }
       : {}),
     ...(s.pacedSpeech ? { speaking: !!p.utterance } : {}),
+    ...(p.head ? { head: p.head.axis } : {}),
     ...(offering ? { offering } : {}),
     hands: { left: load('left'), right: load('right') },
     last: p.last,
@@ -109,6 +110,7 @@ export class Sensors {
     }
     this.listening.advance(s, phrases)
     observations.push(...phrases)
+    if (p.head) this.moved = true
     const body = proprioception(s, p)
     const signature = JSON.stringify({ ...body, tick: 0 })
     if (signature !== this.self) {

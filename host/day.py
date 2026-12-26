@@ -105,6 +105,11 @@ class Rehearsal(Script):
         reply = finish(action=action, delay=3 + index % 3)
         if "mayRevise" in packet:
             reply["finish"]["belief"] = None
+            reply["finish"]["head"] = (
+                {"axis": "pitch", "degrees": 7, "cycles": 1}
+                if cue and cue.get("bearing") == "ahead" and not packet["self"].get("head")
+                else None
+            )
             reply["finish"]["face"] = (
                 {"smile": 0, "knit": 0, "lift": 0.12, "widen": 0.22, "holdSeconds": 0.7}
                 if action and action["action"] == "look"
@@ -171,6 +176,7 @@ def setup(args):
             "tracking": situated,
             "sequences": situated,
             "retrace": situated,
+            "headMovement": situated,
             "sceneMemory": situated,
             "seating": situated,
             "interpretation": situated,

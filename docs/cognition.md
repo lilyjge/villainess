@@ -97,6 +97,14 @@ In new sessions using the default memory policy, a resident can deliberately cha
 - Run `node --test tests/expression.test.ts tests/pending.test.ts` and `.venv/bin/python -B -m unittest tests.test_expression` for saved poses, overlap with walking and speech, obsolete commands and private information.
 - Run `node tests/day-face.mjs` for portrait checks and two people facing each other at 1.3 m. With identical words, a smile and drawn brows produce different private images at ticks 30, 60, 90 and 120. The timing, targets and words match. Behind a screen the complete requests also match. Pixel differences do not establish recognition at this resolution.
 
+### Head movements and keeping a steady view
+
+A [study of head motion during dialogue](https://www.sciencedirect.com/science/article/pii/S0167639313000745) describes nods in several conversational roles. [Vestibular research](https://pmc.ncbi.nlm.nih.gov/articles/PMC4000483/) distinguishes keeping a visual target stable during head motion from deliberately changing gaze. The [gesture controller](../src/world/head.ts) expresses a brief rotation about the current aim. An unobserved nod carries no information to another agent. A visible one establishes no agreement.
+
+A new decision can include `"head":{"axis":"pitch","degrees":9,"cycles":1}` or leave it null. Positive pitch nods down, yaw shakes starting to the left, and roll briefly tips the head to the right. Negative angles reverse direction. Use 2–18° and one to three cycles. A fresh movement is ignored while the previous one is in progress. Only the mover gets `self.head`. Local routines can briefly nod on hearing clear words from ahead while walking. In a subscription session the choice is deliberate.
+
+The neck carries part of the turn. The eyes counter some of it while the eye socket follows the head. We use 84% angular compensation for pitch and yaw, 18% for roll. These are animation settings. Run `node --test tests/head.test.ts` for camera, grip, range, movement and saved state. Run `node tests/day-face.mjs` for a nod and shake with identical words. A witness saw different pixels at ticks 30, 60 and 90, identical pixels at 0 and 120, and identical timing and other inputs. Behind a screen all five requests matched.
+
 ## Deliberate inspection
 
 With the current day schedule, `observe` uses one of the existing private reads to request the next exposure at 896 × 560. The ordinary 448 × 280 camera retains its timing, position, field of view and occluders. The second exposure has its own time and depth map. Only its picture can guide a subsequent aim on this turn. The [change detector](../src/perception/flow.ts) compares luminance at the common coarser spacing and samples depth from each original resolution. Other people keep their own schedules.

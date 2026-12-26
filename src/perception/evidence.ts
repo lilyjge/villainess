@@ -35,6 +35,7 @@ export type Self = {
   tick: number
   activity: Activity
   speaking?: boolean
+  head?: 'pitch' | 'yaw' | 'roll'
   step?: { index: number; total: number; pending?: boolean }
   posture?: 'lowering' | 'seated' | 'rising'
   offering?: { hand: 'left' | 'right'; phase: 'lifting' | 'extended' | 'lowering' }

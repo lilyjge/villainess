@@ -91,7 +91,7 @@ class Control(Script):
                         thought += " I see it on the " + self.current[-1] + " now."
                         sources.append(f"frame:{current['frame']}")
         reply = finish(action=action, thought=thought, sources=sources, speech=words, delay=3)
-        reply["finish"].update(belief=None, face=None)
+        reply["finish"].update(belief=None, face=None, head=None)
         return (970 if seat else 420), reply
 
 

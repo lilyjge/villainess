@@ -1,4 +1,4 @@
-// Hold words and eligibility times fixed while changing the face. A stationary
+// Hold words and eligibility times fixed while changing the face or head. A stationary
 // screen has a low acoustic loss but physically hides the expression.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -33,7 +33,7 @@ await visualWorker(async (page) => {
         reconsiderAfterSeconds: 0.5,
       })
       const checks = []
-      function run(face, covered) {
+      function run(face, covered, head = null) {
         const trial = dayScene({ ...fixture, pacedSpeech: true })
         const s = trial.setup
         s.tables = []
@@ -50,7 +50,7 @@ await visualWorker(async (page) => {
         })
         const [who, first] = view.advance(0).arrivals
         const all = [first]
-        view.finishTurn(who, answer(face, { volume: 'normal', text: 'Good morning.' }))
+        view.finishTurn(who, { ...answer(face, { volume: 'normal', text: 'Good morning.' }), head })
         view.finishTurn(first, answer())
         while (true) {
           const step = view.advance(240)
@@ -62,31 +62,42 @@ await visualWorker(async (page) => {
         }
         const final = view.snapshot()
         view.finish()
-        return { all, finished: final.tick, rested: !final.people.some((p) => p.expression) }
+        return {
+          all,
+          finished: final.tick,
+          rested: !final.people.some((p) => p.expression || p.head),
+        }
       }
-      for (const covered of [false, true]) {
-        const a = run(smile, covered)
-        const b = run(knit, covered)
-        const strip = (r) => JSON.stringify(r, (key, value) => (key === 'png' ? undefined : value))
-        const at = (x, i) => x.all[i].packet.images.at(-1).png
-        const different = a.all.map((request, i) => request.packet.images.at(-1).png !== at(b, i))
-        const text = a.all.flatMap((q) =>
-          q.packet.sensations.filter((s) => s.words).map((s) => s.words),
-        )
-        checks.push({
-          covered,
-          different,
-          ticks: a.all.map((q) => q.packet.tick),
-          words: text,
-          sameMetadata: strip(a) === strip(b),
-          same: JSON.stringify(a) === JSON.stringify(b),
-          rested: a.rested && b.rested,
-        })
-        if (!covered) {
-          shots['eyes-smile'] = at(a, 2)
-          shots['eyes-knit'] = at(b, 2)
-        } else shots['eyes-screen'] = at(a, 2)
-      }
+      for (const covered of [false, true])
+        for (const heads of [false, true]) {
+          const move = (axis) => ({ axis, degrees: 17, cycles: 2 })
+          const a = run(smile, covered, heads ? move('pitch') : null)
+          const b = run(heads ? smile : knit, covered, heads ? move('yaw') : null)
+          const strip = (r) =>
+            JSON.stringify(r, (key, value) => (key === 'png' ? undefined : value))
+          const at = (x, i) => x.all[i].packet.images.at(-1).png
+          const different = a.all.map((request, i) => request.packet.images.at(-1).png !== at(b, i))
+          const text = a.all.flatMap((q) =>
+            q.packet.sensations.filter((s) => s.words).map((s) => s.words),
+          )
+          checks.push({
+            covered,
+            heads,
+            different,
+            ticks: a.all.map((q) => q.packet.tick),
+            words: text,
+            sameMetadata: strip(a) === strip(b),
+            same: JSON.stringify(a) === JSON.stringify(b),
+            rested: a.rested && b.rested,
+          })
+          if (!covered && heads) {
+            shots['eyes-nod'] = at(a, 1)
+            shots['eyes-shake'] = at(b, 1)
+          } else if (!covered) {
+            shots['eyes-smile'] = at(a, 2)
+            shots['eyes-knit'] = at(b, 2)
+          } else shots['eyes-screen'] = at(a, 2)
+        }
       const w = new World(court(undefined, true, true, true).setup)
       const s = w.state,
         p = s.people[0]
@@ -112,6 +123,13 @@ await visualWorker(async (page) => {
       snap('lift', 319)
       w.express(p.id, { ...knit, knit: 0, widen: 0.91 })
       snap('wide', 365)
+      w.advance(130)
+      for (const axis of ['pitch', 'yaw', 'roll']) {
+        const start = s.tick
+        w.gesture(p.id, { axis, degrees: 16, cycles: 1 })
+        snap(axis, start + (axis === 'pitch' ? 20 : axis === 'yaw' ? 13 : 36))
+        w.advance(80)
+      }
       return { checks, shots }
     },
     { setting, residents },
@@ -129,6 +147,7 @@ await visualWorker(async (page) => {
     assert.equal(c.different[2], !c.covered)
     assert.equal(c.same, c.covered)
     assert.ok(c.sameMetadata)
+    if (c.heads && !c.covered) assert.deepEqual(c.different, [false, true, true, true, false])
     assert.deepEqual(c.words, ['Good morning.'])
   }
 })

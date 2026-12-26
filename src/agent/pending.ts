@@ -2,6 +2,7 @@ import type { Projections } from '../perception/projection.ts'
 import type { Run } from '../perception/run.ts'
 import { orderOf } from '../world/sequence.ts'
 import type { Active, Voice, Body } from '../world/types.ts'
+import type { HeadRequest } from '../world/head.ts'
 import type { Expression } from '../world/expression.ts'
 import type { Ticket } from '../world/world.ts'
 import { issue, type Decision, type Packet } from './controller.ts'
@@ -10,6 +11,7 @@ export type Volition = {
   action: Decision['action'] | { action: 'stop'; activity: string } | null
   speech: Voice | null
   face?: Expression | null
+  head?: HeadRequest | null
   // Supplied by the local host from this person's inspected views only.
   recalledFrame?: number
 }
@@ -105,6 +107,7 @@ export class Pending {
       const body = world.body(id)
       const a = answer.action
       if (answer.face) world.express(id, answer.face)
+      if (answer.head) world.gesture(id, answer.head)
       const spoken = !!answer.speech && world.say(id, answer.speech)
       const result = (motion: 'none' | 'issued' | 'obsolete' | 'rejected') =>
         ({ status: 'finished', spoken, motion }) as const

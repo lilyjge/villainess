@@ -14,7 +14,7 @@ import { pavilion, roofBox } from './estate.ts'
 export class Stage extends Architecture {
   readonly rigs = new Map<string, Rig>()
   readonly furniture = new Group()
-  private lower = new Map<string, number>()
+  private gaze = new Map<string, ReturnType<typeof poseBody>>()
   private pool: Rig[] = []
   private model: Object3D
   private spectator: boolean
@@ -63,7 +63,7 @@ export class Stage extends Architecture {
     ])
       this.furniture.add(group)
     this.rigs.clear()
-    this.lower.clear()
+    this.gaze.clear()
     while (this.pool.length < s.people.length) {
       const rig = new Rig(this.model, this.spectator && !this.pool.length)
       rig.group.add(shade(0.92, 0.74, 0.42))
@@ -83,7 +83,7 @@ export class Stage extends Architecture {
     })
   }
   pose(s: State) {
-    for (const p of s.people) this.lower.set(p.id, poseBody(this.rigs.get(p.id)!, s, p).lower)
+    for (const p of s.people) this.gaze.set(p.id, poseBody(this.rigs.get(p.id)!, s, p))
     s.cases.forEach((c, i) => (this.lids[i].rotation.x = -c.angle))
     this.panels = s.panels
     s.panels.forEach((p, i) => {
@@ -94,7 +94,8 @@ export class Stage extends Architecture {
     if (!s.floor) this.petals.tick(s.tick / hz)
   }
   eyes(camera: PerspectiveCamera, p: Body) {
-    lookFromEyes(camera, this.rigs.get(p.id)!, p, this.lower.get(p.id)!)
+    const { lower, head } = this.gaze.get(p.id)!
+    lookFromEyes(camera, this.rigs.get(p.id)!, p, lower, head)
   }
   override tick(t: number, eye: Vector3, focus: XYZ, head?: Vector3) {
     if (!this.spectator) return

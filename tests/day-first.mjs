@@ -32,6 +32,10 @@ await visualWorker(async (page) => {
     }
     compare(start)
     for (let i = 1; i <= 360; i++) {
+      if (i === 55)
+        rounds.world.gesture(start.people[0].id, { axis: 'pitch', degrees: 11, cycles: 1 })
+      if (i === 126)
+        rounds.world.gesture(start.people[1].id, { axis: 'yaw', degrees: 14, cycles: 1 })
       rounds.step()
       if ([75, 140, 360].includes(i)) compare(rounds.world.state)
     }

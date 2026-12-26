@@ -75,7 +75,7 @@ class Control(Script):
                 )
         reply = finish(speech=statement, delay=2)
         reply["finish"]["belief"] = belief
-        reply["finish"]["face"] = None
+        reply["finish"].update(face=None, head=None)
         return 600, reply
 
 

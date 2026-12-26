@@ -8,6 +8,7 @@ from functools import partial
 
 from .cognition import GUIDANCE, VOICES, Attention, SituatedTurn
 from .expression import FACIAL_MOVEMENT, VisibleChoice
+from .head import HEAD_MOVEMENT, HeadChoice
 from .locomotion import (
     HANDOVERS,
     POINTING,
@@ -69,6 +70,7 @@ SITUATED = (
     ("tracking", WatchingChoice, PURSUIT),
     ("sequences", SequenceChoice, SEQUENCES),
     ("retrace", RouteChoice, RETRACE),
+    ("headMovement", HeadChoice, HEAD_MOVEMENT),
 )
 
 

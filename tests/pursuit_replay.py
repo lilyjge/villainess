@@ -53,7 +53,7 @@ class Control(Script):
                 )
             )
         reply = finish(action=action, delay=2)
-        reply["finish"].update(belief=None, face=None)
+        reply["finish"].update(belief=None, face=None, head=None)
         return (1100 if seat else 350), reply
 
 

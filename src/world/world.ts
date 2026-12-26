@@ -11,6 +11,7 @@ import {
   validRail,
 } from './geometry.ts'
 import { moveSlide, movePanel } from './slide.ts'
+import { headEnd, validHead, type HeadRequest } from './head.ts'
 import { transition, validDisplay, finishFace, type Expression } from './expression.ts'
 import { findSeat, seatClear, validSupport } from './seat.ts'
 import { seatTicks, torso } from './posture.ts'
@@ -186,6 +187,7 @@ export class World {
       )
         throw Error('Invalid listening state')
       if (!validSupport(s, p)) throw Error('Invalid body support')
+      if (p.head !== undefined && !validHead(p.head, s.tick)) throw Error('Invalid head movement')
       if (p.expression !== undefined && !validDisplay(p.expression, s.tick))
         throw Error('Invalid facial movement')
       if (p.utterance) {
@@ -424,6 +426,16 @@ export class World {
     p.gaze = { yaw: p.gaze.yaw + k * dx, pitch: p.gaze.pitch + k * dy }
     this.emit(p, { kind: 'gaze', gaze: p.gaze })
     return k === 1
+  }
+  gesture(id: string, head: HeadRequest) {
+    const p = this.body(id)
+    if (p.head || !head) return false
+    const { axis, degrees, cycles } = head
+    const motion = { axis, degrees, cycles, start: this.state.tick }
+    if (!validHead(motion, this.state.tick)) return false
+    p.head = motion
+    this.emit(p, { kind: 'gesture', head: { axis, degrees, cycles } })
+    return true
   }
   express(id: string, face: Expression) {
     const p = this.body(id)
@@ -708,6 +720,7 @@ export class World {
   step() {
     this.state.tick++
     for (const p of this.state.people) {
+      if (p.head && this.state.tick >= headEnd(p.head)) delete p.head
       if (p.expression && this.state.tick >= finishFace(p.expression)) delete p.expression
       if (p.recovery && this.state.tick - p.recovery.tick >= releaseTicks) delete p.recovery
       p.cold = clamp(p.cold + (this.state.coldPerSecond ?? 0) / hz)

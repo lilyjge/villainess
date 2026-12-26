@@ -1,3 +1,4 @@
+import type { HeadRequest, HeadMotion } from './head.ts'
 import type { Order, Queued } from './sequence.ts'
 import type { Ear } from './masking.ts'
 import type { SeatPlan } from './seat.ts'
@@ -140,6 +141,7 @@ export type Body = Required<Spawn> &
   Gait & {
     support?: Support
     expression?: Display
+    head?: HeadMotion
     speechFrom?: number
     speechUntil?: number
     utterance?: Utterance
@@ -182,6 +184,7 @@ export type Change =
   | { kind: 'move'; to: Point; yaw: number }
   | { kind: 'gaze'; gaze: Gaze }
   | { kind: 'expression'; face: Expression }
+  | { kind: 'gesture'; head: HeadRequest }
   | { kind: 'transfer'; item: string; from: Location; to: Location }
   | { kind: 'shift'; item: string; from: { at: XYZ }; to: { at: XYZ }; first: boolean }
   | { kind: 'lid'; angle: number; at: XYZ }
