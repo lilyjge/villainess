@@ -1,4 +1,5 @@
-import { hz, type Hand, type Voice } from '../world/types.ts'
+import { hz, type Command, type Hand, type Voice } from '../world/types.ts'
+import type { Move } from '../world/sequence.ts'
 import { controls, type HandRequest, type Request } from '../perception/actions.ts'
 import type { Projections, UV } from '../perception/projection.ts'
 import { encode } from '../perception/adapter.ts'
@@ -6,7 +7,7 @@ import type { Run, Witness } from '../perception/run.ts'
 import type { World } from '../world/world.ts'
 
 type Pixel = { frame: number; uv: UV }
-type Act =
+type Attempt =
   | ({ action: 'approach'; shortOf: number } & Pixel)
   | ({ action: 'look' | 'walk' | 'sit' | 'watch' } & Pixel)
   | { action: 'offer'; extend: [number, number, number]; holdSeconds: number; hand: Hand }
@@ -20,6 +21,8 @@ type Act =
   | { action: 'bow'; lowerEyes: boolean }
   | { action: 'stand' | 'wait' | 'speak' | 'resume' | 'discard' | 'continue' }
   | { action: 'try'; capability: string }
+
+type Act = Attempt | { action: 'sequence'; sequence: Attempt[] }
 
 export type Decision = {
   observation: string
@@ -65,7 +68,7 @@ const radians = (degrees: number) => (degrees * Math.PI) / 180
 
 // Only the body's own controller translates relative turns or image points.
 // The model cannot pass a command, an object identifier or a world position.
-function translate(a: Act, packet: Packet, yaw: number, speech: Voice | null): Request | null {
+function translate(a: Attempt, packet: Packet, yaw: number, speech: Voice | null): Request | null {
   if ('frame' in a) {
     if (!packet.targets.some((i) => a.frame === i.frame)) return null
     if (a.action === 'point')
@@ -121,7 +124,38 @@ export function issue(
   const body = world.body(id)
   const actor = controls(run, depth, id)
   const a = choice.action
+  function destination(name: string): Command | null {
+    const known = run.channel(id).destinations
+    if (!known || !Object.hasOwn(known, name) || !packet.personal.places.includes(name)) return null
+    const { x, z, yaw: facing, pitch } = known[name]
+    return {
+      action: 'walk',
+      to: { x, z },
+      facing,
+      pitch,
+      ...(world.state.passing ? { allowNear: true } : {}),
+    }
+  }
+  function step(c: Attempt): Move | null {
+    if (!c || typeof c.action !== 'string') return null
+    if ('place' in c) return c.action === 'walk' ? destination(c.place) : null
+    if (c.action === 'try') return { action: 'unsupported', capability: c.capability }
+    if (c.action === 'turn') return { action: 'turn', by: radians(c.degrees) }
+    const request = translate(c, packet, body.yaw, null)
+    return request ? actor.plan(request) : null
+  }
   function attempt() {
+    if (a.action === 'sequence') {
+      if (
+        !packet.actions.includes('sequence') ||
+        !Array.isArray(a.sequence) ||
+        a.sequence.length < 2 ||
+        a.sequence.length > 3
+      )
+        return false
+      const steps = a.sequence.map(step)
+      return steps.every((c) => c !== null) && world.sequence(id, steps)
+    }
     if (a.action === 'watch') {
       if (!packet.actions.includes('watch') || !packet.targets.some((t) => t.frame === a.frame))
         return false
@@ -129,17 +163,8 @@ export function issue(
       return !!aim && world.fixate(id, aim.target, aim.ticks, aim.velocity)
     }
     if ('place' in a) {
-      const known = run.channel(id).destinations
-      if (!known || !Object.hasOwn(known, a.place) || !packet.personal.places.includes(a.place))
-        return false
-      const { x, z, yaw: facing, pitch } = known[a.place]
-      return world.enqueue(id, {
-        action: 'walk',
-        to: { x, z },
-        facing,
-        pitch,
-        ...(world.state.passing ? { allowNear: true } : {}),
-      })
+      const goal = destination(a.place)
+      return !!goal && world.enqueue(id, goal)
     }
     if (a.action === 'try')
       return world.enqueue(id, { action: 'unsupported', capability: a.capability })

@@ -120,7 +120,8 @@ export class Attention {
           } else burst = []
         }
       } else if (e.sense === 'body') {
-        if (this.last !== -Infinity && (e.activity === 'idle' || e.paused)) triggers.add('progress')
+        if (this.last !== -Infinity && ((e.activity === 'idle' && !e.step) || e.paused))
+          triggers.add('progress')
       } else if (e.sense === 'cold') {
         if (e.strength >= (busy ? 0.8 : 0.5) && this.lastCold < e.strength - 0.2)
           triggers.add('cold')

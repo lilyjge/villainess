@@ -1,3 +1,4 @@
+import type { Order, Queued } from './sequence.ts'
 import type { Ear } from './masking.ts'
 import type { SeatPlan } from './seat.ts'
 import type { Support } from './posture.ts'
@@ -99,6 +100,7 @@ export type Command =
   | { action: 'unsupported'; capability: string }
 
 export type Active = {
+  order?: Order
   command: Command
   start: number
   committed: boolean
@@ -140,9 +142,9 @@ export type Body = Required<Spawn> &
     revision: number
     active: Active | null
     recovery?: { tick: number; active: Active }
-    queue: Command[]
+    queue: Queued[]
     paused: {
-      remaining: Command[]
+      remaining: Queued[]
       reason: string
       last: Effect | null
     } | null

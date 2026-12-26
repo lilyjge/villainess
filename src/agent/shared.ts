@@ -4,7 +4,7 @@ import { begin } from '../review.ts'
 import { seatTicks } from '../world/posture.ts'
 import { hz, type State } from '../world/types.ts'
 import { clockStep, collect, type PrivateSample } from './continuous.ts'
-import { activityRef } from './pending.ts'
+import { ongoing } from './pending.ts'
 import { Scheduler, type Dispatch } from './scheduler.ts'
 
 export type Window = {
@@ -19,6 +19,7 @@ export type Window = {
   slide?: boolean
   seating?: boolean
   tracking?: boolean
+  sequences?: boolean
 }
 type Route = { seat: number; serial: number; decision: number }
 type Arrival = Route & Dispatch & { activity: string | null; kind: 'open' | 'view' }
@@ -42,6 +43,7 @@ export function openShared(
     slide = false,
     seating = false,
     tracking = false,
+    sequences = false,
   }: Window,
 ) {
   if (
@@ -104,6 +106,7 @@ export function openShared(
   function describe(packet: Dispatch['packet']) {
     if (slide) packet.actions = [...packet.actions, 'slide']
     if (approach) packet.actions = [...packet.actions, 'approach']
+    if (sequences) packet.actions = [...packet.actions, 'sequence']
     if (tracking) packet.actions = [...packet.actions, 'watch']
     if (seating) packet.actions = [...packet.actions, 'sit', 'stand']
     return packet
@@ -151,7 +154,7 @@ export function openShared(
       ...a.route,
       kind: 'open',
       packet: describe(packet),
-      activity: activityRef(a.body.active),
+      activity: ongoing(a.body),
     }
   }
 
@@ -229,7 +232,7 @@ export function openShared(
             !a.body.queue.length,
         )
       if (
-        next > Math.max(horizon, decisionTicks, lastReply) + 40 * hz &&
+        next > Math.max(horizon, decisionTicks, lastReply) + (sequences ? 120 : 40) * hz &&
         !actors.some((a) => a.body.utterance || a.channel.sensors.listening.busy) &&
         !actors.some((a) => a.route)
       )
@@ -241,7 +244,17 @@ export function openShared(
         )
           a.channel.inspect = true
       }
+      const before = world.events.length
       clockStep(run, schedules)
+      // A missing capability may produce no tactile or visible change.
+      // Wake just the requester on an ordinary exposure. The diagnostic
+      // stays in the developer log.
+      if (sequences)
+        for (let i = before; i < world.events.length; i++) {
+          const event = world.events[i]
+          if (event.kind === 'gap')
+            actors.find((a) => a.body.id === event.actor)?.scheduler.progress()
+        }
       if (tracking) {
         let moved = false
         for (const a of actors) {
@@ -262,7 +275,7 @@ export function openShared(
             ...route,
             kind: 'view',
             packet: describe(a.scheduler.refresh(route.serial)),
-            activity: activityRef(a.body.active),
+            activity: ongoing(a.body),
           })
         } else if (!a.closed && tick() >= a.next && tick() < decisionTicks && a.scheduler.ready)
           arrivals.push(open(a))

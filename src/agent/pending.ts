@@ -1,6 +1,7 @@
 import type { Projections } from '../perception/projection.ts'
 import type { Run } from '../perception/run.ts'
-import type { Active, Voice } from '../world/types.ts'
+import { orderOf } from '../world/sequence.ts'
+import type { Active, Voice, Body } from '../world/types.ts'
 import type { Expression } from '../world/expression.ts'
 import type { Ticket } from '../world/world.ts'
 import { issue, type Decision, type Packet } from './controller.ts'
@@ -12,6 +13,11 @@ export type Volition = {
 }
 
 export const activityRef = (a: Active | null) => (a ? 'activity:' + a.start : null)
+
+export function ongoing(body: Body) {
+  const order = orderOf(body)
+  return order ? 'sequence:' + order.id : activityRef(body.active)
+}
 
 // No provider or wall clock in the body. The host returns the serial with
 // a validated reply. Another decision cannot borrow the depth or the slot.
@@ -25,6 +31,7 @@ export class Pending {
     serial: number
     ticket: Ticket
     active: Active | null
+    order?: number
     packet: Packet
     release: () => void
   }
@@ -53,6 +60,7 @@ export class Pending {
       serial,
       ticket: run.world.ticket(id),
       active: run.world.body(id).active,
+      order: orderOf(run.world.body(id))?.id,
       packet,
       release,
     }
@@ -80,6 +88,7 @@ export class Pending {
     c.release = this.depth.retain(this.id, [packet.targets[0].frame])
     c.packet = packet
     c.active = this.run.world.body(this.id).active
+    c.order = orderOf(this.run.world.body(this.id))?.id
   }
 
   // Only the baseline rejects a whole decision on a revision change. An
@@ -98,7 +107,13 @@ export class Pending {
       const result = (motion: 'none' | 'issued' | 'obsolete' | 'rejected') =>
         ({ status: 'finished', spoken, motion }) as const
       if (!a) return result('none')
+      const sameSequence = current.order !== undefined && orderOf(body)?.id === current.order
       if (a.action === 'stop') {
+        if (current.order !== undefined) {
+          if (!sameSequence || a.activity !== ongoing(body)) return result('obsolete')
+          world.cancel(id, true)
+          return result('issued')
+        }
         if (
           !body.active ||
           body.active !== current.active ||
@@ -108,14 +123,14 @@ export class Pending {
         world.stopCurrent(id)
         return result('issued')
       }
-      if (body.queue.length || (body.active && body.active !== current.active))
+      if (!sameSequence && (body.queue.length || (body.active && body.active !== current.active)))
         return result('obsolete')
       if ('frame' in a && !current.packet.targets.some((t) => t.frame === a.frame))
         return result('rejected')
       if (['speak', 'resume', 'discard', 'continue'].includes(a.action)) return result('rejected')
       // Resolve the aim before interrupting anything. A rejected surface
       // must leave ongoing work alone.
-      const prior = body.active
+      const before = body.queue.length
       const accepted = issue(
         run,
         this.depth,
@@ -124,8 +139,9 @@ export class Pending {
         { action: a, speech: null },
         this.coordinated,
       )
-      // Issuing an independent gaze leaves the primary queue empty.
-      if (accepted && prior && body.queue.length) world.stopCurrent(id)
+      // An independent gaze leaves the old queue intact. A replacement
+      // becomes authoritative only after every new aim has been verified.
+      if (accepted && body.queue.length > before) world.replaceEarlier(id, before)
       return result(accepted ? 'issued' : 'rejected')
     } finally {
       this.abort()

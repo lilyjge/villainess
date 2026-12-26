@@ -1,4 +1,5 @@
 import { Listening } from './listening.ts'
+import { orderOf } from '../world/sequence.ts'
 import { seatTicks } from '../world/posture.ts'
 import { held } from '../world/geometry.ts'
 import { contactTick } from '../world/types.ts'
@@ -12,7 +13,7 @@ export type Vision = (
   p: Body,
   frame: number,
 ) => Pick<Sight, 'width' | 'height' | 'png' | 'luma'> | null
-function activity(c?: Command): Self['activity'] {
+function activity(c?: Pick<Command, 'action'>): Self['activity'] {
   return !c || c.action === 'unsupported' ? 'idle' : c.action
 }
 
@@ -22,7 +23,8 @@ function proprioception(s: State, p: Body): Self {
     return !item ? 'empty' : item.kg > p.lift * 0.5 ? 'heavy load' : 'light load'
   }
   const a = p.active,
-    c = a?.command
+    c = a?.command,
+    order = orderOf(p)
   let offering: Self['offering']
   if (a && c?.action === 'offer' && c.holdTicks !== undefined) {
     const left = a.start + contactTick + c.holdTicks - s.tick
@@ -39,6 +41,11 @@ function proprioception(s: State, p: Body): Self {
     sense: 'body',
     tick: s.tick,
     activity: activity(p.active?.command),
+    ...(order
+      ? {
+          step: { index: order.index, total: order.total, ...(!a?.order ? { pending: true } : {}) },
+        }
+      : {}),
     ...(p.support
       ? {
           posture:

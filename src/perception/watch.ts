@@ -61,7 +61,8 @@ export class Watch {
         if (sample.pending) counts.pendingViews++
       } else if (e.sense === 'body') {
         if (
-          (e.activity === 'idle' && this.self.activity !== 'idle') ||
+          // The tick between parts of a sequence is not a completed task.
+          (e.activity === 'idle' && !e.step && (this.self.activity !== 'idle' || this.self.step)) ||
           (this.watchStart && manual.includes(e.activity) && e.activity !== this.self.activity) ||
           (e.paused && !this.self.paused)
         )

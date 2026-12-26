@@ -16,6 +16,7 @@ import { findSeat, seatClear, validSupport } from './seat.ts'
 import { seatTicks, torso } from './posture.ts'
 import { anticipate } from './passing.ts'
 import { contact, indicate, moveLid } from './contact.ts'
+import { prepare, remainder, type Move, type Order, type Queued } from './sequence.ts'
 import { validEar } from './masking.ts'
 import { articulate, listenTogether, notice, orient, speechTicks } from './acoustics.ts'
 import { contactTick, handTicks, hz, releaseTicks, slideLimit } from './types.ts'
@@ -286,6 +287,33 @@ export class World {
     p.revision++
     return true
   }
+  sequence(id: string, steps: Move[]) {
+    if (steps.length < 2 || steps.length > 3) return false
+    const p = this.body(id)
+    // Reject malformed requests atomically. Reachability, competing
+    // hands, lids and obstructions are tested at the step itself.
+    for (const step of steps) {
+      if ('gap' in step) {
+        if (
+          !validPoint(step.toward) ||
+          !Number.isFinite(step.toward.y) ||
+          !Number.isFinite(step.gap) ||
+          step.gap < 0.4 ||
+          step.gap > 3
+        )
+          return false
+      } else {
+        const check = prepare(p, step)
+        if (!check || !validate(check)) return false
+      }
+    }
+    const serial = ++p.revision
+    structuredClone(steps).forEach((step, i) => {
+      if (step.action === 'offer' && this.state.timedOffers) step.holdTicks ??= 8 * hz
+      p.queue.push({ ...step, order: { id: serial, index: i + 1, total: steps.length } })
+    })
+    return true
+  }
   private release(p: Body) {
     if (p.active && ('hand' in p.active.command || p.active.command.action === 'bow'))
       p.recovery = { tick: this.state.tick, active: p.active }
@@ -307,21 +335,21 @@ export class World {
         (a.command.action === 'offer' && held(this.state, p, a.command.hand)))
     ) {
       const c = a.command
-      if (c.action === 'wait')
-        remaining.unshift({ ...c, ticks: c.ticks - (this.state.tick - a.start) })
+      const restore = (command: Command) => remaining.unshift(remainder(a, command))
+      if (c.action === 'wait') restore({ ...c, ticks: c.ticks - (this.state.tick - a.start) })
       else if (c.action === 'offer' && c.holdTicks !== undefined && a.committed) {
         const holdTicks = a.start + contactTick + c.holdTicks - this.state.tick
-        if (holdTicks > 0) remaining.unshift({ ...c, holdTicks })
+        if (holdTicks > 0) restore({ ...c, holdTicks })
       } else if (c.action === 'slide' && a.slide) {
         // Resume only the untravelled distance, aiming where contact stopped.
         const remainingRatio = 1 - a.slide.progress
-        remaining.unshift({
+        restore({
           ...c,
           at: a.contactAt ?? c.at,
           delta: { x: c.delta.x * remainingRatio, z: c.delta.z * remainingRatio },
         })
-      } else if ('at' in c && a.contactAt) remaining.unshift({ ...c, at: a.contactAt })
-      else remaining.unshift(c)
+      } else if ('at' in c && a.contactAt) restore({ ...c, at: a.contactAt })
+      else restore(c)
     }
     p.paused = { remaining, reason, last: p.last }
     p.queue = []
@@ -338,6 +366,11 @@ export class World {
     p.revision++
     this.emit(p, { kind: 'resume' })
     return true
+  }
+  replaceEarlier(id: string, previous: number) {
+    const body = this.body(id)
+    body.queue.splice(0, previous)
+    this.stopCurrent(id)
   }
   stopCurrent(id: string) {
     const p = this.body(id)
@@ -445,7 +478,18 @@ export class World {
     p.queue = []
     p.revision++
   }
-  private begin(p: Body, command: Command) {
+  private next(p: Body, queued: Queued) {
+    if (!('order' in queued)) return this.begin(p, queued)
+    const { order, ...step } = queued
+    const command = prepare(p, step)
+    if (!command || !validate(command)) return this.fail(p, 'blocked motion')
+    this.begin(p, command, order)
+    if (!p.active) return
+    if (command.action === 'point' && command.toward)
+      this.fixate(p.id, command.toward, command.ticks)
+    if ('at' in command && command.action !== 'sit') this.fixate(p.id, command.at, contactTick + 16)
+  }
+  private begin(p: Body, command: Command, order?: Order) {
     if (command.action === 'look') delete p.fixation
     if (p.glance && command.action !== 'wait' && command.action !== 'speak') delete p.glance
     this.emit(p, { kind: 'start', command })
@@ -458,6 +502,7 @@ export class World {
     const path = command.action === 'walk' ? this.nav.route(p, command.to) : []
     if (!path) return this.fail(p, 'blocked path')
     p.active = { command, start: this.state.tick - 1, committed: false, path, blocked: 0 }
+    if (order) p.active.order = order
     if (command.action === 'sit') {
       const plan = findSeat(this.state, p, command.at)
       if (typeof plan === 'string') return this.fail(p, plan)
@@ -664,7 +709,7 @@ export class World {
       )
         this.begin(p, { action: 'stand' })
       if (!p.active && p.queue.length && !(p.utterance && p.queue[0].action === 'speak'))
-        this.begin(p, p.queue.shift()!)
+        this.next(p, p.queue.shift()!)
       const action = p.active?.command.action
       if (this.state.responsive && !p.fixation) {
         if (action === 'walk' && !p.active!.path.length) delete p.glance

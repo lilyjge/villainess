@@ -1,0 +1,64 @@
+import { distance } from '../core/plan.ts'
+import { bearingTo, inFront } from './geometry.ts'
+import type { Active, Body, Command, Hand, XYZ } from './types.ts'
+
+// Capture visible surfaces once. Leave relative movements relative until
+// their own start, so a turn or a walk can change the next hand movement.
+export type Move =
+  | Command
+  | { action: 'walk'; offset: [number, number, number] }
+  | { action: 'walk'; toward: XYZ; gap: number }
+  | { action: 'turn'; by: number }
+  | { action: 'look'; toward: XYZ }
+  | { action: 'slide'; hand: Hand; at: XYZ; shift: [number, number] }
+  | { action: 'offer'; hand: Hand; offset: [number, number, number]; holdTicks: number }
+
+export type Order = { id: number; index: number; total: number }
+export type Queued = Command | (Move & { order: Order })
+export function orderOf(p: Pick<Body, 'active' | 'queue'>) {
+  const next = p.queue[0]
+  return p.active?.order ?? (next && 'order' in next ? next.order : undefined)
+}
+
+export function approach(p: Body, point: XYZ, gap: number): Command | null {
+  const r = distance(p, point)
+  if (!Number.isFinite(gap) || gap < 0.4 || gap > 3 || r < 0.01) return null
+  const scale = Math.max(0, 1 - gap / r)
+  return {
+    action: 'walk',
+    to: { x: p.x + (point.x - p.x) * scale, z: p.z + (point.z - p.z) * scale },
+    facing: Math.atan2(point.x - p.x, point.z - p.z),
+    pitch: Math.atan2(1.596 - point.y, Math.min(r, gap)),
+  }
+}
+export function prepare(p: Body, act: Move): Command | null {
+  if ('by' in act) return { action: 'turn', yaw: p.yaw + act.by }
+  if ('toward' in act && act.action === 'look')
+    return { action: 'look', gaze: bearingTo(p, act.toward) }
+  if ('gap' in act) return approach(p, act.toward, act.gap)
+  if ('offset' in act) {
+    if (!Array.isArray(act.offset) || act.offset.length !== 3 || !act.offset.every(Number.isFinite))
+      return null
+    const at = inFront(p, ...act.offset)
+    if (act.action === 'walk') return { action: 'walk', to: { x: at.x, z: at.z } }
+    return { action: 'offer', hand: act.hand, at, holdTicks: act.holdTicks }
+  }
+  if ('shift' in act) {
+    if (!Array.isArray(act.shift) || act.shift.length !== 2 || !act.shift.every(Number.isFinite))
+      return null
+    const end = inFront(p, act.shift[0], 0, act.shift[1])
+    return {
+      action: 'slide',
+      hand: act.hand,
+      at: act.at,
+      delta: { x: end.x - p.x, z: end.z - p.z },
+    }
+  }
+  return act
+}
+
+// Preserve the position in the sequence when an interrupted action
+// resumes at an already committed physical point.
+export function remainder(a: Active, c: Command): Queued {
+  return a.order ? { ...c, order: a.order } : c
+}

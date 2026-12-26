@@ -1,4 +1,4 @@
-import { distance } from '../core/plan.ts'
+import { approach, type Move } from '../world/sequence.ts'
 import { bearingTo, inFront } from '../world/geometry.ts'
 import { contactTick, type Command, type Hand, type Manipulation } from '../world/types.ts'
 import type { Projections, UV } from './projection.ts'
@@ -51,21 +51,8 @@ export function controls(run: Run, depth: Projections, id: string) {
     if ('frame' in request || 'offset' in request) {
       const point = pointAt(request)
       if (!point) return null
-      const { x, y, z } = point
-      if (request.action === 'approach') {
-        const r = distance(p, point)
-        const gap = request.shortOf
-        if (!Number.isFinite(gap) || gap < 0.4 || gap > 3 || r < 0.01) return null
-        // Stop short of the observed surface. This point does not follow
-        // anything moving in the scene, even during a long inference call.
-        const scale = Math.max(0, 1 - gap / r)
-        return {
-          action: 'walk',
-          to: { x: p.x + (x - p.x) * scale, z: p.z + (z - p.z) * scale },
-          facing: Math.atan2(x - p.x, z - p.z),
-          pitch: Math.atan2(1.596 - y, Math.min(r, gap)),
-        }
-      }
+      const { x, z } = point
+      if (request.action === 'approach') return approach(p, point, request.shortOf)
       if (request.action === 'sit') return { action: 'sit', at: point }
       if (request.action === 'walk') return { action: 'walk', to: { x, z } }
       if (request.action === 'look') return { action: 'look', gaze: bearingTo(p, point) }
@@ -109,6 +96,30 @@ export function controls(run: Run, depth: Projections, id: string) {
   }
   return {
     input: () => run.input(id),
+    // Only the local controller sees the resolved aim. Defer the relative
+    // part of a gesture or displacement in a compound request.
+    plan(request: Request): Move | null {
+      if ('frame' in request) {
+        const point = pointAt(request)
+        if (!point) return null
+        if (request.action === 'look') return { action: 'look', toward: point }
+        if (request.action === 'approach')
+          return { action: 'walk', toward: point, gap: request.shortOf }
+        if (request.action === 'slide')
+          return { action: 'slide', at: point, hand: request.hand, shift: request.shift }
+      }
+      if ('offset' in request) {
+        if (request.action === 'walk') return { action: 'walk', offset: request.offset }
+        if (request.action === 'offer' && request.holdTicks !== undefined)
+          return {
+            action: 'offer',
+            offset: request.offset,
+            hand: request.hand,
+            holdTicks: request.holdTicks,
+          }
+      }
+      return resolve(request)
+    },
     attempt: (...requests: Request[]) => {
       const commands = requests.map(resolve)
       return commands.every((c) => c !== null) && world.enqueue(id, ...commands)
