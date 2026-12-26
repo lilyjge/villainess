@@ -1,8 +1,8 @@
 # Run a different place
 
-In the local launcher open **Setup → Palace layout → Import layout**, choose the workroom file, then use **Import cast** for the worker profiles. Open **Familiar voices and places** to change what the selected resident knows. Choose **Free rehearsal** to see the result. Switching to either court preset restores the palace. If you import a cast from a different layout, use **Use all places** or select the new destinations for each affected resident.
-
 In **Setup**, select the Qing or gallery roles, adjust the number of residents and choose **Preview movement**. The browser can do this offline. To change rooms, open **Palace layout**, import [workroom.json](../tests/fixtures/workroom.json), then import [workers.json](../tests/fixtures/workers.json) as the cast. The resident with two known destinations can only visit those two by name. With no known places they stay nearby and look around. You can adjust each list under **Familiar voices and places**.
+
+Switching to either court preset restores the palace. If an imported cast remembers a different layout, select **Use all places** or choose the new destinations separately.
 
 The preview cycles through known places in a seeded order. Restart repeats it. The opening **Routines** view also has optional scripted words and a delivery from the gallery file. A recorded rehearsal in the launcher uses the full private camera, clock and recording system with a simple walk-and-look controller. Neither local mode interprets the free-text goals. A previous recording remains available via **Recording** while previewing a new setup.
 
@@ -36,3 +36,13 @@ Use [Setting](../src/content/setting.ts) with a title, room, starting stations a
 4. Test a second object or different room, a miss, an obstruction and a save on each side of contact. Vary a visible cue with the words fixed. Repeat behind a screen and with a moving spectator. Compare complete requests including timing and targets.
 
 Run `node --test tests/setting.test.ts`, `node tests/day-perception.mjs` and `.venv/bin/python -B -m unittest tests.test_day`. The workroom test shifts a block on the bench. The short utterance stays intelligible on both sides of the screen. The covered change produces identical packets at ticks 0 and 60. The uncovered change alters the pictures alone.
+
+## A physical extension across layouts
+
+A [slide](../src/world/slide.ts) is a short hand stroke on a horizontal support. In a new session the decision model supplies an eligible frame, a point in that picture, a hand and a body-relative displacement. For example, `shift: [0.16, 0]` asks for 16 cm toward the person's left. The controller reconstructs a fixed point at the observed depth. It never supplies a list of movable objects. Another person can take the item away before contact.
+
+The simulator checks the current hand, point, reach, sight barriers along the arm and opposing contacts. The starting force estimate compares mass times the optional `friction` coefficient (default 0.45) to one-hand lift capacity in kg-equivalent units. Once moving, the item stays on its support and the fingers follow. A swept box and intermediate table-edge tests can stop it partway. There is no transfer of ownership. Loss of support stops the hand at the last safe position. This model does not yet simulate falling objects, rotation, stacking or imparted momentum.
+
+- `node --test tests/slide.test.ts` checks light, heavy, wide, obstructed and contested loads, plus pause, cancellation and replay.
+- `node tests/day-slide.mjs` tries the action using actual depth from the workroom camera. A stone and a slip of paper both travel 16 cm under the same instruction. A screen hides the difference at all four dispatches and prevents either slide. The test also checks the animated grip socket against the intended contact.
+- The capability flag belongs to the [session](../host/day.py), independent of the scene. Earlier recordings retain their original schema and geometry. To add a related movement, route the private request through [controls](../src/perception/actions.ts), implement contact and interruption in [world](../src/world/world.ts) and derive the pose from its saved state. Preserve the outcomes of completed parts when a later action fails.

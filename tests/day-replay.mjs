@@ -23,7 +23,7 @@ for (const dir of process.argv.slice(2)) {
   }
   console.log('Maximum difference across JS runtimes', error)
   assert.ok(error < 1e-9)
-  const contacts = effects.filter((e) => e.kind === 'transfer')
+  const contacts = effects.filter((e) => e.kind === 'transfer' || (e.kind === 'shift' && e.first))
   const list = entries(tape)
   const seat = (id) => tape.frames[0].people.findIndex((p) => p.id === id)
   assert.deepEqual(
@@ -44,5 +44,5 @@ for (const dir of process.argv.slice(2)) {
     ])
       assert.deepEqual(replay.at(tick).items.find((item) => item.id === e.item).location, expected)
   }
-  console.log(dir, moments.length, 'poses and', contacts.length, 'transfers verified')
+  console.log(dir, moments.length, 'poses and', contacts.length, 'object contacts verified')
 }

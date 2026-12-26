@@ -4,6 +4,9 @@ import { contact, durations, hz, type Gait } from '../core/gait.ts'
 // All deadlines, including contacts and sensor samples, are integer ticks.
 export { hz }
 export const exchangeTicks = durations.take * hz
+// Keep the hand at the contact until a short translation has finished.
+export const slideTicks = 40
+export const slideLimit = 0.36
 export const releaseTicks = Math.round(0.24 * hz)
 export const contactTick = Math.ceil(exchangeTicks * contact)
 export type XYZ = Point & { y: number }
@@ -17,6 +20,7 @@ export type Item = Size & {
   color: number
   finish?: 'pleated' | 'polished'
   kg: number
+  friction?: number // coefficient against the resting surface
   grip: number // grip span in metres
   anchor?: XYZ // offset from base centre to the grip
   location: Location
@@ -59,11 +63,14 @@ export type Utterance = {
   volume: Voice['volume']
   parts: { text: string; tick: number }[]
 }
-export type Manipulation = {
-  action: 'reach' | 'place' | 'open' | 'close' | 'offer' | 'accept'
-  hand: Hand
-  at: XYZ
-}
+export type Slide = { action: 'slide'; hand: Hand; at: XYZ; delta: Point }
+export type Manipulation =
+  | Slide
+  | {
+      action: 'reach' | 'place' | 'open' | 'close' | 'offer' | 'accept'
+      hand: Hand
+      at: XYZ
+    }
 export type Command =
   | Manipulation
   | { action: 'walk'; to: Point; facing?: number; pitch?: number }
@@ -82,6 +89,7 @@ export type Active = {
   path: Point[]
   blocked: number
   hinge?: number
+  slide?: { item: string; origin: XYZ; progress: number }
   grip?: XYZ
   contactAt?: XYZ // hand position after a contacted surface moved
 }
@@ -129,6 +137,7 @@ export type Change =
   | { kind: 'move'; to: Point; yaw: number }
   | { kind: 'gaze'; gaze: Gaze }
   | { kind: 'transfer'; item: string; from: Location; to: Location }
+  | { kind: 'shift'; item: string; from: { at: XYZ }; to: { at: XYZ }; first: boolean }
   | { kind: 'lid'; angle: number; at: XYZ }
   | { kind: 'door'; open: boolean; at: XYZ }
   | { kind: 'noise'; sound: 'step' | 'knock' | 'slide'; at: XYZ }

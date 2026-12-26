@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from host.day import DayStore, Rehearsal, meter, play, setup
-from host.locomotion import CourtChoice, WalkChoice
+from host.locomotion import CourtChoice, PhysicalChoice, WalkChoice
 from host.model import InvalidReply
 
 
@@ -145,6 +145,42 @@ class Court(unittest.IsolatedAsyncioTestCase):
         invalid["choice"]["finish"]["action"]["shortOf"] = -1.0
         with self.assertRaises(ValueError):
             WalkChoice.model_validate(invalid)
+
+    def test_a_stroke_needs_a_current_frame_and_a_bounded_personal_offset(self):
+        def stroke(shift):
+            action = {
+                "shift": shift,
+                "frame": 2,
+                "uv": [0.43, 0.6],
+                "hand": "left",
+                "action": "slide",
+            }
+            return PhysicalChoice.model_validate(
+                {
+                    "choice": {
+                        "finish": {
+                            "notes": [],
+                            "thought": None,
+                            "action": action,
+                            "sources": [],
+                            "speech": None,
+                            "reconsiderAfterSeconds": None,
+                        }
+                    }
+                }
+            )
+
+        packet = {"availableSources": [], "images": [{"frame": 2}], "targets": [{"frame": 2}]}
+        stroke([-0.3, 0.1]).check(packet)
+        for delta in ([0.0, 0.0], [0.28, 0.28]):
+            with self.assertRaises(InvalidReply):
+                stroke(delta).check(packet)
+        with self.assertRaises(InvalidReply):
+            stroke([0.12, 0.1]).check(packet | {"targets": [{"frame": 3}]})
+        with self.assertRaises(ValueError):
+            stroke([0.1])
+        with self.assertRaises(ValueError):
+            WalkChoice.model_validate(stroke([0.12, 0.0]).model_dump())
 
     def test_stop_and_reservations(self):
         store = DayStore(self.out)

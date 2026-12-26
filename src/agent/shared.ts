@@ -14,6 +14,7 @@ export type Window = {
   openingOnly?: boolean
   approach?: boolean
   coordinated?: boolean
+  slide?: boolean
 }
 type Route = { seat: number; serial: number; decision: number }
 type Arrival = Route & Dispatch & { activity: string | null; kind: 'open' | 'view' }
@@ -33,6 +34,7 @@ export function openShared(
     openingOnly = false,
     approach = false,
     coordinated = false,
+    slide = false,
   }: Window,
 ) {
   if (
@@ -85,6 +87,7 @@ export function openShared(
   let settled = false
   let lastReply = 0
   function describe(packet: Dispatch['packet']) {
+    if (slide) packet.actions = [...packet.actions, 'slide']
     if (approach) packet.actions = [...packet.actions, 'approach']
     return packet
   }

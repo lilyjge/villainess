@@ -28,7 +28,7 @@ import type {
 
 const tolerance = 0.001 // depth reconstruction and floating-point error in metres
 
-function touch(body: Body, hand: Hand, emit: Emit, strength: number, load = false) {
+export function touch(body: Body, hand: Hand, emit: Emit, strength: number, load = false) {
   emit(body, {
     kind: 'touch',
     touch: {
@@ -52,7 +52,7 @@ function transfer(body: Body, item: Item, to: Location, emit: Emit) {
   }
 }
 
-function approach(s: State, body: Body, cmd: Manipulation): Failure | null {
+export function approach(s: State, body: Body, cmd: Manipulation): Failure | null {
   const { hand, at } = cmd
   const shoulder = inFront(body, hand === 'left' ? 0.123 : -0.123, 1.35, 0)
   const forward = (at.x - body.x) * Math.sin(body.yaw) + (at.z - body.z) * Math.cos(body.yaw)
@@ -79,7 +79,7 @@ function approach(s: State, body: Body, cmd: Manipulation): Failure | null {
 
 // An approach into a case descends from above. Check the aperture at the
 // closest edge of the load, including a little space for the fingers.
-function covered(s: State, at: XYZ, depth: number, height: number) {
+export function covered(s: State, at: XYZ, depth: number, height: number) {
   return s.cases.some((c) => {
     if (!contains(c, at, tolerance) || at.y >= top(c) - tolerance) return false
     const run = at.z - c.z + c.depth / 2 - depth / 2
@@ -217,6 +217,20 @@ export function contact(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
   }
   const b = resting(item)!
   if (covered(s, b, b.depth, b.height)) return 'blocked motion'
+  if (s.people.some((p) => p.active?.slide?.item === item.id)) {
+    touch(body, hand, emit, 0.58)
+    return 'obstruction'
+  }
+  if (cmd.action === 'slide') {
+    // Compare resistance and a one-hand force budget in kg-equivalent
+    // units. Grip span limits grasping but not pressure on a surface.
+    const effort = ((item.friction ?? 0.45) * item.kg) / body.lift
+    touch(body, hand, emit, Math.min(1, 0.3 + effort))
+    body.last = 'contact'
+    if (effort > 1) return 'blocked motion'
+    body.active!.slide = { item: item.id, origin: { x: b.x, y: b.y, z: b.z }, progress: 0 }
+    return null
+  }
   if (!canGrip(body, item)) {
     touch(body, hand, emit, 0.38)
     return 'grip'

@@ -1,5 +1,5 @@
-import { hz, type Hand, type Manipulation, type Voice } from '../world/types.ts'
-import { controls, type Request } from '../perception/actions.ts'
+import { hz, type Hand, type Voice } from '../world/types.ts'
+import { controls, type HandRequest, type Request } from '../perception/actions.ts'
 import type { Projections, UV } from '../perception/projection.ts'
 import { encode } from '../perception/adapter.ts'
 import type { Run, Witness } from '../perception/run.ts'
@@ -9,7 +9,7 @@ type Pixel = { frame: number; uv: UV }
 type Act =
   | ({ action: 'approach'; shortOf: number } & Pixel)
   | ({ action: 'look' | 'walk' } & Pixel)
-  | ({ action: Manipulation['action']; hand: Hand } & Pixel)
+  | (HandRequest & Pixel)
   | { action: 'walk'; place: string }
   | { action: 'walk'; left: number; forward: number }
   | { action: 'turn'; degrees: number }
@@ -68,6 +68,7 @@ function translate(a: Act, packet: Packet, yaw: number, speech: Voice | null): R
     if (!packet.targets.some((i) => a.frame === i.frame)) return null
     const point = { frame: a.frame, uv: a.uv }
     if (a.action === 'approach') return { action: a.action, ...point, shortOf: a.shortOf }
+    if (a.action === 'slide') return { action: a.action, ...point, hand: a.hand, shift: a.shift }
     if ('hand' in a) return { action: a.action, ...point, hand: a.hand }
     return { action: a.action, ...point }
   }

@@ -5,6 +5,7 @@ import { held } from '../world/geometry.ts'
 import {
   contactTick,
   releaseTicks,
+  slideTicks,
   exchangeTicks,
   type Body,
   type Hand,
@@ -56,7 +57,13 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     }
     const duration = c.action === 'offer' ? 2 * exchangeTicks : exchangeTicks
     const withdraw =
-      c.action === 'open' || c.action === 'close' ? 25 : duration === exchangeTicks ? 44 : 55
+      c.action === 'slide'
+        ? duration - contactTick - slideTicks
+        : c.action === 'open' || c.action === 'close'
+          ? 25
+          : duration === exchangeTicks
+            ? 44
+            : 55
     const reach = fade * ease(age / (contactTick - 5)) * ease((duration - age) / withdraw)
     const at = a?.contactAt ?? c.at
     const goal = v(at.x, at.y, at.z)

@@ -6,8 +6,12 @@ import { actions } from './adapter.ts'
 import type { Run } from './run.ts'
 
 type Aim = { frame: number; uv: UV } | { offset: [number, number, number] }
+export type HandRequest = { hand: Hand } & (
+  | { action: Exclude<Manipulation['action'], 'slide'> }
+  | { action: 'slide'; shift: [number, number] }
+)
 export type Request =
-  | ({ action: Manipulation['action']; hand: Hand } & Aim)
+  | (HandRequest & Aim)
   | ({ action: 'walk' | 'look' } & Aim)
   | { action: 'approach'; frame: number; uv: UV; shortOf: number }
   | Exclude<Command, Manipulation | { action: 'walk' | 'unsupported' }>
@@ -32,7 +36,11 @@ export function controls(run: Run, depth: Projections, id: string) {
   }
   function resolve(request: Request): Command | null {
     if (!request || typeof request.action !== 'string' || !request.action.trim()) return null
-    if (request.action !== 'approach' && !actions.includes(request.action))
+    if (
+      request.action !== 'approach' &&
+      request.action !== 'slide' &&
+      !actions.includes(request.action)
+    )
       return { action: 'unsupported', capability: request.action }
     if ('frame' in request || 'offset' in request) {
       const point = pointAt(request)
@@ -54,6 +62,21 @@ export function controls(run: Run, depth: Projections, id: string) {
       }
       if (request.action === 'walk') return { action: 'walk', to: { x, z } }
       if (request.action === 'look') return { action: 'look', gaze: bearingTo(p, point) }
+      if (request.action === 'slide') {
+        if (
+          !Array.isArray(request.shift) ||
+          request.shift.length !== 2 ||
+          !request.shift.every(Number.isFinite)
+        )
+          return null
+        const dest = inFront(p, request.shift[0], 0, request.shift[1])
+        return {
+          action: 'slide',
+          hand: request.hand,
+          at: point,
+          delta: { x: dest.x - p.x, z: dest.z - p.z },
+        }
+      }
       if ('hand' in request) return { action: request.action, hand: request.hand, at: point }
       return null
     }

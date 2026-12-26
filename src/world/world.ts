@@ -9,9 +9,10 @@ import {
   spaceFree,
   supported,
 } from './geometry.ts'
+import { moveSlide } from './slide.ts'
 import { contact, moveLid } from './contact.ts'
 import { articulate, notice, orient, speechTicks } from './acoustics.ts'
-import { contactTick, exchangeTicks, hz, releaseTicks } from './types.ts'
+import { contactTick, exchangeTicks, hz, releaseTicks, slideLimit } from './types.ts'
 import type {
   Body,
   Command,
@@ -56,6 +57,15 @@ function validate(cmd: Command) {
       return typeof cmd.capability === 'string'
     case 'speak':
       return !!cmd.ticks && validVoice(cmd.voice)
+    case 'slide':
+      return (
+        !!cmd.hand &&
+        validPoint(cmd.at) &&
+        Number.isFinite(cmd.at.y) &&
+        validPoint(cmd.delta) &&
+        Math.hypot(cmd.delta.x, cmd.delta.z) > 0 &&
+        Math.hypot(cmd.delta.x, cmd.delta.z) <= slideLimit + 1e-9
+      )
     case 'reach':
     case 'place':
     case 'open':
@@ -190,6 +200,7 @@ export class World {
         ('owner' in l && !['left', 'right'].includes(l.hand)) ||
         ids.has(item.id) ||
         !Number.isFinite(item.kg) ||
+        (item.friction !== undefined && (!Number.isFinite(item.friction) || item.friction < 0)) ||
         !Number.isFinite(item.grip) ||
         item.kg <= 0 ||
         item.grip <= 0 ||
@@ -236,12 +247,21 @@ export class World {
       a &&
       (!a.committed ||
         a.hinge !== undefined ||
+        a.slide !== undefined ||
         (a.command.action === 'offer' && held(this.state, p, a.command.hand)))
     ) {
       const c = a.command
       if (c.action === 'wait')
         remaining.unshift({ ...c, ticks: c.ticks - (this.state.tick - a.start) })
-      else if ('at' in c && a.contactAt) remaining.unshift({ ...c, at: a.contactAt })
+      else if (c.action === 'slide' && a.slide) {
+        // Resume only the untravelled distance, aiming where contact stopped.
+        const remainingRatio = 1 - a.slide.progress
+        remaining.unshift({
+          ...c,
+          at: a.contactAt ?? c.at,
+          delta: { x: c.delta.x * remainingRatio, z: c.delta.z * remainingRatio },
+        })
+      } else if ('at' in c && a.contactAt) remaining.unshift({ ...c, at: a.contactAt })
       else remaining.unshift(c)
     }
     p.paused = { remaining, reason, last: p.last }
@@ -475,6 +495,13 @@ export class World {
           }
           a.committed = true
           p.revision++
+        }
+        if (c.action === 'slide' && a.slide) {
+          const failure = moveSlide(this.state, p, c, this.emit)
+          if (failure) {
+            this.fail(p, failure)
+            return false
+          }
         }
         if (a.hinge !== undefined) {
           const failure = moveLid(this.state, p, c, this.emit)
