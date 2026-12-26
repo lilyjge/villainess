@@ -1,0 +1,258 @@
+import type { State, Hand, Voice } from '../world/types.ts'
+import type { Eyes } from '../perception/eyes.ts'
+import type { UV } from '../perception/projection.ts'
+import { aimAt, type Practice, type Target } from './practice.ts'
+
+const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+const select = (id: string) => el<HTMLSelectElement>(id)
+const field = (id: string) => el<HTMLInputElement>(id)
+const hand = () => select('handSide').value as Hand
+const tool = () => select('aimMode').value as Target['action']
+const speech = el<HTMLFormElement>('speech')
+const help: Record<Target['action'], string> = {
+  walk: 'Tap a floor to walk · Drag the view to look around',
+  approach: 'Choose a visible point to approach and face',
+  look: 'Choose where to look · Drag to adjust your gaze',
+  point: 'Indicate a visible point with the selected hand',
+  sit: 'Tap the top of a low bench within two metres',
+  reach: 'Tap a nearby item with a free hand',
+  place: 'Tap the spot where the item should rest',
+  accept: 'Tap an object someone is holding out to you',
+  slide: 'Tap a reachable part of a load or sliding panel',
+  open: 'Tap a nearby lid or door',
+  close: 'Tap a nearby lid or door',
+  write: 'Hold a writing tool and tap the centre of the line',
+}
+
+function target(): Target | null {
+  const action = tool()
+  switch (action) {
+    case 'approach':
+      return { action, shortOf: Number(select('standOff').value) }
+    case 'walk':
+    case 'look':
+    case 'sit':
+      return { action }
+    case 'slide': {
+      const d = Number(select('travel').value)
+      const shifts: Record<string, [number, number]> = {
+        left: [d, 0],
+        right: [-d, 0],
+        near: [0, -d],
+        away: [0, d],
+      }
+      return { action, hand: hand(), shift: shifts[select('stroke').value] }
+    }
+    case 'write': {
+      const text = field('letters').value.trim()
+      if (!text) {
+        field('letters').focus()
+        return null
+      }
+      return { action, hand: hand(), text, size: Number(select('letterSize').value) }
+    }
+    default:
+      return { action, hand: hand() }
+  }
+}
+function speak(on: boolean) {
+  speech.hidden = !on
+  el('speak').setAttribute('aria-pressed', String(on))
+  if (on) field('say').focus()
+  else field('say').blur()
+}
+function ready() {
+  const action = tool()
+  el('setWrite').hidden = action !== 'write'
+  el('setSlide').hidden = action !== 'slide'
+  el('setApproach').hidden = action !== 'approach'
+  el('direction').textContent = help[action]
+}
+type Drag = {
+  pointer: number
+  x: number
+  y: number
+  yaw: number
+  pitch: number
+  tick: number
+  moved: boolean
+}
+
+// Local human input is intentionally independent of the host connection.
+// Going back to the spectator hands this role back to its local routine.
+export function direct(current: () => Practice | undefined, state: () => State, eyes: () => Eyes) {
+  let drag: Drag | undefined
+  const use = (input: Parameters<Practice['use']>[0]) => current()?.use(input)
+  const turn = (by: number) => use({ action: 'turn', by })
+  const held = (e: PointerEvent) => {
+    const seat = current()?.seat
+    if (
+      seat === undefined ||
+      e.button !== 0 ||
+      !e.isPrimary ||
+      el('sight').hidden ||
+      document.querySelector('main')?.hidden
+    )
+      return
+    const p = state().people[seat]
+    el('sight').setPointerCapture(e.pointerId)
+    drag = { x: e.clientX, y: e.clientY, pointer: e.pointerId, ...p.gaze, moved: false, tick: -10 }
+  }
+  function adjust(e: PointerEvent, final = false) {
+    if (drag?.pointer !== e.pointerId) return
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y
+    drag.moved ||= Math.hypot(dx, dy) > 6
+    if (!drag.moved || (!final && state().tick - drag.tick < 5)) return
+    const scale = 1.1 / Math.min(innerWidth / 1.6, innerHeight)
+    drag.tick = state().tick
+    use({ action: 'look', yaw: drag.yaw - dx * scale, pitch: drag.pitch + dy * scale })
+  }
+  function released(e: PointerEvent) {
+    if (drag?.pointer !== e.pointerId) return
+    adjust(e, true)
+    const clicked = !drag.moved
+    drag = undefined
+    if (!clicked) return
+    const canvas = eyes().renderer.domElement
+    const r = canvas.getBoundingClientRect()
+    const uv: UV | null = aimAt(
+      e.clientX - r.left,
+      e.clientY - r.top,
+      r.width,
+      r.height,
+      canvas.width / canvas.height,
+    )
+    const request = target()
+    if (uv && request) current()?.point(eyes(), uv, request)
+  }
+  function join(seat: number | undefined) {
+    drag = undefined
+    const guide = current()
+    const active = seat !== undefined && !!guide
+    guide?.guide(seat)
+    const card = el('practice')
+    card.hidden = !active
+    document.querySelector('main')!.classList.toggle('guiding', active)
+    el('guide').setAttribute('aria-pressed', String(active))
+    el('guide').querySelector('span')!.textContent = active ? 'Watch' : 'Take part'
+    el('guide').title = active ? 'Return to spectator (G)' : 'Take part in local routines (G)'
+    speak(false)
+    field('say').value = field('letters').value = ''
+    document.getElementById('sight')?.classList.toggle('active', active)
+    if (!active) return
+    select('aimMode').value = 'walk'
+    select('handSide').value = 'right'
+    select('volume').value = 'normal'
+    el('destinations').replaceChildren(
+      ...guide.places.map((name) => new Option(name, 'go:' + name)),
+    )
+    const canvas = eyes().renderer.domElement
+    canvas.classList.add('active')
+    canvas.onpointerdown = held
+    canvas.onpointermove = (e) => adjust(e)
+    canvas.onpointerup = released
+    canvas.onlostpointercapture = () => {
+      drag = undefined
+    }
+    ready()
+  }
+  el('halt').onclick = () => use({ action: 'stop' })
+  el('speak').onclick = () => speak(speech.hidden)
+  el('leave').onclick = () => el('guide').click()
+  speech.onsubmit = (e) => {
+    e.preventDefault()
+    const words = field('say')
+    if (
+      use({
+        action: 'speak',
+        speech: { text: words.value.trim(), volume: select('volume').value as Voice['volume'] },
+      })
+    ) {
+      words.value = ''
+      speak(false)
+    }
+  }
+  select('aimMode').onchange = () => {
+    ready()
+    select('aimMode').blur()
+    if (tool() === 'write') field('letters').focus()
+  }
+  const motion = select('motion')
+  motion.onchange = () => {
+    const action = motion.value
+    motion.value = ''
+    motion.blur()
+    switch (action) {
+      case 'left':
+        turn(Math.PI / 4)
+        break
+      case 'right':
+        turn(-Math.PI / 4)
+        break
+      case 'back':
+        turn(Math.PI)
+        break
+      case 'ahead':
+      case 'down':
+        use({ action: 'look', yaw: 0, pitch: action === 'ahead' ? 0.055 : 0.94 })
+        break
+      case 'nod':
+      case 'shake':
+      case 'smile':
+      case 'bow':
+      case 'stand':
+        use({ action })
+        break
+      case 'offer':
+        use({ action, hand: hand() })
+        break
+      default:
+        if (action.startsWith('go:')) use({ action: 'walk', place: action.slice(3) })
+    }
+  }
+  function key(key: string) {
+    if (current()?.seat === undefined) return false
+    switch (key) {
+      case 'Enter':
+        speak(true)
+        break
+      case 'Escape':
+        if (!speech.hidden) speak(false)
+        else el('guide').click()
+        break
+      case 'q':
+        turn(Math.PI / 6)
+        break
+      case 'e':
+        turn(-Math.PI / 6)
+        break
+      case 'w':
+      case 's':
+      case 'a':
+      case 'd':
+        use({
+          action: 'step',
+          left: key === 'a' ? 0.48 : key === 'd' ? -0.48 : 0,
+          forward: key === 'w' ? 1 : key === 's' ? -0.48 : 0,
+        })
+        break
+      case 'x':
+        use({ action: 'stop' })
+        break
+      default:
+        return false
+    }
+    return true
+  }
+  return {
+    key,
+    join,
+    refresh() {
+      const guide = current()
+      if (guide?.seat === undefined) return
+      const text = guide.status
+      if (el('guideState').textContent !== text) el('guideState').textContent = text
+    },
+  }
+}

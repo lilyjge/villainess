@@ -19,6 +19,12 @@
           </div>
         </div>
         <nav class="glass">
+          <button id="guide" aria-pressed="false" title="Take part in local routines (G)">
+            <i data-icon="hand"></i><span>Take part</span>
+          </button>
+          <button id="saveLocal" hidden title="Save local recording including private goals">
+            <i data-icon="download"></i><span>Save</span>
+          </button>
           <button id="record" hidden><i data-icon="clapperboard"></i><span>Recording</span></button>
           <button id="local" hidden><i data-icon="flower-2"></i><span>Routines</span></button>
           <button id="stop" hidden>Stop calls</button>
@@ -61,13 +67,119 @@
         <p id="activity"></p>
         <h3>Holding now</h3>
         <p id="hands"></p>
-        <section id="exertion" hidden><h3>Body now</h3><p></p></section>
+        <section id="exertion" hidden>
+          <h3>Body now</h3>
+          <p></p>
+        </section>
         <div id="focus"></div>
         <h3 id="earlier"></h3>
         <div id="notes"></div>
       </aside>
       <footer>
         <section id="voices" aria-live="polite"></section>
+        <section id="practice" class="glass" aria-label="Act as this resident" hidden>
+          <div class="row playline">
+            <div id="guideState"></div>
+            <button id="halt" title="Stop this movement (X)">Stop</button>
+            <button id="leave">Watch</button>
+          </div>
+          <div class="row tools">
+            <select id="aimMode" aria-label="Action on the pictured surface">
+              <optgroup label="Tap a visible point">
+                <option value="walk">Walk here</option>
+                <option value="approach">Approach</option>
+                <option value="look">Look here</option>
+                <option value="point">Point</option>
+                <option value="sit">Sit</option>
+                <option value="reach">Pick up</option>
+                <option value="place">Set down</option>
+                <option value="accept">Accept</option>
+                <option value="slide">Slide</option>
+                <option value="open">Open</option>
+                <option value="close">Close</option>
+                <option value="write">Write</option>
+              </optgroup>
+            </select>
+            <select id="handSide" aria-label="Hand">
+              <option value="right">Right</option>
+              <option value="left">Left</option>
+            </select>
+            <select id="motion" aria-label="Move, greet or go to a familiar place">
+              <option value="" disabled selected>Move…</option>
+              <optgroup label="Movement">
+                <option value="left">Turn left</option>
+                <option value="right">Turn right</option>
+                <option value="back">Turn around</option>
+                <option value="ahead">Look ahead</option>
+                <option value="down">Look down</option>
+                <option value="stand">Stand</option>
+              </optgroup>
+              <optgroup label="Gestures">
+                <option value="nod">Nod</option>
+                <option value="shake">Shake head</option>
+                <option value="smile">Smile</option>
+                <option value="bow">Bow</option>
+                <option value="offer">Hold out</option>
+              </optgroup>
+              <optgroup id="destinations" label="Walk to"></optgroup>
+            </select>
+            <button id="speak" title="Speak (Enter)" aria-pressed="false">
+              <i data-icon="messages-square"></i><span>Speak</span>
+            </button>
+          </div>
+          <div class="row" id="setSlide" hidden>
+            <select id="stroke" aria-label="Slide direction">
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+              <option value="away">Away</option>
+              <option value="near">Toward me</option>
+            </select>
+            <select id="travel" aria-label="Slide distance">
+              <option value=".05">5 cm</option>
+              <option value=".15" selected>15 cm</option>
+              <option value=".3">30 cm</option>
+            </select>
+          </div>
+          <div class="row" id="setApproach" hidden>
+            <label for="standOff">Stop short by</label>
+            <select id="standOff">
+              <option value=".48">48 cm</option>
+              <option value=".85" selected>85 cm</option>
+              <option value="1.25">1.25 m</option>
+              <option value="2">2 m</option>
+            </select>
+          </div>
+          <div class="row" id="setWrite" hidden>
+            <input
+              id="letters"
+              maxlength="16"
+              placeholder="Text to write"
+              aria-label="Text to write"
+            />
+            <select id="letterSize" aria-label="Letter size">
+              <option value=".018">18 mm</option>
+              <option value=".035" selected>35 mm</option>
+              <option value=".05">50 mm</option>
+            </select>
+          </div>
+          <form class="row" id="speech" hidden>
+            <select id="volume" aria-label="Speaking volume">
+              <option value="whisper">Whisper</option>
+              <option selected value="normal">Normal</option>
+              <option value="call">Call</option>
+            </select>
+            <input
+              id="say"
+              type="text"
+              aria-label="Words to speak"
+              maxlength="220"
+              placeholder="Speak nearby…"
+              required
+            />
+            <button class="primary">Say</button>
+          </form>
+          <div id="direction">Click a surface · Drag to look around</div>
+        </section>
         <section id="dock" class="glass">
           <div class="row">
             <button id="play" title="Play or pause (Space)"><i data-icon="pause"></i></button>
@@ -187,6 +299,7 @@
               /></label>
               <button id="preview" type="button"><i data-icon="play"></i>Preview movement</button>
             </div>
+            <button id="asRole" type="button"><i data-icon="hand"></i>Try this role locally</button>
             <p>
               Local previews and rehearsals follow familiar places. Only subscription agents
               interpret the goals.

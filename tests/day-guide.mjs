@@ -1,0 +1,198 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { mkdir, readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { Replay } from '../src/day/tape.ts'
+import { entries } from '../src/day/journal.ts'
+import { audience } from '../src/day/audience.ts'
+
+const dir = 'test-results/day/views'
+await mkdir(dir, { recursive: true })
+const browser = await chromium.launch({
+  channel: 'chromium',
+  args: ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'],
+})
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, offline: true })
+  page.setDefaultTimeout(6500)
+  const errors = []
+  page.on('request', (r) => {
+    if (r.url().startsWith('http')) errors.push(r.url())
+  })
+  page.on('pageerror', (e) => {
+    errors.push(e.message)
+    console.error(e.message)
+  })
+  page.on('dialog', async (d) => {
+    errors.push(d.message())
+    console.error(d.message())
+    await d.dismiss()
+  })
+  const click = (selector) => page.locator(selector).click()
+  const shot = async (name) => {
+    await page.waitForTimeout(235)
+    await page.screenshot({ path: dir + '/guide-' + name + '.jpg', quality: 95 })
+  }
+  const key = (k) => page.keyboard.press(k)
+  const select = (id, v) => page.selectOption('#' + id, v)
+  const visible = (id, on = true) =>
+    page.waitForSelector('#' + id, { state: on ? 'visible' : 'hidden' })
+  const save = async () => {
+    const download = page.waitForEvent('download')
+    await click('#saveLocal')
+    const file = await download
+    assert.equal(file.suggestedFilename(), 'day.json')
+    return JSON.parse(await readFile(await file.path(), 'utf8'))
+  }
+  await page.goto(pathToFileURL(resolve('dist/Court.html')).href)
+  await visible('guide')
+  await click('#setup')
+  await click('#qing')
+  await select('which', '1')
+  await click('#asRole')
+  await visible('practice')
+  await click('#play')
+  assert.equal(await page.locator('#sight').isVisible(), true)
+  assert.equal(await page.getAttribute('#people button:nth-child(2)', 'aria-pressed'), 'true')
+  await select('aimMode', 'reach')
+  await shot('fan')
+  await page.mouse.click(890, 655)
+  await key('Enter')
+  await visible('say')
+  await page.fill('#say', 'Hello, hello. 你好。')
+  await key('Enter')
+  await visible('say', false)
+  await key('Enter')
+  await visible('say')
+  await page.keyboard.type('fragile 1234')
+  assert.equal(await page.inputValue('#say'), 'fragile 1234')
+  await key('Escape')
+  await visible('say', false)
+  await select('motion', 'nod')
+  await select('motion', 'smile')
+  await click('#play')
+  await page.waitForFunction(() => document.querySelector('#clock').textContent >= '00:04')
+  await shot('after')
+  const long = process.argv.includes('--delivery')
+  if (long) {
+    await select('motion', 'go:Chamber desk')
+    await click('#speed')
+    await page.waitForFunction(
+      () => document.querySelector('#clock').textContent >= '00:19',
+      null,
+      { timeout: 20000 },
+    )
+    await select('aimMode', 'place')
+    await shot('desk')
+    await page.mouse.click(825, 603)
+    await page.waitForFunction(() => document.querySelector('#clock').textContent >= '00:23')
+    await shot('placed')
+  }
+  await key('ArrowRight')
+  await shot('switched')
+  await key('g')
+  await visible('practice', false)
+  const tape = await save()
+  assert.equal(tape.local, true)
+  assert.equal(tape.turns.find((t) => t.speech)?.speech.text, 'Hello, hello. 你好。')
+  const replay = new Replay(tape)
+  assert.ok(replay.end >= 240)
+  assert.equal(tape.usage.attempts, 0)
+  const grab = entries(tape).find((e) => e.kind === 'contact')
+  assert.ok(grab, JSON.stringify(tape.turns))
+  assert.equal(grab.seat, 1)
+  assert.match(grab.words, /Picked up/)
+  assert.equal(replay.at(grab.tick).items[0].location.owner, tape.frames[0].people[1].id)
+  assert.ok('at' in replay.at(grab.tick - 1).items[0].location)
+  if (long) {
+    const placed = entries(tape).find((e) => e.words.startsWith('Set down'))
+    assert.ok(placed, JSON.stringify(tape.frames.at(-1).people[1]).slice(0, 600))
+    const location = replay.at(placed.tick).items[0].location
+    assert.ok('at' in location && location.at.x < -4, JSON.stringify(location))
+    console.log('Local chamber delivery', grab.tick, placed.tick, location)
+    await click('#speed')
+  }
+  const words = entries(tape).find((e) => e.kind === 'normal')
+  assert.equal(words.seat, 1)
+  assert.equal(audience(tape, words).length, 4)
+  assert.ok(tape.turns.filter((t) => t.action?.action === 'nod').length)
+  await page.setInputFiles('#file', {
+    name: 'day.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(tape)),
+  })
+  await visible('log')
+  await visible('guide', false)
+  assert.match(await page.innerText('#mode'), /Local replay/i)
+  await click('#log')
+  await click('#entries [data-kind=normal]')
+  await visible('earshot')
+  await shot('replay')
+  await click('#closeLog')
+  await click('#local')
+  await click('#setup')
+  await page.setInputFiles('#layoutFile', 'tests/fixtures/lettering.json')
+  await page.waitForFunction(() =>
+    document.querySelector('#layoutName').textContent.includes('Writing test'),
+  )
+  await page.setInputFiles('#profileFile', 'tests/fixtures/workers.json')
+  await page.waitForFunction(() => document.querySelector('#name').value === 'Visitor')
+  await click('#asRole')
+  await visible('practice')
+  await click('#play')
+  assert.equal(await page.locator('#destinations option').count(), 2)
+  await select('aimMode', 'write')
+  await page.fill('#letters', '文')
+  await shot('ink')
+  await page.mouse.click(720, 450)
+  await click('#play')
+  await page.waitForFunction(() => document.querySelector('#clock').textContent >= '00:03')
+  await shot('ink-after')
+  const ledger = await save()
+  const mark = entries(ledger).find((e) => e.kind === 'contact')
+  assert.match(mark.words, /Wrote/)
+  const writing = new Replay(ledger)
+  assert.equal(writing.at(mark.tick).items[0].marks[0].char, '文')
+  assert.equal(writing.at(mark.tick - 1).items[0].marks.length, 0)
+  const separate = async () => {
+    const boxes = await page.evaluate(() =>
+      ['practice', 'dock', 'people']
+        .map((id) => document.getElementById(id))
+        .concat(document.querySelector('nav'))
+        .map((el) => el.getBoundingClientRect().toJSON())
+        .filter((r) => r.width),
+    )
+    for (const [i, a] of boxes.entries()) {
+      assert.ok(
+        a.left >= 0 &&
+          a.top >= 0 &&
+          a.right <= page.viewportSize().width &&
+          a.bottom <= page.viewportSize().height,
+        JSON.stringify(a),
+      )
+      for (const b of boxes.slice(i + 1))
+        assert.ok(
+          a.right <= b.left || b.right <= a.left || a.top >= b.bottom || b.top >= a.bottom,
+          JSON.stringify([a, b]),
+        )
+    }
+  }
+  await separate()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await select('aimMode', 'slide')
+  await click('#speak')
+  await shot('phone')
+  await separate()
+  await page.setViewportSize({ width: 844, height: 390 })
+  await shot('landscape')
+  await separate()
+  await click('#leave')
+  await visible('practice', false)
+  assert.deepEqual(errors, [])
+  console.log(
+    'Local practice, speech, saving, hearing and custom rooms work with network disabled.',
+  )
+} finally {
+  await browser.close()
+}

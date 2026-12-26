@@ -307,6 +307,8 @@ Start with two simultaneous requests using different private evidence. Repeat th
 
 **Movement.** The [locomotion checks](docs/cognition.md#walking-in-company) cover shared doorways, yielding, stance, footstep timing, shoe and hem clearance, and unproductive detours. In new sessions, [physical effort](docs/cognition.md#feeling-physical-effort) changes breathing and comfortable pace. A resident can feel each arm tire independently and decide how to respond. Replay preserves the original gait of earlier recordings. Use `node tests/day-footing.mjs 300` on the current rig and `node tests/day-walks.mjs 35 140 --bench` on the extended floor.
 
+**Local control.** [Take part](docs/day.md#take-part-locally) with **G** during an offline preview. Each resident can start at a chosen place and use an independent fabric tint. A local player can walk, speak, gesture, handle items and save the result with the same contact checks. `node tests/day-guide.mjs` exercises the folded fan and writing in another room. The live spectator remains passive.
+
 **Remaining scope.** The improved consort is the only new character asset. Five independently posed copies share a face and garment design. A full cast, longer autonomous studies, reliable cooperation and new capabilities for handling arbitrary objects remain open. The following goals describe the original design direction.
 
 Give people independent duties, preferences and relationships, with room to explore, lose interest or change plans. Try arranging a private meeting and returning a borrowed fan with the same engine. Change the cast, object or setting through data. Remove all goals tied to a plot and verify that people still act. Use small test situations, with no extra full story production.

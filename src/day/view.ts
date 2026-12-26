@@ -11,6 +11,7 @@ import { Listener } from './listener.ts'
 import {
   createIcons,
   Flower2,
+  Hand,
   Clapperboard,
   Video,
   FolderOpen,
@@ -38,6 +39,8 @@ import type { Shot } from '../view.ts'
 import type { State } from '../world/types.ts'
 import { cast } from './room.ts'
 import { Rounds } from './rounds.ts'
+import { Practice } from './practice.ts'
+import { direct } from './direct.ts'
 import { type Belief, type Profile, Replay, type Tape, type Turn } from './tape.ts'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>(id)!
@@ -45,6 +48,7 @@ const icons = () =>
   createIcons({
     icons: {
       Flower2,
+      Hand,
       Clapperboard,
       Video,
       FolderOpen,
@@ -111,6 +115,12 @@ async function start() {
     first = false,
     lastView = -1
   let listening: Listener
+  let practice: Practice | undefined
+  const control = direct(
+    () => practice,
+    () => state,
+    personalCamera,
+  )
   function personalCamera() {
     if (!eyes) {
       eyes = new Eyes(scene)
@@ -126,6 +136,7 @@ async function start() {
   function firstPerson(on: boolean) {
     if (on === first) return
     first = on
+    if (!on && practice?.seat !== undefined) guide(false)
     if (on) {
       setAuto(false)
       trackFace = false
@@ -144,6 +155,23 @@ async function start() {
     inspection = lastView = -1
     captions = ''
     redraw = true
+  }
+  function guide(on: boolean) {
+    if (!practice || receiving) return
+    if (on) {
+      if (!panel.hidden) inspect()
+      firstPerson(true)
+      control.join(seat)
+      $('#hint').textContent =
+        'WASD to step · Q/E to turn · X to stop · Enter to speak · G to watch'
+      $('#mode').textContent = 'Local control · No calls'
+      $('#saveLocal').hidden = false
+    } else {
+      control.join(undefined)
+      $('#mode').textContent = preview ? 'Movement preview · No calls' : 'Local routines · No calls'
+    }
+    captions = ''
+    inspection = lastView = -1
   }
   const auto = new ActionCamera()
   let automatic = false
@@ -192,6 +220,7 @@ async function start() {
   }
   function choose(i: number, follow = true) {
     seat = i
+    if (practice?.seat !== undefined && practice.seat !== seat) control.join(seat)
     inspection = -1
     current = undefined
     Array.from($('#people').children).forEach((b, k) => pressed(b as HTMLElement, i === k))
@@ -206,9 +235,13 @@ async function start() {
   function load(recording?: Tape, local?: Draft) {
     const session = recording ? new Replay(recording) : undefined
     const habits = session ? undefined : new Rounds(local?.residents, 109, local?.setting)
+    control.join(undefined)
     preview = local
     replay = session
     rounds = habits
+    practice = habits ? new Practice(habits) : undefined
+    $('#guide').hidden = !practice
+    $('#saveLocal').hidden = true
     state = replay ? replay.at(replay.start) : rounds!.world.state
     $('h1').textContent = document.title =
       recording?.title || local?.setting?.title || 'A day at court'
@@ -268,7 +301,11 @@ async function start() {
         inspection = -1
         if (!journal.hidden) listEntries()
       }
-      for (const id of ['local', 'open', 'restart', 'preview', 'record'])
+      if (running && practice?.seat !== undefined) {
+        control.join(undefined)
+        shot('figure', true)
+      }
+      for (const id of ['local', 'open', 'restart', 'preview', 'record', 'guide', 'asRole'])
         $<HTMLButtonElement>('#' + id).disabled = running
     })
   }
@@ -507,13 +544,16 @@ async function start() {
       }
       eye.hidden = !turn?.image
       if (turn?.image) eye.src = turn.image.png
-      $('#exposure').textContent = turn?.image
-        ? 'Decision image · ' + clock(turn.image.tick)
-        : turn
-          ? 'No saved view for this turn'
-          : 'Awaiting first decision'
-      $('#current').textContent = 'Last decision'
-      $('#activity').textContent = turn?.thought || turn?.action?.action || 'No report'
+      $('#exposure').textContent = replay?.tape.local
+        ? 'Local recording · F for the resident’s view'
+        : turn?.image
+          ? 'Decision image · ' + clock(turn.image.tick)
+          : turn
+            ? 'No saved view for this turn'
+            : 'Awaiting first decision'
+      $('#current').textContent = replay?.tape.local ? 'Last recorded input' : 'Last decision'
+      $('#activity').textContent =
+        turn?.thought || turn?.action?.action || turn?.speech?.text || 'No report'
       focus.replaceChildren()
       if (turn?.earlierImage) {
         const earlier = turn.earlierImage
@@ -668,16 +708,42 @@ async function start() {
     if (automatic) shot('figure')
     else setAuto(true)
   }
-  $('#preview').onclick = () => {
+  $('#guide').onclick = () => {
+    if (practice?.seat === undefined) guide(true)
+    else shot('figure', true)
+  }
+  $('#saveLocal').onclick = () => {
+    if (!practice) return
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(practice.log.export(residents, preview?.setting))], {
+        type: 'application/json',
+      }),
+    )
+    link.download = 'day.json'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
+  function localPreview(asRole: boolean) {
     const count = $<HTMLInputElement>('#count')
     if (receiving || !count.reportValidity()) return
     try {
-      load(undefined, configuration())
+      const role = $<HTMLSelectElement>('#which').selectedIndex
+      const config = configuration()
+      if (asRole && role >= config.residents.length)
+        throw Error('Choose a role included in the resident count.')
+      load(undefined, config)
       editor.close()
+      if (asRole) {
+        choose(role, false)
+        guide(true)
+      }
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Could not preview this setup.')
     }
   }
+  $('#preview').onclick = () => localPreview(false)
+  $('#asRole').onclick = () => localPreview(true)
   $('#local').onclick = () => load()
   $('#record').onclick = () => load(tape)
   $('#speed').onclick = () => {
@@ -700,6 +766,18 @@ async function start() {
   })
   window.addEventListener('keydown', (e) => {
     if (editor.open || archive.open || e.metaKey || e.altKey || e.ctrlKey || e.repeat) return
+    if (e.target instanceof HTMLInputElement && e.target.closest('#practice')) {
+      if (e.key === 'Escape') {
+        e.target.blur()
+        if (e.target.id === 'say') $('#speak').click()
+      }
+      return
+    }
+    if (e.target instanceof HTMLSelectElement) return
+    if (control.key(e.key)) {
+      e.preventDefault()
+      return
+    }
     if (e.key === 'Escape') {
       if (!journal.hidden) closeLog()
       else if (!panel.hidden) inspect()
@@ -710,12 +788,13 @@ async function start() {
     if (e.code === 'Space') {
       e.preventDefault()
       toggle()
-    } else if (e.key === 'h') hide()
+    } else if (e.key === 'g' && practice) $('#guide').click()
+    else if (e.key === 'h') hide()
     else if (e.key === 'f' || e.key === '5') $('#first').click()
-    else if (e.key === 'i') inspect()
+    else if (e.key === 'i' && practice?.seat === undefined) inspect()
     else if (e.key === 'l' && replay) $('#log').click()
     else if (e.key === 'a') $('#auto').click()
-    else if (e.key === 'r' && !receiving) restart()
+    else if (e.key === 'r' && !receiving && practice?.seat === undefined) restart()
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
       choose((seat + (e.key === 'ArrowRight' ? 1 : -1) + residents.length) % residents.length)
     else if (['1', '2', '3', '4'].includes(e.key)) shots[+e.key - 1].click()
@@ -746,7 +825,7 @@ async function start() {
         if (!receiving && state.tick === replay.end) pause(true)
       } else
         for (let i = 0; i < n; i++) {
-          rounds!.step()
+          practice!.step()
           listening.observe(state, rounds!.world.events)
         }
     }
@@ -769,6 +848,7 @@ async function start() {
     redraw = false
     $('#clock').textContent = clock(state.tick)
     if (replay) seek.value = String(state.tick)
+    control.refresh()
     messages()
     info()
     requestAnimationFrame(frame)

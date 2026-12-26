@@ -767,3 +767,132 @@ button:disabled {
   color: var(--muted);
   font-size: 11px;
 }
+main:has(#guide:not([hidden])) #download {
+  display: none;
+}
+#practice {
+  pointer-events: auto;
+  width: min(522px, calc(100vw - 26px));
+  padding: 6px 11px 10px;
+}
+#practice .row {
+  gap: 6px;
+  margin: 4px 0;
+}
+#practice :is(select, input, button) {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  height: 36px;
+  padding: 5px 8px;
+}
+#practice :is(#speech, #setWrite) input {
+  flex: 3;
+}
+#practice option,
+#practice optgroup {
+  background: var(--ink);
+}
+#practice :is(#aimMode, #motion) {
+  flex: 1.5;
+}
+#practice :is(#letterSize, #volume, #standOff, button) {
+  flex: 0 0 auto;
+  width: auto;
+}
+#practice .playline {
+  margin-top: 0;
+  font-size: 13px;
+  color: var(--gold);
+}
+#practice .playline button {
+  height: 30px;
+}
+#guideState {
+  margin-right: auto;
+}
+#direction {
+  color: var(--muted);
+  text-align: center;
+  font-size: 12px;
+  margin-top: 6px;
+}
+main.guiding #dock {
+  padding: 4px 7px;
+}
+main.guiding :is(#dock .rule, #guide, #auto, #first, #inspect, #restart, [data-shot]) {
+  display: none;
+}
+main.guiding #voices .heard {
+  font-size: 15px;
+  padding: 4px 10px;
+}
+#sight.active {
+  cursor: crosshair;
+}
+#asRole {
+  color: var(--gold);
+  padding-left: 0;
+}
+@media (max-width: 640px) {
+  #practice {
+    padding: 5px 9px;
+    font-size: 13px;
+  }
+  #practice :is(select, input, button) {
+    padding: 4px;
+    height: 34px;
+  }
+  #practice #speak {
+    min-width: 32px;
+  }
+  #practice label {
+    margin: 0;
+  }
+  main.guiding .brand {
+    display: none;
+  }
+  main.guiding header {
+    justify-content: flex-end;
+  }
+  main.guiding #people {
+    top: 64px;
+  }
+}
+@media (min-width: 641px), (max-height: 565px) {
+  main.guiding footer {
+    transform: none;
+    left: 0;
+    width: 100%;
+  }
+  main.guiding #dock {
+    position: fixed;
+    bottom: 22px;
+    left: 16px;
+  }
+}
+@media (max-height: 565px) {
+  main.guiding :is(#people, #hint, .brand, #direction) {
+    display: none;
+  }
+  main.guiding header {
+    justify-content: flex-end;
+  }
+  main.guiding #dock {
+    bottom: auto;
+    top: 9px;
+  }
+  main.guiding footer {
+    gap: 3px;
+  }
+  #practice {
+    padding: 3px 9px;
+    width: min(464px, 86vw);
+  }
+  #practice .row {
+    margin: 2px 0;
+  }
+  #practice :is(select, input, button) {
+    height: 30px;
+  }
+}
