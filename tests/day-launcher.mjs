@@ -115,10 +115,10 @@ try {
   await page.fill('#seconds', live ? '90' : '15')
   await page.fill('#limit', live ? '145' : '11')
   if (!live) {
-    assert.match(await page.innerText('#estimate'), /11 calls, 29–51k tokens/)
+    assert.match(await page.innerText('#estimate'), /11 calls, 31–53k tokens/)
     await page.fill('#target', '20')
-    assert.match(await page.innerText('#estimate'), /Allow about 29k for simultaneous openings/)
-    await page.fill('#target', '29')
+    assert.match(await page.innerText('#estimate'), /Allow about 30k for simultaneous openings/)
+    await page.fill('#target', '30')
     assert.doesNotMatch(await page.innerText('#estimate'), /miss their first turn/)
     await page.fill('#target', '')
   }
@@ -184,7 +184,7 @@ try {
     assert.equal(await page.isDisabled('#begin'), false)
     assert.match(await page.innerText('#estimate'), /1 model role and 1 local routine/)
     await page.fill('#target', '10')
-    assert.match(await page.innerText('#estimate'), /5,500 tokens/)
+    assert.match(await page.innerText('#estimate'), /5,800 tokens/)
     assert.doesNotMatch(await page.innerText('#estimate'), /miss their first turn/)
     assert.match(await page.innerText('#estimate'), /full histories/)
     await click('#rehearse')

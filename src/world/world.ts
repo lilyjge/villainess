@@ -658,6 +658,7 @@ export class World {
     if (!command || !validate(command)) return this.fail(p, 'blocked motion')
     this.begin(p, command, order)
     if (!p.active) return
+    if (command.action === 'strike') this.fixate(p.id, command.toward, 55)
     if (command.action === 'point' && command.toward)
       this.fixate(p.id, command.toward, command.ticks)
     if ('at' in command && command.action !== 'sit') this.aimHand(p.id, command)

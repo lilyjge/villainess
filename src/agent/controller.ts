@@ -9,6 +9,8 @@ import type { World } from '../world/world.ts'
 
 type Pixel = { frame: number; uv: UV }
 type Attempt =
+  | ({ action: 'strike'; side: Hand; limb: 'hand' | 'foot'; power: number } & Pixel)
+  | { action: 'release'; side: Hand; power: number }
   | ({ action: 'approach'; shortOf: number } & Pixel)
   | ({ action: 'follow'; gap: number } & Pixel)
   | ({ action: 'look' | 'walk' | 'sit' | 'watch' } & Pixel)
@@ -73,6 +75,14 @@ const radians = (degrees: number) => (degrees * Math.PI) / 180
 // Only the body's own controller translates relative turns or image points.
 // The model cannot pass a command, an object identifier or a world position.
 function translate(a: Attempt, packet: Packet, yaw: number, speech: Voice | null): Request | null {
+  if (a.action === 'release' || a.action === 'strike') {
+    if (!packet.actions.includes(a.action) || 'at' in a || 'toward' in a || 'offset' in a)
+      return null
+    const { action, power, side } = a
+    if (action === 'release') return 'frame' in a || 'uv' in a ? null : { action, power, side }
+    if (!packet.targets.some((i) => i.frame === a.frame)) return null
+    return { action, power, side, limb: a.limb, frame: a.frame, uv: a.uv }
+  }
   if (a.action === 'switch') {
     if (!packet.actions.includes('switch') || 'frame' in a || 'uv' in a || 'offset' in a)
       return null

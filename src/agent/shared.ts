@@ -34,6 +34,7 @@ export type Window = {
   following?: boolean
   guidedReach?: boolean
   handChange?: boolean
+  impulses?: boolean
   sequences?: boolean
   retrace?: boolean
   visitMemory?: boolean
@@ -78,6 +79,7 @@ export function openShared(
     following = false,
     guidedReach = false,
     handChange = false,
+    impulses = false,
     sequences = false,
     retrace = false,
     visitMemory = false,
@@ -184,6 +186,7 @@ export function openShared(
     if (writing) packet.actions = [...packet.actions, 'write']
     if (seating) packet.actions = [...packet.actions, 'sit', 'stand']
     if (handChange) packet.actions = [...packet.actions, 'switch']
+    if (impulses && world.state.dynamics) packet.actions = [...packet.actions, 'release', 'strike']
     return packet
   }
 

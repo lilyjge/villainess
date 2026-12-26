@@ -6,13 +6,21 @@ remain replayable, including their exact text and order of properties.
 
 from functools import partial
 
-from .brief import EDITION, GAPS, DailyChanging, DailyChoice, DailyFollowing
+from .brief import (
+    EDITION,
+    GAPS,
+    DailyChanging,
+    DailyChoice,
+    DailyDriven,
+    DailyFollowing,
+)
 from .brief import guidance as day_guidance
 from .change import CHANGE, ChangingChoice
 from .cognition import GUIDANCE, VOICES, Attention, SituatedTurn
 from .expression import FACIAL_MOVEMENT, VisibleChoice
 from .follow import FOLLOW, FollowingChoice
 from .head import HEAD_MOVEMENT, HeadChoice
+from .impulses import IMPULSES, DrivenChoice
 from .locomotion import (
     HANDOVERS,
     POINTING,
@@ -92,6 +100,7 @@ SITUATED = (
     ("writing", WritingChoice, WRITING),
     ("following", FollowingChoice, FOLLOW),
     ("handChange", ChangingChoice, CHANGE),
+    ("impulses", DrivenChoice, IMPULSES),
 )
 
 # Compact guidance consolidates the original set through writing. Reuse
@@ -100,6 +109,7 @@ COMPACT = {
     WritingChoice: DailyChoice,
     FollowingChoice: DailyFollowing,
     ChangingChoice: DailyChanging,
+    DrivenChoice: DailyDriven,
 }
 
 

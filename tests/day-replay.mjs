@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { inclination } from '../src/world/head.ts'
 import { faceAt } from '../src/world/expression.ts'
+import { World } from '../src/world/world.ts'
 import { Replay } from '../src/day/tape.ts'
 import { entries } from '../src/day/journal.ts'
 const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
@@ -57,6 +58,7 @@ for (const dir of process.argv.slice(2)) {
   assert.ok(error < 1e-9)
   const contacts = effects.filter(
     (e) =>
+      (e.kind === 'impact' && e.actor) ||
       e.kind === 'door' ||
       e.kind === 'transfer' ||
       ((e.kind === 'shift' || e.kind === 'mark') && e.first),
@@ -86,6 +88,17 @@ for (const dir of process.argv.slice(2)) {
   }
   for (const e of [...contacts, ...contacts.slice().reverse()]) {
     if (e.kind === 'mark' || e.kind === 'door') continue
+    if (e.kind === 'impact' || e.release) {
+      // A release changes ownership at the socket, then moves during
+      // the very same tick. Recompute that tick across a backwards read.
+      const after = structuredClone(replay.at(e.tick).items)
+      const tick = new World({ state: replay.at(e.tick - 1), events: [] })
+      tick.step()
+      assert(tick.events.some((x) => x.kind === e.kind && x.item === e.item && x.actor === e.actor))
+      assert.deepEqual(tick.state.items, after)
+      assert.deepEqual(replay.at(e.tick).items, after)
+      continue
+    }
     for (const [tick, expected] of [
       [e.tick, e.to],
       [e.tick - 1, e.from],

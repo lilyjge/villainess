@@ -28,6 +28,12 @@ Run `node --test tests/stroke.test.ts` for grip timing, whole-stack release, hea
 
 People walk under motor control. The torso uses a capsule for collisions. The route planner reserves additional room for robes. Garden beds and architecture have simplified shapes. Sleeves, hair and skirts use animation controls. Rigidity means a sheet keeps its shape and lacks aerodynamic flutter. Precise placements, lifting and supported sliding remain controlled actions with geometric, grip and load limits. There is no cloth solver, breakage, liquid, injury or general articulated balance simulation. Numerical results are for this solver version and timestep.
 
+## Perception and action
+
+New situated runs expose both movements through a [strict schema](../host/impulses.py). A strike needs a leased frame and a point on that picture. A release needs the actor's own side and effort. Either can join a short sequence. An empty hand can confirm that the load is gone. It cannot establish a landing or another person's receipt.
+
+Run `.venv/bin/python -B -m tests.impulses_replay` for an offline two-person comparison in another room. The moving actor uses one recorded foot aim, releases a board and says “Here.” The other side gets only private evidence. The green and violet conditions produce the same impacts and words. The observer's pictures and test response differ in view. Behind an opaque, acoustically transparent screen all three of the observer's complete model inputs match, including timing and action targets. Recorded replies test the interface and physics only.
+
 ## Watch the control check
 
 Run the following local commands from the repository root. No subscription or model call is involved. The 10-second film uses an operator test through the real first-person camera with four residents on their own routines. The interactive copy keeps the full physical timeline. Guide the attendant before release to try a different movement.

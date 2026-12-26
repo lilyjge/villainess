@@ -4,6 +4,7 @@ from pydantic import ValidationError
 
 from host.change import ChangingChoice
 from host.follow import FollowingChoice
+from host.impulses import DrivenChoice
 from host.model import InvalidReply
 from host.posture import PostureChoice, WatchingChoice
 from tests.test_expression import PACKET
@@ -89,7 +90,49 @@ class PostureTest(unittest.TestCase):
                     with self.assertRaises(ValidationError):
                         ChangingChoice.model_validate(answer(change | patch))
 
+    def test_strikes_use_image_points_and_release_is_proprioceptive(self):
+        packet = PACKET | {"images": [{"frame": 1}, {"frame": 2}], "targets": [{"frame": 2}]}
+        release = {"side": "left", "power": 0, "action": "release"}
+        hit = {
+            "limb": "foot",
+            "side": "right",
+            "power": 0.5,
+            "frame": 2,
+            "uv": [0.5, 0.42],
+            "action": "strike",
+        }
+        for grouped in (False, True):
+
+            def check(command, grouped=grouped):
+                if grouped:
+                    command = {"action": "sequence", "sequence": [release, command]}
+                final = decision(None) | {"action": command, "head": None, "face": None}
+                reply = {"choice": {"finish": final}}
+                current = DrivenChoice.model_validate(reply)
+                current.check(packet)
+                self.assertEqual(current.model_dump(), reply)
+                with self.assertRaises(ValidationError):
+                    ChangingChoice.model_validate(reply)
+
+            check(hit)
+            check(hit | {"limb": "hand"})
+            check(release)
+            for invalid in ({"uv": [-0.01, 1]}, {"frame": 1}, {"frame": 3}):
+                with self.assertRaises(InvalidReply):
+                    check(hit | invalid)
+            for invalid in (
+                hit | {"id": "a"},
+                hit | {"power": 2},
+                hit | {"side": "both"},
+                release | {"frame": 2},
+                release | {"power": -1},
+            ):
+                with self.assertRaises(ValidationError):
+                    check(invalid)
+
     def test_schema_has_distinct_initial_keys(self):
+        self.alternatives("DrivenFinal", DrivenChoice)
+        self.alternatives("DrivenSequence", DrivenChoice)
         self.alternatives("ChangingFinal", ChangingChoice)
         self.alternatives("ChangingSequence", ChangingChoice)
         self.alternatives("FollowingFinal", FollowingChoice)

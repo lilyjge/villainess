@@ -207,6 +207,7 @@ def setup(args):
         "leanReach": True,
         "gatherSleeves": True,
         "followHand": True,
+        "dynamics": True,
         "contactRoutes": True,
         "carryLoads": True,
     }
@@ -264,6 +265,7 @@ def setup(args):
             "following": situated,
             "guidedReach": situated,
             "handChange": situated,
+            "impulses": situated,
             "pendingGrip": situated,
             "sequences": situated,
             "retrace": situated,

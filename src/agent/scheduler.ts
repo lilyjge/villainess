@@ -120,7 +120,10 @@ export class Scheduler {
             : c.action === 'bow'
               ? durations.bow * hz
               : 0
-    const end = a.start + duration
+    const stroke = a.stroke
+    const end = stroke
+      ? (stroke.stopped ?? stroke.start + stroke.prepare + stroke.drive) + stroke.recover
+      : a.start + duration
     return end > this.next && end - this.next <= hz / 4 ? Math.min(end, this.wake) : this.next
   }
 

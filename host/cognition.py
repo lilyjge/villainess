@@ -42,7 +42,7 @@ class Attention:
             raise ValueError("Invalid focus limits")
 
 
-LOAD_MOVEMENTS = ("reach", "accept", "place", "switch")
+LOAD_MOVEMENTS = ("reach", "accept", "place", "switch", "release")
 
 
 def prediction_source(life, recent):
@@ -88,7 +88,7 @@ def hand_expectation(recent, body):
             steps = steps[: status["index"] - int(status.get("pending", False))]
         action = next((m for m in reversed(steps) if m["action"] in LOAD_MOVEMENTS), {})
     verb = action.get("action")
-    hand = action.get("fromHand" if verb == "switch" else "hand")
+    hand = action.get({"switch": "fromHand", "release": "side"}.get(verb, "hand"))
     if hand not in body["hands"] or verb not in LOAD_MOVEMENTS:
         return None
 
@@ -96,7 +96,7 @@ def hand_expectation(recent, body):
         felt = "empty" if body["hands"][side] == "empty" else "loaded"
         return {"hand": side, "expected": expected, "felt": felt}
 
-    first = compare(hand, "empty" if verb in ("place", "switch") else "loaded")
+    first = compare(hand, "empty" if verb in ("place", "switch", "release") else "loaded")
     match = first["expected"] == first["felt"]
     report = {"request": prev["ref"], **first}
     if verb == "switch":

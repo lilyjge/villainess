@@ -11,6 +11,7 @@ from host.brief import (
     INITIAL,
     DailyChanging,
     DailyChoice,
+    DailyDriven,
     DailyFollowing,
     guidance,
     without_labels,
@@ -18,6 +19,7 @@ from host.brief import (
 from host.change import CHANGE, ChangingChoice
 from host.day import Day
 from host.follow import FOLLOW, FollowingChoice
+from host.impulses import IMPULSES, DrivenChoice
 from host.locomotion import CourtChoice, ExchangeChoice
 from host.perspective import PersonalChoice, PerspectiveTurn
 from host.repertoire import GUIDED_REACH, SITUATED, CourtTurn, configure
@@ -45,9 +47,9 @@ class Contracts(unittest.TestCase):
 
     def test_daily_guide_keeps_every_action_and_order(self):
         full, brief = current()
-        self.assertIs(full.reply, ChangingChoice)
-        self.assertIs(brief.reply, DailyChanging)
-        self.assertEqual(brief.instructions, BRIEF + FOLLOW + CHANGE + GUIDED_REACH)
+        self.assertIs(full.reply, DrivenChoice)
+        self.assertIs(brief.reply, DailyDriven)
+        self.assertEqual(brief.instructions, BRIEF + FOLLOW + CHANGE + IMPULSES + GUIDED_REACH)
         self.assertTrue(full.instructions.endswith(GUIDED_REACH))
         flags = {flag: True for flag, _, _ in SITUATED if flag != "following"}
         prior = {
@@ -63,6 +65,12 @@ class Contracts(unittest.TestCase):
         self.assertIs(older.reply, DailyFollowing)
         self.assertNotIn(CHANGE, older.instructions)
         self.assertTrue(older.instructions.endswith(FOLLOW))
+        prior["schedule"].update(handChange=True, impulses=False)
+        self.assertIs(contract(prior).reply, ChangingChoice)
+        previous = contract(prior | {"guidance": EDITION})
+        self.assertIs(previous.reply, DailyChanging)
+        self.assertTrue(previous.instructions.endswith(CHANGE))
+        self.assertNotIn(IMPULSES, previous.instructions)
         self.assertLess(len(BRIEF), len(full.instructions) / 2)
         self.assertEqual(brief.turn_type.keywords, full.turn_type.keywords)
         canonical = full.reply.model_json_schema()
