@@ -24,6 +24,8 @@ await visualWorker(async (page) => {
       w.items[0].location.at.x = 1.28 + side * 0.23
       const session = openShared(eyes, trial, {
         turns: [1, 2],
+        openingOnly: true,
+        approach: true,
         decisionTicks: 150,
         intervalTicks: 60,
       })

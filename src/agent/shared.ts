@@ -12,6 +12,7 @@ export type Window = {
   intervalTicks?: number
   horizon?: number
   openingOnly?: boolean
+  approach?: boolean
 }
 type Route = { seat: number; serial: number; decision: number }
 type Arrival = Route & Dispatch & { activity: string | null; kind: 'open' | 'view' }
@@ -23,7 +24,14 @@ type Answer = Parameters<Scheduler['finish']>[1]
 export function openShared(
   eyes: Pick<Eyes, 'arrange' | 'read' | 'projections'>,
   trial: Trial,
-  { turns, decisionTicks, intervalTicks = 0, horizon = 0, openingOnly = false }: Window,
+  {
+    turns,
+    decisionTicks,
+    intervalTicks = 0,
+    horizon = 0,
+    openingOnly = false,
+    approach = false,
+  }: Window,
 ) {
   if (
     turns.length !== trial.setup.people.length ||
@@ -73,6 +81,10 @@ export function openShared(
   let sequence = 0
   let settled = false
   let lastReply = 0
+  function describe(packet: Dispatch['packet']) {
+    if (approach) packet.actions = [...packet.actions, 'approach']
+    return packet
+  }
 
   function open(a: Actor): Arrival {
     a.next = tick() + intervalTicks
@@ -99,9 +111,23 @@ export function openShared(
       }
       a.lastEvent = world.events.length
       Object.assign(packet.personal, { nearby, effort })
+      if (approach) {
+        const { yaw, pitch } = a.body.gaze
+        Object.assign(packet.personal, {
+          gazeDegrees: {
+            yaw: Math.round((yaw * 180) / Math.PI),
+            pitch: Math.round((pitch * 180) / Math.PI),
+          },
+        })
+      }
     }
     a.route = { seat: a.seat, serial, decision: ++sequence }
-    return { ...a.route, kind: 'open', packet, activity: activityRef(a.body.active) }
+    return {
+      ...a.route,
+      kind: 'open',
+      packet: describe(packet),
+      activity: activityRef(a.body.active),
+    }
   }
 
   // Seat-local serials and frame numbers can coincide. Check the unique
@@ -177,7 +203,7 @@ export function openShared(
           arrivals.push({
             ...route,
             kind: 'view',
-            packet: a.scheduler.refresh(route.serial),
+            packet: describe(a.scheduler.refresh(route.serial)),
             activity: activityRef(a.body.active),
           })
         } else if (!a.closed && tick() >= a.next && tick() < decisionTicks && a.scheduler.ready)

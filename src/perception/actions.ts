@@ -9,6 +9,7 @@ type Aim = { frame: number; uv: UV } | { offset: [number, number, number] }
 export type Request =
   | ({ action: Manipulation['action']; hand: Hand } & Aim)
   | ({ action: 'walk' | 'look' } & Aim)
+  | { action: 'approach'; frame: number; uv: UV; shortOf: number }
   | Exclude<Command, Manipulation | { action: 'walk' | 'unsupported' }>
 
 // Bind an actor once. No world-space hit, borrowed frame, object identifier,
@@ -19,7 +20,7 @@ export function controls(run: Run, depth: Projections, id: string) {
   const supplied = run.channel(id).supplied
   function resolve(request: Request): Command | null {
     if (!request || typeof request.action !== 'string' || !request.action.trim()) return null
-    if (!actions.includes(request.action))
+    if (request.action !== 'approach' && !actions.includes(request.action))
       return { action: 'unsupported', capability: request.action }
     if ('frame' in request || 'offset' in request) {
       let point
@@ -39,6 +40,20 @@ export function controls(run: Run, depth: Projections, id: string) {
       }
       if (!point) return null
       const { x, y, z } = point
+      if (request.action === 'approach') {
+        const r = distance(p, point)
+        const gap = request.shortOf
+        if (!Number.isFinite(gap) || gap < 0.4 || gap > 3 || r < 0.01) return null
+        // Stop short of the observed surface. This point does not follow
+        // anything moving in the scene, even during a long inference call.
+        const scale = Math.max(0, 1 - gap / r)
+        return {
+          action: 'walk',
+          to: { x: p.x + (x - p.x) * scale, z: p.z + (z - p.z) * scale },
+          facing: Math.atan2(x - p.x, z - p.z),
+          pitch: Math.atan2(1.596 - y, Math.min(r, gap)),
+        }
+      }
       if (request.action === 'walk') return { action: 'walk', to: { x, z } }
       if (request.action === 'look')
         return {

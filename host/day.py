@@ -8,14 +8,14 @@ import statistics
 import time
 from contextlib import closing
 from pathlib import Path
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .character import Session
 from .court import finish
-from .mind import BodyCommand, Choice, Final, Finish, Read, Turn
-from .model import InvalidReply, Model, Reply
+from .locomotion import WALKING, CourtChoice, WalkChoice
+from .mind import Turn
+from .model import Model
 from .shared import run
 from .smoke import smoke
 from .social_cases import Script
@@ -29,30 +29,6 @@ class Resident(BaseModel):
     role: str = Field(min_length=1, max_length=50)
     identity: str = Field(min_length=1, max_length=900)
     goal: str = Field(min_length=1, max_length=900)
-
-
-class Destination(Reply):
-    place: str
-    action: Literal["walk"]
-
-
-class CourtFinal(Final):
-    action: BodyCommand | Destination | None
-
-
-class CourtFinish(Finish):
-    finish: CourtFinal
-
-
-class CourtChoice(Choice):
-    choice: Read | CourtFinish
-
-    def check(self, packet):
-        super().check(packet)
-        if isinstance(self.choice, CourtFinish):
-            action = self.choice.finish.action
-            if isinstance(action, Destination) and action.place not in packet["personal"]["places"]:
-                raise InvalidReply("Unfamiliar destination")
 
 
 class CourtTurn(Turn):
@@ -143,6 +119,7 @@ def setup(args):
         "speed": args.speed,
         "schedule": {
             "openingOnly": True,
+            "approach": True,
             "turns": [args.turns] * len(cast),
             "intervalTicks": round(args.interval * 60),
             "decisionTicks": 60 * args.seconds,
@@ -287,6 +264,9 @@ async def play(args, publish=None, stopped=None):
             tape = Recording(send, directory, config, publish)
             session = Day(model, tape.send, playback=args.replay, script=script)
             tape.session = session
+            if config["schedule"].get("approach"):
+                session.reply = WalkChoice
+                session.instructions += WALKING
             if config.get("memory"):
                 session.turn_type = CourtTurn
                 halt = store.db.execute("SELECT * FROM halt").fetchone()

@@ -9,7 +9,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from host.day import CourtChoice, DayStore, meter, play, setup
+from host.day import DayStore, meter, play, setup
+from host.locomotion import CourtChoice, WalkChoice
 from host.model import InvalidReply
 
 
@@ -71,6 +72,36 @@ class Court(unittest.IsolatedAsyncioTestCase):
         packet["personal"]["places"] = []
         with self.assertRaises(InvalidReply):
             reply.check(packet)
+
+    def test_stop_short_requires_current_personal_frame(self):
+        reply = WalkChoice.model_validate(
+            {
+                "choice": {
+                    "finish": {
+                        "notes": [],
+                        "thought": None,
+                        "action": {
+                            "action": "approach",
+                            "frame": 3,
+                            "uv": [0.5, 0.4],
+                            "shortOf": 1.3,
+                        },
+                        "sources": [],
+                        "speech": None,
+                        "reconsiderAfterSeconds": None,
+                    }
+                }
+            }
+        )
+        packet = {"availableSources": [], "images": [{"frame": 3}], "targets": [{"frame": 3}]}
+        reply.check(packet)
+        packet["targets"] = [{"frame": 4}]
+        with self.assertRaises(InvalidReply):
+            reply.check(packet)
+        invalid = reply.model_dump()
+        invalid["choice"]["finish"]["action"]["shortOf"] = -1.0
+        with self.assertRaises(ValueError):
+            WalkChoice.model_validate(invalid)
 
     def test_stop_and_reservations(self):
         store = DayStore(self.out)

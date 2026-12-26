@@ -7,6 +7,7 @@ import type { World } from '../world/world.ts'
 
 type Pixel = { frame: number; uv: UV }
 type Act =
+  | ({ action: 'approach'; shortOf: number } & Pixel)
   | ({ action: 'look' | 'walk' } & Pixel)
   | ({ action: Manipulation['action']; hand: Hand } & Pixel)
   | { action: 'walk'; place: string }
@@ -66,6 +67,7 @@ function translate(a: Act, packet: Packet, yaw: number, speech: Voice | null): R
   if ('frame' in a) {
     if (!packet.targets.some((i) => a.frame === i.frame)) return null
     const point = { frame: a.frame, uv: a.uv }
+    if (a.action === 'approach') return { action: a.action, ...point, shortOf: a.shortOf }
     if ('hand' in a) return { action: a.action, ...point, hand: a.hand }
     return { action: a.action, ...point }
   }
