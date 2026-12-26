@@ -2,7 +2,7 @@ import { Quaternion, type PerspectiveCamera } from 'three'
 import { durations, hz } from '../core/gait.ts'
 import { clamp, ease } from '../core/plan.ts'
 import { footPhase } from '../world/footing.ts'
-import { recoveryTime, liftTicks } from '../world/bend.ts'
+import { recoveryTime, liftTicks, waistAim } from '../world/bend.ts'
 import { posture, crouch } from '../world/posture.ts'
 import { inclination, type Inclination } from '../world/head.ts'
 import { faceAt } from '../world/expression.ts'
@@ -40,7 +40,8 @@ export function poseBody(rig: Rig, s: State, p: Body) {
   const bow = bell(bowPhase, 0.42, 0.56) * fade
   const lower = c?.action === 'bow' && c.lowerEyes ? bell(bowPhase / 0.4, 0.38, 0.72) * fade : 0
   const sitting = p.support ? posture(p.support) : undefined
-  const bending = p.bend ? crouch(p.bend) : undefined
+  const tabletop = !!(s.leanReach && c && waistAim(p, c))
+  const bending = p.bend ? crouch(p.bend, a?.incline) : undefined
   const arms: Motion['arms'] = {}
   let carrying = false,
     lean = 0
@@ -110,7 +111,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     goal.sub(v(p.x, 0, p.z)).applyAxisAngle(up, -p.yaw)
     // Clear a rim on the approach and lift, with no change at the exact grip.
     goal.y += 0.12 * Math.sin(reach * Math.PI)
-    if (bending) {
+    if (bending && !a?.incline) {
       const arc = Math.sin(reach * Math.PI)
       goal.x += 0.12 * side(hand) * arc
       goal.z += 0.1 * arc
@@ -126,6 +127,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
         : 1 - ease(((recovery?.tick ?? s.tick) - (a?.released ?? a!.start + contactTick)) / 12)
     arms[key] = {
       target,
+      surface: tabletop ? reach : undefined,
       weight: item ? 1 : reach,
       pinch: item ? 1 : 0,
       point: false,
@@ -169,6 +171,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     arms,
     sitting,
     bend: p.bend,
+    incline: a?.incline,
     face: p.expression ? faceAt(p.expression, s.tick) : undefined,
     gaze: {
       pitch: bending
@@ -186,7 +189,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
         (s.lowReach ? 1 - ease(Math.max((p.gaze.pitch - 0.78) / 0.35, (p.bend ?? 0) / 0.38)) : 1),
       glance: 0,
       eyes: 0,
-      reach: lean * (1 - ease((p.bend ?? 0) / 0.13)),
+      reach: tabletop ? 0 : lean * (1 - ease((p.bend ?? 0) / 0.13)),
       hold: 0,
       lift: 0,
       withdraw: 0,

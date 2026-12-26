@@ -24,7 +24,22 @@ export type Posture = ReturnType<typeof posture>
 // Sagittal posture on a fixed base. The joint spacings below are the
 // protagonist's bind-pose measurements in metres. Segment rotations are
 // absolute in body space, just as they are in the analytic rig.
-export function crouch(weight: number) {
+// A forward reach lowers the hips much less than picking up from the
+// floor. Express both depths in the same fraction of a full knee bend.
+export const leanDepth = 0.09
+
+export function crouch(weight: number, incline = false) {
+  if (incline) {
+    const t = weight / leanDepth
+    return {
+      drop: 0.716 * weight,
+      back: 0.038 * t,
+      hip: 0.23 * t,
+      spine: 0.544 * t,
+      chest: 0.692 * t,
+      neck: 0.256 * t,
+    }
+  }
   // Lead with the pelvis for a shallow stoop, then fold the knees to get
   // lower. The weight returns over both feet as the hips approach heel level.
   const lead = 4 * weight * (1 - weight)
@@ -44,9 +59,20 @@ export function shoulderAt(p: Body, hand: Hand) {
   return { x: at.x + Math.cos(p.yaw) * side, y: at.y, z: at.z - Math.sin(p.yaw) * side }
 }
 
-export function torso(p: Point & { yaw: number; support?: Support; bend?: number }, y: number) {
+type Trunk = Point & {
+  yaw: number
+  support?: Support
+  bend?: number
+  active?: { incline?: true } | null
+  recovery?: { active: { incline?: true } }
+}
+export function torso(
+  p: Trunk,
+  y: number,
+  incline: boolean = !!(p.active ?? p.recovery?.active)?.incline,
+) {
   if (p.bend) {
-    const b = crouch(p.bend)
+    const b = crouch(p.bend, incline)
     let above = y - b.drop,
       forward = -b.back
     const segment = (start: number, end: number, turn: number) => {

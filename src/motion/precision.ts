@@ -35,3 +35,35 @@ export function precision(
     },
   }
 }
+
+// Angle the fingertips down without asking the two-link arm to stretch.
+// Roll the little finger away from a horizontal work surface.
+export function surfaceGrip(
+  rig: Rig,
+  suffix: string,
+  axis: ReturnType<typeof v>,
+  delta: ReturnType<typeof v>,
+  sign: number,
+) {
+  const elbow = rig.origin('Forearm' + suffix)
+  const span =
+    elbow.distanceTo(rig.origin('UpperArm' + suffix)) +
+    elbow.distanceTo(rig.origin('Hand' + suffix)) -
+    0.0018
+  const r = delta.length()
+  const d = axis.length()
+  const pitch = Math.atan2(-delta.y, Math.hypot(delta.x, delta.z))
+  const limit = Math.acos(clamp((r * r + d * d - span * span) / Math.max(0.0001, 2 * r * d), -1, 1))
+  const angle = clamp(0.76, pitch - limit, pitch + limit)
+  const z = delta.clone().setY(0)
+  if (z.lengthSq() < 1e-10) z.set(0, 0, 1)
+  z.normalize().multiplyScalar(Math.cos(angle)).setY(-Math.sin(angle))
+  const q = new Quaternion().setFromUnitVectors(axis.clone().normalize(), z)
+  const upper = v(sign * 0.23, 0.3, -1)
+    .applyQuaternion(q)
+    .projectOnPlane(z)
+    .normalize()
+  const up = v(0, 1, 0).projectOnPlane(z).normalize()
+  const roll = Math.atan2(upper.clone().cross(up).dot(z), upper.dot(up))
+  return q.premultiply(new Quaternion().setFromAxisAngle(z, roll))
+}

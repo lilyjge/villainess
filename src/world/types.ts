@@ -72,6 +72,7 @@ export type Room = {
   planted?: boolean
   interoception?: boolean
   lowReach?: boolean
+  leanReach?: boolean
   followHand?: boolean
   contactRoutes?: boolean
   carryLoads?: boolean
@@ -136,6 +137,7 @@ export type Active = {
   committed: boolean
   path: Point[]
   bend?: number // requested lowering for this hand motion
+  incline?: true // shallow forward reach on planted feet
   seat?: SeatPlan
   blocked: number
   progress?: { remaining: number; tick: number }

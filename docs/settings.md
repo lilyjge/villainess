@@ -148,6 +148,10 @@ A local routine can also request a rest at one of its named stops. For example, 
 
 The `rest` point selects the support for a preview. It never gives the hosted agent a hidden target. No sitting occurs if the physical check fails. The next walk rises first. Run `node tests/day-seated.mjs` and `node tests/day-drape.mjs` for first-person and cloth checks at both limits.
 
+### Reaching across a surface
+
+New days enable `leanReach`. For standing reaches, placements and short sliding motions with the aim 0.85–1.39 m high, [posture](cognition.md#reaching-with-the-whole-body) depends on the person’s own reach, grip offset and initial aim. The person can stop before or after touching a surface. A walk waits for balance to return. A heavy or blocked object can stay where it was. Run `node --test tests/bend.test.ts` and `node tests/day-lean.mjs` to check both hands, contact timing and the skinned garment.
+
 ### Reaching down
 
 In a new day the floor can support an item. Set the base of its `location.at` at `y: 0` within the floor bounds. Leave room for feet, walls, furniture and other loads. The same item can be slid, retrieved, set on a bench or put back down. It can now obstruct a step. Its position never enters another person's map of familiar places. A path around a new obstruction may take another decision.

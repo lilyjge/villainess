@@ -286,6 +286,7 @@ export class Rounds {
       planted: true,
       interoception: true,
       lowReach: true,
+      leanReach: true,
       followHand: true,
       contactRoutes: true,
       carryLoads: true,

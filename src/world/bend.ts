@@ -3,7 +3,7 @@
 // and other people are checked in the world when movement actually occurs.
 import { distance, ease } from '../core/plan.ts'
 import { clearVolume, gripAnchor, held } from './geometry.ts'
-import { torso } from './posture.ts'
+import { torso, leanDepth } from './posture.ts'
 import {
   contactTick,
   handTicks,
@@ -27,6 +27,15 @@ export function lowAim(p: Body, c: Command) {
   )
 }
 
+export function waistAim(p: Body, c: Command) {
+  return (
+    !p.support &&
+    (c.action === 'reach' || c.action === 'place' || c.action === 'slide') &&
+    c.at.y >= 0.85 &&
+    c.at.y < 1.39
+  )
+}
+
 export function aimGrip(s: State, p: Body, c: Manipulation) {
   const load = c.action === 'place' ? held(s, p, c.hand) : undefined
   const grip = load && gripAnchor(load)
@@ -35,7 +44,8 @@ export function aimGrip(s: State, p: Body, c: Manipulation) {
 }
 
 export function lower(s: State, p: Body, c: Command) {
-  if (!s.lowReach || !('at' in c) || !('hand' in c) || !lowAim(p, c)) return
+  const incline = !!s.leanReach && waistAim(p, c)
+  if (!('at' in c) || !('hand' in c) || (!incline && (!s.lowReach || !lowAim(p, c)))) return
   const { at } = c
   const dx = at.x - p.x,
     dz = at.z - p.z
@@ -52,8 +62,8 @@ export function lower(s: State, p: Body, c: Command) {
   let best = 0,
     nearest = Infinity
   for (let i = 0; i <= 50; i++) {
-    const bend = i / 50
-    const q = torso({ x: p.x, z: p.z, yaw: p.yaw, bend }, 1.37)
+    const bend = (i / 50) * (incline ? leanDepth : 1)
+    const q = torso({ x: p.x, z: p.z, yaw: p.yaw, bend }, 1.37, incline)
     q.x += side * cs
     q.z -= side * sn
     const d = Math.hypot(distance(q, target), q.y - target.y)
@@ -75,7 +85,8 @@ export function bendAt(p: Body, tick: number) {
 }
 
 export function recoveryTime(p: Body) {
-  return Math.max(releaseTicks, Math.ceil(liftTicks * Math.sqrt(p.recovery?.bend ?? 0)))
+  const depth = (p.recovery?.bend ?? 0) / (p.recovery?.active.incline ? leanDepth : 1)
+  return Math.max(releaseTicks, Math.ceil(liftTicks * Math.sqrt(depth)))
 }
 
 export function recover(p: Body, tick: number) {
@@ -97,7 +108,8 @@ function blocked(s: State, p: Body, at: XYZ, r: number) {
 export function adjust(s: State, p: Body) {
   const next = bendAt(p, s.tick)
   if (next > (p.bend ?? 0)) {
-    const q = { x: p.x, z: p.z, yaw: p.yaw, bend: next }
+    const q = { x: p.x, z: p.z, yaw: p.yaw, bend: next, active: p.active }
+    if (p.active?.incline && blocked(s, p, torso(q, 1.355), 0.138)) return false
     if (blocked(s, p, torso(q, 1.52), 0.14) || blocked(s, p, torso(q, 0.977), 0.143)) return false
   }
   if (!next) delete p.bend
@@ -110,14 +122,28 @@ export function prepareBend(s: State, p: Body) {
   const bend = lower(s, p, a.command)
   if (!bend) return
   a.bend = bend
+  if (waistAim(p, a.command)) a.incline = true
   if (a.command.action === 'slide') a.handEnd = contactTick + slideTicks + liftTicks
 }
 
 export function validBend(s: State, p: Body) {
   const valid = (x: number) => Number.isFinite(x) && x > 0 && x <= 1
   for (const move of [p.active, p.recovery?.active]) {
-    if (move?.bend === undefined) continue
-    if (!s.lowReach || !valid(move.bend) || !lowAim(p, move.command)) return false
+    if (move?.incline !== undefined) {
+      if (
+        move.incline !== true ||
+        !s.leanReach ||
+        move.bend === undefined ||
+        !valid(move.bend) ||
+        move.bend > leanDepth ||
+        !waistAim(p, move.command)
+      )
+        return false
+    } else if (
+      move?.bend !== undefined &&
+      (!s.lowReach || !valid(move.bend) || !lowAim(p, move.command))
+    )
+      return false
   }
   const r = p.recovery
   if (

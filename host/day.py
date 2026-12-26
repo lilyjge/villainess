@@ -200,6 +200,7 @@ def setup(args):
         "planted": True,
         "interoception": True,
         "lowReach": True,
+        "leanReach": True,
         "followHand": True,
         "contactRoutes": True,
         "carryLoads": True,

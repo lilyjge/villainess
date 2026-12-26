@@ -81,14 +81,27 @@ await visualWorker(async (page) => {
           Math.max(Math.abs(hit.z) - item.depth / 2, 0),
           Math.max(hit.y - height - item.height, height - hit.y, 0),
         )
+        if (enabled) {
+          const reach = new World({ ...setup, leanReach: true })
+          if (!reach.sequence('me', [plan, controller.plan(pick)])) throw Error('bad reach')
+          reach.advance(515)
+          result.lean = 'owner' in reach.state.items[0].location
+        }
         if (reached && enabled) {
           eyes.arrange(w.state)
           eyes.projections.visibleClearance = true
           ;(detailed ? eyes.detailed : eyes.read)(w.state, q, 2)
           const aim = v(0, height + item.height, 0).project(eyes.camera)
+          const arrival = w.save()
+          arrival.state.leanReach = true
+          const leaned = new World(arrival)
+          const secondPick = { ...pick, frame: 2, uv: [(1 + aim.x) / 2, (1 - aim.y) / 2] }
+          if (!motor(leaned, eyes.projections, 'me', new Set([2])).coordinate(secondPick))
+            throw Error('bad aim')
+          leaned.advance(155)
+          result.closeLean = 'owner' in leaned.state.items[0].location
           const close = motor(w, eyes.projections, 'me', new Set([2]))
-          if (!close.coordinate({ ...pick, frame: 2, uv: [(1 + aim.x) / 2, (1 - aim.y) / 2] }))
-            throw Error('missed second view')
+          if (!close.coordinate(secondPick)) throw Error('missed second view')
           w.advance(155)
           result.nearWhy = w.events.find((e) => e.kind === 'fail')?.why
           result.nearAim = eyes.projections.at('me', 2, [(1 + aim.x) / 2, (1 - aim.y) / 2])
@@ -176,19 +189,25 @@ await visualWorker(async (page) => {
     old,
     fresh,
     secondView: cases.filter((c) => c.fresh.near).length,
+    lean: cases.filter((c) => c.fresh.lean).length,
+    closeLean: cases.filter((c) => c.fresh.closeLean).length,
     privateCheck,
     stale,
   })
   assert.ok(privateCheck && stale.same && stale.expired)
   assert.ok(stale.requested > 0.48 && stale.stopped > 1.17)
   assert.deepEqual(stale.fail, ['blocked path'])
+  assert.ok(
+    cases.filter((c) => c.fresh.lean).length >= 90 &&
+      cases.filter((c) => c.fresh.closeLean).length >= 90,
+  )
   assert.ok(fresh.arrived >= 93 && fresh.took >= 75 && fresh.medianMm < 0.5)
   assert.ok(fresh.arrived > old.arrived && fresh.took > old.took)
   for (const { gap, fresh, old } of cases) {
     assert.ok(fresh.focus >= gap - 1e-5 && fresh.focus <= gap + 0.24001)
     assert.ok(fresh.shift <= 0.31001)
     if (gap === 0.85) {
-      assert.ok(fresh.shift < 1e-5 && !fresh.near)
+      assert.ok(fresh.shift < 1e-5 && !fresh.near && !fresh.lean && !fresh.closeLean)
       assert.equal(fresh.why, 'out of reach')
     }
     if (old.reached) assert.equal(fresh.reached, true)

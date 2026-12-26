@@ -33,6 +33,7 @@ for (const file of [
   'hall',
   'drape',
   'bend',
+  'lean',
   'footing',
   'effort',
   'grip',

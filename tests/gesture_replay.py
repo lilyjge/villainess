@@ -42,11 +42,13 @@ class Control(Script):
             if len(rows) > 100:
                 self.seen.append(packet["tick"])
                 if len(self.seen) == 1:
+                    aim = {"frame": latest["frame"], "uv": center(latest)}
                     action = {
-                        "shortOf": 0.52,
-                        "frame": latest["frame"],
-                        "uv": center(latest),
-                        "action": "approach",
+                        "action": "sequence",
+                        "sequence": [
+                            {**aim, "action": "approach", "shortOf": 0.52},
+                            {**aim, "action": "reach", "hand": "right"},
+                        ],
                     }
         reply = finish(action=action, speech=speech, delay=1)
         reply["finish"].update(belief=None, head=None, face=None)
@@ -119,11 +121,14 @@ async def run(root, toward, mode):
     )
     assert [t for t, _ in control.inputs] == [0, 90, 180]
     assert (abs(yaw) > 35) == (mode == "visible")
+    contacts = [e["tick"] for e in archive["effects"] if e["kind"] == "transfer"]
     if mode == "visible" and toward:
+        assert len(contacts) == 1 and 260 < contacts[0] < 400
+        assert tape["frames"][-1]["items"][0]["location"] == {"owner": "b", "hand": "right"}
         assert control.seen[0] == 90
         assert 0.5 < gap < 0.77
     else:
-        assert not control.seen and gap > 2.7
+        assert not contacts and not control.seen and gap > 2.7
     args.replay = True
     await play(args)
     assert json.loads(data.read_bytes()) == tape

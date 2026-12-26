@@ -6,7 +6,7 @@ import { crouch, type Posture } from '../world/posture.ts'
 import { limb, type Footing } from '../world/footing.ts'
 import type { Inclination } from '../world/head.ts'
 import type { Shape } from '../world/expression.ts'
-import { precision, type Shaft } from './precision.ts'
+import { surfaceGrip, precision, type Shaft } from './precision.ts'
 import { Rig, rotation, v } from './rig.ts'
 
 const up = v(0, 1, 0)
@@ -25,6 +25,7 @@ type Pose = {
 }
 type Arm = {
   cradle?: boolean
+  surface?: number
   shaft?: Shaft
   target: Vector3
   direction?: Vector3
@@ -44,6 +45,7 @@ export type Motion = Gait & {
   arms?: Partial<Record<'_L' | '_R', Arm>>
   sitting?: Posture
   bend?: number
+  incline?: true
   face?: Shape
   head?: Inclination
   gaze?: { pitch: number; lower: number; speaking: boolean; articulation?: number }
@@ -55,7 +57,7 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   const t = a.time + offset,
     p = a.pose()
   const b = a.bend ?? 0
-  const flexion = crouch(b)
+  const flexion = crouch(b, a.incline)
   r.drape.pose(r.pieces, a.sitting, b)
   const lean = a.sitting?.lean ?? 0
   const walk = a.motion,
@@ -280,6 +282,8 @@ function arms(
     wrist.z += arc * 0.135
     wrist.y += arc * 0.13
   }
+  const contact = control?.surface ?? 0
+  const gatherUp = ease(contact / 0.43)
   const fingerAxis = r
     .origin('Grip' + suffix)
     .clone()
@@ -348,9 +352,20 @@ function arms(
           .sub(r.origin(palm))
       : fingerAxis
     const turn = new Quaternion().setFromUnitVectors(axis.normalize(), dir.normalize())
+    if (contact)
+      turn.slerp(
+        surfaceGrip(r, suffix, fingerAxis, control.target.clone().sub(shoulder), sign),
+        gatherUp,
+      )
     if (fit) turn.slerp(fit.wrist, control.shaft!.weight)
     wrist.lerp(control.target.clone().sub(offset.applyQuaternion(turn)), control.weight)
     handTurn.slerp(turn, control.weight)
+  }
+  // Lift before extending over a work surface, and reverse the arc on withdrawal.
+  if (contact) {
+    const arch = Math.sin(contact * Math.PI)
+    wrist.y += 0.242 * arch * (1 - contact)
+    wrist.z -= 0.119 * arch
   }
   const bend = Math.max(fold, hold, control?.weight ?? 0)
   const pole = new Vector3(
@@ -361,6 +376,10 @@ function arms(
   // A free hand rests outside the knee. Blend the elbow plane too, to
   // avoid a one-frame jump as the hands return to the standing pose.
   if (a.bend && control?.cradle) pole.lerp(v(1.47 * sign, -0.52, -0.32), ease(a.bend / 0.34))
+  if (contact) {
+    pole.lerp(v(sign, 0.86, -0.1), contact)
+    pole.x += sign * 0.84 * Math.sin(contact * Math.PI)
+  }
   r.solve('UpperArm' + suffix, 'Forearm' + suffix, palm, wrist, pole)
   r.orient(palm, handTurn)
   // Turn the hanging lining out as the wrist approaches a low support.
@@ -368,8 +387,7 @@ function arms(
     ? ease((0.49 - wrist.y) / 0.333) +
       0.23 * ease(a.bend / 0.28) * ease((wrist.y - 0.48) / 0.18) * ease((1.03 - wrist.y) / 0.18)
     : 0
-  r.rotate(
-    'Cuff' + suffix,
+  const cuff = rotation(
     0.115 * stride - 0.064 * bend + 0.019 * breath + 0.56 * gather,
     -1.09 * sign * fold * (1 - (control?.weight ?? 0)) + 0.11 * turn,
     (1.39 * gather + 0.125 * (a.bend ?? 0)) * sign +
@@ -377,7 +395,12 @@ function arms(
       0.06 * turn +
       0.021 * Math.sin(a.time * 1.6 + sign),
   )
-  const pinch = control?.pinch ?? Math.max(carry, fold * 0.16)
+  if (contact) cuff.slerp(rotation(0.94, -sign * 0.98, -sign * 0.47), gatherUp)
+  r.orient('Cuff' + suffix, cuff)
+  const pinch = Math.max(
+    control?.pinch ?? Math.max(carry, fold * 0.16),
+    0.9 * ease((contact - 0.5) / 0.5),
+  )
   r.expression('Pinch' + suffix, fit ? mix(pinch, fit.pinch, control!.shaft!.weight) : pinch)
   if (fit) fit.close(handTurn)
   else if (a.arms) {

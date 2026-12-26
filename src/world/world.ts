@@ -281,6 +281,7 @@ export class World {
       (s.carryLoads !== undefined && typeof s.carryLoads !== 'boolean') ||
       (s.contactRoutes !== undefined && typeof s.contactRoutes !== 'boolean') ||
       (s.followHand !== undefined && typeof s.followHand !== 'boolean') ||
+      (s.leanReach !== undefined && typeof s.leanReach !== 'boolean') ||
       (s.lowReach !== undefined && typeof s.lowReach !== 'boolean') ||
       !Number.isFinite(s.coldPerSecond ?? 0) ||
       (s.courtBounds && s.floor) ||
@@ -631,7 +632,7 @@ export class World {
     if (!path) return this.fail(p, 'blocked path')
     p.active = { command, start: this.state.tick - 1, committed: false, path, blocked: 0 }
     if (order) p.active.order = order
-    if (this.state.lowReach) prepareBend(this.state, p)
+    if (this.state.lowReach || this.state.leanReach) prepareBend(this.state, p)
     if (command.action === 'write') startWriting(p, command)
     if (command.action === 'sit') {
       const plan = findSeat(this.state, p, command.at)

@@ -210,6 +210,7 @@ export function configuration(): Draft {
       bench: true,
       screens: true,
       lowReach: true,
+      leanReach: true,
     }).setup,
   )
   return data

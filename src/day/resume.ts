@@ -27,6 +27,7 @@ export function localStart(cast: Person[], setting: Setting | undefined, current
   moment.passing ??= 'yield'
   moment.timedOffers = true
   moment.lowReach = true
+  moment.leanReach = true
   moment.followHand = true
   moment.contactRoutes = true
   moment.carryLoads = true

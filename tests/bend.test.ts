@@ -195,3 +195,77 @@ test('a person cannot walk through a floor load and a corrupted lowered pose fai
   save.state.people[0].bend = 0.2
   assert.throws(() => new World(save), /low reach/)
 })
+
+test('a standing lean moves a measured shoulder and eyes, with no bonus to arm length', () => {
+  for (const hand of ['left', 'right'] as const) {
+    const x = hand === 'left' ? 0.09 : -0.09
+    for (const [height, z] of [
+      [1, 0.65],
+      [1.11, 0.7],
+    ]) {
+      for (const mode of ['on', 'off', 'short', 'heavy', 'away', 'wall']) {
+        const q = setup(height, x, z)
+        q.leanReach = mode !== 'off'
+        if (mode === 'short') q.people[0].reach = 0.28
+        if (mode === 'heavy') q.items[0].kg = 4
+        if (mode === 'wall')
+          q.panels.push({ x: 0, z: 0.361, y: 0, height: 2, depth: 0.02, width: 2, loss: 7 })
+        const w = new World(q),
+          p = w.body('me')
+        w.enqueue('me', reach(hand, x, mode === 'away' ? 0.89 : z, height + 0.065))
+        w.advance(contactTick - 1)
+        if (mode === 'on') {
+          assert.ok(p.active?.incline && p.bend && p.bend < 0.1)
+          assert.ok(torso(p, 1.37).z > 0.09 && torso(p, 1.52).z > 0.14)
+          assert.equal(held(w.state, p, hand), undefined)
+          assert.deepEqual(new World(w.save()).save(), w.save())
+          const cut = w.save()
+          cut.state.people[0].active!.bend = 0.5
+          assert.throws(() => new World(cut))
+        }
+        w.advance(exchangeTicks)
+        assert.deepEqual([p.x, p.z, p.yaw], [0, 0, 0])
+        assert.equal(p.bend, undefined)
+        assert.equal(!!held(w.state, p, hand), mode === 'on', mode)
+        assert.equal(
+          w.events.find((e) => e.kind === 'fail')?.why,
+          mode === 'on'
+            ? undefined
+            : mode === 'wall'
+              ? 'blocked motion'
+              : mode === 'heavy'
+                ? 'grip'
+                : 'out of reach',
+        )
+      }
+    }
+  }
+})
+
+test('interrupting a standing reach recovers before the next walk and preserves committed effects', () => {
+  for (const tick of [15, contactTick - 1, contactTick, contactTick + 2, 130]) {
+    const w = new World({ ...setup(1, -0.08, 0.65), leanReach: true }),
+      p = w.body('me')
+    w.enqueue('me', reach('right', -0.08, 0.65, 1.065))
+    w.advance(tick)
+    const at = torso(p, 1.596)
+    w.cancel('me')
+    assert.deepEqual(torso(p, 1.596), at)
+    w.enqueue('me', { action: 'walk', to: { x: 0, z: -0.6 } })
+    w.step()
+    const replay = new World(w.save())
+    let z = at.z
+    for (let i = 0; i < 175; i++) {
+      if (p.bend) {
+        assert.equal(p.z, 0)
+        assert.ok(torso(p, 1.596).z < z)
+        z = torso(p, 1.596).z
+      }
+      w.step()
+    }
+    replay.advance(175)
+    assert.deepEqual(replay.save(), w.save())
+    assert.ok(p.z < -0.58 && !p.bend)
+    assert.equal(w.events.filter((e) => e.kind === 'transfer').length, tick >= contactTick ? 1 : 0)
+  }
+})
