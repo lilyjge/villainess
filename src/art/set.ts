@@ -17,7 +17,9 @@ export class Architecture {
   private ceiling = this.plain
   private carved?: Group
   private doors = doors()
-  private rail = railing()
+  private plainRail = railing()
+  private rail = this.plainRail
+  private carvedRail?: Group
   private outside = border()
   private trees: ReturnType<typeof garden>
   private key = new DirectionalLight(0xffe3b9, 4.28)
@@ -35,9 +37,10 @@ export class Architecture {
   ) {
     const nextCeiling = detailed && rooms ? (this.carved ??= roof(true)) : this.plain
     if (this.ceiling !== nextCeiling) {
-      this.scene.remove(this.ceiling)
+      this.scene.remove(this.ceiling, this.rail)
       this.ceiling = nextCeiling
-      this.scene.add(this.ceiling)
+      this.rail = detailed && rooms ? (this.carvedRail ??= railing(true)) : this.plainRail
+      this.scene.add(this.ceiling, this.rail)
     }
     this.custom = !!floor
     this.shadeCuts = !!floor || rooms

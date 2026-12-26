@@ -44,7 +44,7 @@ await visualWorker(async (page) => {
     for (const stage of stages) {
       stage.pose(s)
       for (const [i, part] of s.panels.entries()) {
-        if (part.finish !== 'lattice') continue
+        if (part.finish !== 'lattice' && part.finish !== 'column') continue
         const group = stage.screens[i]
         group.updateMatrixWorld(true)
         let box
@@ -101,7 +101,7 @@ await visualWorker(async (page) => {
         )
       render()
       frames[name] = canvas.toDataURL('image/jpeg', 0.96)
-      if (!['approach', 'gallery', 'inset', 'chamber'].includes(name)) return
+      if (!['approach', 'gallery', 'inset', 'chamber', 'pillar', 'rail'].includes(name)) return
       const start = brightness()
       function move(x, y) {
         camera.setViewOffset(w, h, x, y, w, h)
@@ -143,7 +143,8 @@ await visualWorker(async (page) => {
     shot('chamber', [-2.96, 1.56, 3.39], [-5.3, 1.22, 3.29], 49)
     shot('inset', [-1.86, 1.32, 2.35], [-2.38, 1.18, 2.42], 39)
     shot('fromRoom', [-4.55, 1.5, 4.34], [-1.95, 1.56, 3.39], 51)
-    shot('pillar', [1.41, 0.59, 0.71], [2.55, 0.52, 0.12], 48)
+    shot('pillar', [1.58, 0.46, 0.89], [2.54, 0.31, 0.51], 48)
+    shot('rail', [0.53, 1.51, 4.16], [2.19, 0.93, -0.45], 52)
     const same = sample(earlier) === prior && sample(s) === current
     return {
       frames,
@@ -160,7 +161,7 @@ await visualWorker(async (page) => {
   for (const [name, data] of Object.entries(frames))
     await writeFile(directory + '/join-' + name + '.jpg', Buffer.from(data.split(',')[1], 'base64'))
   assert(same && different && intact)
-  assert.equal(Object.keys(motion).length, 4)
+  assert.equal(Object.keys(motion).length, 6)
   for (const m of Object.values(motion)) {
     assert.ok(m.restored)
     assert.ok(m.mean < 0.55 && m.flashes < 0.001)

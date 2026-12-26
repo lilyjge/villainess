@@ -146,9 +146,41 @@ const member = section()
 let lacquer: MeshStandardMaterial | undefined
 let light: MeshStandardMaterial | undefined
 
+export function woodFinish() {
+  return (lacquer ??= grain())
+}
+
+// The plane of the balustrade is YZ. Keep the long grain along the
+// uprights and turn it with the handrail and horizontal returns.
+export function railMember(
+  b: Batch,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  color: number,
+) {
+  const flat = d > h
+  b.add(
+    member,
+    woodFinish(),
+    color,
+    x,
+    y,
+    z,
+    flat ? h : d,
+    flat ? d : h,
+    w,
+    Math.PI / 2,
+    flat ? Math.PI / 2 : 0,
+  )
+}
+
 export function fretwork(b: Batch, p: Panel) {
   const { width: w, height: h, depth: d } = p
-  const wood = (lacquer ??= grain())
+  const wood = woodFinish()
   const paperLight = (light ??= paper())
   const leaves = p.rail ? 1 : Math.min(6, Math.max(1, Math.round(w / (0.29 * h))))
   const span = w / leaves

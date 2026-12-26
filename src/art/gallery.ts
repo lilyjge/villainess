@@ -3,6 +3,8 @@ import { hall } from '../core/plan.ts'
 import { Batch, gilt, inks, painting, silkPanel, solid } from './paint.ts'
 import { flower } from './furniture.ts'
 import { relief } from './gilding.ts'
+import { column } from './column.ts'
+import { railMember } from './joinery.ts'
 
 const goldRelief = silkPanel([666, 524, 812, 524, 666, 573, 812, 573])
 
@@ -76,17 +78,21 @@ export function doors() {
   return { wall, rear }
 }
 
-export function railing() {
+export function railing(detailed = false) {
   const b = new Batch('Garden rail and columns')
+  const box = detailed ? railMember.bind(undefined, b) : b.box.bind(b)
   const { rail: x, end, bay } = hall
   for (let i = 0; i <= 4; i++) {
     const z = end + i * bay
-    b.cyl(x, 1.99, z, 0.147, 3.32, inks.post)
-    b.cyl(x, 0.054, z, 0.244, 0.108, 0x95837a, solid)
-    b.cyl(x, 0.126, z, 0.217, 0.058, 0xb5a28d, solid)
-    b.oval(x, 0.237, z, 0.223, 0.119, 0.223, 0xc9b5a1)
-    b.cyl(x, 0.334, z, 0.203, 0.048, 0x887465, solid)
-    b.cyl(x, 0.372, z, 0.183, 0.033, 0xcfba97, solid)
+    if (detailed) column(b, x, z, 3.65, 0.147, 0.244, 0.389)
+    else {
+      b.cyl(x, 1.99, z, 0.147, 3.32, inks.post)
+      b.cyl(x, 0.054, z, 0.244, 0.108, 0x95837a, solid)
+      b.cyl(x, 0.126, z, 0.217, 0.058, 0xb5a28d, solid)
+      b.oval(x, 0.237, z, 0.223, 0.119, 0.223, 0xc9b5a1)
+      b.cyl(x, 0.334, z, 0.203, 0.048, 0x887465, solid)
+      b.cyl(x, 0.372, z, 0.183, 0.033, 0xcfba97, solid)
+    }
     b.cyl(x, 0.4, z, 0.157, 0.042, inks.dark)
     b.cyl(x, 3.157, z, 0.176, 0.138, inks.dark)
     b.cyl(x, 3.143, z, 0.177, 0.017, inks.bronze, gilt)
@@ -95,12 +101,12 @@ export function railing() {
     if (i === 4) break
     for (const side of [-1, 1]) {
       const p = z + bay / 2 + side * (bay / 2 - 0.292)
-      b.box(x, 0.451, p, 0.127, 0.902, 0.133, inks.red)
-      b.box(x, 0.902, p, 0.148, 0.055, 0.151, inks.light)
-      b.box(x, 0.864, p, 0.138, 0.029, 0.142, inks.dark)
+      box(x, 0.451, p, 0.127, 0.902, 0.133, inks.red)
+      box(x, 0.902, p, 0.148, 0.055, 0.151, inks.light)
+      box(x, 0.864, p, 0.138, 0.029, 0.142, inks.dark)
     }
     for (const y of [0.123, 0.665, 0.806])
-      b.box(
+      box(
         x,
         y,
         z + bay / 2,
@@ -113,12 +119,12 @@ export function railing() {
       const l = (bay - 0.58) / 5,
         p = z + 0.29 + l * (n + 0.5)
       for (const s of [-1, 1]) {
-        b.box(x, 0.392, p + s * l * 0.393, 0.053, 0.371, 0.043, inks.red)
-        b.box(x, 0.392 + s * 0.178, p, 0.053, 0.037, l * 0.79, inks.red)
-        b.box(x, 0.39 + s * 0.222, p, 0.052, 0.11, 0.042, inks.red)
+        box(x, 0.392, p + s * l * 0.393, 0.053, 0.371, 0.043, inks.red)
+        box(x, 0.392 + s * 0.178, p, 0.053, 0.037, l * 0.79, inks.red)
+        box(x, 0.39 + s * 0.222, p, 0.052, 0.11, 0.042, inks.red)
       }
-      b.box(x, 0.737, p, 0.05, 0.155, 0.045, inks.dark)
-      b.box(x, 0.391, p + l / 2, 0.036, 0.041, 0.118, inks.dark)
+      box(x, 0.737, p, 0.05, 0.155, 0.045, inks.dark)
+      box(x, 0.391, p + l / 2, 0.036, 0.041, 0.118, inks.dark)
     }
   }
   return b.finish()

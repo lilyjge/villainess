@@ -1,6 +1,7 @@
 import type { Group } from 'three'
 import { Batch, gilt, inks, painting, silkPanel, solid } from './paint.ts'
 import { fretwork } from './joinery.ts'
+import { column } from './column.ts'
 import { flower } from './furniture.ts'
 import { caseParts, top } from '../world/geometry.ts'
 import type { Box, Chest, Item, Panel } from '../world/types.ts'
@@ -86,8 +87,12 @@ export function panel(p: Panel, align = false, detailed = false): Group {
   }
   if (p.finish === 'column') {
     const diameter = Math.min(w, d)
-    b.cyl(0, h / 2, 0, 0.3625 * diameter, h, inks.post)
-    b.cyl(0, 0.11, 0, 0.5 * diameter, 0.22, inks.stone, solid)
+    if (detailed && h > 0.5)
+      column(b, 0, 0, h, 0.3625 * diameter, 0.5 * diameter, Math.min(diameter * 0.8, h * 0.39))
+    else {
+      b.cyl(0, h / 2, 0, 0.3625 * diameter, h, inks.post)
+      b.cyl(0, 0.11, 0, 0.5 * diameter, 0.22, inks.stone, solid)
+    }
     b.cyl(0, h - 0.3, 0, 0.415 * diameter, 0.085, inks.bronze, gilt)
     const post = b.finish()
     post.position.set(p.x, p.y, p.z)
