@@ -250,6 +250,7 @@ export function openShared(
             !a.body.active &&
             (!a.body.support || a.body.support.descent === seatTicks) &&
             !a.body.fixation &&
+            !a.body.glance?.sector &&
             !a.body.utterance &&
             !a.body.expression &&
             !a.body.head &&
@@ -281,11 +282,28 @@ export function openShared(
           if (event.kind === 'gap')
             actors.find((a) => a.body.id === event.actor)?.scheduler.progress()
         }
-      if (tracking) {
+      if (tracking || world.state.socialGaze) {
         let moved = false
         for (const a of actors) {
-          const follow = eyes.projections.tracker(a.body.id)
-          if (!follow?.active || a.channel.sight?.tick !== tick()) continue
+          const sight = a.channel.sight
+          if (sight?.tick !== tick()) continue
+          const follow = tracking ? eyes.projections.tracker(a.body.id) : undefined
+          if (!follow?.active) {
+            const glance = a.body.glance
+            if (
+              glance?.sector &&
+              !glance.patch &&
+              tick() >= glance.start &&
+              tick() - glance.start <= 33
+            ) {
+              const target = eyes.projections.orient(a.body.id, sight.frame, tick(), glance.sector)
+              if (target) {
+                glance.patch = target
+                moved = true
+              }
+            }
+            continue
+          }
           const aim = follow.advance()
           if (aim && world.fixate(a.body.id, aim.target, aim.ticks, aim.velocity)) moved = true
           else a.scheduler.progress()

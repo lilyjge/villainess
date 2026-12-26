@@ -1,6 +1,6 @@
 import { angle, clamp, distance } from '../core/plan.ts'
 import { torso } from './posture.ts'
-import { obstructs, throughWall } from './geometry.ts'
+import { bearingTo, obstructs, throughWall } from './geometry.ts'
 import { endUnit, integrate, type Channel } from './masking.ts'
 import type { Body, Event, State, Utterance, Voice, XYZ } from './types.ts'
 import type { Sound } from '../perception/evidence.ts'
@@ -125,19 +125,56 @@ export function notice(s: State, p: Body, e: Event, delay: number) {
     return
   if (p.active && !['walk', 'wait'].includes(p.active.command.action)) return
   const sound = hear(s, p, e)
-  if (!sound?.words || (sound.bearing !== 'left' && sound.bearing !== 'right')) return
-  const offset =
-    (sound.bearing === 'left' ? 1 : -1) * (p.active?.command.action === 'walk' ? 0.53 : 0.94)
+  if (!sound?.words || sound.bearing === 'behind') return
+  const side = sound.bearing === 'left' ? 1 : sound.bearing === 'right' ? -1 : 0
+  const walking = p.active?.command.action === 'walk'
+  if (!side && (!s.socialGaze || walking)) return
+  const offset = side * (walking ? 0.53 : 0.94)
   const from = { ...p.gaze }
   p.glance = { start: s.tick + delay, from, yaw: clamp(from.yaw + offset, -1.12, 1.12) }
+  if (s.socialGaze) p.glance.sector = { side, heading: p.yaw + from.yaw }
+}
+
+export function validGlance(p: Body, s: State) {
+  const g = p.glance
+  if (g === undefined) return true
+  if (
+    !g ||
+    !g.from ||
+    !s.responsive ||
+    !Number.isSafeInteger(g.start) ||
+    g.start < 0 ||
+    g.start > s.tick + 24 ||
+    ![g.from.yaw, g.from.pitch, g.yaw].every(Number.isFinite)
+  )
+    return false
+  const { sector, patch } = g
+  if (sector === undefined) return patch === undefined
+  if (
+    !s.socialGaze ||
+    !sector ||
+    ![-1, 0, 1].includes(sector.side) ||
+    !Number.isFinite(sector.heading)
+  )
+    return false
+  return (
+    patch === undefined ||
+    (!!patch && g.start <= s.tick && [patch.x, patch.y, patch.z].every(Number.isFinite))
+  )
 }
 
 export function orient(p: Body, tick: number) {
   if (!p.glance) return
-  const { start, from, yaw } = p.glance
+  const { start, from, yaw, sector, patch } = p.glance
   const age = tick - start
   if (age < 0) return
-  const to = age < 76 ? { yaw, pitch: 0.04 } : from
+  let to = from
+  if (age < 76) {
+    if (patch) {
+      const goal = bearingTo(p, patch)
+      to = { yaw: clamp(goal.yaw, -1.12, 1.12), pitch: clamp(goal.pitch, -0.62, 0.7) }
+    } else if (sector?.side !== 0) to = { yaw, pitch: 0.04 }
+  }
   const dx = to.yaw - p.gaze.yaw,
     dy = to.pitch - p.gaze.pitch
   const k = Math.min(1, (age < 76 ? 0.068 : 0.043) / (Math.hypot(dx, dy) || 0.01))

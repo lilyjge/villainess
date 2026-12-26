@@ -24,7 +24,14 @@ import { anticipate, stalled } from './passing.ts'
 import { contact, indicate, moveLid } from './contact.ts'
 import { prepare, remainder, type Move, type Order, type Queued } from './sequence.ts'
 import { validEar } from './masking.ts'
-import { articulate, listenTogether, notice, orient, speechTicks } from './acoustics.ts'
+import {
+  articulate,
+  listenTogether,
+  notice,
+  orient,
+  speechTicks,
+  validGlance,
+} from './acoustics.ts'
 import { contactTick, handTicks, hz, releaseTicks, slideLimit } from './types.ts'
 import type {
   Body,
@@ -213,6 +220,7 @@ export class World {
         throw Error('Invalid physical effort')
       if (!!p.feet !== !!s.planted || !validFeet(p) || (p.support && !feetReady(p)))
         throw Error('Invalid footing')
+      if (!validGlance(p, s)) throw Error('Invalid glance')
       const tracking = p.fixation?.motion
       if (
         tracking &&

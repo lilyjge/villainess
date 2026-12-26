@@ -15,6 +15,7 @@ for (const file of [
   'approach',
   'gaze',
   'watch',
+  'orient',
   'listening',
   'voices',
   'point',

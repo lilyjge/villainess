@@ -1,4 +1,6 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three'
+import { silhouette } from './orient.ts'
+import type { Sector } from '../world/types.ts'
 import { Glimpses } from './glimpse.ts'
 import { field, Pursuit } from './pursuit.ts'
 import { hz } from '../core/gait.ts'
@@ -19,6 +21,10 @@ export class Projections {
   enableTracking(ids: string[]) {
     this.followers.clear()
     for (const id of ids) this.followers.set(id, new Pursuit())
+  }
+  orient(actor: string, frame: number, tick: number, sector: Sector) {
+    const surface = this.records.get(actor)?.get(frame)
+    if (surface?.tick === tick) return silhouette(surface, sector)
   }
   colors(actor: string, frame: number, pixels: Uint8Array) {
     const follower = this.tracker(actor)

@@ -61,6 +61,7 @@ export type Room = {
   pacedSpeech?: boolean
   voiceMemory?: boolean
   competingSpeech?: boolean
+  socialGaze?: boolean
   passing?: boolean | 'yield'
   timedOffers?: boolean
   balanced?: boolean
@@ -84,6 +85,7 @@ export type Spawn = Point & {
 }
 export type Setup = Room & { people: Spawn[] }
 export type Gaze = { yaw: number; pitch: number }
+export type Sector = { heading: number; side: -1 | 0 | 1 }
 export type Voice = { text: string; volume: 'whisper' | 'normal' | 'call' }
 export type Utterance = {
   volume: Voice['volume']
@@ -166,7 +168,7 @@ export type Body = Required<Spawn> &
     speechUntil?: number
     utterance?: Utterance
     ear?: Ear
-    glance?: { start: number; from: Gaze; yaw: number }
+    glance?: { start: number; from: Gaze; yaw: number; sector?: Sector; patch?: XYZ }
     fixation?: { until: number; target: XYZ | Gaze; motion?: { tick: number; velocity: XYZ } }
     revision: number
     active: Active | null
