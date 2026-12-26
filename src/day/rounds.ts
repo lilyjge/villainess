@@ -213,12 +213,17 @@ export class Rounds {
         new Habit(r, seed + 113 * i, this.trial.profiles!.get(this.world.state.people[i].id)!),
     )
   }
-  step() {
+  step(capture?: (changed: boolean) => void) {
     const { world, minds } = this
     const { people } = world.state
     const before = world.events.length
+    const revisions = capture && people.map((p) => p.revision)
     people.forEach((p, i) => minds[i].decide(world, p))
+    const changed =
+      !!revisions &&
+      (world.events.length !== before || people.some((p, i) => p.revision !== revisions[i]))
     world.step()
+    capture?.(changed)
     people.forEach((p, i) => {
       const mind = minds[i]
       const sounds: Sound[] = []

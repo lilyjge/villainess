@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { visualWorker } from './visual-worker.mjs'
+import { recordRoutines } from '../src/day/capture.ts'
 import { readTape } from '../src/day/tape.ts'
 
 const flags = process.argv.slice(2)
@@ -24,7 +25,12 @@ const staging = resolve(root, name + '.' + process.pid + '.tmp.mp4')
 const dir = resolve(root, 'views', name)
 await mkdir(dir, { recursive: true })
 const json = async (file) => JSON.parse(await readFile(file, 'utf8'))
-const source = readTape(await json(resolve(session, 'day.json')))
+const cuts = shots ? await json(shots) : undefined
+if (cuts) assert.ok(Array.isArray(cuts) && cuts.length, 'Expected a camera list')
+const previewSeconds = cuts ? Math.ceil(Math.max(...cuts.map((c) => c.end))) : 30
+const source = readTape(
+  session === 'preview' ? recordRoutines(previewSeconds) : await json(resolve(session, 'day.json')),
+)
 const { version, usage, frames } = source
 const cast = source.cast.map(({ role }) => ({ role, goal: '-', identity: '-' }))
 const turns = source.turns
@@ -32,7 +38,7 @@ const turns = source.turns
   .map(({ tick, seat, speech, result }) => ({ tick, seat, speech, result }))
 const tape = { version, cast, frames, turns, usage }
 const end = frames.at(-1).tick / 60
-const views = shots ? await json(shots) : [{ start: 0, end, mode: 'figure', seat: 0 }]
+const views = cuts ?? [{ start: 0, end, mode: 'figure', seat: 0 }]
 assert.ok(Array.isArray(views) && views.length, 'Expected at least one camera view')
 const timeline = []
 for (const [index, view] of views.entries()) {
