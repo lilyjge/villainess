@@ -82,6 +82,8 @@ try {
   await click('#knowledge summary')
   await click('#stays summary')
   assert.equal(await page.locator('#stayRows > div').count(), 2)
+  assert.equal(await page.isChecked('#joinWalks'), false)
+  await page.check('#joinWalks')
   await page.getByLabel('Plum tree · Stay (s)').fill('26')
   await page.getByLabel('Plum tree · Revisit after (s)').fill('')
   await page.selectOption('#addStay', 'Gallery')
@@ -89,6 +91,7 @@ try {
   await page.getByLabel('Gallery · Revisit after (s)').fill('65')
   await page.selectOption('#which', '2')
   assert.equal(await page.getByLabel('Chamber · Stay (s)').inputValue(), '12')
+  assert.equal(await page.isChecked('#joinWalks'), false)
   await page.selectOption('#which', '0')
   await shot('stays')
   assert.equal(await page.getByLabel('Plum tree · Stay (s)').inputValue(), '26')
@@ -97,6 +100,8 @@ try {
   const saved = JSON.parse(await readFile(await (await download).path(), 'utf-8'))
   assert.deepEqual(saved[0].callWords, ['常在', 'Senior clerk'])
   assert.deepEqual(saved[1].callWords, ['近身宫女'])
+  assert.equal(saved[0].joinWalks, true)
+  assert.equal(saved[1].joinWalks, true)
   assert.deepEqual(saved[0].stays.slice(1), [
     { place: 'Plum tree', seconds: 26 },
     { place: 'Gallery', seconds: 12, againAfter: 65 },

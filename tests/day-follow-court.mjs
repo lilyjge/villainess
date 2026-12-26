@@ -10,7 +10,8 @@ await visualWorker(async (page) => {
 async function follow(page, sideRoom) {
   // Keep the straight walk for comparison and follow the current
   // messenger independently through her turn toward reception.
-  const people = sideRoom ? qing : qing.map(({ stays, ...role }) => role)
+  // Isolate pursuit by the observer from optional pursuit by bystanders.
+  const people = qing.map(({ stays, joinWalks, ...role }) => (sideRoom ? { ...role, stays } : role))
   const rows = await page.evaluate(async (qing) => {
     const { Rounds } = await import('/src/day/rounds.ts')
     const { Practice } = await import('/src/day/practice.ts')

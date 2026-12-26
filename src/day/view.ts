@@ -751,17 +751,20 @@ async function start() {
       $('#exposure').textContent = 'Current view · ' + clock(now)
       $('#current').textContent = 'Local routine'
       const mind = rounds!.minds[seat]
-      $('#activity').textContent = mind.response.active
-        ? 'Listening nearby'
-        : mind.greeting.active
-          ? body.paused?.reason === 'greeting'
-            ? 'Pausing to greet'
-            : 'Looking up in passing'
-          : mind.choice &&
-              mind.destination === mind.choice.place &&
-              body.active?.command.action === 'walk'
-            ? route(mind.choice.reason, mind.choice.place)
-            : mind.activity || 'At rest'
+      $('#activity').textContent =
+        body.paused?.reason === 'company'
+          ? 'Keeping pace with a walker'
+          : mind.response.active
+            ? 'Listening nearby'
+            : mind.greeting.active
+              ? body.paused?.reason === 'greeting'
+                ? 'Pausing to greet'
+                : 'Looking up in passing'
+              : mind.choice &&
+                  mind.destination === mind.choice.place &&
+                  body.active?.command.action === 'walk'
+                ? route(mind.choice.reason, mind.choice.place)
+                : mind.activity || 'At rest'
       rememberMotion(mind.silent.recent(now))
       rememberFacing(mind.greeting.facing.recent(now))
       const stay = mind.visits.staying(now, body)

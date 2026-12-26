@@ -2,10 +2,16 @@ import type { Person } from '../content/setting.ts'
 
 const rows = document.querySelector<HTMLElement>('#stayRows')!
 const add = document.querySelector<HTMLSelectElement>('#addStay')!
+const join = document.querySelector<HTMLInputElement>('#joinWalks')!
 const caption = document.querySelector<HTMLElement>('#stays summary')!
 
 // A draft keeps incompatible plans visible for correction on a new layout.
 export function editStays(person: Person, known: string[]) {
+  join.checked = person.joinWalks === true
+  join.onchange = () => {
+    if (join.checked) person.joinWalks = true
+    else delete person.joinWalks
+  }
   const plans = person.stays ?? []
   const free = known.filter((name) => !plans.some((s) => s.place === name))
   caption.textContent = 'Local visits' + (plans.length ? ' · ' + plans.length : '')

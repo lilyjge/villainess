@@ -2,6 +2,7 @@ import { distance } from '../core/plan.ts'
 import { hear } from '../perception/sensors.ts'
 import type { Sound } from '../perception/evidence.ts'
 import type { Body, Command, Event, XYZ } from '../world/types.ts'
+import { Company } from '../agent/company.ts'
 import { Address } from '../agent/address.ts'
 import { Remarks } from '../agent/remarks.ts'
 import { Greeting } from '../agent/greeting.ts'
@@ -53,9 +54,11 @@ export class Habit {
   readonly gestures: JointLook
   readonly silent: SilentLook
   readonly visits: Visits
+  readonly company?: Company
   choice?: ReturnType<Visits['choose']>
   constructor(person: Routine, seed: number, profile: Profile) {
     this.seed = seed
+    if (person.joinWalks) this.company = new Company(seed)
     this.remarks = new Remarks(person.words)
     this.address = new Address(profile.callWords, seed)
     this.response = new ListeningPause(seed)
@@ -276,6 +279,7 @@ export class Habit {
   takingOver() {
     // Retain recent sounds, known places and the remaining personal circuit.
     // A greeting heard while the body is occupied must not replay on handback.
+    this.company?.clear()
     this.remarks.clear()
     this.acknowledge = undefined
     this.respond = undefined
@@ -380,6 +384,9 @@ export class Rounds {
     s.socialGaze ??= 'motion'
     eyes.arrange(s)
     eyes.projections.enableSpeechMotion(s.people.map((p) => p.id))
+    eyes.projections.enableTracking(
+      s.people.filter((_, i) => this.minds[i].company).map((p) => p.id),
+    )
     this.sensors = eyes
   }
   step(capture?: (changed: boolean) => void) {
@@ -448,6 +455,18 @@ export class Rounds {
           attended = true
         if (mind.greeting.active) return
         if (
+          mind.company?.step(
+            world,
+            p,
+            sensors.projections,
+            mind.looking.due(tick),
+            mind.response.hearing,
+            picture,
+          )
+        )
+          attended = true
+        if (p.paused?.reason === 'company') return
+        if (
           !mind.response.hearing &&
           mind.silent.step(
             world,
@@ -474,7 +493,9 @@ export class Rounds {
       }
       // A saved local pause can outlive the listener who initiated it.
       if (
-        (p.paused?.reason === 'listening' || p.paused?.reason === 'greeting') &&
+        (p.paused?.reason === 'listening' ||
+          p.paused?.reason === 'greeting' ||
+          p.paused?.reason === 'company') &&
         !p.active &&
         !p.queue.length &&
         world.resume(p.id)

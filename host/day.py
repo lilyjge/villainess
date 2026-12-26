@@ -48,6 +48,7 @@ class Resident(BaseModel):
     startAt: str | None = Field(default=None, min_length=1, max_length=100)
     fabric: int | None = Field(default=None, ge=0, le=0xFFFFFF)
     routine: bool | None = None
+    joinWalks: bool | None = None
     stays: list[Stay] | None = Field(default=None, max_length=100)
     familiar: list[Annotated[int, Field(ge=0, lt=5)]] | None = Field(default=None, max_length=5)
     knownPlaces: list[Annotated[str, Field(min_length=1, max_length=100)]] | None = Field(

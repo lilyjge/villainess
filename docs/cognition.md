@@ -304,6 +304,12 @@ Run `node tests/day-watch.mjs` for paired crossings in three colours and at thre
 
 Run `.venv/bin/python -B -m tests.pursuit_replay` for two local sessions with recorded decisions. A second person slides a small block 32 cm across a desk. The observer watches the coloured patch in its own view. The block ends up within four horizontal pixels of centre at the next decision in each run. Replays compare all 55 poses per session. These checks test what is possible once someone chooses to watch. They do not measure spontaneous use of this action.
 
+### Choosing to walk together
+
+[Pedestrian experiments](https://pmc.ncbi.nlm.nih.gov/articles/PMC5966612/) varied how neighbours moved and measured alignment in speed and heading. A local resident who prefers company may notice two positions of an upright contour ahead, estimate its motion and interrupt an ordinary walk if both appear to be going the same way. The [controller](../src/agent/company.ts) checks a visible patch below that contour before using the voluntary following skill. A lost patch, a blocked step, a nearby utterance or the end of a short interval can send the walker back to her own route. She has no access to another person's name, destination or hidden position. An unrelated passer can attract attention.
+
+Run `node tests/day-company.mjs`. In the second room only the moving neighbour heading the same way invited a detour. Crossing, standing still and disabling the preference did not. Behind an opaque acoustic barrier all three routes gave identical camera bytes, depth, targets, timings, heard events and observer states. Each trial checks 1,000 seeks as well as arriving at the original destination. Compare `node tests/day-life.mjs --seconds 300 --qing` with `--independent` to keep the same planned visits while disabling this preference.
+
 ### Following on foot
 
 [Pedestrian following experiments](https://pubmed.ncbi.nlm.nih.gov/24511143/) found that walkers adjust speed in response to optical expansion. [Object tracking experiments](https://pubmed.ncbi.nlm.nih.gov/15204042/) give a reason to care about continuity when features change. This implementation borrows two ideas, coordinating pace by sight and requiring a continuous track. It uses simulated depth and the rate of change of range. It makes no claim to reproduce the participants’ visual computation.

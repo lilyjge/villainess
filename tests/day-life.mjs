@@ -13,6 +13,7 @@ const { values } = parseArgs({
     seconds: { type: 'string', default: '90' },
     seed: { type: 'string', default: '109' },
     qing: { type: 'boolean' },
+    independent: { type: 'boolean' },
     out: { type: 'string' },
   },
 })
@@ -55,6 +56,7 @@ await visualWorker(async (page) => {
         blocked: 0,
         closest: Infinity,
         walks: 0,
+        company: 0,
         acknowledgments: 0,
         greetings: 0,
         heard: 0,
@@ -84,6 +86,7 @@ await visualWorker(async (page) => {
           data.metres += d
           if (p.active?.blocked) data.blocked++
           if (p.support) data.seated++
+          if (p.paused?.reason === 'company') data.company++
           if (mind.greeting.active && !mark.meeting) data.acknowledgments++
           if (mind.response.active && !mark.listening) data.heard++
           if (p.head && !mark.nod) data.nods++
@@ -152,7 +155,8 @@ await visualWorker(async (page) => {
         if (audience(tape, line)?.some((v) => v.sound === 'words')) speech.wholeLineAudible++
       }
       for (const data of metrics) {
-        for (const key of ['moving', 'blocked', 'seated']) data[key] = +(data[key] / hz).toFixed(2)
+        for (const key of ['moving', 'blocked', 'seated', 'company'])
+          data[key] = +(data[key] / hz).toFixed(2)
         data.metres = +data.metres.toFixed(1)
         data.closest = +data.closest.toFixed(3)
       }
@@ -173,7 +177,16 @@ await visualWorker(async (page) => {
         json: save ? json : null,
       }
     },
-    { cast: values.qing ? qing : cast, seconds, seed, save: !!values.out },
+    {
+      cast: values.qing
+        ? values.independent
+          ? qing.map(({ joinWalks, ...person }) => person)
+          : qing
+        : cast,
+      seconds,
+      seed,
+      save: !!values.out,
+    },
   )
   console.table(metrics)
   console.log(JSON.stringify({ summary, contacts, pauses }))

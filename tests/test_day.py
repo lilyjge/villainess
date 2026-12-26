@@ -49,7 +49,8 @@ class Court(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(spec["schedule"]["daySkin"], 2)
             for person, background in zip(residents, spec["backgrounds"], strict=True):
                 self.assertEqual(
-                    set(person) - {"familiar", "callWords", "stays"}, {"role", "goal", "identity"}
+                    set(person) - {"familiar", "callWords", "stays", "joinWalks"},
+                    {"role", "goal", "identity"},
                 )
                 if cast == "qing":
                     self.assertEqual(person["callWords"], [person["role"]])

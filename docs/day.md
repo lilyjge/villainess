@@ -14,6 +14,8 @@ Choose **Setup → 清宫 · Qing court**. The editable [five roles](../src/day/
 
 Under **Local visits** give a resident time at a place they know. The first field sets the time to spend nearby. An optional delay makes another visit attractive after they finish. They can still visit for other reasons. Choose **Preview movement**, then **Inspect** to watch the remaining time, or press **G** to take over and interrupt. When you hand control back the resident remembers unfinished visits. Subscription decisions are independent of this local plan.
 
+**Keep pace with someone going my way** lets an interactive local resident join a walker visible ahead for a short stretch. The Qing attendant starts with this preference. This depends on [what she sees](cognition.md#choosing-to-walk-together). She may join another passer and can lose sight of them. Rehearsals and subscription agents do not use this automatic choice.
+
 A subscription run sends each participating agent’s first-person images, local speech, background, goals, requested memories and selected personal history to the model service. Keep private data out of experiments you do not want sent. **Stop calls** stops new requests. Already reserved calls, speech and movements can take time to finish. Pausing or closing the viewer leaves the host running. The host has its own quota counter. Two preliminary image checks, follow-up decisions after private reads, invalid replies and retries count. Stop the terminal with Ctrl+C after recording finishes.
 
 ### Choose who uses the model

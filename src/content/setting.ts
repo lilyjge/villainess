@@ -29,6 +29,7 @@ export type Person = {
   startAt?: string
   fabric?: number
   routine?: boolean
+  joinWalks?: boolean
 }
 
 function uniqueList<T>(a: T[], valid: (value: T) => boolean) {
@@ -47,6 +48,10 @@ export function profiles(data: Person[], capacity = 5): Person[] {
       throw Error('Expected a short role, background and goal.')
     const result: Person = { role, identity, goal }
     const { callWords, stays } = profile
+    if (profile.joinWalks != null) {
+      if (typeof profile.joinWalks !== 'boolean') throw Error('Expected a walking preference.')
+      result.joinWalks = profile.joinWalks
+    }
     if (stays != null) {
       const duration = (n: number) => Number.isSafeInteger(n) && n >= 1 && n <= 3600
       if (

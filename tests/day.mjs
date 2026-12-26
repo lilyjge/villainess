@@ -22,6 +22,7 @@ for (const file of [
   'follow-local',
   'follow-crossing',
   'follow-court',
+  'company',
   'follow-rate',
   'orient',
   'talkers',

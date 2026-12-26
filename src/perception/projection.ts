@@ -167,6 +167,20 @@ export class Projections {
     })
     this.records.set(actor, records)
   }
+  // A point inferred near an outline must land on a visible surface
+  // at a compatible depth. A foreground obstruction invalidates the aim.
+  pixel(actor: string, frame: number, target: XYZ): UV | undefined {
+    const view = this.records.get(actor)?.get(frame)
+    if (!view) return
+    const point = new Vector3(target.x, target.y, target.z).applyMatrix4(
+      view.inverse.clone().invert(),
+    )
+    if (point.z < -1 || point.z > 1) return
+    const uv: UV = [(1 + point.x) / 2, (1 - point.y) / 2]
+    const seen = this.at(actor, frame, uv)
+    if (seen && Math.hypot(seen.x - target.x, seen.y - target.y, seen.z - target.z) < 0.18)
+      return uv
+  }
   at(actor: string, frame: number, uv: UV): XYZ | null {
     const view = this.records.get(actor)?.get(frame)
     if (

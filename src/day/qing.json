@@ -12,9 +12,10 @@
   },
   {
     "role": "近身宫女",
+    "joinWalks": true,
     "stays": [
       { "place": "Courtyard", "seconds": 21, "againAfter": 48 },
-      { "place": "Garden rail", "seconds": 15, "againAfter": 100 },
+      { "place": "Plum tree", "seconds": 25, "againAfter": 62 },
       { "place": "North hall", "seconds": 18, "againAfter": 160 }
     ],
     "callWords": ["近身宫女"],
