@@ -7,7 +7,8 @@ import type { Run } from './run.ts'
 
 type Aim = { frame: number; uv: UV } | { offset: [number, number, number] }
 export type HandRequest = { hand: Hand } & (
-  | { action: Exclude<Manipulation['action'], 'slide'> }
+  | { action: Exclude<Manipulation['action'], 'slide' | 'offer'> }
+  | { action: 'offer'; holdTicks?: number }
   | { action: 'slide'; shift: [number, number] }
 )
 export type Request =
@@ -81,6 +82,8 @@ export function controls(run: Run, depth: Projections, id: string) {
           delta: { x: dest.x - p.x, z: dest.z - p.z },
         }
       }
+      if (request.action === 'offer' && request.holdTicks !== undefined)
+        return { action: 'offer', hand: request.hand, at: point, holdTicks: request.holdTicks }
       if ('hand' in request) return { action: request.action, hand: request.hand, at: point }
       return null
     }

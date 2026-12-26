@@ -13,7 +13,7 @@ import { moveSlide } from './slide.ts'
 import { anticipate } from './passing.ts'
 import { contact, indicate, moveLid } from './contact.ts'
 import { articulate, notice, orient, speechTicks } from './acoustics.ts'
-import { contactTick, exchangeTicks, hz, releaseTicks, slideLimit } from './types.ts'
+import { contactTick, handTicks, hz, releaseTicks, slideLimit } from './types.ts'
 import type {
   Body,
   Command,
@@ -38,6 +38,15 @@ function validate(cmd: Command) {
   if (!cmd || typeof cmd !== 'object') return false
   if ('ticks' in cmd && (!Number.isSafeInteger(cmd.ticks) || cmd.ticks <= 0)) return false
   if ('hand' in cmd && !['left', 'right'].includes(cmd.hand)) return false
+  if (
+    'holdTicks' in cmd &&
+    (cmd.action !== 'offer' ||
+      cmd.holdTicks === undefined ||
+      !Number.isSafeInteger(cmd.holdTicks) ||
+      cmd.holdTicks < 1 ||
+      cmd.holdTicks > 18 * hz)
+  )
+    return false
   switch (cmd.action) {
     case 'walk':
       return (
@@ -233,7 +242,10 @@ export class World {
   enqueue(id: string, ...steps: Command[]) {
     if (!steps.length || !steps.every(validate)) return false
     const p = this.body(id)
-    p.queue.push(...structuredClone(steps))
+    for (const step of structuredClone(steps)) {
+      if (step.action === 'offer' && this.state.timedOffers) step.holdTicks ??= 8 * hz
+      p.queue.push(step)
+    }
     p.revision++
     return true
   }
@@ -259,7 +271,10 @@ export class World {
       const c = a.command
       if (c.action === 'wait')
         remaining.unshift({ ...c, ticks: c.ticks - (this.state.tick - a.start) })
-      else if (c.action === 'slide' && a.slide) {
+      else if (c.action === 'offer' && c.holdTicks !== undefined && a.committed) {
+        const holdTicks = a.start + contactTick + c.holdTicks - this.state.tick
+        if (holdTicks > 0) remaining.unshift({ ...c, holdTicks })
+      } else if (c.action === 'slide' && a.slide) {
         // Resume only the untravelled distance, aiming where contact stopped.
         const remainingRatio = 1 - a.slide.progress
         remaining.unshift({
@@ -532,7 +547,7 @@ export class World {
             return false
           }
         }
-        return age >= (c.action === 'offer' ? 2 : 1) * exchangeTicks
+        return age >= handTicks(c, a)
       }
     }
   }

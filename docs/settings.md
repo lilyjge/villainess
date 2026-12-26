@@ -46,3 +46,17 @@ The simulator checks the current hand, point, reach, sight barriers along the ar
 - `node --test tests/slide.test.ts` checks light, heavy, wide, obstructed and contested loads, plus pause, cancellation and replay.
 - `node tests/day-slide.mjs` tries the action using actual depth from the workroom camera. A stone and a slip of paper both travel 16 cm under the same instruction. A screen hides the difference at all four dispatches and prevents either slide. The test also checks the animated grip socket against the intended contact.
 - The capability flag belongs to the [session](../host/day.py), independent of the scene. Earlier recordings retain their original schema and geometry. To add a related movement, route the private request through [controls](../src/perception/actions.ts), implement contact and interruption in [world](../src/world/world.ts) and derive the pose from its saved state. Preserve the outcomes of completed parts when a later action fails.
+
+### Offering an object to another person
+
+When a person holds an object they can extend the occupied hand into open air. The following request is relative to the person's current body. The three numbers are leftward displacement, height above the floor and forward displacement in metres.
+
+```json
+{"extend": [-0.123, 1.2, 0.54], "holdSeconds": 8, "hand": "right", "action": "offer"}
+```
+
+A new session accepts a hold of 1 to 18 seconds. A picture-directed offer uses eight seconds. This is time spent holding still, after the initial reach. The person can look, speak or withdraw before the other acts. A paused extension resumes with the remaining time. No recipient is specified. A second person must choose to take it with a free hand using a surface in their own current view. Hearing agreement cannot transfer ownership.
+
+The [contact solver](../src/world/contact.ts) tests reach, obstructions, the current three-dimensional load, grip span and lifting capacity. After a successful exchange the new grip is relative to the same base. The giver lowers the empty hand. The portable rigid items keep their world orientation. Soft deformation, simultaneous shared loads and continuous finger collisions are still approximations.
+
+Run `node tests/day-offer.mjs` for a workroom handover with a paper slip and a small weight. Each receiver sees the object at tick 300 and returns a recorded answer 165 ticks later. Both successful contacts occur at tick 538. For the slip the two grips are 78 mm apart. The object base moves less than 2 mm across the transfer. With the screen in place, the two complete receiver requests match and no transfer occurs. Refusal and a delayed reply after retraction also leave the original hand loaded. `node --test tests/offers.test.ts` checks cancellation, save and restore, grip, mass, obstruction, touch and the earlier offer timing.

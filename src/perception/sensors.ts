@@ -1,5 +1,6 @@
 import { Listening } from './listening.ts'
 import { held } from '../world/geometry.ts'
+import { contactTick } from '../world/types.ts'
 import type { Body, Command, Event, Hand, State } from '../world/types.ts'
 import { hear, type Familiar } from '../world/acoustics.ts'
 import type { Observation, Self, Sight, Sound } from './evidence.ts'
@@ -19,11 +20,26 @@ function proprioception(s: State, p: Body): Self {
     const item = held(s, p, hand)
     return !item ? 'empty' : item.kg > p.lift * 0.5 ? 'heavy load' : 'light load'
   }
+  const a = p.active,
+    c = a?.command
+  let offering: Self['offering']
+  if (a && c?.action === 'offer' && c.holdTicks !== undefined) {
+    const left = a.start + contactTick + c.holdTicks - s.tick
+    offering = {
+      hand: c.hand,
+      phase: !a.committed
+        ? 'lifting'
+        : a.released !== undefined || left <= 0
+          ? 'lowering'
+          : 'extended',
+    }
+  }
   return {
     sense: 'body',
     tick: s.tick,
     activity: activity(p.active?.command),
     ...(s.pacedSpeech ? { speaking: !!p.utterance } : {}),
+    ...(offering ? { offering } : {}),
     hands: { left: load('left'), right: load('right') },
     last: p.last,
     paused: p.paused

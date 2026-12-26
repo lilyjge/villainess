@@ -9,6 +9,7 @@ export const slideTicks = 40
 export const slideLimit = 0.36
 export const releaseTicks = Math.round(0.24 * hz)
 export const contactTick = Math.ceil(exchangeTicks * contact)
+export const lowerOfferTicks = 55
 export type XYZ = Point & { y: number }
 export type Size = { width: number; depth: number; height: number }
 export type Box = XYZ & Size // horizontal centre, y at the bottom
@@ -42,6 +43,7 @@ export type Room = {
   pacedSpeech?: boolean
   voiceMemory?: boolean
   passing?: boolean
+  timedOffers?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -68,8 +70,9 @@ export type Utterance = {
 export type Slide = { action: 'slide'; hand: Hand; at: XYZ; delta: Point }
 export type Manipulation =
   | Slide
+  | { action: 'offer'; hand: Hand; at: XYZ; holdTicks?: number }
   | {
-      action: 'reach' | 'place' | 'open' | 'close' | 'offer' | 'accept'
+      action: 'reach' | 'place' | 'open' | 'close' | 'accept'
       hand: Hand
       at: XYZ
     }
@@ -96,6 +99,17 @@ export type Active = {
   indication?: XYZ // position of the extended index finger
   grip?: XYZ
   contactAt?: XYZ // hand position after a contacted surface moved
+  released?: number // tick when another hand took the load
+}
+
+// The solver, renderer and scheduler use the same plateau and withdrawal.
+// An absent hold time reproduces the original exchange for older recordings.
+export function handTicks(command: Manipulation, active: Active) {
+  if (command.action !== 'offer') return exchangeTicks
+  if (command.holdTicks === undefined) return 2 * exchangeTicks
+  const end =
+    active.released === undefined ? contactTick + command.holdTicks : active.released - active.start
+  return end + lowerOfferTicks
 }
 export type Effect = 'grasp' | 'release' | 'contact' | 'arrive' | 'speak'
 export type Body = Required<Spawn> &

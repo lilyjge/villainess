@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, patch
 
 from host.court import finish
 from host.day import DayStore, Rehearsal, meter, play, setup
-from host.locomotion import CourtChoice, GestureChoice, PhysicalChoice, WalkChoice
+from host.locomotion import CourtChoice, ExchangeChoice, GestureChoice, PhysicalChoice, WalkChoice
 from host.model import InvalidReply
 
 
@@ -201,6 +201,31 @@ class Court(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(InvalidReply):
             check(hand | aim)
         check(hand)
+
+    def test_a_timed_offer_is_body_relative_and_acceptance_still_needs_an_eligible_image(self):
+        packet = {"availableSources": [], "images": [{"frame": 1}], "targets": [{"frame": 1}]}
+
+        def check(action):
+            ExchangeChoice.model_validate({"choice": finish(action)}).check(packet)
+
+        hand = {"hand": "right", "action": "offer"}
+        pose = {"extend": [-0.1, 1.2, 0.5], "holdSeconds": 8}
+        check(hand | pose)
+        with self.assertRaises(ValueError):
+            check(hand | pose | {"recipient": "a"})
+        with self.assertRaises(ValueError):
+            check(hand | pose | {"extend": [1, 2]})
+        with self.assertRaises(ValueError):
+            check(hand | pose | {"holdSeconds": 23})
+        with self.assertRaises(ValueError):
+            check(hand | pose | {"action": "accept"})
+        aim = {"uv": [0.45, 0.5], "frame": 1}
+        check(hand | aim)
+        check(hand | aim | {"action": "accept"})
+        packet["targets"] = []
+        with self.assertRaises(InvalidReply):
+            check(hand | aim | {"action": "accept"})
+        check(hand | pose)
 
     def test_stop_and_reservations(self):
         store = DayStore(self.out)

@@ -9,6 +9,7 @@ type Pixel = { frame: number; uv: UV }
 type Act =
   | ({ action: 'approach'; shortOf: number } & Pixel)
   | ({ action: 'look' | 'walk' } & Pixel)
+  | { action: 'offer'; extend: [number, number, number]; holdSeconds: number; hand: Hand }
   | (HandRequest & Pixel)
   | { action: 'walk'; place: string }
   | { action: 'walk'; left: number; forward: number }
@@ -72,10 +73,19 @@ function translate(a: Act, packet: Packet, yaw: number, speech: Voice | null): R
     const point = { frame: a.frame, uv: a.uv }
     if (a.action === 'approach') return { action: a.action, ...point, shortOf: a.shortOf }
     if (a.action === 'slide') return { action: a.action, ...point, hand: a.hand, shift: a.shift }
+    if (a.action === 'offer') return { action: 'offer', ...point, hand: a.hand }
     if ('hand' in a) return { action: a.action, ...point, hand: a.hand }
     return { action: a.action, ...point }
   }
   switch (a.action) {
+    case 'offer':
+      if (!Number.isFinite(a.holdSeconds) || a.holdSeconds < 1 || a.holdSeconds > 18) return null
+      return {
+        action: 'offer',
+        hand: a.hand,
+        offset: a.extend,
+        holdTicks: Math.round(hz * a.holdSeconds),
+      }
     case 'turn':
       return { action: 'turn', yaw: yaw + radians(a.degrees) }
     case 'walk':

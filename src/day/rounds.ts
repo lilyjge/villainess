@@ -185,6 +185,7 @@ export class Rounds {
       pacedSpeech: true,
       voiceMemory: true,
       passing: true,
+      timedOffers: true,
     })
     this.world = new World(this.trial.setup)
     this.minds = residents.map(

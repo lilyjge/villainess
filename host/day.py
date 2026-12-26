@@ -16,10 +16,12 @@ from .character import Session
 from .cognition import GUIDANCE, VOICES, Attention, SituatedTurn
 from .court import finish
 from .locomotion import (
+    HANDOVERS,
     POINTING,
     SLIDING,
     WALKING,
     CourtChoice,
+    ExchangeChoice,
     GestureChoice,
     PhysicalChoice,
     WalkChoice,
@@ -140,6 +142,7 @@ def setup(args):
         "pacedSpeech": True,
         "voiceMemory": True,
         "passing": True,
+        "timedOffers": True,
     }
     if getattr(args, "setting", None):
         layout = json.loads(args.setting.read_text())
@@ -316,6 +319,9 @@ async def play(args, publish=None, stopped=None, compare_opening=None):
             if config["schedule"].get("pointing"):
                 session.reply = GestureChoice
                 session.instructions += POINTING
+            if config["scene"].get("timedOffers"):
+                session.reply = ExchangeChoice
+                session.instructions += HANDOVERS
             if config["schedule"].get("coordinated"):
                 session.instructions += """
 A deliberate look during walking, waiting, a gesture or hand motion lets that action

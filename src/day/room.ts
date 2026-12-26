@@ -125,6 +125,7 @@ type DayScene = {
   pacedSpeech?: boolean
   voiceMemory?: boolean
   passing?: boolean
+  timedOffers?: boolean
 }
 export function dayScene({
   setting,
@@ -134,6 +135,7 @@ export function dayScene({
   pacedSpeech,
   voiceMemory,
   passing,
+  timedOffers,
 }: DayScene) {
   const cast = profiles(residents)
   if (setting && !setting.room?.floor) throw Error('A custom setting needs explicit floor bounds')
@@ -141,5 +143,6 @@ export function dayScene({
   if (pacedSpeech) trial.setup.pacedSpeech = true
   if (voiceMemory) trial.setup.voiceMemory = true
   if (passing) trial.setup.passing = true
+  if (timedOffers) trial.setup.timedOffers = true
   return trial
 }

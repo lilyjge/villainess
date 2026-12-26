@@ -1,5 +1,7 @@
 import { clearance, crosses, distance } from '../core/plan.ts'
 import {
+  atGrip,
+  clearVolume,
   contains,
   footprint,
   held,
@@ -7,6 +9,7 @@ import {
   lidPoint,
   onLid,
   obstructs,
+  overlaps,
   resting,
   spaceFree,
   stopAngle,
@@ -14,8 +17,10 @@ import {
   throughWall,
   top,
 } from './geometry.ts'
+import { contactTick } from './types.ts'
 import type {
   Body,
+  Box,
   Manipulation,
   Emit,
   Failure,
@@ -182,6 +187,24 @@ function canGrip(body: Body, item: Item) {
   return item.grip <= body.span && item.kg <= body.lift
 }
 
+function clearOffer(s: State, giver: Body, item: Item, b: Box) {
+  if (b.y < 0 || !clearVolume(s, b) || !spaceFree(s, b, item)) return false
+  for (const p of s.people) {
+    if (overlaps(b, { x: p.x, z: p.z, y: 0, width: 0.32, height: 1.68, depth: 0.28 })) return false
+    const c = p.active?.command
+    if (
+      p === giver ||
+      c?.action !== 'offer' ||
+      !p.active?.committed ||
+      p.active.released !== undefined
+    )
+      continue
+    const other = held(s, p, c.hand)
+    if (other && overlaps(b, atGrip(other, c.at))) return false
+  }
+  return true
+}
+
 // Contact is resolved once, with current geometry. A command contains a fixed
 // point, never a tracked item or a privileged reference to a recipient.
 export function contact(s: State, body: Body, cmd: Manipulation, emit: Emit): Failure | null {
@@ -196,7 +219,13 @@ export function contact(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
     return failure
   }
   if (action === 'open' || action === 'close') return operate(s, body, cmd, emit)
-  if (action === 'offer') return null
+  if (action === 'offer') {
+    if (cmd.holdTicks !== undefined && load && !clearOffer(s, body, load, atGrip(load, at))) {
+      touch(body, hand, emit, 0.45)
+      return 'blocked motion'
+    }
+    return null
+  }
   if (action === 'accept') {
     for (const giver of s.people) {
       const offer = giver.active?.command
@@ -204,13 +233,29 @@ export function contact(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
         giver === body ||
         !giver.active?.committed ||
         offer?.action !== 'offer' ||
-        Math.hypot(distance(offer.at, at), offer.at.y - at.y) > 0.055 ||
         approach(s, giver, offer)
       )
         continue
       const item = held(s, giver, offer.hand)
       if (!item) continue
+      const box = atGrip(item, offer.at)
+      if (offer.holdTicks !== undefined) {
+        const age = s.tick - giver.active.start
+        if (
+          age <= contactTick ||
+          age >= contactTick + offer.holdTicks ||
+          !contains(box, at, tolerance)
+        )
+          continue
+        if (!clearOffer(s, giver, item, box)) return 'blocked motion'
+      } else if (Math.hypot(distance(offer.at, at), offer.at.y - at.y) > 0.055) continue
       if (!canGrip(body, item)) return 'grip'
+      if (offer.holdTicks !== undefined) {
+        // Preserve the base as the object changes hands. Each person may
+        // take a different part of the same object.
+        item.anchor = { x: at.x - box.x, y: at.y - box.y, z: at.z - box.z }
+        giver.active.released = s.tick
+      }
       transfer(body, item, { owner: body.id, hand }, emit)
       touch(giver, offer.hand, emit, 0)
       giver.last = 'release'

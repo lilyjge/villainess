@@ -1,12 +1,13 @@
 import { Quaternion, type PerspectiveCamera } from 'three'
 import { durations, hz } from '../core/gait.ts'
 import { clamp, ease } from '../core/plan.ts'
-import { held } from '../world/geometry.ts'
+import { held, gripAnchor as anchor } from '../world/geometry.ts'
 import {
   contactTick,
   releaseTicks,
   slideTicks,
-  exchangeTicks,
+  handTicks,
+  lowerOfferTicks,
   type Body,
   type Hand,
   type Item,
@@ -19,7 +20,6 @@ const up = v(0, 1, 0)
 const hands = ['left', 'right'] as const
 const suffix = (hand: Hand) => (hand === 'left' ? '_L' : '_R')
 const side = (hand: Hand) => (hand === 'left' ? 1 : -1)
-const anchor = (item: Item) => item.anchor ?? { x: 0, y: item.height, z: 0 }
 const bell = (t: number, lead: number, release: number) =>
   ease(t / lead) * ease((1 - t) / (1 - release))
 
@@ -60,15 +60,15 @@ export function poseBody(rig: Rig, s: State, p: Body) {
       }
       continue
     }
-    const duration = c.action === 'offer' ? 2 * exchangeTicks : exchangeTicks
+    const duration = handTicks(c, a!)
     const withdraw =
       c.action === 'slide'
         ? duration - contactTick - slideTicks
         : c.action === 'open' || c.action === 'close'
           ? 25
-          : duration === exchangeTicks
+          : c.action !== 'offer'
             ? 44
-            : 55
+            : lowerOfferTicks
     const reach = fade * ease(age / (contactTick - 5)) * ease((duration - age) / withdraw)
     const at = a?.contactAt ?? c.at
     const goal = v(at.x, at.y, at.z)

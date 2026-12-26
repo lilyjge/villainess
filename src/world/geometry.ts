@@ -141,7 +141,7 @@ export function enclosed(c: Chest, b: Box) {
   return fitsOpening(c, b) && b.y >= c.y + c.rim - eps && top(b) <= top(c) + eps
 }
 
-function overlaps(a: Box, b: Box) {
+export function overlaps(a: Box, b: Box) {
   return (
     Math.abs(a.x - b.x) < (a.width + b.width) / 2 - eps &&
     Math.abs(a.z - b.z) < (a.depth + b.depth) / 2 - eps &&
@@ -150,15 +150,19 @@ function overlaps(a: Box, b: Box) {
   )
 }
 
-// A rigid load needs support under its centre or a bridge spanning both lips.
-export function supported(room: Room, b: Box) {
+export function clearVolume(room: Room, b: Box) {
   const solid = [
     ...room.tables,
     ...room.panels.filter((p) => !p.open),
     ...room.cases.flatMap(caseParts),
   ]
   if (solid.some((part) => overlaps(b, part))) return false
-  if (room.cases.some((c) => stopAngle(c, b) > c.angle + eps)) return false
+  return !room.cases.some((c) => stopAngle(c, b) > c.angle + eps)
+}
+
+// A rigid load needs support under its centre or a bridge spanning both lips.
+export function supported(room: Room, b: Box) {
+  if (!clearVolume(room, b)) return false
   if (room.tables.some((t) => Math.abs(top(t) - b.y) < eps && contains(t, b, eps))) return true
   return room.cases.some((c) => {
     if (Math.abs(c.y + c.rim - b.y) < eps) return fitsOpening(c, b)
@@ -172,6 +176,16 @@ export function supported(room: Room, b: Box) {
       b.depth / 2 - dz > c.depth / 2 - c.rim
     )
   })
+}
+
+export function gripAnchor(item: Item) {
+  return item.anchor ?? { x: 0, y: item.height, z: 0 }
+}
+
+export function atGrip(item: Item, at: XYZ): Box {
+  const { width, height, depth } = item
+  const grip = gripAnchor(item)
+  return { width, height, depth, x: at.x - grip.x, y: at.y - grip.y, z: at.z - grip.z }
 }
 
 export function spaceFree(room: Room, b: Box, except: Item) {
