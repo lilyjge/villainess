@@ -15,6 +15,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { Stage } from '../art/stage.ts'
 import type { State } from '../world/types.ts'
 import type { Vision } from './sensors.ts'
+import { rgbPNG } from './png.ts'
 import { Projections } from './projection.ts'
 
 function pass(name: string, texture: unknown, operation: string) {
@@ -56,6 +57,7 @@ function luminance(pixels: Uint8Array, w: number, h: number) {
 // One detached WebGL context draws all eye cameras. No DOM overlay, orbit lens,
 // spectator layers, post-process blur or truth labels enter this scene.
 export class Eyes {
+  encoding: 'canvas' | 'rgb' = 'canvas'
   readonly projections = new Projections()
   readonly stage: Stage
   readonly camera: PerspectiveCamera
@@ -143,7 +145,10 @@ export class Eyes {
     renderer.setRenderTarget(null)
     this.display.render(renderer)
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels)
-    const png = renderer.domElement.toDataURL('image/png')
+    const png =
+      this.encoding === 'rgb'
+        ? rgbPNG(this.pixels, width, height)
+        : renderer.domElement.toDataURL('image/png')
     if (!png.startsWith('data:image/png;') || gl.getError() !== gl.NO_ERROR)
       throw new Error('First-person capture failed')
     return { width, height, png, luma: luminance(this.pixels, width, height) }

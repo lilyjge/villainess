@@ -21,6 +21,7 @@ await visualWorker(async (page, { browser }) => {
     document.body.append(canvas)
     const viewer = new Viewer(canvas, model)
     const sensors = new Eyes(model)
+    sensors.encoding = 'rgb'
     const gl = canvas.getContext('webgl2')
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
     const raf = () => new Promise((resolve) => requestAnimationFrame(resolve))

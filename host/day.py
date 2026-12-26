@@ -183,6 +183,7 @@ def setup(args):
         "schedule": {
             "openingOnly": True,
             "detailOnRequest": True,
+            "rgbPNG": True,
             "approach": True,
             "coordinated": True,
             "movingScreens": True,
