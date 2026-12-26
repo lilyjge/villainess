@@ -142,6 +142,24 @@ The [recorder](../scripts/record-day.mjs) uses the local browser and FFmpeg to r
 
 Run `node tests/day-life.mjs --seconds 300 --qing --out test-results/day/walk` to record a five-minute preview through the same private cameras as the interactive page. Pick a fresh directory. Drop `--qing` for the opening routines. Change `--seed 109` to vary the walk. This check is offline. The saved `day.json` contains local movements and speech, including physical checkpoints for seeking. Use the recorder above with that directory to frame a clip.
 
+For **Together**, start the first two residents by the chamber screens and leave their roles and goals unchanged. In the interactive recording, seek to 00∶10, choose **常在**, press **F**, then the right arrow for the other walker's view. **M** turns on the movement sounds. **G** continues locally. Choose **Recording** to go back.
+
+```sh
+mkdir -p test-results/day
+node --input-type=module <<'JS'
+import { writeFileSync } from 'node:fs'
+import cast from './src/day/qing.json' with {type: 'json'}
+cast[0].startAt = 'Chamber · right screen'
+cast[1].startAt = 'Chamber · left screen'
+writeFileSync('test-results/day/Pair-cast.json',JSON.stringify(cast,null,2))
+JS
+node tests/day-life.mjs --seconds 300 --seed 109 --cast test-results/day/Pair-cast.json --out test-results/day/companionDay
+npm run day:record -- test-results/day/companionDay scripts/together-shots.json Together --sound
+npm run day:build -- test-results/day/companionDay/day.json test-results/day/Together.html
+```
+
+The [41.8 s camera list](../scripts/together-shots.json) follows local decisions at `613ed01`. The first 15.8 s are continuous. In the five-minute recording the attendant joined a walk for 12 s. After drawing alongside, a run of footsteps caught the consort’s attention. Across five residents there were 64 walks, 516 m of travel, four greeting pauses, nine turns toward footsteps and no failed approaches. There were 4,060 colour views and 4,940 other depth samples. All 487 sampled replays matched. The Qing routines contain no authored dialogue. No model calls were made.
+
 For **Company**, a 33.7 second silent cut of a five-minute Qing walk, use the [companion camera list](../scripts/company-shots.json). The opening 19.6 seconds follow the simulation clock continuously. The later cuts jump to a passing greeting and a return to the tree. From the interactive recording select **近身宫女** and press **F** to view the approach through her eyes. The camera list follows this seed and the local routine decisions at `5f3b4ee`.
 
 ```sh
