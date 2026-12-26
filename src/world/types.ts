@@ -242,7 +242,7 @@ export type Body = Required<Spawn> &
   }
 export type State = Room & { tick: number; life: number; people: Body[] }
 export type Touch = {
-  site: 'left hand' | 'right hand' | 'left cuff' | 'right cuff' | 'feet'
+  site: 'left hand' | 'right hand' | 'left cuff' | 'right cuff' | 'feet' | 'legs' | 'torso' | 'head'
   direction: 'down' | 'outward' | 'inward' | 'against'
   strength: number
 }

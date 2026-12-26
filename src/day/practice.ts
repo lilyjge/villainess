@@ -185,6 +185,12 @@ export class Practice {
         } else
           this.report('at' in e.to ? 'set down' : e.to.owner === p.id ? 'picked up' : 'released')
       } else if (e.kind === 'touch' && p.active?.command.action === 'strike') this.report('contact')
+      else if (
+        e.kind === 'touch' &&
+        ['feet', 'legs', 'torso', 'head'].includes(e.touch.site) &&
+        e.touch.direction === 'against'
+      )
+        this.report('pressure on ' + e.touch.site)
       else if (e.kind === 'door') this.report(e.open ? 'opened' : 'closed')
       else if (e.kind === 'mark' && e.first) this.report('writing')
       else if (e.kind === 'shift' && e.first) this.report('sliding')

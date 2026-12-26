@@ -7,7 +7,7 @@ import { impulse } from '../src/world/rigid.ts'
 import { desktop, stone } from '../src/content/reach.ts'
 
 const setup = desktop()
-setup.dynamics = setup.lowReach = true
+setup.momentum = setup.planted = setup.dynamics = setup.lowReach = true
 setup.floor = { left: -3, right: 3, near: 2, far: -2 }
 setup.tables = []
 setup.people[0].z = 1.2
@@ -20,6 +20,11 @@ const input = (x, id, shape = {}) => ({
 })
 setup.items = [
   input(0.25, 'first'),
+  input(setup.people[0].x, 'incoming', {
+    location: { at: { x: setup.people[0].x, y: 1.3, z: 0.36 } },
+    kg: 0.085,
+    restitution: 0.55,
+  }),
   input(-0.18, 'second', {
     shape: 'cylinder',
     height: 0.18,
@@ -29,8 +34,11 @@ setup.items = [
   }),
 ]
 assert(impulse(setup.items[0], { x: -0.18, y: 0, z: 0 }, { x: 0.25, y: 1.04, z: 0.018 }))
-assert(impulse(setup.items[1], { x: 0.03, y: 0, z: 0 }, { x: -0.18, y: 1.14, z: 0 }))
+assert(impulse(setup.items[1], { x: 0, y: 0, z: 0.3 }))
+assert(impulse(setup.items[2], { x: 0.03, y: 0, z: 0 }, { x: -0.18, y: 1.14, z: 0 }))
 const node = new World(setup)
+const walk = { action: 'walk', to: { x: setup.people[0].x, z: 0.51 } }
+node.enqueue(setup.people[0].id, structuredClone(walk))
 const frames = []
 for (let i = 0; i <= 240; i++) {
   if (i) node.step()
@@ -38,7 +46,7 @@ for (let i = 0; i <= 240; i++) {
 }
 await visualWorker(async (page) => {
   const result = await page.evaluate(
-    async ({ setup, frames }) => {
+    async ({ setup, frames, walk }) => {
       const { World } = await import('/src/world/world.ts')
       const { Eyes } = await import('/src/perception/eyes.ts')
       const { Viewer } = await import('/src/viewer.ts')
@@ -50,6 +58,7 @@ await visualWorker(async (page) => {
       document.body.append(canvas)
       const viewer = new Viewer(canvas, scene)
       const world = new World(setup)
+      world.enqueue(setup.people[0].id, walk)
       eyes.arrange(world.state)
       viewer.arrange(world.state)
       let deviation = 0,
@@ -98,15 +107,21 @@ await visualWorker(async (page) => {
         delta,
         replay,
         changed: first !== second,
+        touched: world.events.filter((e) => e.kind === 'touch'),
         events: world.events.filter((e) => e.kind === 'impact').map((e) => e.tick),
         restored: JSON.stringify(copy.save()) === JSON.stringify(world.save()),
       }
     },
-    { setup, frames },
+    { setup, frames, walk },
   )
   console.log(result)
   assert.ok(result.deviation < 1e-6 && result.delta < 1e-6)
   assert(result.changed && result.replay && result.restored)
+  assert(result.touched.some((e) => e.actor === setup.people[0].id && e.touch.site === 'torso'))
+  assert.deepEqual(
+    result.touched,
+    node.events.filter((e) => e.kind === 'touch'),
+  )
   assert.deepEqual(
     result.events,
     node.events.filter((e) => e.kind === 'impact').map((e) => e.tick),

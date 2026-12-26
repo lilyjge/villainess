@@ -1,6 +1,6 @@
 import { architecture, hall, type Rect } from '../core/plan.ts'
 import { caseParts, lidPoint } from './geometry.ts'
-import type { Box, Rotation, State, XYZ } from './types.ts'
+import type { Box, Chest, Panel, Rotation, State, XYZ } from './types.ts'
 
 // Reuse the measured table top, apron, legs and low shelf from the mesh.
 // Routing still uses a single footprint to leave clearance for clothing.
@@ -38,10 +38,18 @@ function block(r: Rect, y: number, height: number): Box {
   }
 }
 
+export function lidPose(c: Chest) {
+  const local: XYZ = { x: 0, y: c.rim / 2, z: c.depth / 2 }
+  return {
+    at: lidPoint(c, local),
+    q: { x: -Math.sin(c.angle / 2), y: 0, z: 0, w: Math.cos(c.angle / 2) },
+  }
+}
+
 // A rigid body needs actual height, not a navigation clearance rectangle.
 // The moon opening is cut in horizontal slices. Garden beds and roof edges
 // use coarse collision volumes. No cameras or mesh reads enter the world.
-export function solids(s: State, add: (b: Box, q?: Rotation) => void) {
+export function solids(s: State, add: (b: Box, q?: Rotation, moving?: Panel | Chest) => void) {
   const floor = s.floor ?? s.courtBounds ?? hall.bounds
   const { left, right, far, near } = floor
   add(block(floor, -0.3, 0.3))
@@ -71,15 +79,11 @@ export function solids(s: State, add: (b: Box, q?: Rotation) => void) {
     add(block({ ...architecture.garden, right: architecture.garden.left + 0.16 }, 0, 0.85))
     add(block({ left: hall.wall, right: hall.rail, near: hall.front, far: hall.end }, 3.4, 0.18))
   }
-  for (const p of s.panels) if (!p.open) add(p)
+  for (const p of s.panels) if (!p.open) add(p, undefined, p.rail ? p : undefined)
   for (const t of s.tables) for (const b of furniture(t)) add(b)
   for (const c of s.cases) {
     for (const b of caseParts(c)) add(b)
-    const local: XYZ = { x: 0, y: c.rim / 2, z: c.depth / 2 }
-    const mid = lidPoint(c, local)
-    add(
-      { ...mid, y: mid.y - c.rim / 2, width: c.width, height: c.rim, depth: c.depth },
-      { x: -Math.sin(c.angle / 2), y: 0, z: 0, w: Math.cos(c.angle / 2) },
-    )
+    const { at, q } = lidPose(c)
+    add({ ...at, y: at.y - c.rim / 2, width: c.width, height: c.rim, depth: c.depth }, q, c)
   }
 }

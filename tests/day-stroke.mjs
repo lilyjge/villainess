@@ -95,3 +95,37 @@ assert(stats.arm < 0.015 && stats.foot < 0.008 && stats.drop < 0.005)
 assert(stats.support < 0.001 && stats.nearest < 0.026)
 assert(stats.hem > 0 && stats.sole > -0.001 && stats.gap > 0)
 assert(stats.footStep < 0.067 && stats.handStep < 0.09)
+
+// Underfoot contact changes the leg solution even with no authored strike.
+let supported = 0,
+  minimum = 1,
+  deviation = 0
+for (const z of [0.41, 0.53, 1.106]) {
+  const { setup } = strokeScene('foot', 0, 'right', 0.1, {
+    width: 0.07,
+    depth: 0.07,
+    height: 0.039,
+    location: { at: { x: -0.05, y: 0, z } },
+  })
+  const w = new World(setup)
+  const p = w.body('reader')
+  w.enqueue(p.id, { action: 'walk', to: { x: 0, z: 1.5 } })
+  for (let t = 0; t < 160; t++) {
+    w.step()
+    const rise = p.feet.support?.right
+    if (!rise) continue
+    poseBody(rig, w.state, p)
+    supported++
+    deviation = Math.max(deviation, Math.abs(rig.world('Foot_R', v()).y - 0.081 - rise))
+    rig.group.updateMatrixWorld(true)
+    const at = w.state.items[0].location.at
+    for (const { mesh, i, side, shoe } of low)
+      if (side === 'right' && shoe) {
+        mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld)
+        if (Math.abs(vertex.x - at.x) < 0.035 && Math.abs(vertex.z - at.z) < 0.035)
+          minimum = Math.min(minimum, vertex.y - at.y - 0.039)
+      }
+  }
+}
+console.log({ supported, minimum, deviation })
+assert(supported > 30 && deviation < 0.0001 && Math.abs(minimum) < 0.001)

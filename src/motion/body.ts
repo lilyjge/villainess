@@ -1,10 +1,9 @@
 import { Quaternion, type PerspectiveCamera } from 'three'
 import { sampleStroke } from '../core/motor.ts'
-import { toe } from '../world/stroke.ts'
 import { durations, hz } from '../core/gait.ts'
 import { clamp, ease } from '../core/plan.ts'
 import { carryOffset, together } from '../world/change.ts'
-import { footPhase, standing } from '../world/footing.ts'
+import { drivenFoot, footPhase, standing } from '../world/footing.ts'
 import { recoveryTime, liftTicks, waistAim } from '../world/bend.ts'
 import { posture, crouch } from '../world/posture.ts'
 import { inclination, type Inclination } from '../world/head.ts'
@@ -79,16 +78,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     stroke && v(stroke.at.x - p.x, stroke.at.y, stroke.at.z - p.z).applyAxisAngle(up, -p.yaw)
   let kick: Motion['kick']
   if (sw && driveAt && c?.action === 'strike' && c.limb === 'foot') {
-    const balance = fade * (1 - sw.back)
-    const side = c.side === 'left' ? 1 : -1
-    kick = {
-      side: suffix(c.side),
-      x: 0.049 * side + balance * (driveAt.x - 0.049 * side),
-      z: -0.023 + balance * (driveAt.z - toe.ahead),
-      lift:
-        Math.max(0, driveAt.y - toe.height) * balance + 0.056 * Math.sin(Math.PI * sw.back) * fade,
-      shift: sw.weight * fade,
-    }
+    kick = { side: suffix(c.side), ...drivenFoot(c.side, driveAt, sw, fade) }
   }
   let carrying = false,
     lean = 0

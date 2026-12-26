@@ -21,7 +21,7 @@ function box(x: number, y: number, options: Partial<Item> = {}): Item {
 }
 function room(...items: Item[]): Setup {
   const s = desktop()
-  s.dynamics = s.lowReach = true
+  s.momentum = s.dynamics = s.lowReach = true
   s.people[0].z = 1.44
   s.people[1].z = -1.55
   s.tables = []

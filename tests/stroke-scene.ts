@@ -10,11 +10,11 @@ export function strokeScene(
   const leg = action === 'foot',
     sign = side === 'left' ? 1 : -1
   const s = desktop()
-  s.dynamics = s.lowReach = s.planted = s.interoception = true
+  s.dynamics = s.momentum = s.lowReach = s.planted = s.interoception = true
   s.floor = { left: -2, near: 3, right: 2, far: -2 }
   s.people = [{ id: 'reader', x: 0, z: 0, yaw: 0 }]
   const at = { x: sign * (leg ? 0.105 : 0.18), y: leg ? 0 : 1.06, z: 0.415 }
-  s.tables = action === 'hand' ? [{ x: 0, y: 0, z: 0.51, width: 1, height: at.y, depth: 0.33 }] : []
+  s.tables = action === 'hand' ? [{ x: 0, y: 0, z: 0.48, width: 1, height: at.y, depth: 0.28 }] : []
   const holding = action === 'release'
   s.items = [{ ...stone, kg, location: holding ? { owner: 'reader', hand: side } : { at }, ...opt }]
   const cmd: StrokeCommand = holding

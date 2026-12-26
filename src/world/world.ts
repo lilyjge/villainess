@@ -18,6 +18,7 @@ import { guidedStep, validGap } from './follow.ts'
 import { atRest, followGaze, validAim } from './eye-head.ts'
 import { carryThrough, turnLead } from './carriage.ts'
 import { adjustReach, validCorrection } from './correction.ts'
+import { beforeMotion } from './surfaces.ts'
 import { advanceRigid, validRigid, validRest } from './rigid.ts'
 import { drive, driving, validDrive, validStroke } from './stroke.ts'
 import { validChange } from './change.ts'
@@ -1018,6 +1019,7 @@ export class World {
     }
   }
   step() {
+    const surfaces = beforeMotion(this.state)
     this.state.tick++
     const firstEvent = this.events.length
     const before = this.state.interoception
@@ -1127,7 +1129,7 @@ export class World {
             e.kind === 'lid' ||
             e.kind === 'door',
         )
-      advanceRigid(this.state, this.events, disturbed)
+      advanceRigid(this.state, this.events, disturbed, surfaces)
       if (this.state.responsive)
         for (let n = firstEvent; n < this.events.length; n++) {
           const e = this.events[n]

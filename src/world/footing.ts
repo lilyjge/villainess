@@ -1,7 +1,7 @@
 import { angle, clamp, distance, ease, mix, type Point } from '../core/plan.ts'
 import { travel } from '../core/motor.ts'
 import { stanceLength } from '../core/gait.ts'
-import type { Body } from './types.ts'
+import type { Body, XYZ } from './types.ts'
 
 type Side = 'left' | 'right'
 type Site = Point & { yaw: number }
@@ -14,7 +14,13 @@ type Step = {
   pivot: boolean
   close: boolean
 }
-export type Footing = { left: Site; right: Site; next: Side; step?: Step }
+export type Footing = {
+  left: Site
+  right: Site
+  next: Side
+  step?: Step
+  support?: Record<Side, number>
+}
 
 const sides = ['left', 'right'] as const
 const opposite = (s: Side) => (s === 'left' ? 'right' : 'left')
@@ -47,6 +53,25 @@ export function feetReady(p: Body) {
 }
 
 const sign = (s: Side) => (s === 'left' ? 1 : -1)
+export const toe = { height: 0.034, ahead: 0.16 }
+// A driven contact point is at the side of the slipper. Use the same
+// ankle, including withdrawal and recovery, for collisions and animation.
+export function drivenFoot(
+  side: Side,
+  pad: XYZ,
+  swing: { back: number; weight: number },
+  fade: number,
+) {
+  const balance = fade * (1 - swing.back)
+  const rest = sign(side) * 0.049
+  return {
+    x: rest + balance * (pad.x - rest),
+    z: -0.023 + balance * (pad.z - toe.ahead),
+    lift: Math.max(0, pad.y - toe.height) * balance + 0.056 * Math.sin(Math.PI * swing.back) * fade,
+    shift: swing.weight * fade,
+  }
+}
+
 function start(p: Site, f: Footing, travel: number, turn: number): Step | undefined {
   const close = travel < 1e-7 && Math.abs(turn) < 0.0001
   let side = f.next
@@ -201,9 +226,9 @@ export function limb(p: Site, f: Footing, side: Side) {
   return {
     x: dx * dir.z - dz * dir.x,
     z: dx * dir.x + dz * dir.z,
-    lift: ankle.y,
+    lift: Math.max(ankle.y, f.support?.[side] ?? 0),
     yaw: angle(target.yaw - p.yaw),
-    roll: ankle.y * 2.45,
+    roll: f.support?.[side] ? 0 : ankle.y * 2.45,
     sign: sign(side),
   }
 }
@@ -212,6 +237,14 @@ export function validFeet(p: Body) {
   if (f === undefined) return true
   const ok = (s: Site) => !!s && [s.x, s.z, s.yaw].every(Number.isFinite) && distance(s, p) < 1.25
   if (!f || !sides.includes(f.next) || !sides.every((s) => ok(f[s]))) return false
+  if (
+    f.support !== undefined &&
+    (!f.support ||
+      !sides.every(
+        (s) => Number.isFinite(f.support![s]) && f.support![s] >= 0 && f.support![s] <= 0.14,
+      ))
+  )
+    return false
   const step = f.step
   return (
     step === undefined ||

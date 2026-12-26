@@ -2,8 +2,9 @@
 // and rotations in State. No unrecorded solver cache survives a seek.
 import R from '@dimforge/rapier3d-compat'
 import { hall } from '../core/plan.ts'
-import { desiredGrip } from './cargo.ts'
-import { atGrip, carriedBox, resting, top } from './geometry.ts'
+import { top } from './geometry.ts'
+import { guided, itemPose, skin, supportSoles, type Previous } from './surfaces.ts'
+import { Surfaces } from './kinematics.ts'
 import { center, extent, rotate, upright } from './orientation.ts'
 import { solids } from './solids.ts'
 import {
@@ -163,7 +164,7 @@ export function sweepContact(
 ) {
   const w = new R.World(zero())
   try {
-    room(s, w, actor)
+    const surfaces = room(s, w, actor)
     const loose = insert(s, w)
     w.updateSceneQueries()
     const delta = minus(to, from)
@@ -178,7 +179,7 @@ export function sweepContact(
     const magnitude = item
       ? collide(item, point, n, velocity, kg)
       : kg * Math.max(0, dot(velocity, n))
-    return { time: hit.toi, point, item, magnitude }
+    return { time: hit.toi, point, item, magnitude, patch: surfaces.patch(hit.collider.handle) }
   } finally {
     w.free()
   }
@@ -198,21 +199,32 @@ function shape(i: Item) {
     .setRestitutionCombineRule(R.CoefficientCombineRule.Max)
 }
 
-function room(s: State, w: R.World, except?: Body) {
-  solids(s, (b, q) => {
-    const box = R.ColliderDesc.cuboid(b.width / 2, b.height / 2, b.depth / 2)
-      .setFriction(1)
-      .setTranslation(b.x, b.y + b.height / 2, b.z)
-    if (q) box.setRotation(q)
-    w.createCollider(box)
+function room(s: State, w: R.World, except?: Body, previous?: Previous) {
+  const surfaces = new Surfaces(previous)
+  solids(s, (b, q, driver) => {
+    const box = R.ColliderDesc.cuboid(b.width / 2, b.height / 2, b.depth / 2).setFriction(1)
+    const at = { x: b.x, y: b.y + b.height / 2, z: b.z }
+    surfaces.add(w, box, { at, q: q ?? upright }, driver && previous?.get(driver)?.[0])
   })
   for (const p of s.people) {
     if (p === except) continue
-    const height = p.support ? 1.24 : 1.7 - 0.72 * (p.bend ?? 0)
-    w.createCollider(
-      R.ColliderDesc.capsule(height / 2 - 0.16, 0.16).setTranslation(p.x, height / 2, p.z),
-    )
+    if (s.momentum) {
+      const start = previous?.get(p)
+      skin(p, s.tick).forEach((pose, j) => {
+        const { length, radius, site } = pose
+        const shape = length
+          ? R.ColliderDesc.capsule(length / 2, radius)
+          : R.ColliderDesc.ball(radius)
+        surfaces.add(w, shape, pose, start?.[j], { person: p, site })
+      })
+    } else {
+      const height = p.support ? 1.24 : 1.7 - 0.72 * (p.bend ?? 0)
+      w.createCollider(
+        R.ColliderDesc.capsule(height / 2 - 0.16, 0.16).setTranslation(p.x, height / 2, p.z),
+      )
+    }
   }
+  return surfaces
 }
 
 type Free = {
@@ -224,20 +236,14 @@ type Free = {
   hit?: XYZ
   supported: boolean
 }
-function insert(s: State, w: R.World) {
+function insert(s: State, w: R.World, surfaces = new Surfaces()) {
   const free: Free[] = []
   for (const i of s.items) {
-    const l = i.location
-    let base = resting(i) ?? carriedBox(s, i)
-    if (!base && 'owner' in l && !l.loadOffset) {
-      const p = s.people.find((p) => p.id === l.owner)!
-      base = atGrip(i, desiredGrip(s, p, l.hand, i))
-    }
-    if (!base) continue
-    const start = center(i, base)
-    const q = i.rotation ?? upright
-    if ('owner' in l || s.people.some((p) => p.active?.slide?.item === i.id)) {
-      w.createCollider(shape(i).setTranslation(start.x, start.y, start.z).setRotation(q))
+    const pose = itemPose(s, i)
+    if (!pose) continue
+    const { at: start, q } = pose
+    if (guided(s, i)) {
+      surfaces.add(w, shape(i), pose, surfaces.previous?.get(i)?.[0])
       continue
     }
     const m = i.momentum
@@ -386,13 +392,19 @@ function integrate(s: State, events: Event[], body: Free) {
     m.sounded = s.tick
     // One shared impact can accelerate both bodies. Keep the individual
     // ledger entries and let the pair produce one local sound.
+    // A pad and a support can compress the same rigid object within
+    // one tick. Keep the two contact records and one audible transient.
+    const pad =
+      s.momentum &&
+      events.findLast((e) => e.kind === 'impact' && e.actor && e.item === i.id && e.tick === s.tick)
     const nearby = events.findLast(
       (e) =>
         e.tick === s.tick &&
         e.kind === 'noise' &&
         e.sound === 'knock' &&
         e.level !== undefined &&
-        Math.hypot(e.at.x - hit.x, e.at.y - hit.y, e.at.z - hit.z) < 0.08,
+        ((pad && e.actor === pad.actor) ||
+          Math.hypot(e.at.x - hit.x, e.at.y - hit.y, e.at.z - hit.z) < 0.08),
     )
     events.push({ kind: 'impact', actor: '', tick: s.tick, item: i.id, at: hit, impulse: peak })
     const level = Math.min(77, Math.max(22, 53 + 14 * Math.log10(peak / 0.23)))
@@ -401,8 +413,15 @@ function integrate(s: State, events: Event[], body: Free) {
   }
 }
 
-export function advanceRigid(s: State, events: Event[], changed: boolean) {
+export function advanceRigid(
+  s: State,
+  events: Event[],
+  changed: boolean,
+  start?: { poses: Previous; nearby: boolean },
+) {
+  if (s.momentum) supportSoles(s, events, !!start?.nearby)
   if (
+    !start?.nearby &&
     !moving(s) &&
     !s.items.some((i) => {
       if (!i.momentum || !('at' in i.location)) return false
@@ -420,30 +439,38 @@ export function advanceRigid(s: State, events: Event[], changed: boolean) {
   )
     return
   const w = new R.World({ x: 0, y: -9.81, z: 0 })
+  const queue = s.momentum ? new R.EventQueue(false) : undefined
   try {
-    const steps = 3
+    const steps = s.momentum ? 12 : 3
     w.timestep = 1 / (hz * steps)
     const settings = w.integrationParameters
     settings.allowedLinearError = 0.00004
-    // Look ahead far enough to register a fall before penetration.
-    // This is a contact search margin, never a gap at which to rest.
+    // With small-steps PGS the event queue reports only the last
+    // internal substep. Expose all twelve to collect real contact
+    // forces, and keep the speculative margin small enough to avoid
+    // slowing an object noticeably before impact. Preserve older tapes.
     const fastest = Math.max(
       0,
       ...s.items.map((i) => (i.momentum ? speed(i.momentum.velocity) : 0)),
     )
-    settings.predictionDistance = Math.max(0.008, Math.min(0.08, 1.15 * fastest * w.timestep))
-    settings.numSolverIterations = 4
-    settings.numInternalPgsIterations = 2
+    settings.predictionDistance = s.momentum
+      ? 0.0002
+      : Math.max(0.008, Math.min(0.08, 1.15 * fastest * w.timestep))
+    settings.numSolverIterations = s.momentum ? 1 : 4
+    settings.numInternalPgsIterations = s.momentum ? 8 : 2
     settings.maxCcdSubsteps = 3
-    room(s, w)
-    const free = insert(s, w)
+    const surfaces = room(s, w, undefined, start?.poses)
+    const free = insert(s, w, surfaces)
     for (let k = 0; k < steps; k++) {
+      surfaces.advance((k + 1) / steps)
       const prior = free.map((part) => part.b.linvel())
-      w.step()
+      w.step(queue)
       free.forEach((part, i) => contacts(w, part, prior[i]))
     }
+    if (queue) surfaces.feel(queue, w.timestep, s.tick, events)
     for (const part of free) integrate(s, events, part)
   } finally {
+    queue?.free()
     w.free()
   }
 }

@@ -5,9 +5,10 @@ import { sampleStroke, travel, type Stroke } from '../core/motor.ts'
 import { assembly, sameGrip, validHands } from './cargo.ts'
 import { carryPose } from './change.ts'
 import { touch, transfer } from './contact.ts'
-import { feetReady } from './footing.ts'
+import { feetReady, toe } from './footing.ts'
 import { atGrip, handMass, held, inFront } from './geometry.ts'
 import { shoulderAt } from './posture.ts'
+import { pressure } from './kinematics.ts'
 import { impulse, sweepContact } from './rigid.ts'
 import {
   hz,
@@ -64,7 +65,7 @@ export function validStroke(s: State, p: Body) {
 }
 
 const pad = { foot: 0.032, hand: 0.038 }
-export const toe = { height: 0.034, ahead: 0.16 }
+export { toe }
 function plan(s: State, p: Body, c: StrokeCommand): Stroke | Failure {
   const start = s.tick - 1
   const sign = c.side === 'left' ? 1 : -1
@@ -196,6 +197,8 @@ export function drive(s: State, p: Body, c: StrokeCommand, emit: Emit): boolean 
       const strength = clamp(0.14 + hit.magnitude * 0.9)
       if (leg) emit(p, { kind: 'touch', touch: { site: 'feet', strength, direction: 'against' } })
       else touch(p, c.side, emit, strength)
+      if (hit.patch && hit.magnitude > 0.015)
+        emit(hit.patch.person, { kind: 'touch', touch: pressure(hit.patch.site, hit.magnitude) })
       if (hit.magnitude > 0.001) {
         if (hit.item)
           emit(p, { kind: 'impact', item: hit.item.id, at: hit.point, impulse: hit.magnitude })
