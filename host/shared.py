@@ -293,7 +293,7 @@ class Encounter:
             await self.clock.close()
 
 
-async def run(session, name, setup):
+async def run(session, name, setup, *, retain_histories=True):
     """Reconstruct all lives in isolation. Verify before restoring any missing originals."""
     store = session.store
     root = store.directory / "private"
@@ -340,7 +340,12 @@ async def run(session, name, setup):
             store.db.execute(
                 "INSERT OR IGNORE INTO rendering VALUES (?,?)", (name, result["renderMs"])
             )
-        for path in paths:
-            if not (root / path.name).exists():
-                path.replace(root / path.name)
+        # While the session is running, every resident always has their
+        # complete database. A compact recording retains the verified
+        # signatures, decisions and physical archive. Never remove an
+        # installed history, including during a compact replay.
+        if retain_histories:
+            for path in paths:
+                if not (root / path.name).exists():
+                    path.replace(root / path.name)
         return summary

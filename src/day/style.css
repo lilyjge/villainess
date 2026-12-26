@@ -518,6 +518,19 @@ code {
 #launch input {
   font-size: 14px;
 }
+#launch #retention {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  width: 100%;
+  margin: 9px 0 4px;
+  color: var(--cream);
+  cursor: pointer;
+}
+#retention input {
+  margin: 0;
+  accent-color: var(--gold);
+}
 #stop {
   color: var(--gold);
 }

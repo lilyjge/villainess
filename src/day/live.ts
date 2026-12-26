@@ -33,6 +33,7 @@ export function connect(
   const estimate = el('estimate')
   el('hostControls').hidden = false
   el('cli').hidden = true
+  const compact = el<HTMLInputElement>('compact')
 
   function preview() {
     const people = number('count'),
@@ -53,7 +54,9 @@ export function connect(
         thousand +
         'k tokens and ' +
         storage +
-        ' MB of local storage. Actual use varies.' +
+        (compact.checked
+          ? ' MB while recording. Keeps decision images and private text. Rebuilding full histories needs the same code and renderer.'
+          : ' MB of local storage. Actual use varies.') +
         (limited ? ' The cap allows fewer calls than the potential decisions.' : '')
       : 'Use positive whole numbers.'
   }
@@ -145,6 +148,7 @@ export function connect(
         seconds: number('seconds'),
         interval: number('interval'),
         limit: number('limit'),
+        compact: compact.checked,
         ...draft,
       })
       launched = id = session.id

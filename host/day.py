@@ -361,7 +361,9 @@ async def play(args, publish=None, stopped=None, compare_opening=None):
 
                 session.turn_type = compare
             try:
-                summary = await run(session, "day", config)
+                summary = await run(
+                    session, "day", config, retain_histories=not getattr(args, "compact", False)
+                )
             finally:
                 print(meter(store.receipts()), flush=True)
             if compare_opening:
@@ -378,6 +380,11 @@ if __name__ == "__main__":
     modes.add_argument("--replay", action="store_true")
     parser.add_argument("--cast", type=Path, default=Path("src/day/court.json"))
     parser.add_argument("--out", type=Path)
+    parser.add_argument(
+        "--compact",
+        action="store_true",
+        help="Retain the ledger, archive and viewer. Rebuild separate histories with --replay on the original renderer.",
+    )
     parser.add_argument(
         "--setting", type=Path, help="Optional JSON floor, fixtures, stations and places"
     )

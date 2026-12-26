@@ -49,6 +49,12 @@ For a subscription run use the explicit launcher button or add `--live` to the f
 
 Each session directory holds the attempt ledger in `run.sqlite3`, one history per resident in `private/`, physical and sensory evidence in `archives/` and a spectator recording in `day.json`. Keep the directory together for host replay. Use `--replay` with the original directory to verify the request stream against recorded responses and the original timing. Replays require the corresponding code, assets and rendering environment. Ordinary playback from `day.json` is independent of credentials and the host. Recordings, edited casts, local sessions and movies under `test-results/` are ignored by Git.
 
+**Compact recording** or `--compact` keeps the ledger, replies, decision pictures, physical archive and viewer file. It omits the separate full histories at the end of a new run. The ledger and viewer still contain private information. This saves disk space after recording. Budget for normal temporary storage during recording or replay and the same inference usage. With compact recording off, all histories are retained by default.
+
+- To reconstruct missing histories without calls, use `npm run day -- --replay --out DIRECTORY` on the original code and renderer. The host verifies each history against its recorded signature before installing it. A different browser or GPU can change the pixels and prevent recovery. Keep full histories if you need every exposure for research.
+- Add `--compact` to the replay command to verify without installing histories. Neither command deletes existing histories.
+- A 90-second Qing rehearsal with 90 recorded choices and 3,160 private exposures retained 53.7 MB instead of 448.8 MB. All five histories reconstructed and the ledger, archive and viewer files were byte-identical after repeated verification. Reproduce with `.venv/bin/python -B -m tests.compact --seconds 90`. The exact sizes depend on the room, views and activity.
+
 ## What the recorded trials cost
 
 These were five-person runs with the local wrapper reporting `gpt-6.3-astra`. Times are seconds. Disk is decimal MB of ledger, private databases, archive and viewer recording. Their decision windows ended before the last actions finished.

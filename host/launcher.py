@@ -32,6 +32,7 @@ class Launch(BaseModel):
     limit: int = Field(ge=8, le=400)
     interval: int = Field(ge=2, le=12)
     setting: dict | None = None
+    compact: bool = False
 
 
 class Show:
@@ -85,6 +86,7 @@ class Show:
             out=self.directory,
             live=live,
             replay=False,
+            compact=self.spec.compact,
         )
         reason = asyncio.run(play(args, self.publish, self.stopped))
         if reason:

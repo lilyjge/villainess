@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createInterface } from 'node:readline'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 const dir = 'test-results/day/views'
 await mkdir(dir, { recursive: true })
@@ -120,12 +120,24 @@ try {
     await page.setInputFiles('#profileFile', 'tests/fixtures/workers.json')
     await page.waitForFunction(() => document.querySelector('#name').value === 'Visitor')
     assert.equal(await page.inputValue('#count'), '2')
+    assert(!(await page.isChecked('#compact')))
+    await page.check('#compact')
+    assert.match(await page.innerText('#estimate'), /full histories/)
     await click('#rehearse')
     await page.waitForFunction(() => document.title === 'Workroom test', null, { timeout: 30000 })
     await page.waitForSelector('#download:visible', { timeout: 35000 })
     const next = await (await fetch(url + 'progress?after=999999')).json()
     assert.notEqual(next.id, status.id)
     assert.equal(next.status, 'finished')
+    assert(next.spec.compact)
+    assert(!status.spec.compact)
+    assert.deepEqual(await readdir('test-results/day/' + next.id + '/private'), [])
+    assert.equal(
+      (await readdir('test-results/day/' + status.id + '/private')).filter((f) =>
+        f.endsWith('.sqlite3'),
+      ).length,
+      5,
+    )
     assert.equal(next.spec.residents[0].knownPlaces.length, 2)
     assert.equal(next.spec.setting.room.floor.left, 9)
     assert.equal(next.usage.model, 'recorded')
