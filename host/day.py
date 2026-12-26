@@ -264,6 +264,7 @@ def setup(args):
             "writing": situated,
             "glimpses": situated,
             "briefMotion": situated,
+            "faceOrientation": situated,
             "sceneMemory": situated,
             "appearanceMemory": situated,
             "visitMemory": situated,
@@ -382,6 +383,8 @@ class Recording:
         personal = record["input"]["personal"]
         if brief := personal.get("briefMotion"):
             turn["briefMotion"] = brief
+        if front := personal.get("possibleFrontalView"):
+            turn["possibleFrontalView"] = front
         if cue := personal.get("possibleAddress"):
             turn["possibleAddress"] = cue
         if stops := personal.get("recentStops"):

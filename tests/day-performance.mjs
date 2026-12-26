@@ -108,6 +108,7 @@ await visualWorker(async (page, { browser }) => {
                   p.yaw + p.gaze.yaw,
                   movements[i],
                 )
+                sensors.projections.facing(p.id, s.tick, s.tick, p.yaw + p.gaze.yaw)
                 looking[i].observe(p, s.tick, (sector) =>
                   sensors.projections.orient(p.id, s.tick, s.tick, sector),
                 )

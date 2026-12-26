@@ -544,6 +544,11 @@ async function start() {
           : 'Sounds like the voice at ' + clock(d.similarVoiceAt))) +
       ' · ' +
       d.words
+    const rememberFacing = (cue?: Turn['possibleFrontalView']) => {
+      if (!cue) return
+      heading(focus, 'Face in view')
+      line(cue.tick, 'Possibly facing me · ' + cue.where, focus)
+    }
     const rememberMotion = (motion?: Turn['briefMotion']) => {
       if (!motion) return
       const { peak, pattern, where } = motion
@@ -604,6 +609,7 @@ async function start() {
         'No report'
       focus.replaceChildren()
       rememberMotion(turn?.briefMotion)
+      rememberFacing(turn?.possibleFrontalView)
       if (turn?.possibleAddress) {
         const { heardAt, bearing } = turn.possibleAddress
         heading(focus, 'Heard a familiar form of address')

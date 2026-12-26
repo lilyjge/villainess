@@ -7,6 +7,7 @@ import { hz, type State } from '../world/types.ts'
 import { clockStep, collect, type PrivateSample } from './continuous.ts'
 import { renew } from './follow.ts'
 import { Address } from './address.ts'
+import { Facing } from '../perception/front.ts'
 import { PassingLook } from './passing-look.ts'
 import { JointLook } from './joint-look.ts'
 import { Visits } from './visits.ts'
@@ -39,6 +40,7 @@ export type Window = {
   appearanceMemory?: boolean
   glimpses?: boolean
   briefMotion?: boolean
+  faceOrientation?: boolean
 }
 type Route = { seat: number; serial: number; decision: number }
 type Arrival = Route &
@@ -80,6 +82,7 @@ export function openShared(
     appearanceMemory = false,
     glimpses = false,
     briefMotion = false,
+    faceOrientation = false,
   }: Window,
 ) {
   if (
@@ -137,6 +140,7 @@ export function openShared(
       gestureLooks && world.state.socialGaze === 'motion'
         ? new JointLook(109 + 113 * seat)
         : undefined,
+    facing: faceOrientation && world.state.socialGaze === 'motion' ? new Facing() : undefined,
     looking: passingLooks && world.state.socialGaze ? new PassingLook(109 + 113 * seat) : undefined,
     visits: visitMemory
       ? new Visits(trial.profiles?.get(body.id) ?? {}, 109 + 113 * seat)
@@ -221,6 +225,8 @@ export function openShared(
         })
       }
     }
+    const possibleFrontalView = a.facing?.takeCue(tick())
+    if (possibleFrontalView) Object.assign(packet.personal, { possibleFrontalView })
     const possibleAddress = a.address.takeCue(tick())
     if (possibleAddress) Object.assign(packet.personal, { possibleAddress })
     const status = tracking && eyes.projections.tracker(a.body.id)?.status
@@ -375,6 +381,10 @@ export function openShared(
           if (a.address.step(a.body, world.state)) moved = true
           const sight = a.channel.sight
           if (sight?.tick !== tick()) continue
+          a.facing?.observe(
+            tick(),
+            eyes.projections.facing(a.body.id, sight.frame, tick(), a.body.yaw + a.body.gaze.yaw),
+          )
           const follow = tracking ? eyes.projections.tracker(a.body.id) : undefined
           if (!follow?.active) {
             if (

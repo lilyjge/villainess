@@ -68,6 +68,17 @@ try {
     assert.doesNotMatch(await page.innerText('#focus'), /Brief movement/)
     console.log('Verified the timing and owner of the observed movement.')
   }
+  for (const [i, path] of process.argv.slice(5).entries()) {
+    // Optional visible and screened pairs from tests.front_replay.
+    await show(path)
+    await page.keyboard.press('ArrowRight')
+    await seek(175)
+    assert.doesNotMatch(await page.innerText('#focus'), /Possibly facing me/)
+    await seek(1e6)
+    const noticed = /Possibly facing me · ahead/.test(await page.innerText('#focus'))
+    assert.equal(noticed, i === 0)
+    if (noticed) await shot('orientation')
+  }
   console.log('Verified speech preparation, delayed captions, hearing and recall.')
   assert.deepEqual(errors, [])
 } finally {

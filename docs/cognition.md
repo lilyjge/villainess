@@ -212,6 +212,15 @@ In new sessions [the selector](../src/perception/glimpse.ts) compares three actu
 - Run `node --test tests/glimpse.test.ts` to change a patch independently of any person, then vary depth, camera motion, time, overall illumination, focus, and the image quota.
 - Run `node tests/day-glimpse-rate.mjs DIRECTORY` on a palace recording. Re-render its camera paths with and without the other figures. The second gallery run offered 9 candidates at 70 openings, including 1 still present with the other figures hidden. Qing gave 13 at 89 openings, including 4 still present. The original brightness-only experiment gave 17 and 20 candidates, including 7 and 11 with the figures hidden. The checks cover 4,760 original viewpoints. Movement of the environment, a wearer's own body or a load can still qualify. These are potential attachments before competition for space. The test leaves earlier decisions and usage receipts unchanged.
 
+### A face turned this way
+
+In a [study of gaze processing](https://pubmed.ncbi.nlm.nih.gov/14527592/), the direction of both head and eyes influenced how quickly participants judged a look. Responses in the fusiform gyrus and posterior superior temporal sulcus also differed with face orientation. The simulation only estimates the direction of the face. A person could be looking past the observer or attending elsewhere.
+
+On a near, unambiguous contour the [detector](../src/perception/front.ts) looks for two darker bands at a similar depth around a raised central bridge. It uses the same [visible contrast and depth grid](../src/perception/relief.ts) as the movement check below. Two compatible views, 8 to 22 ticks apart, can give one decision a dated “possibly facing me” observation and a coarse direction. It expires after 1.5 seconds. No extra picture or decision is scheduled. The cue contains no name, exact position or inference about what the other person meant.
+
+- Run `node tests/day-front.mjs`. Among 450 pairs at ten palace locations, the detector reported 74 of 90 views at 0° or ±7°, five of 60 at ±14° and none of 300 at larger angles from ±24° to 180°. These measurements use the same rig as the design trials. Lighting, resolution and another face could change the result.
+- Run `.venv/bin/python -B -m tests.front_replay`. In a second layout only the front view gave the listener the cue at tick 180. The same words, decision times and aim references reached the listener at 90° and 180°. With an opaque screen, all three complete input histories were identical. Run `node --test tests/front.test.ts` for loss of sight, separated samples, expiry and saved dates.
+
 ### Noticing a dip or a turn
 
 [Neuroimaging of observers watching faces](https://pmc.ncbi.nlm.nih.gov/articles/PMC6792917/) links temporal cortex responses to visible changes such as movements of the eyes and mouth. [Conversation studies](https://pubmed.ncbi.nlm.nih.gov/32189820/) also show that two partners can move quite differently. These findings informed the separation between seeing movement and choosing a response. The following detector and its thresholds are engineering choices.

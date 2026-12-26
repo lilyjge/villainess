@@ -4,6 +4,7 @@ import { Appearances } from './appearance.ts'
 import { SpeechMotion } from './speech-motion.ts'
 import { gestureSamples } from './gesture.ts'
 import { BriefMotion } from './brief-motion.ts'
+import { facing } from './front.ts'
 import { Glimpses } from './glimpse.ts'
 import { field, Pursuit } from './pursuit.ts'
 import { hz } from '../core/gait.ts'
@@ -58,6 +59,12 @@ export class Projections {
     if (view?.tick !== tick) return
     const light = this.movement.get(actor)?.light(view)
     if (light) return detector.observe(view, light, heading)
+  }
+  facing(actor: string, frame: number, tick: number, heading: number) {
+    const view = this.records.get(actor)?.get(frame)
+    if (view?.tick !== tick) return
+    const light = this.movement.get(actor)?.light(view)
+    if (light) return facing(view, light, heading)
   }
   gestures(actor: string, frame: number, tick: number, heading: number) {
     const view = this.records.get(actor)?.get(frame)

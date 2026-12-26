@@ -1,3 +1,4 @@
+import type { FacingCue } from '../perception/front.ts'
 import type { ShortMovement } from '../perception/brief-motion.ts'
 import type { State, Voice } from '../world/types.ts'
 import { patience } from '../world/turns.ts'
@@ -128,6 +129,7 @@ export type Turn = {
   action?: { action: string; place?: string; sequence?: { action: string }[]; retrace?: number }
   thought?: string
   briefMotion?: ShortMovement
+  possibleFrontalView?: FacingCue
   possibleAddress?: { heardAt: number; bearing: 'left' | 'right' | 'ahead' | 'behind' }
   recentStops?: { place: string; tick: number }[]
   routeReason?: 'rest' | 'preferred' | 'explore' | 'return'
@@ -268,6 +270,13 @@ export function readTape(t: Tape) {
       (turn.notes && !Array.isArray(turn.notes)) ||
       (turn.briefMotion !== undefined &&
         !validMotion(turn.briefMotion, turn.opened ?? turn.tick)) ||
+      (turn.possibleFrontalView !== undefined &&
+        (!turn.possibleFrontalView ||
+          !Number.isSafeInteger(turn.possibleFrontalView.tick) ||
+          turn.possibleFrontalView.tick < 0 ||
+          turn.possibleFrontalView.tick > (turn.opened ?? turn.tick) ||
+          (turn.opened ?? turn.tick) - turn.possibleFrontalView.tick > 90 ||
+          !['ahead', 'ahead left', 'ahead right'].includes(turn.possibleFrontalView.where))) ||
       (turn.possibleAddress !== undefined &&
         (!turn.possibleAddress ||
           !Number.isSafeInteger(turn.possibleAddress.heardAt) ||
