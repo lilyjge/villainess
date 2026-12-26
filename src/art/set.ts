@@ -1,3 +1,4 @@
+import { cutSurface } from './cut.ts'
 import { estate } from './estate.ts'
 import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, Scene, Vector3 } from 'three'
 import { crosses, hall } from '../core/plan.ts'
@@ -21,8 +22,10 @@ export class Architecture {
   exterior = false
   private grounds?: ReturnType<typeof estate>
   private custom = false
+  private shadeCuts = false
   protected furnish(rooms: boolean, floor?: Rect, extension?: Rect) {
     this.custom = !!floor
+    this.shadeCuts = !!floor || rooms
     for (const part of [
       this.arch,
       this.ceiling,
@@ -128,9 +131,10 @@ export class Architecture {
 
   // Cut away the near side of the gallery without changing the logical obstacles.
   protected cut(group: Group, hidden: boolean) {
-    if (group.userData.cut === hidden) return
+    if (group.userData.cut === hidden && group.userData.shadeCuts === this.shadeCuts) return
+    group.userData.shadeCuts = this.shadeCuts
     group.userData.cut = hidden
-    group.traverse((o) => o.layers.set(hidden ? 1 : 0))
+    group.traverse((o) => cutSurface(o, hidden, this.shadeCuts))
   }
   tick(t: number, eye: Vector3, focus: Point & { y: number }, head?: Vector3) {
     if (this.custom) return

@@ -1,3 +1,4 @@
+import { shadowCut } from './art/cut.ts'
 import { posture, torso } from './world/posture.ts'
 import {
   NeutralToneMapping,
@@ -140,7 +141,8 @@ export class Viewer {
     ray.setFromCamera(ndc, this.lens.camera)
     const surfaces: Mesh[] = []
     this.stage.scene.traverseVisible((o) => {
-      if (o instanceof Mesh && o.layers.test(this.lens.camera.layers)) surfaces.push(o)
+      if (o instanceof Mesh && !shadowCut(o) && o.layers.test(this.lens.camera.layers))
+        surfaces.push(o)
     })
     const hit = ray.intersectObjects(surfaces, false)[0]
     if (hit)
