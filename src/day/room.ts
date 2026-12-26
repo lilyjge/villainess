@@ -155,6 +155,7 @@ type DayScene = {
   timedOffers?: boolean
   balanced?: boolean
   planted?: boolean
+  interoception?: boolean
   northHall?: boolean
   bench?: boolean
 }
@@ -170,6 +171,7 @@ export function dayScene({
   timedOffers,
   balanced,
   planted,
+  interoception,
   northHall,
   bench,
 }: DayScene) {
@@ -185,5 +187,6 @@ export function dayScene({
   if (timedOffers) trial.setup.timedOffers = true
   if (balanced) trial.setup.balanced = true
   if (planted) trial.setup.planted = true
+  if (interoception) trial.setup.interoception = true
   return trial
 }

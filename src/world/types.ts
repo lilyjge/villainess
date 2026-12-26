@@ -1,3 +1,4 @@
+import type { Work } from './effort.ts'
 import type { Footing } from './footing.ts'
 import type { Carriage } from './carriage.ts'
 import type { HeadRequest, HeadMotion } from './head.ts'
@@ -60,6 +61,7 @@ export type Room = {
   timedOffers?: boolean
   balanced?: boolean
   planted?: boolean
+  interoception?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -152,6 +154,7 @@ export type Body = Required<Spawn> &
     head?: HeadMotion
     carriage?: Carriage
     feet?: Footing
+    work?: Work
     speechFrom?: number
     speechUntil?: number
     utterance?: Utterance

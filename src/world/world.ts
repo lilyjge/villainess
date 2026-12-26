@@ -10,6 +10,7 @@ import {
   spaceFree,
   validRail,
 } from './geometry.ts'
+import { atEase, validWork, exert, comfort } from './effort.ts'
 import { feetReady, standing, stepFeet, validFeet } from './footing.ts'
 import { carryThrough, turnLead } from './carriage.ts'
 import { supports } from './loads.ts'
@@ -126,6 +127,7 @@ function initial(data: Setup, life: number): State {
     voice: '',
     fabric: 0xffffff,
     ...p,
+    ...(room.interoception ? { work: atEase() } : {}),
     ...(room.planted ? { feet: standing(p) } : {}),
     ...(room.balanced ? { carriage: { release: 0, swing: 0 } } : {}),
     revision: 0,
@@ -204,6 +206,8 @@ export class World {
             !Number.isFinite(aside.yaw)))
       )
         throw Error('Invalid movement through a crowd')
+      if (s.interoception ? s.interoception !== true || !validWork(p.work) : p.work !== undefined)
+        throw Error('Invalid physical effort')
       if (!!p.feet !== !!s.planted || !validFeet(p) || (p.support && !feetReady(p)))
         throw Error('Invalid footing')
       const tracking = p.fixation?.motion
@@ -588,7 +592,7 @@ export class World {
     const from = { x: p.x, z: p.z }
     const { blocked, arrived, footfall, diff } = advanceGait(p, 1 / hz, steer?.yaw ?? yaw, {
       dest: steer ? { x: p.x + Math.sin(steer.yaw), z: p.z + Math.cos(steer.yaw) } : dest,
-      pace: steer?.pace,
+      pace: p.work ? (steer?.pace ?? 1) * comfort(p) : steer?.pace,
       last: a.path.length === 1,
       obstructed: (to) =>
         !!(steer && (!this.nav.clearPath(p, to) || !this.nav.clearPath(to, dest))) ||
@@ -782,8 +786,11 @@ export class World {
   }
   step() {
     this.state.tick++
-    for (const p of this.state.people) {
-      const prior = p.feet ? { x: p.x, z: p.z, yaw: p.yaw } : undefined
+    const before = this.state.interoception
+      ? this.state.people.map(({ x, z, yaw }) => ({ x, z, yaw }))
+      : undefined
+    for (const [index, p] of this.state.people.entries()) {
+      const prior = p.feet ? before?.[index] ?? { x: p.x, z: p.z, yaw: p.yaw } : undefined
       if (p.head && this.state.tick >= headEnd(p.head)) delete p.head
       if (p.expression && this.state.tick >= finishFace(p.expression)) delete p.expression
       if (p.recovery && this.state.tick - p.recovery.tick >= releaseTicks) delete p.recovery
@@ -834,6 +841,9 @@ export class World {
         if (this.state.tick >= until) delete p.fixation
       }
     }
+    // Resolve transfers first so the new owner bears the load on the same
+    // tick regardless of which actor was stepped first.
+    if (before) this.state.people.forEach((p, i) => exert(this.state, p, before[i]))
     // All speakers and listeners have moved before testing this word.
     if (this.state.pacedSpeech) {
       const masks = this.state.competingSpeech ? listenTogether(this.state) : undefined

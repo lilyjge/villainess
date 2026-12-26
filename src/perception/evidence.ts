@@ -1,3 +1,4 @@
+import type { Sensation } from '../world/effort.ts'
 import type { Command, Effect, Touch } from '../world/types.ts'
 
 // These values can cross the boundary into a single character's history.
@@ -35,6 +36,7 @@ export type Self = {
   tick: number
   activity: Activity
   speaking?: boolean
+  exertion?: Sensation[]
   head?: 'pitch' | 'yaw' | 'roll'
   step?: { index: number; total: number; pending?: boolean }
   posture?: 'lowering' | 'seated' | 'rising'

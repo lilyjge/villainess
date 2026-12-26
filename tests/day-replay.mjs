@@ -11,7 +11,19 @@ for (const dir of process.argv.slice(2)) {
   const replay = new Replay(tape)
   // A reply at the same tick can change the command queue after exposure.
   // Its start and all physical transfers occur on a subsequent world step.
+  // Node and Chromium can round trigonometry differently by an ulp.
+  // Compare all continuous pose channels to the same metric tolerance.
+  // Topology, discrete state, events and physical ownership stay exact.
   let error = 0
+  function pose(actual, expected) {
+    if (typeof expected === 'number') {
+      assert.equal(typeof actual, 'number')
+      error = Math.max(error, Math.abs(actual - expected))
+    } else if (expected && typeof expected === 'object') {
+      assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort())
+      for (const name of Object.keys(expected)) pose(actual[name], expected[name])
+    } else assert.deepEqual(actual, expected)
+  }
   for (const { state } of moments) {
     const actual = replay.at(state.tick)
     assert.deepEqual(actual.items, state.items)
@@ -21,12 +33,13 @@ for (const dir of process.argv.slice(2)) {
       const other = actual.people[i]
       for (const key of ['x', 'z', 'yaw', 'motion', 'stride'])
         error = Math.max(error, Math.abs(other[key] - p[key]))
-      assert.deepEqual(other.gaze, p.gaze)
+      pose(other.gaze, p.gaze)
       const offset = (who) =>
         who.head && inclination(who.head, actual.tick, who.gaze.pitch, who.gaze.yaw)
-      if (other.head?.start !== actual.tick) assert.deepEqual(offset(other), offset(p))
-      assert.deepEqual(other.feet, p.feet)
-      assert.deepEqual(other.carriage, p.carriage)
+      if (other.head?.start !== actual.tick) pose(offset(other), offset(p))
+      pose(other.feet, p.feet)
+      pose(other.work, p.work)
+      pose(other.carriage, p.carriage)
       assert.deepEqual(other.support, p.support)
       assert.deepEqual(other.ear, p.ear)
       assert.deepEqual(faceAt(other.expression, actual.tick), faceAt(p.expression, state.tick))

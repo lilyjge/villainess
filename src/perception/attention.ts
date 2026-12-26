@@ -12,6 +12,7 @@ export type Trigger =
   | 'sound'
   | 'touch'
   | 'cold'
+  | 'effort'
   | 'progress'
 export type Focus = 'ordinary' | 'busy' | 'watching'
 export type Sample = {

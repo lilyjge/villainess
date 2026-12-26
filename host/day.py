@@ -138,6 +138,7 @@ def setup(args):
         "timedOffers": True,
         "balanced": True,
         "planted": True,
+        "interoception": True,
     }
     if getattr(args, "setting", None):
         layout = json.loads(args.setting.read_text())

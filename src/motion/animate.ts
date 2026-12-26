@@ -1,6 +1,7 @@
 import { Quaternion, Vector3 } from 'three'
 import { tau, type Gait } from '../core/gait.ts'
 import { clamp, ease, mix } from '../core/plan.ts'
+import type { Work } from '../world/effort.ts'
 import type { Posture } from '../world/posture.ts'
 import { limb, type Footing } from '../world/footing.ts'
 import type { Inclination } from '../world/head.ts'
@@ -27,6 +28,7 @@ export type Motion = Gait & {
   carrying: boolean
   swing?: number
   feet?: Footing
+  work?: Work
   pose(): Pose
   headTurn(t: number, p: Pose): { drift: number; rest: number; aside: number; yaw: number }
   gripTarget?: { x: number; y: number; z: number }
@@ -48,7 +50,9 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     phase = a.stride,
     sway = Math.sin(phase + 0.05)
   const turn = clamp(a.turn / 4, -1, 1)
-  const breath = Math.sin(t * 1.83) * 0.77 + Math.sin(t * 2.94) * 0.23
+  const breath =
+    (Math.sin(t * 1.83 + (a.work?.phase ?? 0)) * 0.77 + Math.sin(t * 2.94) * 0.23) *
+    (1 + 0.3 * (a.work?.air ?? 0))
   const { drift, rest, aside, yaw } = a.headTurn(t, p)
   r.group.position.set(a.x, 0, a.z)
   r.group.rotation.y = a.yaw

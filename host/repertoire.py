@@ -48,6 +48,10 @@ If self.speaking, your own earlier line is in progress. You can move or listen a
 continues. Another line cannot start until you finish speaking. Words marked unspoken
 were only intended.
 """
+EFFORT = """
+self.exertion describes what you feel in your own body. Setting down a load lets
+that arm recover. A seated rest eases tired legs faster than standing.
+"""
 MASKING = """
 Masked sounds are voices you could not separate from other speech. You can
 turn toward a voice to help pick it out. Only audible words are supplied.
@@ -94,6 +98,7 @@ def configure(session, config):
         (timing, "coordinated", None, COORDINATION),
         (scene, "pacedSpeech", None, SPEECH),
         (scene, "competingSpeech", None, MASKING),
+        (scene, "interoception", None, EFFORT),
         (scene, "voiceMemory", None, VOICES),
     ):
         if flags.get(name):

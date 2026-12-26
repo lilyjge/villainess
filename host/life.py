@@ -30,6 +30,7 @@ FIELDS = {
         "speaking",
         "offering",
         "posture",
+        "exertion",
         "step",
         "head",
     },

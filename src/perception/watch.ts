@@ -1,3 +1,4 @@
+import { strained } from '../world/effort.ts'
 import { hz } from '../world/types.ts'
 import { picture, type Sample, type Selection, type Trigger } from './attention.ts'
 import type { Cue, Self, Sight } from './evidence.ts'
@@ -30,6 +31,7 @@ export class Watch {
   private lastMotion = -Infinity
   private lastReveal = -Infinity
   private lastCold = 0
+  private exertionAlert = false
   private lastSounds = new Map<string, number>()
   private lastTouches = new Map<string, number>()
   private cues: Cue[] = []
@@ -40,6 +42,7 @@ export class Watch {
 
   constructor(self: Self, opening: Sight, compare: Compare, watchStart = false) {
     this.self = self
+    this.exertionAlert = strained(self.exertion)
     this.lastView = opening
     this.lastSelection = opening.tick
     this.compare = compare
@@ -67,6 +70,12 @@ export class Watch {
           (e.paused && !this.self.paused)
         )
           flags.add('progress')
+        // Let sustained strain compete for attention once. Recover well
+        // below the threshold before waking on another episode.
+        if (strained(e.exertion)) {
+          if (!this.exertionAlert) flags.add('effort')
+          this.exertionAlert = true
+        } else if (!e.exertion?.some((x) => x.endsWith('working'))) this.exertionAlert = false
         this.self = e
       } else if (e.sense === 'hearing') {
         const key = e.sound + e.bearing

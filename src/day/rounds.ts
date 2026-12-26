@@ -230,6 +230,7 @@ export class Rounds {
       timedOffers: true,
       balanced: true,
       planted: true,
+      interoception: true,
       northHall,
       bench,
     })

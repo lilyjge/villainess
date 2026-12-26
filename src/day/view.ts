@@ -1,4 +1,5 @@
 import './style.css'
+import { feltWork } from '../world/effort.ts'
 import { use, edit, configuration, type Draft } from './setup.ts'
 import { ActionCamera } from './camera.ts'
 import { receipts } from './usage.ts'
@@ -445,6 +446,11 @@ async function start() {
         .filter((i) => 'owner' in i.location && i.location.owner === body.id)
         .map((i) => i.label)
         .join(', ') || 'Empty hands'
+    $('#exertion').hidden = !body.work
+    if (body.work) {
+      const sensations = feltWork(body.work)
+      $('#exertion p').textContent = sensations ? sensations.join(' · ') : 'At ease'
+    }
     const stage = body.active?.order
     if (stage)
       $('#hands').textContent +=

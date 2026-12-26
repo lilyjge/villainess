@@ -114,6 +114,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     motion: p.motion,
     swing: p.carriage?.swing,
     feet: p.feet,
+    work: p.work,
     stride: p.feet ? footPhase(p.feet) : p.stride,
     turn: p.turn,
     time,

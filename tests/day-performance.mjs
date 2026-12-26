@@ -30,6 +30,7 @@ await visualWorker(async (page, { browser }) => {
       room.passing = 'yield'
       room.balanced = true
       room.planted = true
+      room.interoception = true
       room.pacedSpeech = true
       const cast = room.people
       room.people = Array.from({ length: count }, (_, i) => ({
