@@ -16,7 +16,8 @@ import { findSeat, seatClear, validSupport } from './seat.ts'
 import { seatTicks, torso } from './posture.ts'
 import { anticipate } from './passing.ts'
 import { contact, indicate, moveLid } from './contact.ts'
-import { articulate, notice, orient, speechTicks } from './acoustics.ts'
+import { validEar } from './masking.ts'
+import { articulate, listenTogether, notice, orient, speechTicks } from './acoustics.ts'
 import { contactTick, handTicks, hz, releaseTicks, slideLimit } from './types.ts'
 import type {
   Body,
@@ -175,6 +176,12 @@ export class World {
           !Number.isFinite(tracking.velocity.y))
       )
         throw Error('Invalid pursuit')
+      if (
+        p.ear !== undefined &&
+        (!s.competingSpeech ||
+          !validEar(p.ear, s.tick, (id) => id !== p.id && s.people.some((b) => b.id === id)))
+      )
+        throw Error('Invalid listening state')
       if (!validSupport(s, p)) throw Error('Invalid body support')
       if (p.expression !== undefined && !validDisplay(p.expression, s.tick))
         throw Error('Invalid facial movement')
@@ -416,13 +423,14 @@ export class World {
       notice(this.state, other, event, 13 + ((i * 5 + this.state.tick) % 11)),
     )
   }
-  private utter(p: Body) {
+  private utter(p: Body, maskedFor?: string[]) {
     const line = p.utterance
     if (!line || line.parts[0].tick > this.state.tick) return
     const { text } = line.parts.shift()!
     this.emit(p, {
       kind: 'word',
       voice: { text, volume: line.volume },
+      ...(maskedFor ? { maskedFor } : {}),
       at: torso(p, 1.53),
     })
     if (this.state.responsive) this.signalVoice()
@@ -687,7 +695,10 @@ export class World {
       }
     }
     // All speakers and listeners have moved before testing this word.
-    if (this.state.pacedSpeech) for (const p of this.state.people) this.utter(p)
+    if (this.state.pacedSpeech) {
+      const masks = this.state.competingSpeech ? listenTogether(this.state) : undefined
+      for (const p of this.state.people) this.utter(p, masks?.get(p.id))
+    }
   }
   advance(ticks: number) {
     if (!Number.isSafeInteger(ticks) || ticks < 0) throw new Error('Expected a count of ticks')

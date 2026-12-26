@@ -1,11 +1,59 @@
 import { angle, clamp, distance } from '../core/plan.ts'
 import { torso } from './posture.ts'
 import { obstructs, throughWall } from './geometry.ts'
-import type { Body, Event, State, Utterance, Voice } from './types.ts'
+import { endUnit, integrate, type Channel } from './masking.ts'
+import type { Body, Event, State, Utterance, Voice, XYZ } from './types.ts'
 import type { Sound } from '../perception/evidence.ts'
 
 export type Familiar = ReadonlyMap<string, string>
 const levels = { call: 74, normal: 59, whisper: 37, step: 36, knock: 46, slide: 50 }
+
+function acoustics(s: State, p: Body, at: XYZ, source: number) {
+  const ear = torso(p, 1.55)
+  const r = Math.hypot(distance(ear, at), ear.y - at.y)
+  let loss = 20 * Math.log10(Math.max(1, r))
+  if (throughWall(ear, at, s)) loss += 31
+  for (const panel of s.panels) if (!panel.open && obstructs(ear, at, panel)) loss += panel.loss
+  const bearing = angle(Math.atan2(at.x - ear.x, at.z - ear.z) - p.yaw - p.gaze.yaw)
+  return { level: source - loss, bearing }
+}
+
+// Sample all sounding mouths after bodies move and before any of this
+// tick's words finish. No use of unsounded text, total duration or goals.
+export function listenTogether(s: State) {
+  const mouths = s.people.flatMap((p) =>
+    p.utterance
+      ? [
+          {
+            stream: p.id,
+            at: torso(p, 1.53),
+            source: levels[p.utterance.volume],
+            ends: p.utterance.parts[0].tick === s.tick,
+          },
+        ]
+      : [],
+  )
+  const masked = new Map<string, string[]>()
+  for (const p of s.people) {
+    const voices: Channel[] = []
+    for (const { stream, at, source } of mouths)
+      if (stream !== p.id) {
+        const sound = acoustics(s, p, at, source)
+        if (sound.level >= 20) voices.push({ stream, ...sound })
+      }
+    if (!voices.length && !p.ear) continue
+    const ear = (p.ear ??= { evidence: [] })
+    integrate(ear, s.tick, voices)
+    for (const { stream, ends } of mouths)
+      if (ends && endUnit(ear, stream)) {
+        const list = masked.get(stream) ?? []
+        list.push(p.id)
+        masked.set(stream, list)
+      }
+    if (!ear.focus && !ear.evidence.length) delete p.ear
+  }
+  return masked
+}
 
 export function hear(s: State, p: Body, e: Event, familiar?: Familiar): Sound | null {
   // The whole utterance belongs to the spectator log. When speech is
@@ -13,14 +61,13 @@ export function hear(s: State, p: Body, e: Event, familiar?: Familiar): Sound | 
   if (e.kind === 'voice' && s.pacedSpeech) return null
   if ((e.kind !== 'noise' && e.kind !== 'voice' && e.kind !== 'word') || p.id === e.actor)
     return null
-  const ear = torso(p, 1.55)
-  const r = Math.hypot(distance(ear, e.at), ear.y - e.at.y)
-  let loss = 20 * Math.log10(Math.max(1, r))
-  if (throughWall(ear, e.at, s)) loss += 31
-  for (const panel of s.panels) if (!panel.open && obstructs(ear, e.at, panel)) loss += panel.loss
-  const level = levels[e.kind === 'noise' ? e.sound : e.voice.volume] - loss
+  const { level, bearing: a } = acoustics(
+    s,
+    p,
+    e.at,
+    levels[e.kind === 'noise' ? e.sound : e.voice.volume],
+  )
   if (level < 20) return null
-  const a = angle(Math.atan2(e.at.x - ear.x, e.at.z - ear.z) - p.yaw - p.gaze.yaw)
   const sound: Sound = {
     tick: e.tick,
     sense: 'hearing',
@@ -36,6 +83,7 @@ export function hear(s: State, p: Body, e: Event, familiar?: Familiar): Sound | 
     strength: level < 34 ? 'faint' : level < 53 ? 'clear' : 'loud',
   }
   if (e.kind !== 'noise') {
+    if (e.kind === 'word' && e.maskedFor?.includes(p.id)) return { ...sound, masked: true }
     if (level >= 34) sound.words = e.voice.text
     const timbre = s.people.find((b) => b.id === e.actor)?.voice
     const name = timbre && familiar?.get(timbre)

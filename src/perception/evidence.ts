@@ -22,6 +22,7 @@ export type Sound = {
   bearing: 'ahead' | 'behind' | 'left' | 'right'
   strength: 'faint' | 'clear' | 'loud'
   words?: string
+  masked?: true
   speaker?: string
   // A dated resemblance to an earlier sound in this listener's history.
   similarVoiceAt?: number

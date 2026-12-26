@@ -202,6 +202,7 @@ export class Rounds {
       responsive: true,
       pacedSpeech: true,
       voiceMemory: true,
+      competingSpeech: true,
       passing: true,
       timedOffers: true,
       northHall,

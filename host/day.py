@@ -152,6 +152,7 @@ def setup(args):
         "residents": cast,
         "pacedSpeech": True,
         "voiceMemory": True,
+        "competingSpeech": True,
         "passing": True,
         "timedOffers": True,
     }
@@ -390,6 +391,11 @@ You hear phrases over time and may miss parts of a sentence. Give others time to
 If self.speaking, your own earlier line is in progress. You can move or listen as it
 continues. Another line cannot start until you finish speaking. Words marked unspoken
 were only intended.
+"""
+            if config["scene"].get("competingSpeech"):
+                session.instructions += """
+Masked sounds are voices you could not separate from other speech. You can
+turn toward a voice to help pick it out. Only audible words are supplied.
 """
             voices = config["scene"].get("voiceMemory", False)
             if voices:

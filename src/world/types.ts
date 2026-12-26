@@ -1,3 +1,4 @@
+import type { Ear } from './masking.ts'
 import type { SeatPlan } from './seat.ts'
 import type { Support } from './posture.ts'
 import type { Display, Expression } from './expression.ts'
@@ -49,6 +50,7 @@ export type Room = {
   responsive?: boolean
   pacedSpeech?: boolean
   voiceMemory?: boolean
+  competingSpeech?: boolean
   passing?: boolean
   timedOffers?: boolean
   coldPerSecond?: number
@@ -132,6 +134,7 @@ export type Body = Required<Spawn> &
     speechFrom?: number
     speechUntil?: number
     utterance?: Utterance
+    ear?: Ear
     glance?: { start: number; from: Gaze; yaw: number }
     fixation?: { until: number; target: XYZ | Gaze; motion?: { tick: number; velocity: XYZ } }
     revision: number
@@ -177,7 +180,7 @@ export type Change =
   | { kind: 'door'; open: boolean; at: XYZ }
   | { kind: 'noise'; sound: 'step' | 'knock' | 'slide'; at: XYZ }
   | { kind: 'voice'; voice: Voice; at: XYZ }
-  | { kind: 'word'; voice: Voice; at: XYZ }
+  | { kind: 'word'; voice: Voice; at: XYZ; maskedFor?: string[] }
   | { kind: 'touch'; touch: Touch }
   | { kind: 'fail'; why: Failure }
   | { kind: 'gap'; capability: string }

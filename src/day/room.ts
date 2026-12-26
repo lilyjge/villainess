@@ -150,6 +150,7 @@ type DayScene = {
   responsive?: boolean
   pacedSpeech?: boolean
   voiceMemory?: boolean
+  competingSpeech?: boolean
   passing?: boolean
   timedOffers?: boolean
   northHall?: boolean
@@ -162,6 +163,7 @@ export function dayScene({
   responsive,
   pacedSpeech,
   voiceMemory,
+  competingSpeech,
   passing,
   timedOffers,
   northHall,
@@ -174,6 +176,7 @@ export function dayScene({
     : court(cast, !!decorate, !!responsive, northHall, bench)
   if (pacedSpeech) trial.setup.pacedSpeech = true
   if (voiceMemory) trial.setup.voiceMemory = true
+  if (pacedSpeech && competingSpeech) trial.setup.competingSpeech = true
   if (passing) trial.setup.passing = true
   if (timedOffers) trial.setup.timedOffers = true
   return trial
