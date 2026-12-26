@@ -30,8 +30,10 @@ const help: Record<Target['action'], string> = {
 function target(): Target | null {
   const action = tool()
   switch (action) {
-    case 'follow':
-      return { action, gap: Number(select('followGap').value) }
+    case 'follow': {
+      const gap = select('followGap').value
+      return gap === 'beside' ? { action, gap: 'beside' } : { action, gap: Number(gap) }
+    }
     case 'approach':
       return { action, shortOf: Number(select('standOff').value) }
     case 'walk':

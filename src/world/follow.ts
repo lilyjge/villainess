@@ -1,3 +1,4 @@
+import { besideStep } from './alongside.ts'
 import { walkingLimits } from '../core/walking.ts'
 import { hz, speed } from '../core/gait.ts'
 import { clamp } from '../core/plan.ts'
@@ -16,6 +17,7 @@ export function guidedStep(p: Body, tick: number, gap: number) {
   const velocity = f.motion.velocity
   const x = f.target.x + age * velocity.x
   const z = f.target.z + age * velocity.z
+  if (p.active?.alignment) return besideStep(p, { x, z }, gap, p.active.alignment)
   const dx = x - p.x,
     dz = z - p.z
   const range = Math.hypot(dx, dz)

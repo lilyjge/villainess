@@ -1,7 +1,7 @@
 // Exercise the interactive routines with their actual private cameras.
 // The observer below only takes measurements. No hosted decisions.
 import { parseArgs } from 'node:util'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { visualWorker } from '../scripts/visual-worker.mjs'
@@ -13,6 +13,7 @@ const { values } = parseArgs({
     seconds: { type: 'string', default: '90' },
     seed: { type: 'string', default: '109' },
     qing: { type: 'boolean' },
+    cast: { type: 'string' },
     independent: { type: 'boolean' },
     out: { type: 'string' },
   },
@@ -22,6 +23,11 @@ const seconds = Number(values.seconds),
 assert.ok(Number.isSafeInteger(seed) && seed >= 0 && seed <= 0xffffffff)
 assert.ok(Number.isSafeInteger(seconds) && seconds >= 1 && seconds <= 600)
 if (values.out) await mkdir(values.out, { recursive: true })
+const residents = values.cast
+  ? JSON.parse(await readFile(values.cast, 'utf8'))
+  : values.qing
+    ? qing
+    : cast
 await visualWorker(async (page) => {
   const { metrics, contacts, pauses, summary, json } = await page.evaluate(
     async ({ cast, seconds, seed, save }) => {
@@ -191,11 +197,7 @@ await visualWorker(async (page) => {
       }
     },
     {
-      cast: values.qing
-        ? values.independent
-          ? qing.map(({ joinWalks, ...person }) => person)
-          : qing
-        : cast,
+      cast: values.independent ? residents.map(({ joinWalks, ...person }) => person) : residents,
       seconds,
       seed,
       save: !!values.out,

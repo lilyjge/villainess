@@ -81,6 +81,43 @@ test('closing speed depends on relative motion and the feet can wait without a b
   if (command.action === 'walk') command.follow = 0
   assert.throws(() => new World(invalid), /following/)
 })
+test('alignment requires a valid sight-guided walk and survives a save only with it', () => {
+  const { w, p, see, step } = trial()
+  const pair = { ...step, alongside: true as const }
+  assert.equal(w.enqueue(p.id, { ...pair, follow: undefined }), false)
+  assert.ok(w.enqueue(p.id, pair))
+  const pending = w.save()
+  const next = pending.state.people[0].queue[0]
+  if ('follow' in next) delete next.follow
+  assert.throws(() => new World(pending), /following/)
+  assert.ok(see(p.z - 1.6, -0.015))
+  w.advance(4)
+  p.active!.alignment = { yaw: Math.PI, side: -1, pace: 1.05, room: 5 }
+  const copy = new World(w.save())
+  w.advance(5)
+  copy.advance(5)
+  assert.deepEqual(copy.state, w.state)
+  for (const bad of [
+    { yaw: NaN },
+    { pace: 3 },
+    { pace: -1 },
+    { side: 0 },
+    { room: -5 },
+    { room: 2.5 },
+  ]) {
+    const saved = w.save()
+    Object.assign(saved.state.people[0].active!.alignment!, bad)
+    assert.throws(() => new World(saved), /alignment/)
+  }
+  const cmd = p.active!.command
+  if (cmd.action === 'walk') {
+    delete cmd.follow
+    assert.throws(() => new World(w.save()), /following/)
+    delete cmd.alongside
+    assert.throws(() => new World(w.save()), /alignment/)
+  }
+})
+
 test('a visible point past a low barrier cannot pull a walker through it', () => {
   const { w, p, step, see } = trial(true)
   w.enqueue(p.id, step)

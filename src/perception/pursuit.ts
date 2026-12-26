@@ -1,4 +1,5 @@
 import { Vector3, Vector4, type Matrix4 } from 'three'
+import type { Point } from '../core/plan.ts'
 import { depthAt, type Surface } from './flow.ts'
 import type { UV } from './projection.ts'
 import { contactTick, hz, type XYZ } from '../world/types.ts'
@@ -290,6 +291,28 @@ export class Pursuit {
   private trace: Field[] = []
   private focus?: Focus
   status?: 'following' | 'lost' | 'finished'
+  // Visible corridor in the latest view. A short unobserved step can
+  // still be blocked physically. No ray is cast beyond these pixels.
+  room(from: Point, to: Point) {
+    const f = this.trace.at(-1)
+    if (!f) return false
+    const dx = to.x - from.x,
+      dz = to.z - from.z,
+      d2 = dx * dx + dz * dz
+    if (d2 < 0.01) return false
+    let votes = 0
+    for (let y = 1; y < h; y += 4)
+      for (let x = 1; x < w; x += 4) {
+        const q = point(f, x, y)
+        if (q.y < 0.075 || q.y > 1.74) continue
+        const u = q.x - from.x,
+          v = q.z - from.z
+        const t = (u * dx + v * dz) / d2
+        if (t < 0.15 || t > 1.06) continue
+        if ((u - dx * t) ** 2 + (v - dz * t) ** 2 < 0.39 ** 2 && ++votes >= 4) return false
+      }
+    return true
+  }
   expired(tick: number) {
     return !!this.focus && tick >= this.focus.until
   }

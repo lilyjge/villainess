@@ -33,10 +33,11 @@ def patch_center(image):
 
 
 class Control(Script):
-    def __init__(self, sign, load):
+    def __init__(self, sign, load, beside=False):
         super().__init__()
         self.sign = sign
         self.load = load
+        self.beside = beside
         self.inputs = []
         self.status = []
 
@@ -58,17 +59,20 @@ class Control(Script):
                         "uv": patch_center(picture),
                     }
                 else:
-                    action = {"action": "walk", "left": self.sign * 2.35, "forward": 4.65}
+                    if self.beside:
+                        action = {"action": "walk", "left": 0, "forward": 8.5}
+                    else:
+                        action = {"action": "walk", "left": self.sign * 2.35, "forward": 4.65}
             elif uv := patch_center(picture):
                 action = {
                     "action": "follow",
-                    "gap": 0.96 if self.load else 1.35,
+                    "gap": "beside" if self.beside else (0.96 if self.load else 1.35),
                     "frame": picture["frame"],
                     "uv": uv,
                 }
         reply = finish(action=action, speech=speech, delay=3)
         reply["finish"].update(belief=None, face=None, head=None)
-        return (100 if seat else 3000 if not self.load else 400), reply
+        return (100 if seat else 400 if self.load or self.beside else 3000), reply
 
 
 async def run(root, sign, mode):
@@ -87,6 +91,8 @@ async def run(root, sign, mode):
         room.update(tables=[], items=[])
         walker.update(x=13, z=-10.8, yaw=math.pi, fabric=0x30FB39)
         layout["places"]["Bench"]["z"] = -9.03
+        if mode == "beside":
+            listener.update(x=13 + sign * 0.38, z=-9.31)
         if mode == "hidden":
             room["panels"].append(
                 {
@@ -114,7 +120,7 @@ async def run(root, sign, mode):
         speed=1,
         interval=3,
     )
-    control = Control(sign, mode == "object")
+    control = Control(sign, mode == "object", mode == "beside")
     with patch("host.day.Rehearsal", return_value=control):
         await play(args)
     tape = args.out / "day.json"
@@ -149,6 +155,12 @@ async def run(root, sign, mode):
         if mode == "object":
             assert abs(frames[-1]["items"][0]["location"]["at"]["x"] - (13 + sign * 0.16)) < 1e-5
             assert a["z"] < listener["z"] - 0.65
+        elif mode == "beside":
+            assert any(
+                p["active"] and p["active"].get("alignment")
+                for p in (f["people"][0] for f in frames)
+            )
+            assert (a["x"] - b["x"]) * sign > 0.68 and abs(a["z"] - b["z"]) < 0.78
         else:
             assert (13 - a["x"]) * sign > 0.9
             assert 1.2 < math.hypot(a["x"] - b["x"], a["z"] - b["z"]) < 1.72
@@ -163,7 +175,7 @@ async def run(root, sign, mode):
 
 async def check(root):
     root.mkdir(parents=True, exist_ok=True)
-    for mode in ["walking", "object", "hidden"]:
+    for mode in ["beside", "walking", "object", "hidden"]:
         a = await run(root, 1, mode)
         b = await run(root, -1, mode)
         assert (a == b) == (mode == "hidden")

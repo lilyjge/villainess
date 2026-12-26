@@ -1,3 +1,4 @@
+import type { Alignment } from './alongside.ts'
 import type { Brace } from './brace.ts'
 import type { Glyph, Lettering, Writing } from './writing.ts'
 import type { Correction, Stroke } from '../core/motor.ts'
@@ -144,6 +145,7 @@ export type Command =
       facing?: number
       pitch?: number
       allowNear?: boolean
+      alongside?: true
       follow?: number // desired distance to the latest visual fixation
       trail?: Point[]
     }
@@ -170,6 +172,7 @@ export type Active = {
   encounters?: Rect[]
   laneUntil?: number
   aside?: { at: Point; yaw: number }
+  alignment?: Alignment
   steering?: { until: number; yaw: number; pace: number }
   hinge?: number
   panel?: { index: number; from: number; to: number; at: XYZ; ticks: number }

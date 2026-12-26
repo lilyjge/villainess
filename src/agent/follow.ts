@@ -1,5 +1,6 @@
 import type { Pursuit } from '../perception/pursuit.ts'
 import type { UV } from '../perception/projection.ts'
+import { align } from '../world/alongside.ts'
 import { steer } from '../core/motor.ts'
 import { correctable, handDrive } from '../world/correction.ts'
 import { validGap } from '../world/follow.ts'
@@ -12,8 +13,10 @@ export function beginFollowing(
   tracker: Pursuit | undefined,
   frame: number,
   uv: UV,
-  gap: number,
+  requested: number | 'beside',
+  alongside = requested === 'beside',
 ) {
+  const gap = requested === 'beside' ? 1.08 : requested
   if (!tracker || !validGap(gap) || p.support || p.bend || p.recovery?.bend) return false
   // A late reply needs an unbroken chain from its leased exposure.
   const gaze = tracker.follow(frame, uv, world.state.tick, true)
@@ -24,6 +27,7 @@ export function beginFollowing(
     to: { x: target.x, z: target.z },
     trail: [],
     follow: gap,
+    ...(alongside ? { alongside: true as const } : {}),
   }
   if (!world.enqueue(p.id, command)) return false
   return world.fixate(p.id, target, ticks, velocity, true)
@@ -69,5 +73,16 @@ export function renew(world: World, p: Body, tracker: Pursuit) {
   }
   const aim = tracker.advance()
   if (!aim) return false
+  const a = p.active
+  if (a?.command.action === 'walk' && a.command.alongside) {
+    const alignment = align(
+      p,
+      aim.target,
+      aim.velocity,
+      (mid, to) => tracker.room(p, mid) && tracker.room(mid, to),
+      a.alignment,
+    )
+    if (alignment) a.alignment = alignment
+  }
   return world.fixate(p.id, aim.target, aim.ticks, aim.velocity, tracker.walking)
 }

@@ -1,6 +1,6 @@
 """Briefly pace a visible detail, even while a later decision is pending."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -11,7 +11,7 @@ from .writing import Writing, WritingChoice, WritingFinal, WritingFinish
 
 
 class Follow(Reply):
-    gap: float = Field(ge=0.85, le=3)
+    gap: Annotated[float, Field(ge=0.85, le=3)] | Literal["beside"]
     frame: int
     uv: UV
     action: Literal["follow"]
@@ -37,7 +37,8 @@ class FollowingChoice(WritingChoice):
 
 
 FOLLOW = """
-While standing, follow a visible patch on foot for up to 12s. Give gap (0.85–3 m),
-frame, uv, action "follow". Aim for a distinct detail. Stops on lost sight or a block.
+While standing, follow a visible patch on foot for up to 12s. Give gap (0.85–3 m
+behind, or "beside" to come alongside when there is space), frame, uv, action
+"follow". Aim for a distinct detail. Stops on lost sight or a block.
 It can drift. A new look redirects you. Use alone outside a sequence.
 """

@@ -14,6 +14,7 @@ import {
 import { startWriting, unfinished, validLine, validMedium, validWriting, write } from './writing.ts'
 import { atEase, validWork, exert, comfort } from './effort.ts'
 import { feetReady, standing, stepFeet, validFeet } from './footing.ts'
+import { validAlignment } from './alongside.ts'
 import { guidedStep, validGap } from './follow.ts'
 import { atRest, followGaze, validAim } from './eye-head.ts'
 import { carryThrough, turnLead } from './carriage.ts'
@@ -94,6 +95,7 @@ function validate(cmd: Command) {
     case 'walk':
       return (
         validPoint(cmd.to) &&
+        (cmd.alongside === undefined || (cmd.alongside === true && cmd.follow !== undefined)) &&
         (cmd.follow === undefined ||
           (validGap(cmd.follow) &&
             cmd.trail?.length === 0 &&
@@ -226,12 +228,17 @@ export class World {
           Math.abs(p.carriage.swing) > 1.01)
       )
         throw Error('Invalid arm motion')
+      for (const step of [p.active?.command, ...p.queue, ...(p.paused?.remaining ?? [])]) {
+        if (step?.action === 'walk' && ('follow' in step || 'alongside' in step) && !validate(step))
+          throw Error('Invalid following distance')
+      }
       if (
-        p.active?.command?.action === 'walk' &&
-        p.active.command.follow !== undefined &&
-        !validate(p.active.command)
+        p.active?.alignment !== undefined &&
+        (p.active.command.action !== 'walk' ||
+          !p.active.command.alongside ||
+          !validAlignment(p.active.alignment))
       )
-        throw Error('Invalid following distance')
+        throw Error('Invalid walking alignment')
       if (!validEncounters(p.active?.encounters)) throw Error('Invalid contact regions')
       const { progress, laneUntil, aside } = p.active ?? {}
       if (
@@ -1114,10 +1121,13 @@ export class World {
         if (motion && !('yaw' in target)) {
           const d = this.state.tick - motion.tick
           const v = motion.velocity
-          this.look(
-            p,
-            bearingTo(p, { x: target.x + v.x * d, y: target.y + v.y * d, z: target.z + v.z * d }),
-          )
+          const bearing = bearingTo(p, {
+            x: target.x + v.x * d,
+            y: target.y + v.y * d,
+            z: target.z + v.z * d,
+          })
+          if (a?.alignment) bearing.yaw -= clamp(0.38 * bearing.yaw, -0.47, 0.47)
+          this.look(p, bearing)
         } else this.look(p, 'yaw' in target ? target : bearingTo(p, target))
         if (this.state.tick >= until) delete p.fixation
       }

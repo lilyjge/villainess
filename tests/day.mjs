@@ -24,6 +24,7 @@ for (const file of [
   'follow-crossing',
   'follow-court',
   'company',
+  'alongside',
   'follow-rate',
   'orient',
   'talkers',

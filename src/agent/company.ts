@@ -99,7 +99,7 @@ export class Company {
     if (!uv || !world.interrupt(p.id, 'company')) return false
     this.last = undefined
     this.next = tick + 10
-    if (!beginFollowing(world, p, tracker, tick, uv, 1.03 + this.variation / 64)) {
+    if (!beginFollowing(world, p, tracker, tick, uv, 1.03 + this.variation / 64, true)) {
       this.ready = tick + hz
       world.resume(p.id)
     }

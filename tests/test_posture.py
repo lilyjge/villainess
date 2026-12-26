@@ -59,10 +59,16 @@ class PostureTest(unittest.TestCase):
             )
 
         check()
-        for invalid in [{"frame": 1}, {"uv": [-0.05, 0.48]}, {"frame": 3}]:
+        check(gap="beside")
+        for invalid in [
+            {"frame": 1},
+            {"uv": [-0.05, 0.48]},
+            {"frame": 3},
+            {"gap": "beside", "frame": 1},
+        ]:
             with self.assertRaises(InvalidReply):
                 check(**invalid)
-        for invalid in [{"gap": 0.84}, {"gap": 3.01}, {"id": "other"}]:
+        for invalid in [{"gap": 0.84}, {"gap": 3.01}, {"id": "other"}, {"gap": "behind"}]:
             with self.assertRaises(ValidationError):
                 check(**invalid)
 

@@ -14,7 +14,7 @@ export type Target =
   | { action: 'walk' | 'look' }
   | { action: 'sit' }
   | { action: 'approach'; shortOf: number }
-  | { action: 'follow'; gap: number }
+  | { action: 'follow'; gap: number | 'beside' }
   | { action: 'point'; hand: Hand }
   | { action: 'strike'; side: Hand; limb: 'foot' | 'hand'; power: number }
   | { action: 'reach' | 'place' | 'open' | 'close' | 'accept'; hand: Hand }

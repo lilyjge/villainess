@@ -145,6 +145,8 @@ try {
     await visible('practice')
     await key('Space')
     await select('aimMode', 'follow')
+    const beside = process.argv.includes('--beside')
+    if (beside) await select('followGap', 'beside')
     await shot('follow-start')
     await page.mouse.click(770, 470)
     await seen('follow')
@@ -154,7 +156,8 @@ try {
     await shot('follow-mid')
     const followed = await save()
     const last = followed.frames.at(-1)
-    assert.equal(last.people[0].active?.command.follow, 1.2)
+    assert.equal(last.people[0].active?.command.follow, beside ? 1.08 : 1.2)
+    assert.equal(!!last.people[0].active?.command.alongside, beside)
     assert.ok(last.people[0].z < -1.4)
     assert.ok(followed.turns.some((t) => t.action?.action === 'follow'))
     await page.setInputFiles('#file', {

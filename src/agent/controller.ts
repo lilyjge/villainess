@@ -12,7 +12,7 @@ type Attempt =
   | ({ action: 'strike'; side: Hand; limb: 'hand' | 'foot'; power: number } & Pixel)
   | { action: 'release'; side: Hand; power: number }
   | ({ action: 'approach'; shortOf: number } & Pixel)
-  | ({ action: 'follow'; gap: number } & Pixel)
+  | ({ action: 'follow'; gap: number | 'beside' } & Pixel)
   | ({ action: 'look' | 'walk' | 'sit' | 'watch' } & Pixel)
   | { action: 'offer'; extend: [number, number, number]; holdSeconds: number; hand: Hand }
   | { action: 'switch'; fromHand: Hand }
