@@ -2,6 +2,7 @@ import type { State, Hand, Voice } from '../world/types.ts'
 import type { Eyes } from '../perception/eyes.ts'
 import type { UV } from '../perception/projection.ts'
 import { aimAt, type Practice, type Target } from './practice.ts'
+import { direction } from './steering.ts'
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const select = (id: string) => el<HTMLSelectElement>(id)
@@ -84,6 +85,9 @@ export function direct(current: () => Practice | undefined, state: () => State, 
   let drag: Drag | undefined
   const use = (input: Parameters<Practice['use']>[0]) => current()?.use(input)
   const turn = (by: number) => use({ action: 'turn', by })
+  const center = el('centerEyes')
+  const ahead = () => use({ action: 'look', yaw: 0, pitch: 0.055 })
+  center.onclick = ahead
   const held = (e: PointerEvent) => {
     const seat = current()?.seat
     if (
@@ -211,8 +215,30 @@ export function direct(current: () => Practice | undefined, state: () => State, 
         if (action.startsWith('go:')) use({ action: 'walk', place: action.slice(3) })
     }
   }
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase()
+    if (direction(k)) current()?.key(k, false)
+  })
+  const release = () => current()?.dropKeys()
+  window.addEventListener('blur', release)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) release()
+  })
+  document.addEventListener('focusin', (e) => {
+    if (
+      e.target instanceof HTMLElement &&
+      e.target.matches('input,select,textarea,[contenteditable]')
+    )
+      release()
+  })
   function key(key: string) {
-    if (current()?.seat === undefined) return false
+    const guide = current()
+    if (guide?.seat === undefined) return false
+    const k = key.toLowerCase()
+    if (direction(k)) {
+      guide.key(k, true)
+      return true
+    }
     switch (key) {
       case 'Enter':
         speak(true)
@@ -221,21 +247,8 @@ export function direct(current: () => Practice | undefined, state: () => State, 
         if (!speech.hidden) speak(false)
         else el('guide').click()
         break
-      case 'q':
-        turn(Math.PI / 6)
-        break
-      case 'e':
-        turn(-Math.PI / 6)
-        break
-      case 'w':
-      case 's':
-      case 'a':
-      case 'd':
-        use({
-          action: 'step',
-          left: key === 'a' ? 0.48 : key === 'd' ? -0.48 : 0,
-          forward: key === 'w' ? 1 : key === 's' ? -0.48 : 0,
-        })
+      case 'c':
+        ahead()
         break
       case 'x':
         use({ action: 'stop' })
@@ -251,6 +264,11 @@ export function direct(current: () => Practice | undefined, state: () => State, 
     refresh() {
       const guide = current()
       if (guide?.seat === undefined) return
+      const yaw = state().people[guide.seat].gaze.yaw
+      const body = yaw < 0 ? '↖ Look ahead' : 'Look ahead ↗'
+      const visible = Math.abs(yaw) > 0.205
+      if (center.hidden === visible) center.hidden = !visible
+      if (visible && center.textContent !== body) center.textContent = body
       const text = guide.status
       if (el('guideState').textContent !== text) el('guideState').textContent = text
     },

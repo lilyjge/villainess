@@ -1,4 +1,5 @@
 import { LocalLog } from './capture.ts'
+import { Steering, type Direction } from './steering.ts'
 import type { Rounds } from './rounds.ts'
 import { motor, type Request } from '../perception/actions.ts'
 import { Projections, type UV } from '../perception/projection.ts'
@@ -51,6 +52,7 @@ const empty = new Projections()
 export class Practice {
   readonly log: LocalLog
   private run: Rounds
+  private steering = new Steering()
   private message = ''
   private until = 0
   constructor(run: Rounds) {
@@ -85,12 +87,41 @@ export class Practice {
   }
   guide(seat?: number, keepMotion = false) {
     if (seat === this.seat) return
+    this.dropKeys()
     this.run.guideSeat(seat, keepMotion)
     this.log.input()
     this.until = 0
   }
+  private steer(motion: ReturnType<Steering['next']>, changed = false) {
+    const p = this.body
+    if (!motion || !p) return
+    const { world } = this.run
+    if (motion === 'stop') {
+      world.cancel(p.id)
+    } else {
+      const old = p.queue.length
+      if (!world.enqueue(p.id, motion)) return
+      world.replaceEarlier(p.id, old)
+      if (changed) world.releaseGaze(p.id)
+    }
+    if (changed)
+      this.record(
+        { action: motion === 'stop' ? 'stop' : motion.action === 'turn' ? 'turn' : 'step' },
+        true,
+      )
+    else this.log.input()
+  }
+  key(key: Direction, pressed: boolean) {
+    const p = this.body
+    if (p) this.steer(this.steering.change(key, pressed, p, this.run.world.state.tick), true)
+  }
+  dropKeys() {
+    if (this.steering.clear()) this.steer('stop', true)
+  }
   step() {
     const { world } = this.run
+    const guided = this.body
+    if (guided) this.steer(this.steering.next(guided, world.state.tick))
     this.run.step(this.log.capture)
     const p = this.body
     if (!p) return
@@ -98,15 +129,18 @@ export class Practice {
     for (let i = events.length - 1; i >= 0 && events[i].tick === state.tick; i--) {
       const e = events[i]
       if (e.actor !== p.id) continue
-      if (e.kind === 'fail') this.report(e.why)
-      else if (e.kind === 'transfer' && !e.via)
+      if (e.kind === 'fail') {
+        // A blocked load or a missed step ends this press.
+        this.steering.clear()
+        this.report(e.why)
+      } else if (e.kind === 'transfer' && !e.via)
         this.report('at' in e.to ? 'set down' : e.to.owner === p.id ? 'picked up' : 'released')
       else if (e.kind === 'door') this.report(e.open ? 'opened' : 'closed')
       else if (e.kind === 'mark' && e.first) this.report('writing')
       else if (e.kind === 'shift' && e.first) this.report('sliding')
     }
   }
-  private record(action: Input | Target, ok: boolean) {
+  private record(action: Input | Target | { action: 'step' | 'turn' | 'stop' }, ok: boolean) {
     if (!ok || this.seat === undefined) {
       this.report(action.action === 'speak' ? 'finish speaking first' : 'try again')
       return false
@@ -145,6 +179,7 @@ export class Practice {
         return this.move({ action: 'point', ...aim, ticks: 96, hand: request.hand }, depth, frame)
       return this.move({ ...request, ...aim }, depth, frame)
     })
+    if (applied && request.action !== 'look') this.steering.clear()
     return this.record(request, applied)
   }
   use(input: Input) {
@@ -210,6 +245,9 @@ export class Practice {
         }
       }
     }
-    return this.record(input, act())
+    const applied = act()
+    if (applied && !['look', 'speak', 'nod', 'shake', 'smile'].includes(input.action))
+      this.steering.clear()
+    return this.record(input, applied)
   }
 }

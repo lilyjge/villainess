@@ -165,7 +165,7 @@ async function start() {
       firstPerson(true)
       control.join(seat, keepMotion)
       $('#hint').textContent =
-        'WASD to step · Q/E to turn · X to stop · Enter to speak · G to watch'
+        'Tap or hold WASD to walk · Q/E to turn · X to stop · Enter to speak · G to watch'
       $('#mode').textContent = 'Local control · No calls'
       $('#saveLocal').hidden = false
     } else {
@@ -214,6 +214,7 @@ async function start() {
     redraw = snap
   }
   function pause(on: boolean) {
+    if (on) practice?.dropKeys()
     paused = on
     acc = 0
     last = performance.now()
@@ -739,6 +740,7 @@ async function start() {
     }
   }
   $('#setup').onclick = () => {
+    practice?.dropKeys()
     receipts(replay?.tape)
     edit(seat)
     editor.showModal()

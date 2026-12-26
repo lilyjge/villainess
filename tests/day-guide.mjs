@@ -47,6 +47,87 @@ try {
   }
   await page.goto(pathToFileURL(resolve('dist/Court.html')).href)
   await visible('guide')
+  // Start at a real handle, use both of its positions from the resident's
+  // camera, then walk through the opening and look at the resulting tape.
+  if (!process.argv.includes('--delivery')) {
+    await click('#setup')
+    await page.fill('#count', '1')
+    await click('#placement > summary')
+    await select('startAt', 'Chamber · right screen')
+    await click('#asRole')
+    await visible('practice')
+    await select('aimMode', 'close')
+    await select('handSide', 'right')
+    await shot('at-handle')
+    const seen = async (text) =>
+      page.waitForFunction(
+        (t) => document.getElementById('guideState').textContent.startsWith(t),
+        text,
+      )
+    await page.mouse.click(1180, 452)
+    await seen('closed')
+    await shot('closed')
+    await seen('standing')
+    await select('aimMode', 'open')
+    await page.mouse.click(696, 512)
+    await seen('opened')
+    await shot('opened')
+    await seen('standing')
+    const door = await save()
+    const events = entries(door).filter((e) => e.kind === 'contact')
+    assert.deepEqual(
+      events.map((e) => e.words),
+      ['Closed screen', 'Opened screen'],
+    )
+    const doorTape = new Replay(door)
+    const index = doorTape
+      .at(events[0].tick)
+      .panels.findIndex((p, i) => p.z !== door.frames[0].panels[i].z)
+    assert.ok(index >= 0)
+    for (const e of events) {
+      const leaf = doorTape.at(e.tick).panels[index]
+      assert.equal(leaf.z, e === events[0] ? leaf.rail.closed : leaf.rail.opened)
+      assert.notEqual(doorTape.at(e.tick - 1).panels[index].z, leaf.z)
+    }
+    const position = (tape) => tape.frames.at(-1).people[0]
+    const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+    const first = position(door)
+    await visible('centerEyes')
+    assert.match(await page.innerText('#centerEyes'), /↖/)
+    await key('c')
+    await visible('centerEyes', false)
+    // Aiming at the pull leaves the gaze to the right and the body
+    // oblique to the jamb. Face the opening before walking straight.
+    await key('q')
+    await page.waitForTimeout(360)
+    await shot('through')
+    await page.keyboard.down('w')
+    await page.waitForTimeout(1830)
+    await page.keyboard.up('w')
+    const end = await save()
+    await page.waitForTimeout(550)
+    const stopped = await save()
+    console.log(
+      'Screens, walk and stop',
+      events.map((e) => e.tick),
+      d(first, position(end)),
+    )
+    assert.ok(d(first, position(end)) > 1.18)
+    assert.equal(d(position(end), position(stopped)), 0)
+    await page.keyboard.down('q')
+    await page.waitForTimeout(500)
+    await key('Enter')
+    await visible('say')
+    await page.keyboard.type('wasd QWE')
+    await page.keyboard.up('q')
+    const typed = await save()
+    assert.ok(Math.abs(position(typed).yaw - position(end).yaw) > 0.65)
+    assert.equal(d(position(typed), position(end)), 0)
+    assert.equal(await page.inputValue('#say'), 'wasd QWE')
+    assert.equal(position(typed).active, null)
+    await page.reload()
+    await visible('guide')
+  }
   await click('#setup')
   await click('#qing')
   await select('which', '1')

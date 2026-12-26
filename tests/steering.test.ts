@@ -1,0 +1,132 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { angle, distance } from '../src/core/plan.ts'
+import { Replay } from '../src/day/tape.ts'
+import { Practice } from '../src/day/practice.ts'
+import { Rounds } from '../src/day/rounds.ts'
+import { direction } from '../src/day/steering.ts'
+import layout from './fixtures/workroom.json' with { type: 'json' }
+import people from './fixtures/workers.json' with { type: 'json' }
+
+function start() {
+  const room = structuredClone(layout)
+  room.room.tables = []
+  room.room.items = []
+  room.stations[0].z = -11
+  const cast = people.slice(0, 1)
+  const rounds = new Rounds(cast, 109, room)
+  const practice = new Practice(rounds)
+  practice.guide(0)
+  const p = rounds.world.body('a')
+  const advance = (n: number) => {
+    for (let i = 0; i < n; i++) practice.step()
+  }
+  const keys = (keys: string, on: boolean) => {
+    for (const k of keys) {
+      assert.ok(direction(k))
+      practice.key(k, on)
+    }
+  }
+  const save = () => JSON.parse(JSON.stringify(practice.log.export(cast, room)))
+  return { rounds, practice, p, advance, keys, save }
+}
+
+test('tap to take a measured step or turn, hold to walk without keyboard repeat', () => {
+  const { p, advance, keys, save } = start()
+  keys('w', true)
+  keys('w', false)
+  advance(60)
+  assert.ok(Math.abs(p.z + 11.48) < 1e-8)
+  keys('q', true)
+  advance(4)
+  keys('q', false)
+  advance(40)
+  assert.ok(Math.abs(angle(p.yaw - Math.PI) - Math.PI / 6) < 1e-8)
+  keys('e', true)
+  keys('e', false)
+  advance(40)
+  keys('w', true)
+  advance(65)
+  keys('w', true)
+  advance(55)
+  keys('w', false)
+  const z = p.z
+  assert.ok(z < -13.5 && z > -13.61)
+  advance(70)
+  assert.equal(p.z, z)
+  assert.ok(save().frames.length < 18)
+})
+
+test('hold a direction across the initial pivot and combine keys without turning in circles', () => {
+  const { p, advance, keys } = start()
+  keys('sa', true)
+  advance(120)
+  assert.ok(p.x < 12 && p.z > -10)
+  assert.ok(Math.abs(angle(p.yaw + Math.PI / 4)) < 1e-8)
+  keys('a', false)
+  advance(38)
+  keys('s', false)
+  assert.ok(Math.abs(p.yaw) < 1e-8)
+  assert.ok(p.z > -9.45)
+})
+
+test('a curve, concurrent look, release and focus loss survive replay at every tick', () => {
+  const { rounds, p, practice, advance, keys, save } = start()
+  const trace = []
+  const sample = () => [p.x, p.z, p.yaw, p.gaze.pitch, p.gaze.yaw, p.motion, p.stride]
+  for (let i = 0; i < 280; i++) {
+    if (i === 0) keys('w', true)
+    if (i === 48) keys('q', true)
+    if (i === 99) keys('q', false)
+    if (i === 111) assert.ok(practice.use({ action: 'look', yaw: -0.2, pitch: 0.43 }))
+    if (i === 137) assert.ok(p.fixation)
+    if (i === 149) practice.dropKeys()
+    if (i === 166) keys('w', false)
+    trace.push(sample())
+    advance(1)
+  }
+  const tape = save()
+  const replay = new Replay(tape)
+  assert.ok(tape.frames.length < 20)
+  for (let i = trace.length - 1; i >= 0; i--) {
+    const a = replay.at(i).people[0]
+    assert.deepEqual([a.x, a.z, a.yaw, a.gaze.pitch, a.gaze.yaw, a.motion, a.stride], trace[i])
+  }
+  assert.ok(distance(p, { x: trace[0][0], z: trace[0][1] }) > 1.5)
+  assert.equal(trace[149][0], p.x)
+  assert.equal(trace[149][1], p.z)
+  assert.ok(!rounds.world.events.some((e) => e.kind === 'fail'))
+})
+
+test('pressing into a wall stops there, without revealing a detour or retrying forever', () => {
+  const { p, rounds, advance, keys } = start()
+  keys('a', true)
+  advance(350)
+  assert.ok(p.x > 11.37 && p.x < 11.4)
+  assert.equal(rounds.world.events.filter((e) => e.kind === 'fail').length, 1)
+  assert.equal(p.active, null)
+  assert.deepEqual(p.queue, [])
+  keys('a', false)
+  keys('s', true)
+  advance(88)
+  keys('s', false)
+  assert.ok(p.x > 11.95)
+})
+
+test('explicit stop, a new task or handing back control retires the held walk', () => {
+  for (const action of ['stop', 'bow', 'release']) {
+    const { p, practice, advance, keys } = start()
+    keys('w', true)
+    advance(28)
+    if (action === 'release') practice.guide()
+    else practice.use({ action: action === 'stop' ? 'stop' : 'bow' })
+    const at = p.z
+    keys('w', false)
+    advance(16)
+    if (action === 'release') assert.equal(practice.seat, undefined)
+    else {
+      assert.equal(p.z, at)
+      assert.equal(p.active?.command.action, action === 'bow' ? 'bow' : undefined)
+    }
+  }
+})
