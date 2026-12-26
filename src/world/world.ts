@@ -13,6 +13,7 @@ import {
 import { startWriting, unfinished, validLine, validMedium, validWriting, write } from './writing.ts'
 import { atEase, validWork, exert, comfort } from './effort.ts'
 import { feetReady, standing, stepFeet, validFeet } from './footing.ts'
+import { atRest, followGaze, validAim } from './eye-head.ts'
 import { carryThrough, turnLead } from './carriage.ts'
 import { advanceHands, validHands } from './cargo.ts'
 import { supports } from './loads.ts'
@@ -141,6 +142,7 @@ function initial(data: Setup, life: number): State {
     voice: '',
     fabric: 0xffffff,
     ...p,
+    ...(room.eyeHead ? { neck: atRest(p) } : {}),
     ...(room.interoception ? { work: atEase() } : {}),
     ...(room.planted ? { feet: standing(p) } : {}),
     ...(room.balanced ? { carriage: { release: 0, swing: 0 } } : {}),
@@ -221,6 +223,8 @@ export class World {
             !Number.isFinite(aside.yaw)))
       )
         throw Error('Invalid movement through a crowd')
+      if (s.eyeHead ? s.eyeHead !== true || !validAim(p) : p.neck !== undefined)
+        throw Error('Invalid head aim')
       if (s.interoception ? s.interoception !== true || !validWork(p.work) : p.work !== undefined)
         throw Error('Invalid physical effort')
       if (!!p.feet !== !!s.planted || !validFeet(p) || (p.support && !feetReady(p)))
@@ -966,6 +970,7 @@ export class World {
         } else this.look(p, 'yaw' in target ? target : bearingTo(p, target))
         if (this.state.tick >= until) delete p.fixation
       }
+      if (p.neck) followGaze(p)
     }
     // Resolve transfers first so the new owner bears the load on the same
     // tick regardless of which actor was stepped first.

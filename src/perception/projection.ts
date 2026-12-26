@@ -42,7 +42,9 @@ export class Projections {
     return this.looks.get(actor)?.earlier(tick) ?? []
   }
   private movement = new Map<string, SpeechMotion>()
-  enableSpeechMotion(ids: string[]) {
+  private dense = true
+  enableSpeechMotion(ids: string[], dense = true) {
+    this.dense = dense
     this.movement.clear()
     for (const id of ids) this.movement.set(id, new SpeechMotion())
   }
@@ -54,7 +56,7 @@ export class Projections {
     const view = this.records.get(actor)?.get(frame)
     if (view?.tick !== tick) return []
     const light = this.movement.get(actor)?.light(view)
-    return light ? gestureSamples(view, light, heading) : []
+    return light ? gestureSamples(view, light, heading, this.dense) : []
   }
   colors(actor: string, frame: number, pixels: Uint8Array) {
     const follower = this.tracker(actor)

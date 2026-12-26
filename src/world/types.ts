@@ -71,6 +71,7 @@ export type Room = {
   balanced?: boolean
   planted?: boolean
   interoception?: boolean
+  eyeHead?: boolean
   lowReach?: boolean
   leanReach?: boolean
   followHand?: boolean
@@ -173,6 +174,7 @@ export type Body = Required<Spawn> &
     support?: Support
     expression?: Display
     head?: HeadMotion
+    neck?: Gaze
     carriage?: Carriage
     feet?: Footing
     work?: Work

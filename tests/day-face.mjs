@@ -34,7 +34,7 @@ await visualWorker(async (page) => {
       })
       const checks = []
       function run(face, covered, head = null) {
-        const trial = dayScene({ ...fixture, pacedSpeech: true })
+        const trial = dayScene({ ...fixture, pacedSpeech: true, eyeHead: true })
         const s = trial.setup
         s.tables = []
         s.items = []

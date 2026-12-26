@@ -290,6 +290,7 @@ export class Rounds {
       balanced: true,
       planted: true,
       interoception: true,
+      eyeHead: true,
       lowReach: true,
       leanReach: true,
       followHand: true,
@@ -340,7 +341,9 @@ export class Rounds {
         )
           attended = true
         if (
-          (seen || (!mind.response.hearing && mind.looking.due(tick))) &&
+          (seen ||
+            (!mind.response.hearing &&
+              (mind.looking.due(tick) || mind.gestures.confirmAt(tick)))) &&
           mind.gestures.observe(
             p,
             tick,

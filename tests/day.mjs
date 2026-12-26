@@ -42,6 +42,7 @@ for (const file of [
   'writing',
   'seated',
   'face',
+  'eyes',
   'detail',
   'first',
   'practice',

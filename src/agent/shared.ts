@@ -32,7 +32,7 @@ export type Window = {
   retrace?: boolean
   visitMemory?: boolean
   passingLooks?: boolean
-  gestureLooks?: boolean
+  gestureLooks?: boolean | 'dense'
   localRoutes?: boolean[]
   appearanceMemory?: boolean
   glimpses?: boolean
@@ -113,7 +113,11 @@ export function openShared(
       eyes.projections.visibleClearance = visibleClearance
       if (appearanceMemory) eyes.projections.enableAppearances(s.people.map((p) => p.id))
       if (tracking) eyes.projections.enableTracking(s.people.map((p) => p.id))
-      if (s.socialGaze === 'motion') eyes.projections.enableSpeechMotion(s.people.map((p) => p.id))
+      if (s.socialGaze === 'motion')
+        eyes.projections.enableSpeechMotion(
+          s.people.map((p) => p.id),
+          gestureLooks === 'dense',
+        )
     },
     (seat, sample) => collect(samples[seat], sample),
   )

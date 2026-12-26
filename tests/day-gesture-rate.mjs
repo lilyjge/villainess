@@ -34,6 +34,7 @@ await visualWorker(async (page) => {
         screens: true,
         socialGaze: 'motion',
         balanced: true,
+        eyeHead: true,
         planted: true,
         responsive: true,
       })

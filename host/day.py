@@ -202,6 +202,7 @@ def setup(args):
         "balanced": True,
         "planted": True,
         "interoception": True,
+        "eyeHead": True,
         "lowReach": True,
         "leanReach": True,
         "followHand": True,
@@ -265,7 +266,7 @@ def setup(args):
             "appearanceMemory": situated,
             "visitMemory": situated,
             "passingLooks": situated,
-            "gestureLooks": situated,
+            "gestureLooks": "dense" if situated else False,
             "localRoutes": [
                 not getattr(args, "live", False) or bool(p.get("routine")) for p in cast
             ],

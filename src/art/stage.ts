@@ -106,8 +106,8 @@ export class Stage extends Architecture {
     if (!s.floor) this.petals.tick(s.tick / hz)
   }
   eyes(camera: PerspectiveCamera, p: Body) {
-    const { lower, head } = this.gaze.get(p.id)!
-    lookFromEyes(camera, this.rigs.get(p.id)!, p, lower, head)
+    const { lower, head, eyes } = this.gaze.get(p.id)!
+    lookFromEyes(camera, this.rigs.get(p.id)!, p, lower, head, eyes)
   }
   override tick(t: number, eye: Vector3, focus: XYZ, head?: Vector3) {
     if (!this.spectator) return

@@ -5,11 +5,21 @@ import type { XYZ } from '../world/types.ts'
 
 export type DirectionCue = { point: XYZ; bearing: number; side: 1 | -1 }
 
+// Keep the previous grid for replay. Sampling only a few stripes can
+// confuse movement of the mouth or lashes with a change of direction.
+const coarseY = [0.065, 0.035, 0.005, -0.025, -0.055]
+const coarseX = [0.016, 0.026, 0.036, 0.046, 0.056, 0.066, 0.076]
+
 // A coarse lateral cue in the observer's own view. Require two signals
 // at one visible silhouette. A brighter cheek relative to the hairline,
 // and a narrow projecting surface beside and below it. Neither a gaze
 // target nor a command or an object label is available to this estimator.
-export function gestureSamples(view: Surface, light: Uint8Array, heading: number): DirectionCue[] {
+export function gestureSamples(
+  view: Surface,
+  light: Uint8Array,
+  heading: number,
+  dense = true,
+): DirectionCue[] {
   const { width, height, inverse } = view
   if (light.length !== width * height) throw Error('Mismatched gesture exposure')
   const project = inverse.clone().invert()
@@ -41,11 +51,13 @@ export function gestureSamples(view: Surface, light: Uint8Array, heading: number
     }
     let contrast = 0,
       rows = 0
-    for (const y of [0.065, 0.035, 0.005, -0.025, -0.055]) {
+    for (let row = 0; row < (dense ? 13 : 5); row++) {
+      const y = dense ? 0.065 - 0.01 * row : coarseY[row]
       let left = 0,
         right = 0,
         n = 0
-      for (const x of [0.016, 0.026, 0.036, 0.046, 0.056, 0.066, 0.076]) {
+      for (let column = 0; column < (dense ? 13 : 7); column++) {
+        const x = dense ? 0.016 + 0.005 * column : coarseX[column]
         const a = sample(x, y, 0.13),
           b = sample(-x, y, 0.13)
         if (a < 0 || b < 0) continue
@@ -53,12 +65,12 @@ export function gestureSamples(view: Surface, light: Uint8Array, heading: number
         right += light[b]
         n++
       }
-      if (n >= 3) {
+      if (n >= (dense ? 5 : 3)) {
         rows++
         contrast += (left - right) / (left + right + 1)
       }
     }
-    if (rows < 3 || Math.abs(contrast) < 0.13 * rows) continue
+    if (rows < (dense ? 8 : 3) || Math.abs(contrast) < 0.13 * rows) continue
     const side = contrast > 0 ? 1 : -1
     // Find the farthest part of the visible extension from the
     // contour's vertical axis. Exclude large surfaces and isolated

@@ -181,6 +181,7 @@ type DayScene = {
   balanced?: boolean
   planted?: boolean
   interoception?: boolean
+  eyeHead?: boolean
   lowReach?: boolean
   leanReach?: boolean
   carryLoads?: boolean
@@ -205,6 +206,7 @@ export function dayScene({
   balanced,
   planted,
   interoception,
+  eyeHead,
   lowReach,
   leanReach,
   carryLoads,
@@ -229,6 +231,7 @@ export function dayScene({
   if (balanced) trial.setup.balanced = true
   if (planted) trial.setup.planted = true
   if (interoception) trial.setup.interoception = true
+  if (eyeHead) trial.setup.eyeHead = true
   if (lowReach) trial.setup.lowReach = true
   if (leanReach) trial.setup.leanReach = true
   if (carryLoads) trial.setup.carryLoads = true

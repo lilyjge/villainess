@@ -57,6 +57,7 @@ await visualWorker(async (page) => {
           pacedSpeech: true,
           responsive: true,
           balanced: true,
+          eyeHead: true,
           planted: true,
         })
         const traces = [],
@@ -91,7 +92,7 @@ await visualWorker(async (page) => {
             approach: true,
             coordinated: true,
             openingOnly: true,
-            gestureLooks: mode !== 'off',
+            gestureLooks: mode !== 'off' && 'dense',
             tracking: true,
           })
           for (let i = 0; i <= 300; i++) {

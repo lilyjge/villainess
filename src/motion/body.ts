@@ -27,6 +27,33 @@ const side = (hand: Hand) => (hand === 'left' ? 1 : -1)
 const bell = (t: number, lead: number, release: number) =>
   ease(t / lead) * ease((1 - t) / (1 - release))
 
+// Factor the same visual axis into skull motion and the eyes' remaining
+// rotation. Pupil morphs and the private camera use that same rotation.
+// Nods and shakes still have a small visible effect on the retinal image.
+function coordinate(p: Body, nominal: number, bow: number, lower: number, cue?: Inclination) {
+  if (!p.neck) return
+  const pitch = p.neck.pitch + nominal - 0.76 * p.gaze.pitch
+  const yaw = p.neck.yaw
+  const skull = rotation(0.645 * bow + pitch, yaw)
+  const line = rotation(0.645 * bow + nominal, p.gaze.yaw)
+  if (cue) {
+    const gesture = rotation(cue.pitch, cue.yaw, cue.roll)
+    skull.multiply(gesture)
+    line.multiply(gesture).multiply(counterturn(cue))
+  }
+  const eyes = skull
+    .invert()
+    .multiply(line)
+    .multiply(rotation(0.24 * p.gaze.pitch + 0.18 * lower))
+  const ray = v(0, 0, 1).applyQuaternion(eyes)
+  const horizontal = Math.atan2(ray.x, ray.z)
+  const vertical = Math.atan2(-ray.y, Math.hypot(ray.x, ray.z))
+  return { pitch, yaw, eyes, horizontal, vertical }
+}
+
+const counterturn = (head: Inclination) =>
+  rotation(head.pitch * 0.84, head.yaw * 0.84, head.roll * 0.18).invert()
+
 // Pure pose at a saved tick. An attachment reads the authoritative grip, and
 // drawing or seeking a frame never performs a second exchange.
 export function poseBody(rig: Rig, s: State, p: Body) {
@@ -155,7 +182,12 @@ export function poseBody(rig: Rig, s: State, p: Body) {
   const head = p.head
     ? inclination(p.head, s.tick, p.gaze.pitch * 0.76 + 0.645 * bow + nod, p.gaze.yaw)
     : undefined
+  const nominal = bending
+    ? Math.max(bending.neck * 0.94, p.gaze.pitch * 0.76 + nod)
+    : p.gaze.pitch * 0.76 + nod
+  const aim = coordinate(p, nominal, bow, lower, head)
   const motion: Motion = {
+    aim,
     head,
     x: p.x,
     z: p.z,
@@ -174,9 +206,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     incline: a?.incline,
     face: p.expression ? faceAt(p.expression, s.tick) : undefined,
     gaze: {
-      pitch: bending
-        ? Math.max(bending.neck * 0.94, p.gaze.pitch * 0.76 + nod)
-        : p.gaze.pitch * 0.76 + nod,
+      pitch: aim?.pitch ?? nominal,
       lower,
       speaking: c?.action === 'speak' || (p.speechUntil ?? 0) > s.tick,
       articulation,
@@ -195,7 +225,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
       withdraw: 0,
     }),
     headTurn: (t) => ({
-      yaw: p.gaze.yaw,
+      yaw: aim?.yaw ?? p.gaze.yaw,
       drift: s.responsive
         ? (1 - p.motion) * (1 - lean) * (0.49 * Math.sin(0.91 * t) + 0.21 * Math.sin(1.53 * t))
         : 0,
@@ -204,7 +234,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     }),
   }
   animate(rig, motion, s.westRooms ? s.people.indexOf(p) * 1.831 : 0)
-  return { lower, head }
+  return { lower, head, eyes: aim?.eyes }
 }
 
 export function itemBase(item: Item, rigs: Map<string, Rig>, items?: Item[]): ReturnType<typeof v> {
@@ -234,15 +264,17 @@ export function lookFromEyes(
   p: Body,
   lower: number,
   head?: Inclination,
+  eyes?: Quaternion,
 ) {
   const q = new Quaternion()
   camera.position.copy(rig.socket('Head', v(0, 0.076, 0.089), q))
   // The eyes counter a head gesture, leaving a little retinal motion.
   // A deliberate change of gaze still carries the camera through its full arc.
-  if (head) q.multiply(rotation(head.pitch * 0.84, head.yaw * 0.84, head.roll * 0.18).invert())
-  camera.quaternion
-    .copy(q)
-    .multiply(rotation(p.gaze.pitch * 0.24 + 0.18 * lower))
-    .multiply(rotation(0, Math.PI))
+  if (eyes) q.multiply(eyes)
+  else {
+    if (head) q.multiply(counterturn(head))
+    q.multiply(rotation(p.gaze.pitch * 0.24 + 0.18 * lower))
+  }
+  camera.quaternion.copy(q).multiply(rotation(0, Math.PI))
   camera.updateMatrixWorld()
 }

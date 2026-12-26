@@ -47,6 +47,7 @@ export type Motion = Gait & {
   bend?: number
   incline?: true
   face?: Shape
+  aim?: { yaw: number; pitch: number; horizontal: number; vertical: number }
   head?: Inclination
   gaze?: { pitch: number; lower: number; speaking: boolean; articulation?: number }
 }
@@ -134,8 +135,18 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   // of the movement and the head carries the full rotation in aim space.
   r.rotate(
     'Neck',
-    flexion.neck + lean * 0.51 + 0.49 * p.bow + 0.096 * p.reach + (cue?.pitch ?? 0) * 0.27,
-    0.08 * turn - 0.28 * p.glance + 0.04 * drift - 0.44 * aside + (cue?.yaw ?? 0) * 0.27,
+    flexion.neck +
+      lean * 0.51 +
+      0.49 * p.bow +
+      0.096 * p.reach +
+      (cue?.pitch ?? 0) * 0.27 +
+      0.22 * (a.aim?.pitch ?? 0),
+    0.08 * turn -
+      0.28 * p.glance +
+      0.04 * drift -
+      0.44 * aside +
+      (cue?.yaw ?? 0) * 0.27 +
+      0.4 * (a.aim?.yaw ?? 0),
     0.015 * breath + 0.016 * turn + (cue?.roll ?? 0) * 0.27,
   )
   const aim = rotation(
@@ -209,19 +220,20 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   }
   // Neural decisions never need to drive micro-movements such as breathing or blinking.
   const blink = Math.max(bell((t + 1.27) % 4.98, 0.188), bell((t + 3.58) % 7.68, 0.158))
-  const gaze =
-    0.765 * p.eyes +
-    0.11 * Math.sin(t * 0.94) -
-    0.145 * turn +
-    0.58 * aside +
-    (cue?.yaw ?? 0) * 1.75
+  const gaze = a.aim
+    ? clamp(-a.aim.horizontal * 2.15, -0.85, 0.85)
+    : 0.765 * p.eyes +
+      0.11 * Math.sin(t * 0.94) -
+      0.145 * turn +
+      0.58 * aside +
+      (cue?.yaw ?? 0) * 1.75
   r.expression('Blink', Math.max(blink, a.gaze ? a.gaze.lower * 0.83 : p.bow * 0.99))
   r.expression('LookRight', Math.max(gaze, 0))
   r.expression('LookLeft', Math.max(-gaze, 0))
   const down = a.gaze ? a.gaze.lower + 0.35 * a.gaze.pitch : 0.08 + 0.5 * p.reach + 0.18 * p.bow
-  const vertical = down - (cue?.pitch ?? 0) * 2.1
+  const vertical = a.aim ? clamp(a.aim.vertical * 2.1, -0.85, 0.87) : down - (cue?.pitch ?? 0) * 2.1
   r.expression('LookDown', vertical)
-  r.expression('LookUp', cue?.pitch ? cue.pitch * 2.1 - Math.max(0, down) : 0)
+  r.expression('LookUp', a.aim ? -vertical : cue?.pitch ? cue.pitch * 2.1 - Math.max(0, down) : 0)
   const face = a.face
   const smile = 0.09 + 0.32 * p.bow
   const worry = face?.lift ?? 0

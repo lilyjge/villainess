@@ -15,6 +15,11 @@ export class JointLook {
   clear() {
     this.previous = undefined
   }
+  // Spend one more private look on a potential cue between the sparse
+  // local scans. It still needs to be visible in two separate pictures.
+  confirmAt(tick: number) {
+    return !!this.previous && tick === this.previous.tick + 10
+  }
   observe(p: Body, tick: number, read: () => DirectionCue[], listening = false) {
     const glance = p.glance
     if (
