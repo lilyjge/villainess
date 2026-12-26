@@ -113,7 +113,13 @@ export function issue(
       if (!known || !Object.hasOwn(known, a.place) || !packet.personal.places.includes(a.place))
         return false
       const { x, z, yaw: facing, pitch } = known[a.place]
-      return world.enqueue(id, { action: 'walk', to: { x, z }, facing, pitch })
+      return world.enqueue(id, {
+        action: 'walk',
+        to: { x, z },
+        facing,
+        pitch,
+        ...(world.state.passing ? { allowNear: true } : {}),
+      })
     }
     if (a.action === 'try')
       return world.enqueue(id, { action: 'unsupported', capability: a.capability })

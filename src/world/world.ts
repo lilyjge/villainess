@@ -10,6 +10,7 @@ import {
   supported,
 } from './geometry.ts'
 import { moveSlide } from './slide.ts'
+import { anticipate } from './passing.ts'
 import { contact, indicate, moveLid } from './contact.ts'
 import { articulate, notice, orient, speechTicks } from './acoustics.ts'
 import { contactTick, exchangeTicks, hz, releaseTicks, slideLimit } from './types.ts'
@@ -41,6 +42,7 @@ function validate(cmd: Command) {
     case 'walk':
       return (
         validPoint(cmd.to) &&
+        (cmd.allowNear === undefined || typeof cmd.allowNear === 'boolean') &&
         [cmd.facing, cmd.pitch].every((n) => n === undefined || Number.isFinite(n))
       )
     case 'turn':
@@ -395,17 +397,22 @@ export class World {
       p.last = 'speak'
     }
   }
-  private travel(p: Body, yaw: number) {
+  private travel(p: Body, yaw: number, steer?: { yaw: number; pace: number }) {
     const a = p.active!,
       dest = a.path[0]
-    const { blocked, arrived, footfall, diff } = advanceGait(p, 1 / hz, yaw, {
-      dest,
+    const from = { x: p.x, z: p.z }
+    const { blocked, arrived, footfall, diff } = advanceGait(p, 1 / hz, steer?.yaw ?? yaw, {
+      dest: steer ? { x: p.x + Math.sin(steer.yaw), z: p.z + Math.cos(steer.yaw) } : dest,
+      pace: steer?.pace,
       last: a.path.length === 1,
-      obstructed: (to) => blocksStep(this.state, p, to),
+      obstructed: (to) =>
+        !!(steer && (!this.nav.clearPath(p, to) || !this.nav.clearPath(to, dest))) ||
+        blocksStep(this.state, p, to),
     })
     const to = { x: p.x, z: p.z }
     this.emit(p, { kind: 'move', to, yaw: p.yaw })
     if (blocked) {
+      delete a.steering
       if (!a.blocked)
         this.stimulate(p.id, {
           site: 'feet',
@@ -422,7 +429,11 @@ export class World {
       ) {
         const goal = a.command.to
         const { facing } = a.command
-        if (facing !== undefined && distance(p, goal) < 0.94) {
+        if (
+          facing !== undefined &&
+          (!this.state.passing || a.command.allowNear) &&
+          distance(p, goal) < 0.94
+        ) {
           // At a familiar stop, try the next standing space along its frontage.
           // No remote reservation or knowledge of who occupies the space.
           for (const side of [-1, 1]) {
@@ -453,7 +464,8 @@ export class World {
       if (a.blocked >= hz) this.fail(p, 'blocked path')
       return false
     }
-    a.blocked = 0
+    // Turning to try an alternate step is not progress past an obstacle.
+    if (!this.state.passing || p.x !== from.x || p.z !== from.z) a.blocked = 0
     if (footfall) this.emit(p, { kind: 'noise', sound: 'step', at: { ...to, y: 0.01 } })
     if (arrived) a.path.shift()
     if (dest && !a.path.length) p.last = 'arrive'
@@ -465,11 +477,13 @@ export class World {
       age = this.state.tick - a.start
     switch (c.action) {
       case 'walk': {
+        const steer = this.state.passing ? anticipate(this.state, p, this.nav) : undefined
         const dest = a.path[0]
         if (dest) {
           const done = this.travel(
             p,
             distance(p, dest) > 1e-6 ? Math.atan2(dest.x - p.x, dest.z - p.z) : p.yaw,
+            steer,
           )
           return done && c.facing === undefined
         }

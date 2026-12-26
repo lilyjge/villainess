@@ -119,12 +119,16 @@ export class Habit {
       const target = this.places[this.destination]
       if (distance(p, target) > 0.04) {
         this.activity = 'Walking to ' + this.destination.toLowerCase()
-        issue(look(), { action: 'walk', to: { x: target.x, z: target.z } })
+        issue(look(), {
+          action: 'walk',
+          to: { x: target.x, z: target.z },
+          ...(!job && world.state.passing ? { facing: target.yaw, allowNear: true } : {}),
+        })
         return
       }
     }
     const target = this.places[this.destination]
-    if (distance(p, target) > 0.08) {
+    if (distance(p, target) > (!world.state.passing || job || p.last !== 'arrive' ? 0.08 : 0.84)) {
       // A stopped body waits before choosing a fresh route. No automatic success.
       this.activity = 'Making room'
       this.destination = ''
@@ -180,6 +184,7 @@ export class Rounds {
       responsive: true,
       pacedSpeech: true,
       voiceMemory: true,
+      passing: true,
     })
     this.world = new World(this.trial.setup)
     this.minds = residents.map(

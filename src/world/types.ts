@@ -41,6 +41,7 @@ export type Room = {
   responsive?: boolean
   pacedSpeech?: boolean
   voiceMemory?: boolean
+  passing?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -74,7 +75,7 @@ export type Manipulation =
     }
 export type Command =
   | Manipulation
-  | { action: 'walk'; to: Point; facing?: number; pitch?: number }
+  | { action: 'walk'; to: Point; facing?: number; pitch?: number; allowNear?: boolean }
   | { action: 'turn'; yaw: number }
   | { action: 'look'; gaze: Gaze }
   | { action: 'point'; hand: Hand; ticks: number; toward?: XYZ }
@@ -89,6 +90,7 @@ export type Active = {
   committed: boolean
   path: Point[]
   blocked: number
+  steering?: { until: number; yaw: number; pace: number }
   hinge?: number
   slide?: { item: string; origin: XYZ; progress: number }
   indication?: XYZ // position of the extended index finger

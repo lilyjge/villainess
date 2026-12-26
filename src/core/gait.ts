@@ -15,13 +15,14 @@ type Step = {
   dest?: Point
   last?: boolean
   dir?: Point
+  pace?: number
   obstructed?: (to: Point) => boolean
 }
 export function advanceGait(
   body: Gait,
   dt: number,
   targetYaw: number,
-  { dest, last, dir, obstructed }: Step = {},
+  { dest, last, dir, obstructed, pace = 1 }: Step = {},
 ) {
   const dist = dest ? distance(body, dest) : 0
   let arrived = false,
@@ -38,7 +39,7 @@ export function advanceGait(
     const dx = dest ? dest.x - body.x : dir!.x,
       dz = dest ? dest.z - body.z : dir!.z
     const unit = dest ? dist : Math.hypot(dx, dz)
-    const rate = dest && last ? Math.min(1, 0.31 + dist * 2) : 1
+    const rate = (dest && last ? Math.min(1, 0.31 + dist * 2) : 1) * pace
     const len = Math.min(unit, dt * speed * rate * (0.62 + 0.38 * body.motion))
     let x = body.x + (len * dx) / (unit || 1),
       z = body.z + (len * dz) / (unit || 1)

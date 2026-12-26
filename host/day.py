@@ -134,7 +134,13 @@ def setup(args):
         Resident.model_validate(person, extra="ignore").model_dump(exclude_none=True)
         for person in data[: args.people]
     ]
-    scene = {"task": "day", "residents": cast, "pacedSpeech": True, "voiceMemory": True}
+    scene = {
+        "task": "day",
+        "residents": cast,
+        "pacedSpeech": True,
+        "voiceMemory": True,
+        "passing": True,
+    }
     if getattr(args, "setting", None):
         layout = json.loads(args.setting.read_text())
         if not isinstance(layout, dict) or not layout:
