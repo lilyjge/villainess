@@ -50,6 +50,9 @@ class Store:
             is not None
         )
 
+    def check_allowance(self, key):
+        """Optional dispatch policy. Called inside the same transaction as the reservation."""
+
     def reserve(self, key, model, digest, images, limit):
         # Commit a receipt before dispatch. An interrupted attempt still uses budget.
         self.db.execute("BEGIN IMMEDIATE")
@@ -65,6 +68,7 @@ class Store:
             ).fetchall()
             if any(r["status"] in ("pending", "ok") for r in previous):
                 raise RuntimeError("Already dispatched. Check the receipt before continuing.")
+            self.check_allowance(key)
             cursor = self.db.execute(
                 """
                 INSERT INTO attempts(trial, step, job, retry, model, digest, images)

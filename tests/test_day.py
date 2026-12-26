@@ -11,8 +11,15 @@ from unittest.mock import AsyncMock, patch
 
 from host.court import finish
 from host.day import DayStore, Rehearsal, meter, play, setup
-from host.locomotion import CourtChoice, ExchangeChoice, GestureChoice, PhysicalChoice, WalkChoice
+from host.locomotion import (
+    CourtChoice,
+    ExchangeChoice,
+    GestureChoice,
+    PhysicalChoice,
+    WalkChoice,
+)
 from host.model import InvalidReply
+from host.usage import breakdown, budget_used
 
 
 class Court(unittest.IsolatedAsyncioTestCase):
@@ -77,7 +84,13 @@ class Court(unittest.IsolatedAsyncioTestCase):
     async def test_starting_place_checked_even_when_familiarity_is_omitted(self):
         self.args.cast = self.out / "profiles.json"
         people = [
-            dict(role=role, identity="New here", goal="Look", startAt="Plum tree", fabric=0x654321)
+            {
+                "role": role,
+                "identity": "New here",
+                "goal": "Look",
+                "startAt": "Plum tree",
+                "fabric": 0x654321,
+            }
             for role in ("Visitor", "Host")
         ]
         self.args.cast.write_text(json.dumps(people[:1]))
@@ -288,6 +301,55 @@ class Court(unittest.IsolatedAsyncioTestCase):
                 "p90Ms": 30,
             }.items():
                 self.assertEqual(usage[field], value)
+
+    def test_soft_token_target_includes_probes_and_overlapping_receipts(self):
+        store = DayStore(self.out)
+        with closing(store.db):
+            store.target = 13000
+            check = store.reserve(("image-check", 0, "probe"), "mock", "a", 1, 8)
+            self.assertEqual(budget_used(store.db), 270)
+            store.finish(check, 30, "ok", None, {"total_tokens": 240}, {}, {})
+            key = ("day", 1, "seat-0-call-0")
+            a = store.reserve(key, "mock", "b", 1, 8)
+            b = store.reserve(("day", 1, "seat-1-call-0"), "mock", "c", 1, 8)
+            self.assertEqual(budget_used(store.db), 10440)
+            store.finish(a, 300, "invalid reply", None, {"total_tokens": 2000}, None, None)
+            self.assertEqual(budget_used(store.db), 7340)
+            again = store.reserve(key, "mock", "d", 1, 8)
+            stats = breakdown(store.receipts(), store.target)
+            self.assertEqual(
+                (stats["tokens"], stats["reservedTokens"], stats["retries"]), (2240, 10200, 1)
+            )
+            with self.assertRaisesRegex(RuntimeError, "Token target reached"):
+                store.reserve(("day", 1, "seat-2-call-0"), "mock", "e", 1, 8)
+            self.assertFalse(store.db.in_transaction)
+            store.finish(b, 310, "ok", None, {"total_tokens": 3000}, {}, {})
+            store.finish(again, 390, "ok", None, {"total_tokens": 1400}, {}, {})
+            self.assertEqual(budget_used(store.db), 6640)
+            # A late lower bill must not reopen a closed session.
+            with self.assertRaisesRegex(RuntimeError, "Token target reached"):
+                store.reserve(("day", 1, "seat-2-call-0"), "mock", "f", 1, 8)
+            self.assertEqual(len(store.receipts()), 4)
+            self.assertEqual(breakdown(store.receipts(), store.target)["reservedTokens"], 0)
+
+    def test_missing_reports_keep_holds_and_actual_usage_can_exceed_estimates(self):
+        store = DayStore(self.out)
+        with closing(store.db):
+            store.target = 10200
+            first = store.reserve(("day", 1, "a"), "mock", "a", 1, 4)
+            store.finish(first, 300, "invalid reply", None, None, None, None)
+            second = store.reserve(("day", 1, "a"), "mock", "b", 1, 4)
+            store.finish(second, 310, "ok", None, {"total_tokens": 6123}, {}, {})
+            self.assertEqual(budget_used(store.db), 11223)
+            stats = breakdown(store.receipts(), store.target)
+            self.assertEqual(stats["tokens"], 6123)
+            self.assertEqual(stats["reservedTokens"], 5100)
+            with self.assertRaisesRegex(RuntimeError, "Token target reached"):
+                store.reserve(("day", 2, "a"), "mock", "c", 1, 4)
+        for target in (False, 10000.0, 9000, -1):
+            self.args.target_tokens = target
+            with self.assertRaisesRegex(ValueError, "Token target"):
+                setup(self.args)
 
     async def test_early_stop(self):
         self.args.live = True

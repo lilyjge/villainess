@@ -324,6 +324,17 @@
                   >Call cap<input id="limit" type="number" min="8" max="400" value="100"
                 /></label>
               </div>
+              <div class="row" id="targetRow">
+                <label for="target">Optional token target (thousands)</label>
+                <input
+                  id="target"
+                  type="number"
+                  min="10"
+                  max="1000000"
+                  step="1"
+                  placeholder="Off"
+                />
+              </div>
               <label id="retention"><input type="checkbox" id="compact" /> Compact recording</label>
               <p id="estimate"></p>
               <p>

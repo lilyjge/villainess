@@ -25,7 +25,7 @@ from .smoke import smoke
 from .social_cases import Script
 from .store import Store, compact
 from .trials import Playback
-from .usage import breakdown, meter
+from .usage import TOKEN_STOP, breakdown, budget_used, estimated, meter
 from .worker import worker
 
 
@@ -44,11 +44,19 @@ class Resident(BaseModel):
 
 class DayStore(Store):
     stopped = None
+    target = None
+    exhausted = False
 
-    def reserve(self, *args):
+    def check_allowance(self, key):
         if self.stopped and self.stopped.is_set():
             raise RuntimeError("Stopped by spectator")
-        return super().reserve(*args)
+        if self.target is not None and (
+            self.exhausted or budget_used(self.db) + estimated(key[0]) > self.target
+        ):
+            # Closing the session is irreversible even if a late receipt
+            # releases a reservation. Finish requests already admitted.
+            self.exhausted = True
+            raise RuntimeError(TOKEN_STOP)
 
 
 class Day(Session):
@@ -59,7 +67,7 @@ class Day(Session):
             return await super().ask(key, packet)
         except RuntimeError as error:
             message = str(error)
-            if message in ("Run request limit reached", "Stopped by spectator"):
+            if message in ("Run request limit reached", "Stopped by spectator", TOKEN_STOP):
                 self.reason = self.reason or message
             elif message.startswith(("Subscription login required", "Stopped at ")):
                 # Preserve the work already done if a provider refuses later
@@ -164,11 +172,15 @@ def setup(args):
         )
         if check.returncode:
             raise ValueError("Invalid layout or cast. " + check.stderr.strip()[:250])
+    target = getattr(args, "target_tokens", None)
+    if target is not None and (type(target) is not int or target < 10000):
+        raise ValueError("Token target must be at least 10000")
     memory = getattr(args, "memory", "situated")
     situated = memory == "situated"
     return {
         "scene": scene,
         "memory": memory,
+        **({"targetTokens": target} if target is not None else {}),
         **({"guidance": EDITION} if situated else {}),
         "backgrounds": [
             {"identity": p["identity"], "sections": [{"title": "My duties", "text": p["goal"]}]}
@@ -212,6 +224,7 @@ class Recording:
         self.boundary = None
         self.worker = send
         self.directory = directory
+        self.target = config.get("targetTokens")
         self.show_earlier = config.get("schedule", {}).get("glimpses", False)
         self.data = {"version": 1, "cast": config["scene"]["residents"], "frames": [], "turns": []}
         if "setting" in config["scene"]:
@@ -334,7 +347,7 @@ class Recording:
             assert (step["seat"], step["resolved"]) == (turn["seat"], turn["tick"])
             if step["result"]["status"] == "finished":
                 self.enrich(turn, store, step)
-        self.data["usage"] = breakdown(store.receipts())
+        self.data["usage"] = breakdown(store.receipts(), self.target)
         path = self.directory / "day.json"
         path.with_suffix(".tmp").write_text(compact(self.data))
         path.with_suffix(".tmp").replace(path)
@@ -358,6 +371,7 @@ async def play(
             script = None
         else:
             config = setup(args)
+            store.target = config.get("targetTokens")
             store.db.execute("CREATE TABLE IF NOT EXISTS halt(decision INTEGER, reason TEXT)")
             if store.receipts():
                 raise ValueError("Choose a fresh directory or use --replay")
@@ -370,6 +384,9 @@ async def play(
                 try:
                     await smoke(model)
                 except RuntimeError as error:
+                    if str(error) == TOKEN_STOP:
+                        print("Token target reached during image checks.", flush=True)
+                        return
                     if str(error) != "Stopped by spectator":
                         raise
                     return
@@ -429,6 +446,11 @@ if __name__ == "__main__":
     parser.add_argument("--speed", type=float, default=0.75)
     parser.add_argument("--interval", type=float, default=4)
     parser.add_argument("--limit", type=int, default=80)
+    parser.add_argument(
+        "--target-tokens",
+        type=int,
+        help="Optional soft target for reported usage plus estimated reservations (minimum 10000). A rehearsal uses estimates only.",
+    )
     args = parser.parse_args()
     if not (
         1 <= args.turns <= 120
@@ -436,6 +458,7 @@ if __name__ == "__main__":
         and 0 < args.speed <= 1
         and 0 <= args.interval <= 60
         and 3 <= args.limit <= 1000
+        and (args.target_tokens is None or args.target_tokens >= 10000)
     ):
         parser.error("Invalid session limits")
     if args.replay and not args.out:

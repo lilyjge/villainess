@@ -31,6 +31,7 @@ class Launch(BaseModel):
     mode: Literal["rehearsal", "subscription"]
     seconds: int = Field(ge=10, le=180)
     limit: int = Field(ge=8, le=400)
+    targetTokens: int | None = Field(default=None, ge=10000, le=1000000000)
     interval: int = Field(ge=2, le=12)
     setting: dict | None = None
     compact: bool = False
@@ -84,6 +85,7 @@ class Show:
             interval=self.spec.interval,
             turns=100,
             limit=self.spec.limit,
+            target_tokens=self.spec.targetTokens,
             out=self.directory,
             live=live,
             replay=False,
@@ -101,7 +103,7 @@ class Show:
         path = self.directory / "run.sqlite3"
         if path.is_file():
             try:
-                self.usage = breakdown(read_calls(path))
+                self.usage = breakdown(read_calls(path), self.spec.targetTokens)
             except sqlite3.OperationalError:
                 pass
         return {

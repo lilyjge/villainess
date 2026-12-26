@@ -34,6 +34,7 @@ export function connect(
   el('hostControls').hidden = false
   el('cli').hidden = true
   const compact = el<HTMLInputElement>('compact')
+  const target = el<HTMLInputElement>('target')
 
   function preview() {
     const people = number('count'),
@@ -41,6 +42,7 @@ export function connect(
       gap = number('interval'),
       cap = number('limit')
     const { turns, calls, storage, lowK, highK, limited } = forecast(people, seconds, gap, cap)
+    const requested = target.valueAsNumber
     estimate.textContent = [people, seconds, gap, cap].every(
       (n) => Number.isSafeInteger(n) && n > 0,
     )
@@ -48,7 +50,9 @@ export function connect(
         turns +
         ' decisions across ' +
         people +
-        ' residents. Subscription estimate · ' +
+        (requested >= 10
+          ? ' residents. Estimate before the target · '
+          : ' residents. Subscription estimate · ') +
         calls +
         ' calls, ' +
         lowK +
@@ -60,7 +64,10 @@ export function connect(
           ? ' MB while recording. Keeps decision images and private text. Rebuilding full histories needs the same code and renderer.'
           : ' MB of local storage.') +
         ' Token use can fall outside this estimate.' +
-        (limited ? ' The cap allows fewer calls than the potential decisions.' : '')
+        (limited ? ' The cap allows fewer calls than the potential decisions.' : '') +
+        (requested >= 10
+          ? ' Each request reserves 5,100 tokens, or 270 for an image check. Usage reports replace estimates. A response can exceed the target. Rehearsals simulate this at no cost.'
+          : '')
       : 'Use positive whole numbers.'
   }
   el('launch').oninput = preview
@@ -136,7 +143,14 @@ export function connect(
           change.spec.limit +
           ' calls · ' +
           (change.usage.tokens ?? 0).toLocaleString() +
-          ' tokens reported'
+          ' reported tokens' +
+          (change.usage.targetTokens
+            ? ' · ' +
+              (change.usage.reservedTokens ?? 0).toLocaleString() +
+              ' reserved · ' +
+              change.usage.targetTokens.toLocaleString() +
+              ' target'
+            : '')
         : 'No calls'
       // Keep the full editable cast when only a subset joined this run.
       update(stream, !done, status + ' · ' + cost, launched !== change.id)
@@ -156,6 +170,7 @@ export function connect(
         seconds: number('seconds'),
         interval: number('interval'),
         limit: number('limit'),
+        ...(target.value ? { targetTokens: target.valueAsNumber * 1000 } : {}),
         compact: compact.checked,
         ...draft,
       })

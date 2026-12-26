@@ -118,6 +118,8 @@ export type Tape = {
     retries: number
     model: string
     unreported: number
+    targetTokens?: number
+    reservedTokens?: number
     inputTokens?: number
     outputTokens?: number
     medianMs?: number
@@ -150,6 +152,10 @@ export function readTape(t: Tape) {
   const u = t.usage
   if (
     (u.model && u.model !== 'recorded' && !clean(u)) ||
+    (u.targetTokens !== undefined &&
+      (!Number.isSafeInteger(u.targetTokens) || u.targetTokens < 10000)) ||
+    (u.reservedTokens !== undefined &&
+      (!Number.isSafeInteger(u.reservedTokens) || u.reservedTokens < 0)) ||
     (u.checks && !clean(u.checks)) ||
     (u.residents &&
       (!Array.isArray(u.residents) ||

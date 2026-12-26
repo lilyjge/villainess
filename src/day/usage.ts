@@ -26,7 +26,15 @@ export function receipts(tape?: Tape) {
   detail.open = false
   rows.replaceChildren()
   if (!tape || !u?.model || u.model === 'recorded') {
-    summary.textContent = 'No subscription calls in this mode.'
+    summary.textContent =
+      'No subscription calls in this mode.' +
+      (u?.targetTokens
+        ? ' Simulated token target ' +
+          u.targetTokens.toLocaleString() +
+          ' · ' +
+          (u.reservedTokens ?? 0).toLocaleString() +
+          ' estimated.'
+        : '')
     return
   }
   const count = (n: number) => n.toLocaleString()
@@ -35,6 +43,8 @@ export function receipts(tape?: Tape) {
     count(u.retries) + ' retries',
     count(u.images) + ' images',
     count(u.tokens) + ' reported tokens',
+    u.targetTokens ? count(u.targetTokens) + ' token target' : '',
+    u.reservedTokens ? count(u.reservedTokens) + ' reserved for missing or pending reports' : '',
     u.unreported ? count(u.unreported) + ' missing reports' : '',
     u.medianMs ? (u.medianMs / 1000).toFixed(1) + 's median' : '',
     u.p90Ms ? (u.p90Ms / 1000).toFixed(1) + 's p90' : '',

@@ -533,6 +533,14 @@ code {
 #launch input {
   font-size: 14px;
 }
+#targetRow label {
+  width: auto;
+  flex: 1;
+}
+#targetRow #target {
+  width: 30%;
+  margin: 0;
+}
 #launch #retention {
   display: flex;
   gap: 7px;

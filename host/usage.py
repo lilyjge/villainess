@@ -13,6 +13,26 @@ from pathlib import Path
 SEAT = re.compile(r"seat-([0-9]+)-call-([0-9]+)")
 
 
+# Upper ends of the planning ranges, not service limits. Charges for calls
+# without usage (including concurrent attempts) stay as estimated holds.
+CHECK_TOKENS = 270
+TURN_TOKENS = 5100
+TOKEN_STOP = "Token target reached"
+
+
+def estimated(trial):
+    return CHECK_TOKENS if trial == "image-check" else TURN_TOKENS
+
+
+def budget_used(db):
+    return db.execute(
+        """SELECT COALESCE(SUM(COALESCE(json_extract(usage,'$.total_tokens'),
+                CASE WHEN trial='image-check' THEN ? ELSE ? END)),0)
+           FROM attempts""",
+        (CHECK_TOKENS, TURN_TOKENS),
+    ).fetchone()[0]
+
+
 def meter(calls):
     times = sorted(r["ms"] for r in calls if r.get("ms") is not None)
     usage = [r["usage"] or {} for r in calls]
@@ -33,7 +53,7 @@ def meter(calls):
     }
 
 
-def breakdown(calls):
+def breakdown(calls, target=None):
     """Each attempt counts in one group, including incomplete requests."""
     residents = defaultdict(list)
     overhead = []
@@ -55,7 +75,13 @@ def breakdown(calls):
                 "followups": len(group) - openings - stats["retries"],
             }
         )
-    return meter(calls) | {"residents": groups, "checks": meter(overhead)}
+    stats = meter(calls) | {"residents": groups, "checks": meter(overhead)}
+    if target is not None:
+        stats["targetTokens"] = target
+        stats["reservedTokens"] = sum(
+            estimated(c["trial"]) for c in calls if (c["usage"] or {}).get("total_tokens") is None
+        )
+    return stats
 
 
 def read_calls(path):
@@ -73,12 +99,13 @@ def read_calls(path):
 
 def report(directory):
     path = directory / "run.sqlite3"
-    stats = breakdown(read_calls(path))
+    calls = read_calls(path)
     with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         metrics = db.execute(
             """SELECT json_extract(summary, '$.shared.schedule.decisionTicks'),
                       json_extract(summary, '$.counts.draws'),
-                      json_array_length(summary, '$.steps')
+                      json_array_length(summary, '$.steps'),
+                      json_extract(summary, '$.shared.targetTokens')
                FROM trials WHERE trial = 'day'"""
         ).fetchone()
         halted = db.execute(
@@ -96,7 +123,8 @@ def report(directory):
         "archive": size(directory / "archives/day.json"),
         "history": sum(size(p) for p in (directory / "private").glob("day-*.sqlite3")),
     }
-    ticks, views, turns = metrics or (None, None, None)
+    ticks, views, turns, target = metrics or (None, None, None, None)
+    stats = breakdown(calls, target)
     seconds = ticks / 60 if ticks else None
     normalized = None
     if seconds and not stopped and stats["model"] != "recorded":
@@ -120,6 +148,11 @@ def lines(stats):
         if simulated
         else "Subscription receipts · " + (stats["model"] or "no calls")
     )
+    if stats.get("targetTokens"):
+        yield (
+            f"Token target {stats['targetTokens']:,} · {stats['tokens']:,} reported · "
+            f"{stats['reservedTokens']:,} estimated for missing or pending reports"
+        )
     if stats.get("windowSeconds"):
         yield (
             f"{stats['windowSeconds']:g}s decision window · {stats['turns']} turns · "
