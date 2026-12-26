@@ -222,6 +222,8 @@ export class World {
   say(id: string, voice: Voice) {
     if (!validVoice(voice)) return false
     const p = this.body(id)
+    if (this.state.westRooms)
+      p.speechUntil = this.state.tick + Math.min(360, Math.max(60, voice.text.length * 4))
     this.emit(p, { kind: 'voice', voice, at: { x: p.x, y: 1.53, z: p.z } })
     return true
   }
@@ -262,8 +264,33 @@ export class World {
     const to = { x: p.x, z: p.z }
     this.emit(p, { kind: 'move', to, yaw: p.yaw })
     if (blocked) {
-      if (!a.blocked) this.stimulate(p.id, { site: 'feet', direction: 'against', strength: 0.48 })
-      if (++a.blocked >= hz) this.fail(p, 'blocked path')
+      if (!a.blocked)
+        this.stimulate(p.id, {
+          site: 'feet',
+          direction: 'against',
+          strength: 0.48,
+        })
+      // On contact in a furnished wing, try stepping clear on our right.
+      // Only the next footfall is tested against other bodies. A closed door
+      // or a genuinely occupied destination can still stop a walk.
+      if (++a.blocked === 14 && this.state.westRooms && a.command.action === 'walk') {
+        const goal = a.command.to
+        if (distance(p, goal) > 0.75) {
+          for (const side of [-1, 1]) {
+            const pass = {
+              x: p.x + side * 0.86 * Math.cos(p.yaw) - 0.1 * Math.sin(p.yaw),
+              z: p.z - side * 0.86 * Math.sin(p.yaw) - 0.1 * Math.cos(p.yaw),
+            }
+            if (!this.nav.clearPath(p, pass) || blocksStep(this.state, p, pass)) continue
+            const path = this.nav.route(pass, goal)
+            if (path) {
+              a.path = [pass, ...path]
+              break
+            }
+          }
+        }
+      }
+      if (a.blocked >= hz) this.fail(p, 'blocked path')
       return false
     }
     a.blocked = 0

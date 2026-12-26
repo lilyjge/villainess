@@ -16,7 +16,7 @@ export function hear(s: State, p: Body, e: Event, familiar?: Familiar): Sound | 
   const ear = { x: p.x, y: 1.55, z: p.z }
   const r = Math.hypot(distance(ear, e.at), ear.y - e.at.y)
   let loss = 20 * Math.log10(Math.max(1, r))
-  if (throughWall(ear, e.at)) loss += 31
+  if (throughWall(ear, e.at, s)) loss += 31
   for (const panel of s.panels) if (!panel.open && obstructs(ear, e.at, panel)) loss += panel.loss
   const level = levels[e.kind === 'voice' ? e.voice.volume : e.sound] - loss
   if (level < 20) return null

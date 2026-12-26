@@ -1,3 +1,4 @@
+import { estate } from './estate.ts'
 import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, Scene, Vector3 } from 'three'
 import { hall } from '../core/plan.ts'
 import type { Point } from '../core/plan.ts'
@@ -17,6 +18,15 @@ export class Architecture {
   private outside = border()
   private trees = garden()
   private key = new DirectionalLight(0xffe3b9, 4.28)
+  private grounds?: ReturnType<typeof estate>
+  protected furnish(rooms: boolean) {
+    if (rooms && !this.grounds) {
+      this.grounds = estate()
+      this.scene.add(...Object.values(this.grounds))
+    }
+    this.doors.wall.visible = !rooms
+    if (this.grounds) for (const part of Object.values(this.grounds)) part.visible = rooms
+  }
   constructor() {
     this.scene.background = new Color(0xffeccf)
     this.scene.fog = new FogExp2(0xffdfbb, 0.022)
@@ -73,6 +83,15 @@ export class Architecture {
   }
   tick(t: number, eye: Vector3, focus: Point & { y: number }) {
     this.petals.tick(t)
+    if (this.grounds?.roof.visible) {
+      const above = eye.y > 2.9 || eye.x < hall.wall
+      this.cut(this.grounds.roof, above)
+      this.cut(this.grounds.west, above)
+      this.cut(this.grounds.north, eye.z < -14.5)
+      this.grounds.wings.children.forEach((wing, i) =>
+        this.cut(wing as Group, i === 0 ? eye.x < -7 : i === 1 ? eye.x > 7 : eye.z < -20),
+      )
+    }
     this.cut(this.ceiling, eye.y > 2.92 || (eye.x < hall.wall && eye.y > 2.15))
     this.cut(this.doors.wall, eye.x < hall.wall + 0.1)
     this.cut(this.doors.rear, eye.z > hall.front - 0.1)

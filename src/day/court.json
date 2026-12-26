@@ -1,0 +1,43 @@
+[
+  {
+    "role": "Consort",
+    "identity": "I live at court. I value a quiet word over ceremony.",
+    "goal": "Take some air in the courtyard. I would like to know whether the reception room is free for a private visit.",
+    "rounds": ["Courtyard", "Plum tree", "Reception room", "Gallery", "Garden rail"],
+    "words": ["A little shade would be welcome.", "I think I’ll walk a little farther."]
+  },
+  {
+    "role": "Attendant",
+    "identity": "I attend the consort. I know the household staff well.",
+    "goal": "Return a borrowed folded fan from the gallery desk to the chamber desk. I owe the keeper a word of thanks.",
+    "rounds": ["Gallery desk", "Chamber desk", "Garden rail", "Chamber", "Gallery"],
+    "delivery": {
+      "from": "Gallery desk",
+      "to": "Chamber desk",
+      "pick": [1.28, 1.037, 3.54],
+      "put": [-4.75, 1.015, 2.02]
+    },
+    "words": ["Good morning.", "Excuse me, may I pass?"]
+  },
+  {
+    "role": "Keeper",
+    "identity": "I look after the rooms in this wing. I like things in their proper place.",
+    "goal": "Check the chamber and then the reception room. I would welcome a little company when I finish.",
+    "rounds": ["Chamber", "Reception room", "Gallery", "Chamber desk", "Garden rail"],
+    "words": ["Do come in.", "Good morning."]
+  },
+  {
+    "role": "Messenger",
+    "identity": "I carry messages between the inner court and the households beyond the gate.",
+    "goal": "Find out when it would be convenient to receive visitors. I must return to the far side of the moon gate.",
+    "rounds": ["Gallery", "Reception room", "Courtyard", "North walk", "Moon gate"],
+    "words": ["Is anyone receiving visitors?", "Excuse me."]
+  },
+  {
+    "role": "Senior attendant",
+    "identity": "I receive guests and help junior attendants settle in.",
+    "goal": "Make sure visitors approaching the moon gate can find their way. I prefer the shade near the gallery.",
+    "rounds": ["Moon gate", "North walk", "Plum tree", "Courtyard", "Gallery"],
+    "words": ["Mind the threshold.", "The gallery is cool this morning."]
+  }
+]

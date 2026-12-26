@@ -1,0 +1,163 @@
+import { distance } from '../core/plan.ts'
+import { hear } from '../perception/sensors.ts'
+import type { Sound } from '../perception/evidence.ts'
+import type { Body, Command, Event } from '../world/types.ts'
+import { held } from '../world/geometry.ts'
+import { World } from '../world/world.ts'
+import { cast, court, places, type Resident } from './room.ts'
+
+// Local preview uses explicit routine data, never interprets a free-text goal.
+// The same physical commands and hearing rules apply in both modes.
+const look = (yaw = 0, pitch = 0.045): Command => ({
+  action: 'look',
+  gaze: { yaw, pitch },
+})
+const wait = (ticks: number): Command => ({ action: 'wait', ticks })
+const toPoint = ([x, y, z]: number[]) => ({ x, y, z })
+export class Habit {
+  activity = ''
+  destination = ''
+  heard: Sound[] = []
+  private next = 0
+  private stops: string[] = []
+  private lastSpoke = -1800
+  private respond?: Sound
+  private jobClosed = false
+  private seed: number
+  private person: Resident
+  constructor(person: Resident, seed: number) {
+    this.seed = seed
+    this.person = person
+  }
+  private random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
+    return this.seed / 4294967296
+  }
+  listen(sound: Sound) {
+    if (sound.words) {
+      this.heard.push(sound)
+      if (this.heard.length > 8) this.heard.shift()
+    }
+    if (sound.tick - this.lastSpoke < 900) return
+    if (sound.words || (!this.respond && sound.sound === 'step' && this.random() < 0.17))
+      this.respond = sound
+  }
+  decide(world: World, p: Body) {
+    const { tick } = world.state
+    const issue = (...actions: Command[]) => world.enqueue(p.id, ...actions)
+    const carrying = held(world.state, p, 'right')
+    const job = this.jobClosed ? undefined : this.person.delivery
+    if (p.active || p.queue.length || tick < this.next) return
+    const voice = this.respond
+    this.respond = undefined
+    if (voice && tick - voice.tick < 130 && (!job || !carrying)) {
+      const yaw = { ahead: 0, behind: Math.PI, left: 1.23, right: -1.23 }[voice.bearing]
+      this.activity = voice.words ? 'Listening' : 'Looking up'
+      issue(
+        wait(12),
+        Math.abs(yaw) > 1.4 ? { action: 'turn', yaw: p.yaw + yaw } : look(yaw * 0.77),
+        wait(28),
+      )
+      if (voice.words && this.random() < 0.65) {
+        this.lastSpoke = tick
+        issue({ action: 'bow', lowerEyes: this.random() < 0.7 })
+      } else if (!voice.words && this.random() < 0.48) {
+        this.lastSpoke = tick
+        const text = this.person.words[Math.floor(this.random() * this.person.words.length)]
+        issue({
+          action: 'speak',
+          voice: { volume: 'normal', text },
+          ticks: 92,
+        })
+      }
+      issue(look())
+      return
+    }
+    if (!this.destination) {
+      if (job) this.destination = carrying ? job.to : job.from
+      else {
+        // Complete a personal circuit, varying the order of the middle stops.
+        if (!this.stops.length) this.stops = [...this.person.rounds]
+        const index = this.stops.length >= 3 && tick > 0 && this.random() < 0.35 ? 1 : 0
+        this.destination = this.stops.splice(index, 1)[0]
+      }
+      const target = places[this.destination]
+      if (distance(p, target) > 0.04) {
+        this.activity = 'Walking to ' + this.destination.toLowerCase()
+        issue(look(), { action: 'walk', to: { x: target.x, z: target.z } })
+        return
+      }
+    }
+    const target = places[this.destination]
+    if (distance(p, target) > 0.08) {
+      // A stopped body waits before choosing a fresh route. No automatic success.
+      this.activity = 'Making room'
+      this.destination = ''
+      this.next = tick + 54 + Math.floor(this.random() * 90)
+      if (job && carrying && this.random() < 0.3) issue({ action: 'walk', to: places.Chamber })
+      return
+    }
+    issue({ action: 'turn', yaw: target.yaw })
+    if (job) {
+      this.activity = carrying ? 'Setting down a load' : 'Reaching for a load'
+      issue(
+        look(-0.2, 0.84),
+        wait(15),
+        {
+          action: carrying ? 'place' : 'reach',
+          hand: 'right',
+          at: toPoint(carrying ? job.put : job.pick),
+        },
+        look(),
+      )
+    } else {
+      this.activity = 'Pausing at ' + this.destination.toLowerCase()
+      issue(
+        look(this.random() - 0.5, 0.04 + this.random() * 0.21),
+        wait(66 + Math.floor(this.random() * 145)),
+        look(),
+      )
+    }
+    this.destination = ''
+  }
+  effect(e: Event) {
+    if (e.kind === 'transfer' && 'at' in e.to) this.jobClosed = true
+    if (e.kind === 'fail' && e.why !== 'blocked path') {
+      this.activity = 'Reconsidering'
+      this.next = e.tick + 180
+      if (e.why === 'miss') this.jobClosed = true
+    }
+  }
+}
+export class Rounds {
+  world: World
+  minds: Habit[]
+  private trial
+  constructor(residents = cast, seed = 109) {
+    this.trial = court(residents)
+    this.world = new World(this.trial.setup)
+    this.minds = residents.map((r, i) => new Habit(r, seed + 113 * i))
+  }
+  step() {
+    const { world, minds } = this
+    const { people } = world.state
+    const before = world.events.length
+    people.forEach((p, i) => minds[i].decide(world, p))
+    world.step()
+    for (let j = before; j < world.events.length; j++) {
+      const e = world.events[j]
+      people.forEach((p, i) => {
+        if (p.id === e.actor) minds[i].effect(e)
+        else if (e.kind === 'voice' || e.kind === 'noise') {
+          const sound = hear(world.state, p, e, this.trial.profiles?.get(p.id)?.familiar)
+          if (sound) minds[i].listen(sound)
+        }
+      })
+    }
+    // The local preview can run indefinitely. Keep only recent onsets for captions.
+    if (world.state.tick % 600 === 0) {
+      const first = world.events.findIndex((e) => e.tick > world.state.tick - 900)
+      world.events.splice(0, first < 0 ? world.events.length : first)
+    }
+  }
+}

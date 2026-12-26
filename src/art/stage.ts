@@ -28,13 +28,14 @@ export class Stage extends Architecture {
     this.scene.add(this.furniture)
   }
   arrange(s: State) {
+    this.furnish(!!s.westRooms)
     this.furniture.traverse((o) => {
       if (o instanceof InstancedMesh) o.dispose()
     })
     this.furniture.clear()
     const cases = s.cases.map(chest)
     this.lids = cases.map((c) => c.lid)
-    this.screens = s.panels.map(panel)
+    this.screens = s.panels.map((p) => panel(p, s.westRooms))
     this.panels = s.panels
     this.loads = s.items.map(portable)
     for (const group of [

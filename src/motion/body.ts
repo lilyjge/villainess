@@ -81,7 +81,11 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     time,
     carrying,
     arms,
-    gaze: { pitch: p.gaze.pitch * 0.76, lower, speaking: c?.action === 'speak' },
+    gaze: {
+      pitch: p.gaze.pitch * 0.76,
+      lower,
+      speaking: c?.action === 'speak' || (p.speechUntil ?? 0) > s.tick,
+    },
     pose: () => ({
       bow,
       hands: 1 - p.motion,
@@ -94,7 +98,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     }),
     headTurn: () => ({ yaw: p.gaze.yaw, drift: 0, rest: 0, aside: 0 }),
   }
-  animate(rig, motion)
+  animate(rig, motion, s.westRooms ? s.people.indexOf(p) * 1.831 : 0)
   return { lower }
 }
 

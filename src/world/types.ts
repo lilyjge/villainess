@@ -29,6 +29,8 @@ export type Panel = Box & {
   open?: boolean
 }
 export type Room = {
+  // When the west wing is furnished, its partitions replace the solid block.
+  westRooms?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -77,11 +79,16 @@ export type Active = {
 export type Effect = 'grasp' | 'release' | 'contact' | 'arrive' | 'speak'
 export type Body = Required<Spawn> &
   Gait & {
+    speechUntil?: number
     revision: number
     active: Active | null
     recovery?: { tick: number; active: Active }
     queue: Command[]
-    paused: { remaining: Command[]; reason: string; last: Effect | null } | null
+    paused: {
+      remaining: Command[]
+      reason: string
+      last: Effect | null
+    } | null
     last: Effect | null
     cold: number
   }

@@ -59,7 +59,7 @@ function approach(s: State, body: Body, cmd: Manipulation): Failure | null {
   if (forward < -0.05 || Math.hypot(distance(shoulder, at), at.y - shoulder.y) > body.reach)
     return 'out of reach'
   if (
-    throughWall(shoulder, at) ||
+    throughWall(shoulder, at, s) ||
     s.people.some(
       (p) =>
         p !== body &&

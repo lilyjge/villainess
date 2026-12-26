@@ -1,0 +1,108 @@
+import type { Point } from '../core/plan.ts'
+import { gallery, outerCourt } from '../content/storage.ts'
+import type { Trial } from '../content/recordings.ts'
+import type { Panel, Setup } from '../world/types.ts'
+import cast from './court.json' with { type: 'json' }
+
+export { cast }
+export type Resident = (typeof cast)[number]
+export type Mark = Point & { yaw: number }
+const mark = (x: number, z: number, yaw = 0): Mark => ({ x, z, yaw })
+const pi = Math.PI
+export const places: Record<string, Mark> = {
+  Chamber: mark(-4.6, 4.35, pi / 2),
+  'Reception room': mark(-4.45, -2.5, pi / 2),
+  Gallery: mark(-0.72, -2.1, 0),
+  'Garden rail': mark(1.65, 1.9, pi / 2),
+  Courtyard: mark(0.2, -6.45, pi),
+  'Plum tree': mark(-2.5, -8.6, -pi / 2),
+  'Moon gate': mark(1.68, -9.47, pi),
+  'North walk': mark(2.9, -13.15, 0),
+  'Gallery desk': mark(1.157, 3.96, pi),
+  'Chamber desk': mark(-4.873, 2.44, pi),
+}
+const stations = [
+  mark(-0.65, 0.05, pi - 0.2),
+  mark(1.157, 3.96, pi),
+  mark(-4.63, 3.75, pi / 2),
+  mark(0.6, -4.65, 0.14),
+  mark(1.67, -8.96, 0),
+]
+const fabrics = [0xffffff, 0xa3f6bc, 0xffa2b1, 0xffdc8c, 0xd0a3ff]
+export function wing() {
+  const panels: Panel[] = []
+  // A pair of open doorways on four gallery bays. All wall segments
+  // participate in routing, sound attenuation, reach and first-person views.
+  for (const z of [-4.8, 0.7]) {
+    panels.push({
+      x: -4.46,
+      z,
+      y: 0,
+      width: 3.66,
+      height: 3.42,
+      depth: 0.16,
+      loss: 35,
+      finish: 'plaster',
+    })
+    for (const side of [-1, 1])
+      panels.push({
+        x: -2.65,
+        z: z + 2.75 + side * 1.775,
+        y: 0,
+        width: 0.16,
+        height: 3.42,
+        depth: 1.95,
+        loss: 30,
+        finish: 'lattice',
+      })
+  }
+  return panels
+}
+export function court(residents: Resident[] = cast): Trial {
+  if (!residents.length || residents.length > stations.length)
+    throw Error('Choose one to five residents')
+  const table = (x: number, z: number) => ({
+    x,
+    z,
+    y: 0,
+    width: 1.12,
+    height: 1.015,
+    depth: 0.4,
+  })
+  const setup: Setup = {
+    westRooms: true,
+    people: residents.map((_, i) => ({
+      id: 'resident-' + i,
+      ...stations[i],
+      voice: 'tone-' + i,
+      fabric: fabrics[i],
+      gaze: { yaw: 0, pitch: i === 1 ? 0.8 : 0.06 },
+    })),
+    tables: [table(1.28, 3.42), table(-4.75, 1.9), table(-4.67, -3.85)],
+    cases: [],
+    panels: wing(),
+    items: [
+      { ...gallery.object, location: { at: { x: 1.28, y: 1.015, z: 3.54 } } },
+      {
+        ...outerCourt.object,
+        location: { at: { x: -4.67, y: 1.015, z: -3.73 } },
+      },
+    ],
+  }
+  const familiar = new Map(setup.people.map((p, i) => [p.voice!, residents[i].role]))
+  const profiles = new Map(
+    setup.people.map((p, i) => [
+      p.id,
+      {
+        context: {
+          goal: residents[i].goal,
+          places: Object.keys(places),
+          memories: [],
+        },
+        familiar,
+        destinations: places,
+      },
+    ]),
+  )
+  return { title: 'A day at court', setup, profiles }
+}

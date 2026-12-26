@@ -1,3 +1,4 @@
+import type { Group } from 'three'
 import { Batch, gilt, inks, painting, silkPanel, solid } from './paint.ts'
 import { flower } from './furniture.ts'
 import { caseParts, top } from '../world/geometry.ts'
@@ -67,7 +68,12 @@ export function chest(c: Chest) {
 }
 
 const plum = silkPanel([135, 226, 508, 211, 134, 675, 507, 678])
-export function panel(p: Panel) {
+export function panel(p: Panel, align = false): Group {
+  if (align && p.depth > p.width) {
+    const wing = panel({ ...p, width: p.depth, depth: p.width })
+    wing.rotation.y = Math.PI / 2
+    return wing
+  }
   const { width: w, height: h, depth: d } = p,
     b = new Batch('Partition')
   const border = Math.min(w, h) * 0.044

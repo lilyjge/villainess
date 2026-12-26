@@ -1,0 +1,81 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { cast, court, places } from '../src/day/room.ts'
+import { Rounds } from '../src/day/rounds.ts'
+import { World } from '../src/world/world.ts'
+import { navigationFor } from '../src/world/geometry.ts'
+import { distance } from '../src/core/plan.ts'
+import { hear } from '../src/perception/sensors.ts'
+import { outerCourt } from '../src/content/storage.ts'
+
+test('all named places connect across the wing, gallery and moon gate', () => {
+  const { setup } = court()
+  const nav = navigationFor(setup)
+  for (const [a, from] of Object.entries(places))
+    for (const [b, to] of Object.entries(places)) {
+      const route = nav.route(from, to)
+      assert.ok(route, a + ' to ' + b)
+      let last = from
+      for (const p of route) {
+        assert.ok(nav.clearPath(last, p))
+        last = { ...p, yaw: 0 }
+      }
+    }
+  assert.equal(nav.clearPath(places.Chamber, places['Reception room']), false)
+  assert.equal(nav.clearPath(places['Reception room'], places.Gallery), true)
+})
+
+test('the open doorway carries words, the solid return blocks them', () => {
+  const w = new World(court(cast.slice(0, 2)).setup)
+  const [a, b] = w.state.people
+  Object.assign(a, { x: -4, z: -2.05 })
+  Object.assign(b, { x: -1, z: -2.05 })
+  const words = () => {
+    w.say(a.id, { text: 'Good morning', volume: 'normal' })
+    return hear(w.state, b, w.events.at(-1)!)?.words
+  }
+  assert.equal(words(), 'Good morning')
+  a.z = b.z = -0.5
+  assert.equal(words(), undefined)
+})
+
+test('ordinary rounds adapt to contact, preserve separation and continue beyond a delivery', () => {
+  const r = new Rounds()
+  let bows = 0,
+    speech = 0
+  const routes = new Map<string, Set<string>>()
+  for (let tick = 0; tick < 60 * 180; tick++) {
+    r.step()
+    const s = r.world.state
+    for (const [i, p] of s.people.entries()) {
+      for (const other of s.people.slice(i + 1)) assert.ok(distance(p, other) >= 0.65)
+      const route = routes.get(p.id) ?? new Set()
+      for (const [place, mark] of Object.entries(places))
+        if (distance(p, mark) < 0.12) route.add(place)
+      routes.set(p.id, route)
+      if (p.active?.start === tick) {
+        if (p.active.command.action === 'bow') bows++
+        if (p.active.command.action === 'speak') speech++
+      }
+    }
+  }
+  for (const route of routes.values()) assert.ok(route.size >= 3, [...route].join(','))
+  assert.ok(bows && speech)
+  assert.deepEqual(r.world.state.items[0].location, {
+    at: { x: -4.75, y: 1.015, z: 2.02 },
+  })
+  assert.ok(r.world.events.length < 10000)
+})
+
+test('a remembered reach can miss and the same motions can move a different load', () => {
+  for (const moved of [false, true]) {
+    const r = new Rounds(cast.slice(0, 2))
+    const s = r.world.state
+    const at = { x: moved ? 1.65 : 1.28, y: 1.015, z: 3.54 }
+    s.items = [{ ...outerCourt.object, location: { at } }]
+    for (let i = 0; i < 900; i++) r.step()
+    assert.deepEqual(s.items[0].location, {
+      at: moved ? at : { x: -4.75, y: 1.015, z: 2.02 },
+    })
+  }
+})

@@ -14,7 +14,10 @@ export const contains = (b: Box, p: XYZ, tolerance = 0) =>
 
 export function navigationFor(room: Room) {
   const fixed = [...room.tables, ...room.cases, ...room.panels.filter((p) => p.open === undefined)]
-  return navigation([...Object.values(architecture), ...fixed.map((b) => footprint(b))])
+  const walls = Object.values(architecture).filter(
+    (r) => !room.westRooms || r !== architecture.rooms,
+  )
+  return navigation([...walls, ...fixed.map((b) => footprint(b))])
 }
 
 export function blocksStep(s: State, actor: Body, to: Point) {
@@ -155,8 +158,8 @@ export function spaceFree(room: Room, b: Box, except: Item) {
   })
 }
 
-export function throughWall(a: Point, b: Point) {
-  if (crosses(a, b, architecture.rooms)) return true
+export function throughWall(a: Point, b: Point, room?: Room) {
+  if (!room?.westRooms && crosses(a, b, architecture.rooms)) return true
   const { arch } = hall
   const t = (arch.z - a.z) / (b.z - a.z)
   return (
