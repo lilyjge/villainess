@@ -10,6 +10,8 @@ The preview [chooses among known places](cognition.md#choosing-where-to-go) with
 
 For local activity add a list such as `"stays": [{"place":"Back","seconds":20,"againAfter":90},{"place":"Bench","seconds":12}]` to a resident. Both places must be known. Durations are whole seconds from 1 to 3600. Omit `againAfter` for one planned stay. The order is free. The local routine may prefer rest, choose a shorter trip or return to an interrupted stay. Recordings store the cast with this data. Starting a new local copy of a recording starts a fresh routine.
 
+In **Local visits**, choose **Seek company** or **Prefer quiet** with `"socialPreference": "company"` or `"socialPreference": "quiet"`. Omit this field for no preference. A local resident can remember [where they heard speech](cognition.md#voices-at-familiar-places). This choice affects their next destination. A hosted agent gets its own dated evidence and can choose freely.
+
 Enable `"joinWalks": true` for a local preview resident willing to walk with someone they see heading the same way. In a custom room, enable `responsive` and give them familiar destinations. The optional preference is ignored without a camera.
 
 Under **Local conversation**, each text box accepts up to six lines of 48 characters each. The corresponding optional cast field is `"localSpeech": {"greet": [], "acknowledge": []}`. The [local policy](../src/agent/courtesy.ts) requires a fresh view when the person signals a greeting, or a visible speaker, heard words, a nod and a gap. It leaves 18 seconds after speaking and two minutes before using the same line again. No other person gets the lists. Cast exports and local recordings keep them, so treat those files as private.

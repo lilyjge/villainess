@@ -3,6 +3,7 @@ import type { ShortMovement } from '../perception/brief-motion.ts'
 import type { Event, State, Voice } from '../world/types.ts'
 import { patience } from '../world/turns.ts'
 import { World } from '../world/world.ts'
+import type { RecentStop } from '../agent/visits.ts'
 import { profiles, type Person as Profile, type Setting } from '../content/setting.ts'
 export { profiles, type Profile }
 
@@ -159,8 +160,9 @@ export type Turn = {
   briefMotion?: ShortMovement
   possibleFrontalView?: FacingCue
   possibleAddress?: { heardAt: number; bearing: 'left' | 'right' | 'ahead' | 'behind' }
-  recentStops?: { place: string; tick: number }[]
-  routeReason?: 'rest' | 'preferred' | 'explore' | 'return' | 'stay' | 'resume'
+  recentStops?: RecentStop[]
+  routeReason?:
+    'rest' | 'preferred' | 'explore' | 'return' | 'stay' | 'resume' | 'company' | 'quiet'
   dialogue?: { tick: number; words?: string; speaker?: string; similarVoiceAt?: number }[]
   notes?: { aim: string; text: string; state: string }[]
   focus?: Reminder[]
@@ -321,13 +323,29 @@ export function readTape(t: Tape) {
               !s.place.trim() ||
               !Number.isSafeInteger(s.tick) ||
               s.tick < 0 ||
-              s.tick > (turn.opened ?? turn.tick),
+              s.tick > (turn.opened ?? turn.tick) ||
+              (s.heardSpeech !== undefined &&
+                (!s.heardSpeech ||
+                  !Number.isSafeInteger(s.heardSpeech.tick) ||
+                  s.heardSpeech.tick < 0 ||
+                  s.heardSpeech.tick > s.tick ||
+                  (s.heardSpeech.speaker !== undefined &&
+                    (typeof s.heardSpeech.speaker !== 'string' ||
+                      !s.heardSpeech.speaker.trim() ||
+                      s.heardSpeech.speaker.length > 50)))),
           ))) ||
       (turn.routeReason !== undefined &&
         (!turn.action?.place ||
-          !['rest', 'preferred', 'explore', 'return', 'stay', 'resume'].includes(
-            turn.routeReason,
-          ))) ||
+          ![
+            'rest',
+            'preferred',
+            'explore',
+            'return',
+            'stay',
+            'resume',
+            'company',
+            'quiet',
+          ].includes(turn.routeReason))) ||
       (turn.action?.action === 'sequence' &&
         (!Array.isArray(turn.action.sequence) ||
           turn.action.sequence.length < 2 ||

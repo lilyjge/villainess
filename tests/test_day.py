@@ -77,7 +77,7 @@ class Court(unittest.IsolatedAsyncioTestCase):
         self.args.live = True
         live = setup(self.args)
         self.assertEqual(live["schedule"]["localRoutes"], [False, True])
-        self.assertTrue(live["schedule"]["visitMemory"])
+        self.assertEqual(live["schedule"]["visitMemory"], "voices")
         self.assertEqual(live["scene"]["residents"][0]["favourite"], "North hall")
         self.assertNotIn("favourite", live["scene"]["residents"][1])
         cast[0]["knownPlaces"] = ["Plum tree"]

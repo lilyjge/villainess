@@ -40,7 +40,7 @@ export type Window = {
   impulses?: boolean
   sequences?: boolean
   retrace?: boolean
-  visitMemory?: boolean
+  visitMemory?: boolean | 'voices'
   passingLooks?: boolean
   footsteps?: boolean
   gestureLooks?: boolean | 'dense'
@@ -395,6 +395,10 @@ export function openShared(
         if (observed.sense === 'hearing') {
           actors[seat].address.hear(observed)
           actors[seat].cadence?.hear(observed)
+          if (visitMemory === 'voices') {
+            const { visits, body } = actors[seat]
+            visits?.hear(observed, body, body.active?.command.action === 'walk')
+          }
         }
       }
       if (waiting) for (const a of waiting) if (a.body.speechFrom === tick()) onsets.push(a.seat)

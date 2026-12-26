@@ -7,7 +7,7 @@ import subprocess
 import time
 from contextlib import closing
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -49,6 +49,7 @@ class Resident(BaseModel):
     fabric: int | None = Field(default=None, ge=0, le=0xFFFFFF)
     routine: bool | None = None
     joinWalks: bool | None = None
+    socialPreference: Literal["company", "quiet"] | None = None
     stays: list[Stay] | None = Field(default=None, max_length=100)
     familiar: list[Annotated[int, Field(ge=0, lt=5)]] | None = Field(default=None, max_length=5)
     knownPlaces: list[Annotated[str, Field(min_length=1, max_length=100)]] | None = Field(
@@ -291,7 +292,7 @@ def setup(args):
             "faceOrientation": situated,
             "sceneMemory": situated,
             "appearanceMemory": situated,
-            "visitMemory": situated,
+            "visitMemory": "voices" if situated else False,
             "passingLooks": situated,
             "footsteps": situated,
             "gestureLooks": "dense" if situated else False,

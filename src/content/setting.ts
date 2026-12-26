@@ -5,7 +5,7 @@ import type { Room, Spawn, XYZ } from '../world/types.ts'
 import { navigationFor } from '../world/geometry.ts'
 import { furnishDoors, type NamedDoorway } from './doorway.ts'
 import { furnishHalls, type Pavilion } from './pavilion.ts'
-import type { Stay } from '../perception/run.ts'
+import type { Stay, SocialPreference } from '../perception/run.ts'
 import type { Trial } from './recordings.ts'
 
 export type Mark = Point & { yaw: number; pitch?: number; rest?: XYZ; passage?: boolean }
@@ -58,6 +58,7 @@ export type Person = {
   knownPlaces?: string[]
   favourite?: string
   stays?: Stay[]
+  socialPreference?: SocialPreference
   startAt?: string
   fabric?: number
   routine?: boolean
@@ -84,6 +85,11 @@ export function profiles(data: Person[], capacity = 5): Person[] {
     if (profile.localSpeech !== undefined) {
       const speech = localLines(profile.localSpeech)
       if (speech) result.localSpeech = speech
+    }
+    if (profile.socialPreference !== undefined) {
+      if (profile.socialPreference !== 'company' && profile.socialPreference !== 'quiet')
+        throw Error('Choose company, quiet or no preference.')
+      result.socialPreference = profile.socialPreference
     }
     if (profile.joinWalks != null) {
       if (typeof profile.joinWalks !== 'boolean') throw Error('Expected a walking preference.')
@@ -238,6 +244,7 @@ export function populate(setting: Setting, residents: Person[]): Trial {
           familiar,
           ...(person.callWords?.length ? { callWords: [...person.callWords] } : {}),
           ...(person.favourite ? { favourite: person.favourite } : {}),
+          ...(person.socialPreference ? { socialPreference: person.socialPreference } : {}),
           ...(person.stays ? { stays: structuredClone(person.stays) } : {}),
           destinations,
         },

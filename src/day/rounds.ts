@@ -586,6 +586,7 @@ export class Rounds {
       mind.listening.advance(world.state, sounds)
       for (const sound of sounds) {
         if (this.sensors && i !== this.guide) mind.cadence.hear(sound)
+        mind.visits.hear(sound, p, p.active?.command.action === 'walk')
         mind.listen(sound, !!this.sensors)
       }
     })

@@ -161,3 +161,82 @@ test('stay data is validated, private and separate from the decision channel', (
   draft.stays[0].seconds = 10
   assert.equal(actor.stays![0].seconds, 21)
 })
+
+const call = {
+  tick: 60,
+  sense: 'hearing',
+  sound: 'voice',
+  words: 'Morning.',
+  strength: 'clear',
+  bearing: 'behind',
+  speaker: 'Worker',
+} as const
+
+test('a heard voice belongs to my stop and does not specify where the speaker is', () => {
+  const log = new Visits({ destinations: places })
+  const quiet = [{ place: 'West', tick: 60 }]
+  stop(log, 0, 'West')
+  log.hear({ ...call, masked: true }, places.West, false)
+  log.hear({ ...call, strength: 'faint' }, places.West, false)
+  log.hear(call, places.West, true)
+  log.hear(call, places.East, false)
+  assert.deepEqual(log.recent(60), quiet)
+  log.hear(call, places.West, false)
+  const recorded = log.recent(60)
+  assert.deepEqual(recorded, [{ ...quiet[0], heardSpeech: { tick: 60, speaker: 'Worker' } }])
+  recorded[0].heardSpeech!.speaker = 'Edited'
+  assert.equal(log.recent(60)[0].heardSpeech?.speaker, 'Worker')
+  log.hear({ ...call, speaker: 'Visitor' }, places.West, false)
+  assert.deepEqual(log.recent(60), [{ ...quiet[0], heardSpeech: { tick: 60 } }])
+  assert.deepEqual(log.recent(7261), quiet)
+  assert.equal(log.recent(10861).length, 0)
+})
+
+test('a passing voice cannot create a stop, and quiet on a later visit weakens earlier evidence', () => {
+  const log = new Visits({ destinations: places })
+  for (let t = 0; t <= 60; t += 10) log.sample(t, places.West, true)
+  log.hear(call, places.West, true)
+  assert.deepEqual(log.recent(60), [])
+  stop(log, 80, 'West')
+  log.hear({ ...call, tick: 140 }, places.West, false)
+  log.sample(150, places.West, true)
+  for (let t = 530; t < 830; t += 10) log.sample(t, places.West, false)
+  assert.equal(log.recent(820)[0].heardSpeech?.tick, 140)
+  log.sample(830, places.West, false)
+  assert.equal(log.recent(830)[0].heardSpeech, undefined)
+})
+
+test('a remembered conversation can attract one walker and deter another without shared location data', () => {
+  const destinations = { West: places.West, East: places.East }
+  let quietChanges = 0
+  for (let seed = 17; seed < 110; seed++) {
+    function choose(
+      socialPreference: 'quiet' | 'company' | undefined,
+      heard = true,
+      favourite?: string,
+    ) {
+      const log = new Visits({ destinations, socialPreference, favourite }, seed)
+      stop(log, 0, 'West')
+      if (heard) log.hear(call, places.West, false)
+      return log.choose(1250, here)
+    }
+    assert.equal(choose(undefined)?.place, 'East')
+    assert.deepEqual(choose('company'), { place: 'West', reason: 'company' })
+    assert.deepEqual(choose('company', false), choose('quiet', false))
+    const avoids = choose('quiet', true, 'West')
+    assert.equal(avoids?.place, 'East')
+    if (choose(undefined, true, 'West')?.place === 'West') {
+      assert.equal(avoids?.reason, 'quiet')
+      quietChanges++
+    } else assert.equal(avoids?.reason, 'explore')
+  }
+  assert.ok(quietChanges > 0)
+  assert.throws(() => profiles([{ ...workers[0], socialPreference: 'social' }]))
+  const setting = populate(
+    room,
+    profiles([{ ...workers[0], socialPreference: 'company' }, workers[1]]),
+  )
+  assert.equal(setting.profiles!.get('a')!.socialPreference, 'company')
+  assert.equal(setting.profiles!.get('b')!.socialPreference, undefined)
+  assert.ok(!JSON.stringify(setting.profiles!.get('a')!.context).includes('company'))
+})

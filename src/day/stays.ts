@@ -3,10 +3,17 @@ import type { Person } from '../content/setting.ts'
 const rows = document.querySelector<HTMLElement>('#stayRows')!
 const add = document.querySelector<HTMLSelectElement>('#addStay')!
 const join = document.querySelector<HTMLInputElement>('#joinWalks')!
+const social = document.querySelector<HTMLSelectElement>('#socialPreference')!
 const caption = document.querySelector<HTMLElement>('#stays summary')!
 
 // A draft keeps incompatible plans visible for correction on a new layout.
 export function editStays(person: Person, known: string[]) {
+  social.value = person.socialPreference ?? ''
+  social.onchange = () => {
+    const value = social.value
+    if (value === 'company' || value === 'quiet') person.socialPreference = value
+    else delete person.socialPreference
+  }
   join.checked = person.joinWalks === true
   join.onchange = () => {
     if (join.checked) person.joinWalks = true

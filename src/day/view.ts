@@ -597,7 +597,17 @@ async function start() {
     const rememberStops = (stops?: Turn['recentStops']) => {
       if (!stops?.length) return
       heading(focus, 'Recent stops')
-      for (const { tick, place } of stops) line(tick, place, focus)
+      for (const { tick, place, heardSpeech } of stops) {
+        line(tick, place, focus)
+        if (heardSpeech)
+          line(
+            heardSpeech.tick,
+            heardSpeech.speaker
+              ? 'Heard a familiar voice · ' + heardSpeech.speaker
+              : 'Heard speech here',
+            focus,
+          )
+      }
     }
     const route = (reason: NonNullable<Turn['routeReason']>, place: string) =>
       ({
@@ -606,6 +616,8 @@ async function start() {
         rest: 'Seeking a rest',
         preferred: 'Favorite place',
         explore: 'Exploring',
+        quiet: 'Seeking quiet',
+        company: 'Returning for company',
         return: 'Revisiting',
       })[reason] +
       ' · ' +
