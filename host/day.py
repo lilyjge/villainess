@@ -208,7 +208,7 @@ def setup(args):
         "competingSpeech": True,
         "turnTaking": True,
         "socialGaze": "motion",
-        "passing": "yield",
+        "passing": "adaptive",
         "timedOffers": True,
         "balanced": True,
         "planted": True,

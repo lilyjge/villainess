@@ -91,13 +91,17 @@ function series(passing) {
     nearest,
   }
 }
-const before = series(false)
+const compare = process.argv.includes('--adaptive')
+const before = series(compare ? 'yield' : false)
 console.log(before)
-const after = series(process.argv.includes('--legacy') ? true : 'yield')
+const after = series(compare ? 'adaptive' : process.argv.includes('--legacy') ? true : 'yield')
 console.log(after)
 assert.ok(after.longestStillTicks < 3 * hz)
-if (after.passing === 'yield') assert.equal(after.noProgressOverFourSeconds, 0)
-if (count >= 5) {
+if (after.passing === 'yield' || compare) assert.equal(after.noProgressOverFourSeconds, 0)
+if (compare) {
+  assert.ok(after.nearest >= 2 * clearance)
+  if (count >= 10) assert.ok(after.metres > before.metres * 0.85)
+} else if (count >= 5) {
   assert.ok(after.abandoned < before.abandoned * 0.6)
   assert.ok(after.secondsBlocked < before.secondsBlocked * 0.65)
   assert.ok(after.metres > before.metres * 0.85)

@@ -33,7 +33,15 @@ import { transition, validDisplay, finishFace, type Expression } from './express
 import { findSeat, seatClear, validSupport } from './seat.ts'
 import { adjust, extendLean, prepareBend, recover, validBend } from './bend.ts'
 import { seatTicks, torso } from './posture.ts'
-import { aroundContact, validEncounters, anticipate, stalled } from './passing.ts'
+import {
+  aroundContact,
+  validEncounters,
+  anticipate,
+  stalled,
+  sidestep,
+  faceTraffic,
+  yielding,
+} from './passing.ts'
 import { changeHands, startChange, contact, indicate, moveLid, touch } from './contact.ts'
 import { prepare, remainder, type Move, type Order, type Queued } from './sequence.ts'
 import { canStart, validTiming } from './turns.ts'
@@ -216,7 +224,7 @@ export class World {
   }
   private check() {
     const s = this.state
-    if (s.passing !== undefined && typeof s.passing !== 'boolean' && s.passing !== 'yield')
+    if (s.passing !== undefined && typeof s.passing !== 'boolean' && !yielding(s))
       throw Error('Invalid passing mode')
     const ids = new Set<string>()
     for (const p of s.people) {
@@ -782,7 +790,8 @@ export class World {
         }
       : undefined
     let attempt: Point | undefined
-    const hold = a.command.action === 'walk' ? a.command.holdYaw : undefined
+    const hold =
+      a.command.action === 'walk' ? (a.command.holdYaw ?? faceTraffic(this.state, p)) : undefined
     const pace =
       hold !== undefined && dest
         ? stride(p.yaw, dest.x - p.x, dest.z - p.z).pace
@@ -792,7 +801,10 @@ export class World {
       dest: steer ? { x: p.x + Math.sin(steer.yaw), z: p.z + Math.cos(steer.yaw) } : dest,
       pace: p.work ? (pace ?? 1) * comfort(p) : pace,
       last: a.path.length === 1,
-      rest: p.velocity && !steer && a.path.length > 1 ? a.path.slice(1) : undefined,
+      rest:
+        p.velocity && !steer && hold === undefined && a.path.length > 1
+          ? a.path.slice(1)
+          : undefined,
       obstructed: (to) => {
         attempt = to
         return (
@@ -817,7 +829,7 @@ export class World {
     if (blocked) {
       delete a.steering
       if (
-        this.state.passing === 'yield' &&
+        yielding(this.state) &&
         a.command.action === 'walk' &&
         a.command.allowNear &&
         !a.command.trail &&
@@ -854,6 +866,7 @@ export class World {
       ) {
         if (this.state.contactRoutes && attempt && aroundContact(this.state, p, attempt))
           return false
+        if (this.state.passing === 'adaptive' && sidestep(this.state, p, this.nav)) return false
         const goal = a.command.to
         const { facing } = a.command
         if (
@@ -993,7 +1006,7 @@ export class World {
             steer,
           )
           // Evaluate the actual end of the step, including changes to the route.
-          if (p.active && this.state.passing === 'yield' && stalled(this.state.tick, p)) {
+          if (p.active && yielding(this.state) && stalled(this.state.tick, p)) {
             this.fail(p, 'blocked path')
             return false
           }
@@ -1124,7 +1137,9 @@ export class World {
       )
         this.next(p, p.queue.shift()!)
       const action = p.active?.command.action
-      const direct = p.active?.command.action === 'walk' && p.active.command.holdYaw !== undefined
+      const direct =
+        p.active?.command.action === 'walk' &&
+        (p.active.command.holdYaw !== undefined || faceTraffic(this.state, p) !== undefined)
       if (this.state.responsive && !p.fixation) {
         if (action === 'walk' && !p.active!.path.length) delete p.glance
         if (p.glance) orient(p, this.state.tick)
@@ -1156,7 +1171,7 @@ export class World {
         this.emit(p, { kind: 'finish' })
       }
       if (p.inertia) advanceInertia(p.inertia, velocity!, p.velocity!, spin!, p.spin!)
-      if (prior && stepFeet(p, prior, direct)) {
+      if (prior && stepFeet(p, prior, direct, this.state.passing === 'adaptive')) {
         const foot = p.feet![p.feet!.next === 'left' ? 'right' : 'left']
         this.emit(p, { kind: 'noise', sound: 'step', at: { x: foot.x, z: foot.z, y: 0.01 } })
       }

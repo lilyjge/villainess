@@ -399,7 +399,7 @@ export class Rounds {
       pacedSpeech: true,
       voiceMemory: true,
       competingSpeech: true,
-      passing: 'yield',
+      passing: 'adaptive',
       timedOffers: true,
       balanced: true,
       planted: true,

@@ -178,7 +178,7 @@ function clearSole(moving: Site, anchor: Site, side: Side, size: number) {
 // Integrate only actual displacement. One ankle remains fixed through
 // acceleration, braking and pivots. If blocked, finish the ongoing step
 // at the new balance point and bring the trailing foot back underneath.
-export function stepFeet(p: Body, before: Site, direct = false) {
+export function stepFeet(p: Body, before: Site, direct = false, smoothTurns = false) {
   const f = p.feet!
   const delta = distance(before, p)
   const turn = angle(p.yaw - before.yaw)
@@ -205,13 +205,16 @@ export function stepFeet(p: Body, before: Site, direct = false) {
     0.043 / size,
     0.082,
   )
+  // A slowly braking turn once switched from a walking step to an
+  // in-place pivot in one tick. Blend the two through the last 30 cm/s.
+  const turnSpan = smoothTurns ? mix(0.84, 1.43, ease(delta / 0.005)) : delta > 0.003 ? 1.43 : 0.84
   const pace = Math.min(
     limit,
     Math.max(
       pressure * 0.071,
       step.close ? 1 / 13 : 1 / 32,
       delta / step.span,
-      Math.abs(turn) / (delta > 0.003 ? 1.43 : 0.84),
+      Math.abs(turn) / turnSpan,
     ),
   )
   step.phase = Math.min(1, step.phase + pace)

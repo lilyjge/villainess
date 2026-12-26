@@ -26,7 +26,7 @@ export function localStart(cast: Person[], setting: Setting | undefined, current
   moment.pacedSpeech = true
   moment.competingSpeech = true
   moment.voiceMemory = true
-  moment.passing ??= 'yield'
+  moment.passing = 'adaptive'
   moment.timedOffers = true
   moment.lowReach = true
   moment.leanReach = true

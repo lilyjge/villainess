@@ -84,7 +84,7 @@ export type Room = {
   competingSpeech?: boolean
   turnTaking?: boolean
   socialGaze?: boolean | 'motion'
-  passing?: boolean | 'yield'
+  passing?: boolean | 'yield' | 'adaptive'
   timedOffers?: boolean
   balanced?: boolean
   planted?: boolean

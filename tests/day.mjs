@@ -50,6 +50,7 @@ for (const file of [
   'cargo',
   'slide',
   'passing',
+  'apertures',
   'door',
   'screens',
   'joinery',
