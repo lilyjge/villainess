@@ -1,5 +1,6 @@
 // A layout supplies dimensions, bodies and known stopping points. Profiles
 // are separate, so the same layout can run with unrelated people and goals.
+import { validScale, type Build } from '../core/body.ts'
 import { clearance, distance, type Point } from '../core/plan.ts'
 import type { Room, Spawn, XYZ } from '../world/types.ts'
 import { navigationFor } from '../world/geometry.ts'
@@ -50,7 +51,7 @@ export function localLines(speech: LocalSpeech): LocalSpeech | undefined {
   }
   if (result.greet || result.acknowledge) return result
 }
-export type Person = {
+export type Person = Build & {
   role: string
   identity: string
   goal: string
@@ -148,6 +149,10 @@ export function profiles(data: Person[], capacity = 5): Person[] {
         throw Error('Expected a named starting place.')
       result.startAt = startAt
     }
+    if (profile.bodyScale != null) {
+      if (!validScale(profile.bodyScale)) throw Error('Body size must be between 90% and 110%.')
+      result.bodyScale = profile.bodyScale
+    }
     if (fabric != null) {
       if (!Number.isInteger(fabric) || fabric < 0 || fabric > 0xffffff)
         throw Error('Expected a fabric colour between 0 and 16777215.')
@@ -204,6 +209,7 @@ export function populate(setting: Setting, residents: Person[]): Trial {
   // Keep the station's id, voice, physical measurements and held items.
   for (const [index, person] of residents.entries()) {
     const p = people[index]
+    if (person.bodyScale !== undefined) p.bodyScale = person.bodyScale
     if (person.fabric !== undefined) p.fabric = person.fabric
     if (person.startAt === undefined) continue
     if (!Object.hasOwn(places, person.startAt))

@@ -28,6 +28,8 @@ A station can set `bodyScale` from 0.9 to 1.1. The default is 1. [Body dimension
 
 Run `node --test tests/size.test.ts`. Over 8 m the five test bodies took 22, 21, 20, 19 and 18 steps at 90, 95, 100, 105 and 110 percent. A supporting ankle stayed within 0.001 mm of its prior position and the head collider tracked its rig reference within 7 mm. The checks also resume a seat transfer, compare a loaded board to its grip and move a stone with a hand or a foot at each size.
 
+Set this per resident under **Setup → Starting place, size and robe**. Only the resident gets their own neutral eye, reach and hand dimensions. In the six offscreen runs in `.venv/bin/python -B -m tests.stature_replay` a 1.60 m divider reveals the speaker’s robe to a person with eyes near 1.76 m. A recorded controller bows only when a green sample is visible. With eyes near 1.44 m the same two colours give identical complete inputs at ticks 0, 180 and 360. The words arrive at tick 34 in each trial. With a taller screen, both the size and the colour of a silent hidden person can change without affecting those inputs.
+
 ## Starting, turning and stopping on foot
 
 New days use `momentum: true`. A [ground velocity](../src/core/walking.ts) in metres per second survives a seek or change of control. Each step limits the change in velocity, approaches the requested direction and checks for contact. Tight bends reduce the approach speed. The brake looks ahead along the path and inverts the discrete sum of the remaining decelerating steps. Short trips can finish without reaching cruising speed. The same calculation applies to a deliberate walk, a follower, a keyboard step and a walk to sit down.

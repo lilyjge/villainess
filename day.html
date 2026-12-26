@@ -332,8 +332,15 @@
               Other agents can still see and hear them.
             </p>
             <details id="placement">
-              <summary>Starting place and robe</summary>
+              <summary>Starting place, size and robe</summary>
               <label>Start at<select id="startAt"></select></label>
+              <div class="row">
+                <label for="bodySize">Body size <output id="measure" for="bodySize"></output>
+                  <input type="range" id="bodySize" step="1" />
+                </label>
+                <button type="button" id="resetSize">Original size</button>
+              </div>
+              <p>Size changes eye level, stride and reach. Strength stays the same.</p>
               <div class="row">
                 <label>Fabric tint<input type="color" id="fabric" /></label>
                 <button type="button" id="resetFabric">Use original tint</button>

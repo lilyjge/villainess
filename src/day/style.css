@@ -410,6 +410,18 @@ summary {
   margin: 0;
   flex: 1;
 }
+#measure {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+#bodySize {
+  display: block;
+  width: 100%;
+  accent-color: var(--gold);
+  cursor: pointer;
+  margin: 6px 0;
+}
 #fabric {
   height: 36px;
   padding: 3px;

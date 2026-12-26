@@ -46,6 +46,7 @@ class Resident(BaseModel):
     )
     favourite: str | None = Field(default=None, min_length=1, max_length=100)
     startAt: str | None = Field(default=None, min_length=1, max_length=100)
+    bodyScale: float | None = Field(default=None, ge=0.9, le=1.1)
     fabric: int | None = Field(default=None, ge=0, le=0xFFFFFF)
     routine: bool | None = None
     joinWalks: bool | None = None
@@ -236,7 +237,16 @@ def setup(args):
             decorate=True, responsive=True, northHall=True, bench=True, screens=True, joinery=True
         )
     if "setting" in scene or any(
-        {"knownPlaces", "familiar", "favourite", "startAt", "fabric", "callWords", "stays"}
+        {
+            "knownPlaces",
+            "familiar",
+            "favourite",
+            "startAt",
+            "fabric",
+            "bodyScale",
+            "callWords",
+            "stays",
+        }
         & p.keys()
         for p in cast
     ):

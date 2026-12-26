@@ -1,3 +1,4 @@
+import { eyeLevel, measured } from '../core/body.ts'
 import { Listening } from './listening.ts'
 import { orderOf } from '../world/sequence.ts'
 import { seatTicks } from '../world/posture.ts'
@@ -43,6 +44,15 @@ function proprioception(s: State, p: Body): Self {
     sense: 'body',
     tick: s.tick,
     activity: activity(p.active?.command),
+    ...(p.bodyScale === undefined
+      ? {}
+      : {
+          dimensions: {
+            standingEyeCm: Math.round(100 * measured(p, eyeLevel)),
+            reachCm: Math.round(100 * p.reach),
+            spanMm: Math.round(1000 * p.span),
+          },
+        }),
     ...(order
       ? {
           step: { index: order.index, total: order.total, ...(!a?.order ? { pending: true } : {}) },

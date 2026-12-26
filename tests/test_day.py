@@ -139,6 +139,17 @@ class Court(unittest.IsolatedAsyncioTestCase):
             smoke.assert_not_awaited()
             worker.assert_not_called()
 
+    def test_sizes_pass_through_cast_preflight_with_strict_bounds(self):
+        self.args.cast = self.out / "profiles.json"
+        for n in (0.9, 1, 1.08, 1.1, True, 0.8, 1.2, "1"):
+            people = [{"role": "Visitor", "identity": "New here", "goal": "Look", "bodyScale": n}]
+            self.args.cast.write_text(json.dumps(people))
+            if type(n) in (int, float) and 0.9 <= n <= 1.1:
+                self.assertEqual(setup(self.args)["scene"]["residents"], people)
+            else:
+                with self.assertRaises(ValueError):
+                    setup(self.args)
+
     def test_recorded_walk_consults_only_personal_places_and_current_activity(self):
         control = Rehearsal()
         idle = {

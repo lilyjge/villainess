@@ -2,7 +2,9 @@
 
 In **Setup**, select the Qing or gallery roles, adjust the number of residents and choose **Preview movement**. The browser can do this offline. To change rooms, open **Palace layout**, import [workroom.json](../tests/fixtures/workroom.json), then import [workers.json](../tests/fixtures/workers.json) as the cast. The resident with two known destinations can only visit those two by name. With no known places they stay nearby and look around. You can adjust each list under **Familiar voices and places**.
 
-In **Starting place and robe** choose a named place, or keep **Assigned station**. Starting somewhere new gives a resident a view of the surroundings. Learning its name is separate. The fabric picker multiplies the original blue silk by an RGB tint. Both choices travel with the exported cast. **Use original tint** restores the destination station’s fabric.
+In **Starting place, size and robe** choose a named place, or keep **Assigned station**. Starting somewhere new gives a resident a view of the surroundings. Learning its name is separate. The fabric picker multiplies the original blue silk by an RGB tint. These choices travel with the exported cast. **Use original tint** restores the destination station’s fabric.
+
+**Body size** changes the scale of one adult from 90% to 110%. The readout gives eye height in a neutral standing pose. A crouch or seat moves the real eye camera lower. Size changes stride, hand span and reach while objects and strength keep their settings. **Original size** removes the override, including when the imported station supplies a size of its own.
 
 Switching to either court preset restores the palace. If an imported cast remembers a different layout, select **Use all places** or choose the new destinations separately.
 
@@ -41,7 +43,7 @@ Use [Setting](../src/content/setting.ts) with a title, room, starting stations a
 - Under **Familiar voices and places**, **Forms of address** accepts up to six comma-separated names or titles. In JSON set `"callWords": ["Senior clerk", "掌事姑姑"]` or omit it for none. Each term can be up to 48 characters, including spaces and hyphens inside a name. This is independent of the role label. Recognizing the phrase [can draw a glance](cognition.md#being-called) even from an unfamiliar speaker.
 - Under **Familiar voices and places** select an optional **Favorite place**. The matching JSON field `favourite` must name one of this person's known destinations. It does not add a place, reveal its occupants or require a visit.
 - Set `routine` to `true` to keep the resident’s decisions [local](day.md#choose-who-uses-the-model). The other people still perceive their public actions.
-- An optional profile field `startAt` copies a place’s position, facing and pitch to the assigned body. Its voice, physical limits, holdings and private knowledge stay with it. An optional `fabric` overrides the station’s tint with an integer between 0 and 16777215. White (16777215) leaves the original material unchanged.
+- An optional profile field `startAt` copies a place’s position, facing and pitch to the assigned body. Its voice, physical limits, holdings and private knowledge stay with it. A station or resident may provide `bodyScale` as a number between 0.9 and 1.1. A resident value takes precedence. Explicit station `reach`, `span` and `lift` values still hold. An optional `fabric` overrides the station’s tint with an integer between 0 and 16777215. White (16777215) leaves the original material unchanged.
 - The day launcher uses one to five people. A setting may have more unused stations. An unknown place, duplicate voice, blocked station or invalid room fails before model checks. Small, single-level, axis-aligned rooms are the tested range. The current navigation graph and the camera ranges are sized for these rooms.
 
 ## Extend a capability

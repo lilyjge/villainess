@@ -1,3 +1,4 @@
+import { eyeLevel, minScale, maxScale } from '../core/body.ts'
 import qing from './qing.json' with { type: 'json' }
 import { cast, dayScene, fabrics, palacePlaces, doorPlaces } from './room.ts'
 import { furnishDoors } from '../content/doorway.ts'
@@ -18,6 +19,17 @@ const occasions = ['greet', 'acknowledge'] as const
 const favourite = el<HTMLSelectElement>('favourite')
 const startAt = el<HTMLSelectElement>('startAt')
 const fabric = el<HTMLInputElement>('fabric')
+const bodySize = el<HTMLInputElement>('bodySize')
+bodySize.min = String(Math.round(minScale * 100))
+bodySize.max = String(Math.round(maxScale * 100))
+const resetSize = el<HTMLButtonElement>('resetSize')
+function showSize(i: number) {
+  const scale = draft[i].bodyScale ?? setting?.stations[i]?.bodyScale ?? 1
+  bodySize.value = String(scale * 100)
+  el<HTMLOutputElement>('measure').value =
+    Number((scale * 100).toFixed(1)) + '% · eyes ' + Math.round(scale * eyeLevel * 100) + ' cm'
+  resetSize.disabled = draft[i].bodyScale === undefined
+}
 const layoutFile = el<HTMLInputElement>('layoutFile')
 const profileFile = el<HTMLInputElement>('profileFile')
 let draft = profiles(cast)
@@ -118,6 +130,7 @@ export function edit(seat: number) {
   if (p.startAt && !names.includes(p.startAt))
     startAt.add(new Option('Not in this layout · ' + p.startAt, p.startAt))
   startAt.value = p.startAt ?? ''
+  showSize(i)
   const tint = p.fabric ?? (setting ? (setting.stations[i]?.fabric ?? 0xffffff) : fabrics[i])
   fabric.value = '#' + tint.toString(16).padStart(6, '0')
   el<HTMLButtonElement>('resetFabric').disabled = p.fabric === undefined
@@ -182,6 +195,15 @@ startAt.onchange = () => {
   const p = draft[which.selectedIndex]
   if (startAt.value) p.startAt = startAt.value
   else delete p.startAt
+}
+bodySize.oninput = () => {
+  const i = which.selectedIndex
+  draft[i].bodyScale = bodySize.valueAsNumber / 100
+  showSize(i)
+}
+resetSize.onclick = () => {
+  delete draft[which.selectedIndex].bodyScale
+  showSize(which.selectedIndex)
 }
 fabric.oninput = () => {
   draft[which.selectedIndex].fabric = Number.parseInt(fabric.value.slice(1), 16)

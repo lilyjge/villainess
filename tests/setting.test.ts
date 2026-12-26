@@ -63,6 +63,19 @@ test('landmarks and recognized voices are personal and independently mutable', (
   assert.equal(voice(b, a)?.words, undefined)
   assert.deepEqual(layout.stations[0].z, -9.2)
 })
+test('body size is a private personal measure and the cast can override a station', () => {
+  const custom = structuredClone(layout)
+  custom.stations[0].bodyScale = 1.04
+  const base = profiles(people)
+  assert.equal(populate(custom, base).setup.people[0].bodyScale, 1.04)
+  const edited = profiles([{ ...base[0], bodyScale: 0.96 }, base[1]])
+  const result = populate(custom, edited)
+  assert.equal(result.setup.people[0].bodyScale, 0.96)
+  assert.deepEqual(result.profiles, populate(custom, base).profiles)
+  assert.equal(custom.stations[0].bodyScale, 1.04)
+  for (const bodyScale of [false, 1.11, 0.88, '1'])
+    assert.throws(() => profiles([{ ...base[0], bodyScale }]))
+})
 test('a start and tint override only physical placement, even in an unfamiliar room', () => {
   const draft = profiles(people)
   draft[0].startAt = 'Storage'
