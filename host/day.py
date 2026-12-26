@@ -202,6 +202,7 @@ def setup(args):
         "lowReach": True,
         "followHand": True,
         "contactRoutes": True,
+        "carryLoads": True,
     }
     if getattr(args, "setting", None):
         layout = json.loads(args.setting.read_text())

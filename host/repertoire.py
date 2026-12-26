@@ -6,7 +6,8 @@ remain replayable, including their exact text and order of properties.
 
 from functools import partial
 
-from .brief import BRIEF, EDITION, GAPS, INITIAL, DailyChoice
+from .brief import EDITION, GAPS, DailyChoice
+from .brief import guidance as day_guidance
 from .cognition import GUIDANCE, VOICES, Attention, SituatedTurn
 from .expression import FACIAL_MOVEMENT, VisibleChoice
 from .head import HEAD_MOVEMENT, HeadChoice
@@ -30,6 +31,11 @@ from .writing import WRITING, WritingChoice
 DETAIL = """
 The observe read gives a fresh, sharper view from your eyes. Time passes and the
 new image replaces the old aim. Use it sparingly for small details.
+"""
+CARRYING = """
+A flat, sturdy surface may support other objects. If the whole load is light
+and clear, one grip on that surface can carry, slide or offer the stack.
+You can try accepting the surface or a reachable item on it. Check by sight and touch.
 """
 LOADS = """
 You can try placing a load on a flat, sturdy object. A slide may move several
@@ -92,7 +98,7 @@ def configure(session, config):
         return
     if edition != EDITION or session.reply is not WritingChoice:
         raise ValueError("Unknown or incomplete guidance edition")
-    session.instructions = BRIEF if config["scene"].get("turnTaking") else INITIAL
+    session.instructions = day_guidance(config["scene"])
     session.reply = DailyChoice
 
 
@@ -107,7 +113,7 @@ def _recorded_contract(session, config):
         (timing, "pointing", GestureChoice, POINTING),
         (scene, "timedOffers", ExchangeChoice, HANDOVERS),
         (timing, "detailOnRequest", None, DETAIL),
-        (timing, "portableSupports", None, LOADS),
+        (timing, "portableSupports", None, LOADS if not scene.get("carryLoads") else CARRYING),
         (timing, "movingScreens", None, SCREENS),
         (timing, "coordinated", None, COORDINATION),
         (scene, "pacedSpeech", None, SPEECH),

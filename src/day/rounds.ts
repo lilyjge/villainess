@@ -284,6 +284,7 @@ export class Rounds {
       lowReach: true,
       followHand: true,
       contactRoutes: true,
+      carryLoads: true,
       northHall,
       bench,
       screens,

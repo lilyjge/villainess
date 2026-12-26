@@ -182,6 +182,7 @@ type DayScene = {
   planted?: boolean
   interoception?: boolean
   lowReach?: boolean
+  carryLoads?: boolean
   contactRoutes?: boolean
   followHand?: boolean
   northHall?: boolean
@@ -204,6 +205,7 @@ export function dayScene({
   planted,
   interoception,
   lowReach,
+  carryLoads,
   contactRoutes,
   followHand,
   northHall,
@@ -226,6 +228,7 @@ export function dayScene({
   if (planted) trial.setup.planted = true
   if (interoception) trial.setup.interoception = true
   if (lowReach) trial.setup.lowReach = true
+  if (carryLoads) trial.setup.carryLoads = true
   if (contactRoutes) trial.setup.contactRoutes = true
   if (followHand) trial.setup.followHand = true
   return trial

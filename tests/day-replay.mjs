@@ -42,6 +42,7 @@ for (const dir of process.argv.slice(2)) {
       if (other.head?.start !== actual.tick) pose(offset(other), offset(p))
       pose(other.feet, p.feet)
       pose(other.work, p.work)
+      pose(other.steady, p.steady)
       pose(other.carriage, p.carriage)
       assert.deepEqual(other.support, p.support)
       assert.deepEqual(other.ear, p.ear)

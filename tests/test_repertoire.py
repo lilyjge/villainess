@@ -4,7 +4,15 @@ import unittest
 from copy import deepcopy
 from types import SimpleNamespace
 
-from host.brief import BRIEF, EDITION, DailyChoice, without_labels
+from host.brief import (
+    BRIEF,
+    EDITION,
+    GAPS,
+    INITIAL,
+    DailyChoice,
+    guidance,
+    without_labels,
+)
 from host.day import Day
 from host.locomotion import CourtChoice, ExchangeChoice
 from host.perspective import PersonalChoice, PerspectiveTurn
@@ -45,6 +53,16 @@ class Contracts(unittest.TestCase):
         self.assertEqual(full.reply.model_json_schema(), canonical)
         self.assertTrue(schema["$defs"]["Write"]["additionalProperties"] is False)
         self.assertEqual(schema["$defs"]["Write"]["properties"]["size"]["minimum"], 0.012)
+
+    def test_load_advice_matches_the_recorded_world(self):
+        self.assertEqual(guidance({}), INITIAL)
+        self.assertEqual(guidance({"turnTaking": True}), INITIAL + GAPS)
+        self.assertIn("Unload before lifting.", INITIAL)
+        self.assertNotIn("Unload before lifting.", BRIEF)
+        self.assertIn("reachable load on top", BRIEF)
+        full, _ = current()
+        self.assertNotIn("Unload a support", full.instructions)
+        self.assertIn("carry, slide or offer", full.instructions)
 
     def test_bad_edition_and_partial_schema(self):
         for edition in ["unknown", EDITION]:

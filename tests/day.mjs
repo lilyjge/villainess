@@ -23,6 +23,7 @@ for (const file of [
   'voices',
   'point',
   'offer',
+  'cargo',
   'slide',
   'passing',
   'door',

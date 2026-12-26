@@ -50,4 +50,21 @@ Face and head independent. Null continues. Face eases in and fades (zeros relax)
 GAPS = """
 Normal speech can wait up to 3 seconds for nearby voices. Movement starts independently. Call or whisper to interrupt immediately. spokeAt dates a delayed start. Hearing fragments linked by continuesAt or continuation sounded continuous. The voice could change.
 """
-BRIEF = INITIAL + GAPS
+
+
+def guidance(scene):
+    # Select capabilities from the recorded world. A new contract must
+    # leave the wording used for older requests exactly reproducible.
+    instructions = INITIAL
+    if scene.get("carryLoads"):
+        instructions = instructions.replace(
+            "Unload before lifting.",
+            "A gripped support can carry its load if light and clear. "
+            "Accept the offered support or a reachable load on top.",
+        )
+    if scene.get("turnTaking"):
+        instructions += GAPS
+    return instructions
+
+
+BRIEF = guidance({"turnTaking": True, "carryLoads": True})
