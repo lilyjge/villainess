@@ -24,13 +24,16 @@ export type Posture = ReturnType<typeof posture>
 // protagonist's bind-pose measurements in metres. Segment rotations are
 // absolute in body space, just as they are in the analytic rig.
 export function crouch(weight: number) {
+  // Lead with the pelvis for a shallow stoop, then fold the knees to get
+  // lower. The weight returns over both feet as the hips approach heel level.
+  const lead = 4 * weight * (1 - weight)
   return {
-    drop: 0.648 * weight,
-    back: 0.172 * weight,
-    hip: 0.64 * weight,
-    spine: 1.19 * weight,
-    chest: 1.47 * weight,
-    neck: 0.91 * weight,
+    drop: 0.716 * weight,
+    back: 0.154 * weight + 0.176 * lead,
+    hip: 0.83 * weight + 0.119 * lead,
+    spine: 1.05 * weight + 0.33 * lead,
+    chest: 1.09 * weight + 0.464 * lead,
+    neck: 0.57 * weight + 0.174 * lead,
   }
 }
 

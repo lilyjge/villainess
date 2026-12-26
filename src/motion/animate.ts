@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three'
 import { tau, type Gait } from '../core/gait.ts'
 import { clamp, ease, mix } from '../core/plan.ts'
 import type { Work } from '../world/effort.ts'
-import type { Posture } from '../world/posture.ts'
+import { crouch, type Posture } from '../world/posture.ts'
 import { limb, type Footing } from '../world/footing.ts'
 import type { Inclination } from '../world/head.ts'
 import type { Shape } from '../world/expression.ts'
@@ -24,6 +24,7 @@ type Pose = {
   withdraw: number
 }
 type Arm = {
+  cradle?: boolean
   shaft?: Shaft
   target: Vector3
   direction?: Vector3
@@ -42,6 +43,7 @@ export type Motion = Gait & {
   gripTarget?: { x: number; y: number; z: number }
   arms?: Partial<Record<'_L' | '_R', Arm>>
   sitting?: Posture
+  bend?: number
   face?: Shape
   head?: Inclination
   gaze?: { pitch: number; lower: number; speaking: boolean; articulation?: number }
@@ -52,7 +54,9 @@ export type Motion = Gait & {
 export function animate(r: Rig, a: Motion, offset = 0) {
   const t = a.time + offset,
     p = a.pose()
-  r.drape.pose(r.pieces, a.sitting)
+  const b = a.bend ?? 0
+  const flexion = crouch(b)
+  r.drape.pose(r.pieces, a.sitting, b)
   const lean = a.sitting?.lean ?? 0
   const walk = a.motion,
     phase = a.stride,
@@ -70,7 +74,7 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   const counter = 0.068 * walk * Math.cos(phase)
   const feet =
     a.feet && !a.sitting ? { _L: limb(a, a.feet, 'left'), _R: limb(a, a.feet, 'right') } : undefined
-  const hipRotation = rotation(0.054 * p.bow, -counter + 0.015 * drift, -hipX * 0.78)
+  const hipRotation = rotation(flexion.hip + 0.054 * p.bow, -counter + 0.015 * drift, -hipX * 0.78)
   let lateral = hipX,
     fore = -0.044 * p.bow,
     sink = 0
@@ -104,17 +108,21 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     }
   }
   r.hip(
-    v(lateral, hipY - sink - (a.sitting?.drop ?? 0), fore - (a.sitting?.back ?? 0)),
+    v(
+      lateral,
+      hipY - sink - (a.sitting?.drop ?? flexion.drop),
+      fore - (a.sitting?.back ?? flexion.back),
+    ),
     hipRotation,
   )
   r.rotate(
     'Spine',
-    lean + 0.218 * p.bow + 0.009 * breath + 0.04 * p.reach,
+    flexion.spine + lean + 0.218 * p.bow + 0.009 * breath + 0.04 * p.reach,
     0.012 * drift - 0.055 * p.glance,
     hipX * 0.48,
   )
   const chest = rotation(
-    lean + 0.385 * p.bow + 0.016 * walk - 0.009 * breath + 0.079 * p.reach,
+    flexion.chest + lean + 0.385 * p.bow + 0.016 * walk - 0.009 * breath + 0.079 * p.reach,
     counter * 0.9 - 0.13 * p.glance + 0.016 * drift + 0.105 * p.reach,
     0.024 * turn + 0.014 * drift,
   )
@@ -124,7 +132,7 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   // of the movement and the head carries the full rotation in aim space.
   r.rotate(
     'Neck',
-    lean * 0.51 + 0.49 * p.bow + 0.096 * p.reach + (cue?.pitch ?? 0) * 0.27,
+    flexion.neck + lean * 0.51 + 0.49 * p.bow + 0.096 * p.reach + (cue?.pitch ?? 0) * 0.27,
     0.08 * turn - 0.28 * p.glance + 0.04 * drift - 0.44 * aside + (cue?.yaw ?? 0) * 0.27,
     0.015 * breath + 0.016 * turn + (cue?.roll ?? 0) * 0.27,
   )
@@ -159,7 +167,13 @@ export function animate(r: Rig, a: Motion, offset = 0) {
       ankle.z += walk * advance
       ankle.y += walk * 0.069 * lift
     }
-    r.solve('Thigh' + suffix, 'Shin' + suffix, 'Foot' + suffix, ankle, v(sign * 0.044, 0, 1))
+    r.solve(
+      'Thigh' + suffix,
+      'Shin' + suffix,
+      'Foot' + suffix,
+      ankle,
+      v(sign * (0.044 + b * 0.155), 0, 1),
+    )
     r.rotate(
       'Foot' + suffix,
       foot ? foot.roll : 0.225 * Math.sin(swing * tau) * lift * walk,
@@ -260,6 +274,12 @@ function arms(
     .add(r.at('Chest'))
   if (a.sitting) folded.y += 0.03 * a.sitting.weight
   wrist.lerp(folded, fold)
+  if (a.bend && control) {
+    const arc = Math.sin(Math.PI * control.weight) * ease(a.bend / 0.29)
+    wrist.x += sign * arc * 0.29
+    wrist.z += arc * 0.135
+    wrist.y += arc * 0.13
+  }
   const fingerAxis = r
     .origin('Grip' + suffix)
     .clone()
@@ -334,17 +354,26 @@ function arms(
   }
   const bend = Math.max(fold, hold, control?.weight ?? 0)
   const pole = new Vector3(
-    sign * mix(-0.16, 0.69, bend),
+    sign * (mix(-0.16, 0.69, bend) + 0.85 * (a.bend ?? 0)),
     mix(-0.1, -0.89, bend),
-    mix(-1, -0.51, bend),
+    mix(-1, -0.51, bend) + 2.25 * (a.bend ?? 0),
   )
+  // A free hand rests outside the knee. Blend the elbow plane too, to
+  // avoid a one-frame jump as the hands return to the standing pose.
+  if (a.bend && control?.cradle) pole.lerp(v(1.47 * sign, -0.52, -0.32), ease(a.bend / 0.34))
   r.solve('UpperArm' + suffix, 'Forearm' + suffix, palm, wrist, pole)
   r.orient(palm, handTurn)
+  // Turn the hanging lining out as the wrist approaches a low support.
+  const gather = a.bend
+    ? ease((0.49 - wrist.y) / 0.333) +
+      0.23 * ease(a.bend / 0.28) * ease((wrist.y - 0.48) / 0.18) * ease((1.03 - wrist.y) / 0.18)
+    : 0
   r.rotate(
     'Cuff' + suffix,
-    0.115 * stride - 0.064 * bend + 0.019 * breath,
+    0.115 * stride - 0.064 * bend + 0.019 * breath + 0.56 * gather,
     -1.09 * sign * fold * (1 - (control?.weight ?? 0)) + 0.11 * turn,
-    (0.045 + 0.74 * (a.sitting?.weight ?? 0)) * sign * fold +
+    (1.39 * gather + 0.125 * (a.bend ?? 0)) * sign +
+      (0.045 + 0.74 * (a.sitting?.weight ?? 0)) * sign * fold +
       0.06 * turn +
       0.021 * Math.sin(a.time * 1.6 + sign),
   )

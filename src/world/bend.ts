@@ -49,14 +49,21 @@ export function lower(s: State, p: Body, c: Command) {
   // Leave slack in the elbow. This only selects a posture, never adds
   // length to a short arm or grants a successful contact.
   const span = Math.min(0.554, 0.925 * p.reach)
+  let best = 0,
+    nearest = Infinity
   for (let i = 0; i <= 50; i++) {
     const bend = i / 50
     const q = torso({ x: p.x, z: p.z, yaw: p.yaw, bend }, 1.37)
     q.x += side * cs
     q.z -= side * sn
-    if (Math.hypot(distance(q, target), q.y - target.y) <= span) return bend || undefined
+    const d = Math.hypot(distance(q, target), q.y - target.y)
+    if (d <= span) return bend || undefined
+    if (d < nearest) {
+      nearest = d
+      best = bend
+    }
   }
-  return 1
+  return best || undefined
 }
 
 export function bendAt(p: Body, tick: number) {

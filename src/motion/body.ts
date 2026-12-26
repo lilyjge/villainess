@@ -2,13 +2,13 @@ import { Quaternion, type PerspectiveCamera } from 'three'
 import { durations, hz } from '../core/gait.ts'
 import { clamp, ease } from '../core/plan.ts'
 import { footPhase } from '../world/footing.ts'
-import { posture } from '../world/posture.ts'
+import { recoveryTime, liftTicks } from '../world/bend.ts'
+import { posture, crouch } from '../world/posture.ts'
 import { inclination, type Inclination } from '../world/head.ts'
 import { faceAt } from '../world/expression.ts'
 import { held, shaft, gripAnchor as anchor } from '../world/geometry.ts'
 import {
   contactTick,
-  releaseTicks,
   slideTicks,
   handTicks,
   lowerOfferTicks,
@@ -35,11 +35,12 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     a = recovery?.active ?? p.active,
     c = a?.command
   const age = a ? (recovery?.tick ?? s.tick) - a.start : 0
-  const fade = recovery ? 1 - ease((s.tick - recovery.tick) / releaseTicks) : 1
+  const fade = recovery ? 1 - ease((s.tick - recovery.tick) / recoveryTime(p)) : 1
   const bowPhase = c?.action === 'bow' ? age / (durations.bow * hz) : 0
   const bow = bell(bowPhase, 0.42, 0.56) * fade
   const lower = c?.action === 'bow' && c.lowerEyes ? bell(bowPhase / 0.4, 0.38, 0.72) * fade : 0
   const sitting = p.support ? posture(p.support) : undefined
+  const bending = p.bend ? crouch(p.bend) : undefined
   const arms: Motion['arms'] = {}
   let carrying = false,
     lean = 0
@@ -52,11 +53,20 @@ export function poseBody(rig: Rig, s: State, p: Body) {
       rest.y -= sitting.drop
       rest.z -= sitting.back
     }
+    if (p.bend) {
+      const b = p.bend
+      rest.x += side(hand) * 0.038 * b
+      rest.y -= 1.019 * b
+      rest.z += 0.172 * b
+      if (!item)
+        arms[key] = { target: rest, weight: ease(b / 0.65), pinch: 0, point: false, cradle: true }
+    }
     const diameter = item && shaft(item)
     if (item)
       arms[key] = {
         target: rest,
         weight: 1,
+        cradle: !!p.bend,
         pinch: 1,
         point: false,
         shaft: diameter ? { diameter, weight: 1 } : undefined,
@@ -86,7 +96,9 @@ export function poseBody(rig: Rig, s: State, p: Body) {
         : c.action === 'open' || c.action === 'close'
           ? 25
           : c.action !== 'offer'
-            ? 44
+            ? a?.bend
+              ? liftTicks
+              : 44
             : lowerOfferTicks
     const reach = fade * ease(age / (contactTick - 5)) * ease((duration - age) / withdraw)
     const at = a?.contactAt ?? c.at
@@ -98,6 +110,11 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     goal.sub(v(p.x, 0, p.z)).applyAxisAngle(up, -p.yaw)
     // Clear a rim on the approach and lift, with no change at the exact grip.
     goal.y += 0.12 * Math.sin(reach * Math.PI)
+    if (bending) {
+      const arc = Math.sin(reach * Math.PI)
+      goal.x += 0.12 * side(hand) * arc
+      goal.z += 0.1 * arc
+    }
     const target = item ? rest.lerp(goal, reach) : goal
     lean = Math.max(lean, reach * clamp((goal.z + (sitting?.back ?? 0) - 0.29) * 6))
     const width = diameter ?? a?.shaft
@@ -142,19 +159,25 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     carrying,
     arms,
     sitting,
+    bend: p.bend,
     face: p.expression ? faceAt(p.expression, s.tick) : undefined,
     gaze: {
-      pitch: p.gaze.pitch * 0.76 + nod,
+      pitch: bending
+        ? Math.max(bending.neck * 0.94, p.gaze.pitch * 0.76 + nod)
+        : p.gaze.pitch * 0.76 + nod,
       lower,
       speaking: c?.action === 'speak' || (p.speechUntil ?? 0) > s.tick,
       articulation,
     },
     pose: () => ({
       bow,
-      hands: p.carriage ? 1 - ease(p.carriage.release) : 1 - p.motion,
+      // Part the sleeves when peering straight down into the working area.
+      hands:
+        (p.carriage ? 1 - ease(p.carriage.release) : 1 - p.motion) *
+        (s.lowReach ? 1 - ease(Math.max((p.gaze.pitch - 0.78) / 0.35, (p.bend ?? 0) / 0.38)) : 1),
       glance: 0,
       eyes: 0,
-      reach: lean,
+      reach: lean * (1 - ease((p.bend ?? 0) / 0.13)),
       hold: 0,
       lift: 0,
       withdraw: 0,

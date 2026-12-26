@@ -1,5 +1,5 @@
 import { shadowCut } from './art/cut.ts'
-import { posture, torso } from './world/posture.ts'
+import { posture, torso, crouch } from './world/posture.ts'
 import {
   NeutralToneMapping,
   PCFShadowMap,
@@ -111,7 +111,7 @@ export class Viewer {
       wide ? this.focus : torso(p, 1.32),
       immediate,
       head,
-      p.support ? posture(p.support).drop : 0,
+      p.support ? posture(p.support).drop : p.bend ? crouch(p.bend).drop : 0,
     )
     stage.tick(s.tick / hz, lens.camera.position, lens.focus, lens.detached ? undefined : head)
     this.depth.render(
