@@ -35,7 +35,10 @@ export class Stage extends Architecture {
     this.scene.add(this.furniture)
   }
   arrange(s: State) {
-    this.furnish(!!s.westRooms, s.floor, s.courtBounds, s.westRooms === 'screens')
+    // Old private images must retain the old pattern. A spectator can
+    // see the closer craftsmanship without changing a decision packet.
+    const detailed = s.joinery === true || (this.spectator && !!s.westRooms)
+    this.furnish(!!s.westRooms, s.floor, s.courtBounds, s.westRooms === 'screens', detailed)
     for (const { cover } of this.covers) {
       cover.traverse((o) => {
         if (o instanceof InstancedMesh) o.dispose()
@@ -56,9 +59,6 @@ export class Stage extends Architecture {
     this.furniture.clear()
     const cases = s.cases.map(chest)
     this.lids = cases.map((c) => c.lid)
-    // Old private images must retain the old pattern. A spectator can
-    // see the closer craftsmanship without changing a decision packet.
-    const detailed = s.joinery === true || (this.spectator && !!s.westRooms)
     this.screens = s.panels.map((p) => panel(p, !!(s.floor || s.westRooms), detailed))
     this.panels = s.panels
     this.surfaces.forEach((layer) => layer?.dispose())

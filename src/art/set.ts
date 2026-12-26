@@ -13,7 +13,9 @@ export class Architecture {
   petals = new Petals()
   floor = stoneFloor()
   private arch = moonGate()
-  private ceiling = roof()
+  private plain = roof()
+  private ceiling = this.plain
+  private carved?: Group
   private doors = doors()
   private rail = railing()
   private outside = border()
@@ -24,7 +26,19 @@ export class Architecture {
   private otherFrame?: ReturnType<typeof westChambers>
   private custom = false
   private shadeCuts = false
-  protected furnish(rooms: boolean, floor?: Rect, extension?: Rect, recessed = false) {
+  protected furnish(
+    rooms: boolean,
+    floor?: Rect,
+    extension?: Rect,
+    recessed = false,
+    detailed = false,
+  ) {
+    const nextCeiling = detailed && rooms ? (this.carved ??= roof(true)) : this.plain
+    if (this.ceiling !== nextCeiling) {
+      this.scene.remove(this.ceiling)
+      this.ceiling = nextCeiling
+      this.scene.add(this.ceiling)
+    }
     this.custom = !!floor
     this.shadeCuts = !!floor || rooms
     for (const part of [

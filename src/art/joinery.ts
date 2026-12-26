@@ -1,10 +1,10 @@
 // Dimensions and grille proportions follow the two leaves on palace sheet 07.
 // The same construction fits a moving panel or a row of fixed lights.
 import { BufferGeometry, Float32BufferAttribute, MeshStandardMaterial } from 'three'
-import { Batch, gilt, inks, painting, random, silkPanel, textureCanvas } from './paint.ts'
+import { Batch, gilt, inks, random, textureCanvas } from './paint.ts'
+import { relief } from './gilding.ts'
 import type { Panel } from '../world/types.ts'
 
-const relief = silkPanel([666, 524, 812, 524, 666, 573, 812, 573])
 type Line = [number, number, number, number]
 
 // Read the members and the darkening on the paper from the same drawing.
@@ -236,24 +236,13 @@ export function fretwork(b: Batch, p: Panel) {
       molding(x, h * 0.638, width, high, line * 1.4, 2.27, 0x60221a)
       molding(x, h * 0.638, width + line * 2.3, high + line * 2.3, line * 0.7, 2.6, 0xb96040)
       // Raised bottom panel with a shadowed field, a fine fillet and
-      // the gold relief sampled from the approved fittings sheet.
+      // the gold relief traced from the approved fittings sheet.
       const hh = h * 0.222
       b.box(x, h * 0.167, z(0.33), width - 0.6 * line, hh - 0.6 * line, step * 0.7, 0x86332b, wood)
       molding(x, h * 0.167, width - 3 * line, hh - 3 * line, line * 1.4, 1.3, 0x6c271f)
       molding(x, h * 0.167, width - 5 * line, hh - 5 * line, line * 0.54, 1.59, 0xc37247)
       molding(x, h * 0.167, width, hh, line, 2.05, 0xac4b30)
-      b.add(
-        relief,
-        painting,
-        0xffebc8,
-        x,
-        h * 0.321,
-        z(0.48),
-        width - 0.4 * line,
-        h * 0.04,
-        1,
-        sign > 0 ? 0 : Math.PI,
-      )
+      relief(b, x, h * 0.321, z(0.48), width - 0.4 * line, h * 0.04, sign > 0)
       molding(x, h * 0.321, width, h * 0.04, line * 0.88, 2.19, 0xaa5137)
     }
     if (p.rail) {

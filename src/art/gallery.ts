@@ -2,6 +2,7 @@ import { Group } from 'three'
 import { hall } from '../core/plan.ts'
 import { Batch, gilt, inks, painting, silkPanel, solid } from './paint.ts'
 import { flower } from './furniture.ts'
+import { relief } from './gilding.ts'
 
 const goldRelief = silkPanel([666, 524, 812, 524, 666, 573, 812, 573])
 
@@ -123,7 +124,7 @@ export function railing() {
   return b.finish()
 }
 
-export function roof() {
+export function roof(detailed = false) {
   const b = new Batch('Covered gallery')
   const { end, front, bay } = hall,
     mid = (end + front) / 2
@@ -161,6 +162,30 @@ export function roof() {
       b.box(s * 2.26, 2.665, z, 0.502, 0.088, 0.16, inks.dark, undefined, 0, -s * 0.686)
       b.box(s * 2.306, 2.771, z + 0.112, 0.38, 0.018, 0.009, inks.gold, gilt)
       b.box(s * 2.46, 2.625, z + 0.112, 0.018, 0.308, 0.009, inks.gold, gilt)
+    }
+    if (detailed) {
+      // The same motif is centred on both faces of the lower tie beam.
+      // Keep every layer within the depth of the moulding at its foot.
+      for (const side of [-1, 1]) {
+        relief(b, 0, 2.991, z + side * 0.111, 1.79, 0.244, side > 0)
+        if (side < 0) {
+          for (const y of [2.859, 3.124]) b.box(0, y, z - 0.111, 5.32, 0.016, 0.01, 0xd39147, gilt)
+        }
+        for (const end of [-1, 1]) {
+          const at = side * 0.114 + z
+          const corner = (length: number, height: number, width: number, depth: number) =>
+            b.box(end * (2.38 - length), 2.99 + height, at, width, depth, 0.008, 0xc78839, gilt)
+          corner(0, 0, 0.012, 0.268)
+          for (const k of [-1, 1]) {
+            corner(0.114, k * 0.074, 0.218, 0.013)
+            corner(0.219, k * 0.103, 0.013, 0.057)
+            corner(0.048, k * 0.05, 0.012, 0.049)
+            corner(0.109, k * 0.027, 0.13, 0.012)
+            corner(0.169, k * 0.049, 0.011, 0.048)
+          }
+        }
+      }
+      continue
     }
     flower(b, 0, 2.991, z + 0.118, 0.109)
     for (const s of [-1, 1])
