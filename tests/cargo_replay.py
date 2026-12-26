@@ -94,6 +94,10 @@ async def bench(root, green, screen, script, turns=3, loss=33):
         interval=2.5,
         compact=True,
     )
+    return await recorded(args, script)
+
+
+async def recorded(args, script):
     with patch("host.day.Rehearsal", return_value=script):
         await play(args)
     before = (args.out / "day.json").read_bytes()

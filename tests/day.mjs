@@ -38,6 +38,7 @@ for (const file of [
   'silent-look',
   'offer',
   'correction',
+  'correction-local',
   'cargo',
   'slide',
   'passing',

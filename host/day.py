@@ -262,6 +262,7 @@ def setup(args):
             "facialMovement": True,
             "tracking": situated,
             "following": situated,
+            "guidedReach": situated,
             "handChange": situated,
             "pendingGrip": situated,
             "sequences": situated,

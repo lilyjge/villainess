@@ -20,7 +20,7 @@ from host.day import Day
 from host.follow import FOLLOW, FollowingChoice
 from host.locomotion import CourtChoice, ExchangeChoice
 from host.perspective import PersonalChoice, PerspectiveTurn
-from host.repertoire import SITUATED, CourtTurn, configure
+from host.repertoire import GUIDED_REACH, SITUATED, CourtTurn, configure
 from host.store import compact
 from host.writing import WritingChoice
 from tests.brief import calibration, contract, current
@@ -47,7 +47,8 @@ class Contracts(unittest.TestCase):
         full, brief = current()
         self.assertIs(full.reply, ChangingChoice)
         self.assertIs(brief.reply, DailyChanging)
-        self.assertEqual(brief.instructions, BRIEF + FOLLOW + CHANGE)
+        self.assertEqual(brief.instructions, BRIEF + FOLLOW + CHANGE + GUIDED_REACH)
+        self.assertTrue(full.instructions.endswith(GUIDED_REACH))
         flags = {flag: True for flag, _, _ in SITUATED if flag != "following"}
         prior = {
             "scene": {"timedOffers": True},

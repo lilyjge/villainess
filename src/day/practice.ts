@@ -1,4 +1,4 @@
-import { beginFollowing, renew } from '../agent/follow.ts'
+import { beginFollowing, guideHand, refineHand, renew } from '../agent/follow.ts'
 import { Pursuit } from '../perception/pursuit.ts'
 import { LocalLog } from './capture.ts'
 import { Steering, type Direction } from './steering.ts'
@@ -7,6 +7,7 @@ import { motor, type Request } from '../perception/actions.ts'
 import { Projections, type UV } from '../perception/projection.ts'
 import type { Eyes } from '../perception/eyes.ts'
 import { held } from '../world/geometry.ts'
+import { correctable } from '../world/correction.ts'
 import type { Hand, Voice } from '../world/types.ts'
 
 export type Target =
@@ -145,7 +146,17 @@ export class Practice {
     if (!p) return
     const { events, state } = world
     const chase = this.chase
-    if (chase) {
+    if (chase?.tracker.reaching) {
+      if (!p.active || !correctable(p.active)) this.chase = undefined
+      else if (state.tick >= chase.next) {
+        if (!chase.eyes.follow(state, p, chase.tracker)) this.chase = undefined
+        else {
+          if (refineHand(p, chase.tracker, state.tick)) this.log.input()
+          if (!chase.tracker.reaching) this.chase = undefined
+          else chase.next = state.tick + 10
+        }
+      }
+    } else if (chase) {
       if (p.active?.command.action !== 'walk' || p.active.command.follow === undefined)
         this.chase = undefined
       else if (state.tick >= chase.next) {
@@ -234,8 +245,22 @@ export class Practice {
         return this.move({ action: 'point', ...aim, ticks: 96, hand: request.hand }, depth, frame)
       return this.move({ ...request, ...aim }, depth, frame)
     })
-    if (applied) this.chase = undefined
-    if (applied && request.action !== 'look') this.steering.clear()
+    if (applied) {
+      this.chase = undefined
+      if (request.action !== 'look') this.steering.clear()
+      // The displayed eye is still at this tick. Start from its colour and
+      // depth only. A flat or obscured patch leaves the original aim alone.
+      if (eyes.follow && (request.action === 'reach' || request.action === 'accept')) {
+        const { state } = this.run.world
+        const tracker = new Pursuit()
+        if (
+          eyes.follow(state, p, tracker, true) &&
+          guideHand(p, tracker, state.tick, state.tick, uv)
+        ) {
+          this.chase = { eyes: { follow: eyes.follow.bind(eyes) }, tracker, next: state.tick + 10 }
+        }
+      }
+    }
     return this.record(request, applied)
   }
   use(input: Input) {

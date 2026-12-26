@@ -103,7 +103,19 @@ COMPACT = {
 }
 
 
+GUIDED_REACH = (
+    " For a single reach or accept, I can follow a moving detail with my hand while I see it."
+    " I can still miss. Sequences keep their original aims."
+)
+
+
 def configure(session, config):
+    _select_contract(session, config)
+    if config["schedule"].get("guidedReach"):
+        session.instructions += GUIDED_REACH
+
+
+def _select_contract(session, config):
     _recorded_contract(session, config)
     edition = config.get("guidance")
     if edition is None:
