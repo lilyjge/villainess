@@ -3,16 +3,18 @@
 import { clearance, distance, type Point } from '../core/plan.ts'
 import type { Room, Spawn, XYZ } from '../world/types.ts'
 import { navigationFor } from '../world/geometry.ts'
+import { furnishDoors, type NamedDoorway } from './doorway.ts'
 import { furnishHalls, type Pavilion } from './pavilion.ts'
 import type { Trial } from './recordings.ts'
 
-export type Mark = Point & { yaw: number; pitch?: number; rest?: XYZ }
+export type Mark = Point & { yaw: number; pitch?: number; rest?: XYZ; passage?: boolean }
 export type Setting = {
   title: string
   room: Room
   stations: Spawn[]
   places: Record<string, Mark>
   pavilions?: Pavilion[]
+  doorways?: NamedDoorway[]
 }
 export type Person = {
   role: string
@@ -77,7 +79,7 @@ export function profiles(data: Person[], capacity = 5): Person[] {
 // Keys and coordinates stay local. A person can refer only to names they
 // already recognize. Unknown voices can still carry intelligible words.
 export function populate(setting: Setting, residents: Person[]): Trial {
-  const { title, room, stations, places } = setting
+  const { title, room, stations, places } = furnishDoors(setting)
   if (
     typeof title !== 'string' ||
     !title.trim() ||
@@ -101,6 +103,7 @@ export function populate(setting: Setting, residents: Person[]): Trial {
       !name.trim() ||
       !mark ||
       ![mark.yaw, mark.pitch ?? 0, mark.x, mark.z].every(Number.isFinite) ||
+      (mark.passage !== undefined && typeof mark.passage !== 'boolean') ||
       (mark.rest !== undefined &&
         (!mark.rest || ![mark.rest.x, mark.rest.y, mark.rest.z].every(Number.isFinite))) ||
       !nav.walkable(mark)

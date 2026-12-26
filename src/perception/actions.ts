@@ -1,6 +1,6 @@
 import { approach, type Move } from '../world/sequence.ts'
 import { bearingTo, inFront } from '../world/geometry.ts'
-import { contactTick, type Command, type Hand, type Manipulation } from '../world/types.ts'
+import type { Command, Hand, Manipulation } from '../world/types.ts'
 import type { Projections, UV } from './projection.ts'
 import { actions } from './adapter.ts'
 import type { Run } from './run.ts'
@@ -155,8 +155,7 @@ export function motor(world: World, depth: Projections, id: string, supplied: Re
       if (!command || !world.enqueue(id, command)) return false
       if (command.action === 'point' && command.toward)
         world.fixate(id, command.toward, command.ticks)
-      if ('at' in command && command.action !== 'sit')
-        world.fixate(id, command.at, contactTick + 16)
+      if ('at' in command && command.action !== 'sit') world.aimHand(id, command)
       return true
     },
     cancel: () => world.cancel(id),

@@ -27,6 +27,7 @@ export function localStart(cast: Person[], setting: Setting | undefined, current
   moment.passing ??= 'yield'
   moment.timedOffers = true
   moment.lowReach = true
+  moment.followHand = true
   if (!moment.interoception) {
     moment.interoception = true
     for (const p of moment.people) p.work = atEase()
@@ -39,7 +40,8 @@ export function playLocally(start?: Start) {
   const { residents, setting, moment } = start
   const hall = !!moment.courtBounds && !!moment.canopies?.length
   const seat = hall && moment.tables.some((t) => t.height >= 0.4 && t.height <= 0.51)
-  const run = new Rounds(residents, 109, setting, hall, seat)
+  const screens = moment.westRooms === 'screens'
+  const run = new Rounds(residents, 109, setting, hall, seat, screens)
   const previous = run.world.state.people
   // An id is meaningful for ownership only inside this particular room.
   if (previous.some((p, i) => p.id !== moment.people[i].id || p.voice !== moment.people[i].voice))

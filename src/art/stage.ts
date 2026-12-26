@@ -35,7 +35,7 @@ export class Stage extends Architecture {
     this.scene.add(this.furniture)
   }
   arrange(s: State) {
-    this.furnish(!!s.westRooms, s.floor, s.courtBounds)
+    this.furnish(!!s.westRooms, s.floor, s.courtBounds, s.westRooms === 'screens')
     for (const { cover } of this.covers) {
       cover.traverse((o) => {
         if (o instanceof InstancedMesh) o.dispose()

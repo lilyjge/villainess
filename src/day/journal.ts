@@ -29,6 +29,10 @@ export function entries(tape: Tape) {
     const a = frames[i - 1],
       b = frames[i]
     if (
+      !a.panels.some((panel, j) => {
+        const end = b.panels[j]
+        return panel.x !== end.x || panel.z !== end.z || panel.open !== end.open
+      }) &&
       !a.items.some(
         (item, j) =>
           JSON.stringify(item.location) !== JSON.stringify(b.items[j].location) ||
@@ -39,6 +43,17 @@ export function entries(tape: Tape) {
     const segment = new World({ state: a, events: [] })
     segment.advance(b.tick - a.tick)
     for (const e of segment.events) {
+      // A partial slide remains visible in the recording. Only the end
+      // stop counts as a completed opening or closure in the journal.
+      if (e.kind === 'door') {
+        list.push({
+          seat: a.people.findIndex((p) => p.id === e.actor),
+          tick: e.tick,
+          kind: 'contact',
+          words: e.open ? 'Opened screen' : 'Closed screen',
+        })
+        continue
+      }
       if (e.kind !== 'transfer' && !((e.kind === 'shift' || e.kind === 'mark') && e.first)) continue
       const item = a.items.find((p) => p.id === e.item)!
       const seat = a.people.findIndex((p) => p.id === e.actor)

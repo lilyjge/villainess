@@ -262,6 +262,7 @@ export class Rounds {
     setting?: Setting,
     northHall = true,
     bench = northHall,
+    screens = true,
   ) {
     this.trial = dayScene({
       residents,
@@ -277,8 +278,10 @@ export class Rounds {
       planted: true,
       interoception: true,
       lowReach: true,
+      followHand: true,
       northHall,
       bench,
+      screens,
     })
     this.world = new World(this.trial.setup)
     this.minds = residents.map(

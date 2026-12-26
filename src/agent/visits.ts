@@ -100,6 +100,9 @@ export class Visits {
     let chosen: Choice | undefined
     for (const [place, mark] of Object.entries(this.places)) {
       const d = distance(p, mark)
+      // Avoid stopping in a doorway for leisure. It stays available to
+      // an explicit walk, assigned routine or a resident who prefers it.
+      if (mark.passage && place !== this.favourite) continue
       if (d < near || tick - (this.failed.get(place) ?? -Infinity) < 14 * hz) continue
       const elapsed = (tick - (this.stops.get(place) ?? -Infinity)) / hz
       // Novel destinations can be attractive. Interest in revisiting a

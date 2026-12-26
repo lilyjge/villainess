@@ -200,6 +200,7 @@ def setup(args):
         "planted": True,
         "interoception": True,
         "lowReach": True,
+        "followHand": True,
     }
     if getattr(args, "setting", None):
         layout = json.loads(args.setting.read_text())
@@ -207,7 +208,7 @@ def setup(args):
             raise ValueError("Expected a setting")
         scene["setting"] = layout
     else:
-        scene.update(decorate=True, responsive=True, northHall=True, bench=True)
+        scene.update(decorate=True, responsive=True, northHall=True, bench=True, screens=True)
     if "setting" in scene or any(
         {"knownPlaces", "familiar", "favourite", "startAt", "fabric"} & p.keys() for p in cast
     ):

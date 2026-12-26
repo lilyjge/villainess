@@ -94,6 +94,23 @@ The older `open` flag models a pocket door that retracts entirely. Omit it for a
 
 `node tests/day-door.mjs` opens a screen in the workroom, looks at its new position and closes it from a second private view. The revealed load differs in colour at tick 180. Without opening the panel, all six requests match. Ten sampled hand positions stay within 2 mm of the moving patch. `node --test tests/doors.test.ts` also covers both axes, competing hands, obstructions, sound, interruption and restoration.
 
+### Placing a pair of sliding screens
+
+Put `doorways` alongside `room` and `places` in a layout. Give each doorway a unique name. The point is the middle of the gap, facing the side with the two standing positions. This example fits a floor covering +4 to +12 on X and −11 to −3 on Z.
+
+```json
+"doorways": [
+  {"name": "Study", "x": 8, "z": -7, "span": 5.5, "opening": 1.6, "height": 2.85,
+   "facing": "south", "loss": 30, "closed": true}
+]
+```
+
+The [module](../src/content/doorway.ts) lays out two fixed returns, low sills and two parallel sliding leaves. `opening` is the full clear width in metres with both leaves parked. The minimum span is twice the opening plus 0.32 m. Allow walking space on both faces. A long slide can take more than one reach. Each panel attenuates sound by `loss` dB along a direct path crossing it. These acoustic figures are tuning values.
+
+The generated stops are **Study · left screen** and **Study · right screen** as seen from the front. Include either in a resident’s `knownPlaces` if restricting her map. A `passage` stop stays out of casual visits unless chosen as a favourite. Supplying `rail.pull` directly on a single panel places the recessed fitting that many metres from the closing edge. The pull helps aim a hand. Contact still requires the pictured surface to be within reach.
+
+Run `node --test tests/doorway.test.ts` to check four facings, hearing, blocked travel, deliberate gaze override and an interrupted closure. `node tests/day-screens.mjs` clicks the hardware in twelve actual private views, measures the grip for 720 ticks of travel and seeks to both sides of each end stop. Older recordings retain their original jambs and static walls.
+
 ### Placing enterable halls
 
 Use a top-level `pavilions` array in a setting with an explicit floor. Each point is the middle of a threshold. Here two buildings face across an open space on a floor extending from 10 to 30 in X and −30 to −10 in Z.

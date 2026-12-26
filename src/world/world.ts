@@ -42,6 +42,7 @@ import type {
   Event,
   Failure,
   Gaze,
+  Manipulation,
   Setup,
   State,
   Touch,
@@ -275,6 +276,7 @@ export class World {
       (s.turnTaking !== undefined &&
         (typeof s.turnTaking !== 'boolean' ||
           (s.turnTaking && (!s.pacedSpeech || !s.competingSpeech)))) ||
+      (s.followHand !== undefined && typeof s.followHand !== 'boolean') ||
       (s.lowReach !== undefined && typeof s.lowReach !== 'boolean') ||
       !Number.isFinite(s.coldPerSecond ?? 0) ||
       (s.courtBounds && s.floor) ||
@@ -492,6 +494,11 @@ export class World {
     if (velocity) p.fixation.motion = { tick: this.state.tick, velocity: { ...velocity } }
     return true
   }
+  aimHand(id: string, command: Manipulation) {
+    if (!this.fixate(id, command.at, contactTick + 16)) return
+    if (this.state.followHand && ['open', 'close', 'slide'].includes(command.action))
+      this.body(id).fixation!.hand = command.hand
+  }
   releaseGaze(id: string) {
     delete this.body(id).fixation
   }
@@ -593,7 +600,7 @@ export class World {
     if (!p.active) return
     if (command.action === 'point' && command.toward)
       this.fixate(p.id, command.toward, command.ticks)
-    if ('at' in command && command.action !== 'sit') this.fixate(p.id, command.at, contactTick + 16)
+    if ('at' in command && command.action !== 'sit') this.aimHand(p.id, command)
   }
   private begin(p: Body, command: Command, order?: Order) {
     if (command.action === 'look') delete p.fixation
@@ -895,6 +902,19 @@ export class World {
       }
       carryThrough(p)
       if (p.fixation) {
+        // An initial coordinated glance can follow the felt hand on
+        // a moving surface. Looking elsewhere replaces the fixation.
+        const a = p.active
+        if (
+          p.fixation.hand &&
+          a?.contactAt &&
+          'hand' in a.command &&
+          a.command.hand === p.fixation.hand &&
+          ['open', 'close', 'slide'].includes(a.command.action)
+        ) {
+          p.fixation.target = { ...a.contactAt }
+          p.fixation.until = Math.max(p.fixation.until, this.state.tick + 8)
+        }
         const { target, until, motion } = p.fixation
         if (motion && !('yaw' in target)) {
           const d = this.state.tick - motion.tick

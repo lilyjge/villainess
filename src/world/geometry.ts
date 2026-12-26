@@ -27,7 +27,12 @@ export const railAxis = (p: Panel) => (p.width >= p.depth ? 'x' : 'z')
 export function validRail(p: Panel) {
   if (p.rail === undefined) return true
   if (!p.rail || p.open !== undefined) return false
-  const { closed, opened } = p.rail
+  const { closed, opened, pull } = p.rail
+  if (
+    pull !== undefined &&
+    (!Number.isFinite(pull) || pull < 0.03 || pull > Math.max(p.width, p.depth) / 2)
+  )
+    return false
   return (
     [closed, opened].every(Number.isFinite) &&
     Math.abs(opened - closed) > 0.001 &&

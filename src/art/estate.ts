@@ -170,10 +170,7 @@ export function pavilion(bays: number, detailed: boolean, enterable = false) {
   if (!enterable) house.add(doorWall(width, bays, detailed))
   return house
 }
-export function estate() {
-  const roof = tiledRoof(12.65, 10.35, 2.36)
-  roof.rotation.y = Math.PI / 2
-  roof.position.set(-1.78, 3.76, 0.7)
+export function westChambers(recessed = false) {
   const jambs = []
   const lining = new Batch('West chambers')
   for (const z of [-2.05, 3.45]) {
@@ -181,9 +178,11 @@ export function estate() {
     for (let i = -4; i <= 4; i++)
       lining.box(-4.52, 3.36, z + i * 0.606, 3.8, 0.106, 0.089, inks.red)
     for (const s of [-1, 1]) {
-      const x = -2.65,
-        at = z + s * 0.85,
-        w = 0.235,
+      // The moving doors run on the gallery side. Keep the frame
+      // behind the track and clear of the pull at both end stops.
+      const x = recessed ? -2.698 : -2.65,
+        at = z + s * (recessed ? 1.014 : 0.85),
+        w = recessed ? 0.102 : 0.235,
         d = 0.1
       jambs.push({
         left: x - w / 2 - 0.12,
@@ -192,12 +191,19 @@ export function estate() {
         far: at - d / 2 - 0.12,
       })
       lining.box(x, 1.69, at, w, 3.38, d, inks.post)
-      lining.box(-2.65, 2.68, z + s * 0.85, 0.25, 0.047, 0.128, inks.gold, gilt)
+      lining.box(x, 2.68, at, recessed ? 0.109 : 0.25, 0.047, 0.128, inks.gold, gilt)
     }
     lining.box(-2.65, 3.13, z, 0.262, 0.58, 5.48, inks.dark)
     lining.box(-2.65, 2.91, z, 0.28, 0.027, 5.48, inks.bronze, gilt)
   }
-  const west = lining.finish()
+  return { west: lining.finish(), jambs, recessed }
+}
+
+export function estate(recessed = false) {
+  const roof = tiledRoof(12.65, 10.35, 2.36)
+  roof.rotation.y = Math.PI / 2
+  roof.position.set(-1.78, 3.76, 0.7)
+  const { west, jambs } = westChambers(recessed)
   const north = pavilion(5, true)
   north.position.z = -15.11
   const wings = new Group()
@@ -233,5 +239,5 @@ export function estate() {
   }
   outer.add(ground.finish(false))
   outer.visible = false
-  return { roof, west, north, wings, outer, jambs }
+  return { roof, west, north, wings, outer, jambs, recessed }
 }

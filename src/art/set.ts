@@ -1,5 +1,5 @@
 import { cutSurface } from './cut.ts'
-import { estate } from './estate.ts'
+import { estate, westChambers } from './estate.ts'
 import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, Scene, Vector3 } from 'three'
 import { crosses, hall } from '../core/plan.ts'
 import type { Point, Rect } from '../core/plan.ts'
@@ -21,9 +21,10 @@ export class Architecture {
   private key = new DirectionalLight(0xffe3b9, 4.28)
   exterior = false
   private grounds?: ReturnType<typeof estate>
+  private otherFrame?: ReturnType<typeof westChambers>
   private custom = false
   private shadeCuts = false
-  protected furnish(rooms: boolean, floor?: Rect, extension?: Rect) {
+  protected furnish(rooms: boolean, floor?: Rect, extension?: Rect, recessed = false) {
     this.custom = !!floor
     this.shadeCuts = !!floor || rooms
     for (const part of [
@@ -67,9 +68,16 @@ export class Architecture {
     this.key.shadow.camera.updateProjectionMatrix()
     if (this.scene.fog instanceof FogExp2) this.scene.fog.density = 0.022
     if (rooms && !this.grounds) {
-      this.grounds = estate()
+      this.grounds = estate(recessed)
       const { roof, west, north, wings, outer } = this.grounds
       this.scene.add(roof, west, north, wings, outer)
+    } else if (rooms && this.grounds && this.grounds.recessed !== recessed) {
+      const next = this.otherFrame ?? westChambers(recessed)
+      const { west, jambs, recessed: previous } = this.grounds
+      this.otherFrame = { west, jambs, recessed: previous }
+      this.scene.remove(west)
+      Object.assign(this.grounds, next)
+      this.scene.add(next.west)
     }
     this.doors.wall.visible = !rooms && !floor
     this.outside.hall.visible = !floor && !extension

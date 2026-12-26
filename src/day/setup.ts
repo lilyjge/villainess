@@ -1,8 +1,10 @@
 import qing from './qing.json' with { type: 'json' }
-import { cast, dayScene, fabrics, palacePlaces as places } from './room.ts'
+import { cast, dayScene, fabrics, palacePlaces, doorPlaces } from './room.ts'
+import { furnishDoors } from '../content/doorway.ts'
 import { profiles, type Person, type Setting } from '../content/setting.ts'
 import { World } from '../world/world.ts'
 
+const places = { ...palacePlaces, ...doorPlaces }
 export type Draft = { residents: Person[]; setting?: Setting }
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const which = el<HTMLSelectElement>('which')
@@ -64,7 +66,7 @@ export function edit(seat: number) {
   el('roleEffect').hidden = !routine.checked
   const others = draft.map((person, key) => ({ text: person.role, key })).filter((c) => c.key !== i)
   boxes('familiar', others, p.familiar, (values) => (p.familiar = values))
-  const names = Object.keys(setting?.places ?? places)
+  const names = Object.keys(setting ? furnishDoors(setting).places : places)
   startAt.replaceChildren(new Option('Assigned station', ''), ...names.map((n) => new Option(n, n)))
   if (p.startAt && !names.includes(p.startAt))
     startAt.add(new Option('Not in this layout · ' + p.startAt, p.startAt))
@@ -172,7 +174,7 @@ function validCast(size: number) {
 }
 export function configuration(): Draft {
   const residents = validCast(count.valueAsNumber)
-  const names = setting?.places ?? places
+  const names = setting ? furnishDoors(setting).places : places
   const missing = residents.findIndex((p) => p.startAt && !Object.hasOwn(names, p.startAt))
   if (missing >= 0) {
     edit(missing)
@@ -206,6 +208,7 @@ export function configuration(): Draft {
       responsive: true,
       northHall: true,
       bench: true,
+      screens: true,
       lowReach: true,
     }).setup,
   )

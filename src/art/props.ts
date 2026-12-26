@@ -70,13 +70,19 @@ export function chest(c: Chest) {
 const plum = silkPanel([135, 226, 508, 211, 134, 675, 507, 678])
 export function panel(p: Panel, align = false): Group {
   if (align && p.depth > p.width) {
-    const rail = p.rail && { closed: -p.rail.closed, opened: -p.rail.opened }
+    const rail = p.rail && { ...p.rail, closed: -p.rail.closed, opened: -p.rail.opened }
     const wing = panel({ ...p, width: p.depth, depth: p.width, rail })
     wing.rotation.y = Math.PI / 2
     return wing
   }
   const { width: w, height: h, depth: d } = p,
     b = new Batch('Partition')
+  if (p.finish === 'sill') {
+    b.box(0, h / 2, 0, w, h, d, inks.dark, solid)
+    const base = b.finish()
+    base.position.set(p.x, p.y, p.z)
+    return base
+  }
   if (p.finish === 'column') {
     const diameter = Math.min(w, d)
     b.cyl(0, h / 2, 0, 0.3625 * diameter, h, inks.post)
@@ -87,9 +93,12 @@ export function panel(p: Panel, align = false): Group {
     return post
   }
   const border = Math.min(w, h) * 0.044
-  b.box(0, h / 2, 0, w, h, d, p.finish === 'plaster' ? 0xeee0ca : inks.red, solid)
+  // On a recessed pull, the collision face is the outer lip. The
+  // lattice must sit behind it in both colour and depth passes.
+  const inset = p.rail?.pull === undefined ? 0 : Math.min(0.01, d * 0.2)
+  b.box(0, h / 2, 0, w, h, d - inset * 2, p.finish === 'plaster' ? 0xeee0ca : inks.red, solid)
   for (const j of [-1, 1]) {
-    const z = j * (d / 2 + 0.0004)
+    const z = j * (d / 2 - inset + 0.0004)
     if (p.finish === 'silk') {
       b.add(
         plum,
@@ -155,8 +164,18 @@ export function panel(p: Panel, align = false): Group {
   }
   if (p.rail)
     for (const sign of [-1, 1]) {
-      const x = Math.sign(p.rail.closed - p.rail.opened) * w * 0.34
+      const x =
+        Math.sign(p.rail.closed - p.rail.opened) *
+        (p.rail.pull === undefined ? w * 0.34 : w / 2 - p.rail.pull)
       const y = Math.min(1.21, h * 0.58)
+      if (inset) {
+        const z = sign * (d / 2 - inset / 2)
+        b.box(x, y, z, 0.056, 0.235, inset, inks.bronze, gilt)
+        b.box(x, y, sign * (d / 2 + 0.0002), 0.036, 0.185, 0.0004, inks.black)
+        for (const i of [-1, 1])
+          b.box(x, y + i * 0.105, sign * (d / 2 + 0.0002), 0.011, 0.011, 0.0005, inks.gold, gilt)
+        continue
+      }
       b.box(x, y, (sign * d) / 2, 0.058, 0.25, 0.001, inks.dark)
       b.box(x, y, sign * (d / 2 + 0.0004), 0.031, 0.19, 0.001, inks.bronze, gilt)
     }

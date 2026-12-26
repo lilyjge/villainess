@@ -44,11 +44,11 @@ export type Item = Size & {
 export type Chest = Box & { rim: number; angle: number } // hinge on the -Z edge
 export type Panel = Box & {
   loss: number
-  finish?: 'silk' | 'lattice' | 'plaster' | 'column'
+  finish?: 'silk' | 'lattice' | 'plaster' | 'column' | 'sill'
   // A panel on a rail stays solid at its current centre. The earlier
   // pocket door leaves the room when opened.
   open?: boolean
-  rail?: { closed: number; opened: number }
+  rail?: { closed: number; opened: number; pull?: number }
 }
 export type Room = {
   // An explicit floor uses only the supplied partitions and furniture.
@@ -57,7 +57,7 @@ export type Room = {
   courtBounds?: Rect
   canopies?: (Point & { bays: number; yaw: number })[]
   // When the west wing is furnished, its partitions replace the solid block.
-  westRooms?: boolean
+  westRooms?: boolean | 'screens'
   responsive?: boolean
   pacedSpeech?: boolean
   voiceMemory?: boolean | 'phrases'
@@ -70,6 +70,7 @@ export type Room = {
   planted?: boolean
   interoception?: boolean
   lowReach?: boolean
+  followHand?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -175,7 +176,12 @@ export type Body = Required<Spawn> &
     utterance?: Utterance
     ear?: Ear
     glance?: { start: number; from: Gaze; yaw: number; sector?: Sector; patch?: XYZ }
-    fixation?: { until: number; target: XYZ | Gaze; motion?: { tick: number; velocity: XYZ } }
+    fixation?: {
+      until: number
+      target: XYZ | Gaze
+      hand?: Hand
+      motion?: { tick: number; velocity: XYZ }
+    }
     revision: number
     active: Active | null
     bend?: number // current depth shared by sensors, contacts and rig

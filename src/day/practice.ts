@@ -101,6 +101,7 @@ export class Practice {
       if (e.kind === 'fail') this.report(e.why)
       else if (e.kind === 'transfer')
         this.report('at' in e.to ? 'set down' : e.to.owner === p.id ? 'picked up' : 'released')
+      else if (e.kind === 'door') this.report(e.open ? 'opened' : 'closed')
       else if (e.kind === 'mark' && e.first) this.report('writing')
       else if (e.kind === 'shift' && e.first) this.report('sliding')
     }

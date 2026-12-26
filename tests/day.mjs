@@ -25,6 +25,7 @@ for (const file of [
   'slide',
   'passing',
   'door',
+  'screens',
   'hall',
   'drape',
   'bend',

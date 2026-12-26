@@ -1,4 +1,5 @@
 import { populate, profiles, type Mark, type Person, type Setting } from '../content/setting.ts'
+import { doorway, screenPlaces } from '../content/doorway.ts'
 import { gallery, outerCourt } from '../content/storage.ts'
 import type { Trial } from '../content/recordings.ts'
 import type { Panel, Room } from '../world/types.ts'
@@ -37,11 +38,30 @@ export const palacePlaces: Record<string, Mark> = {
   'North hall desk': { ...mark(2.63, north.z - 3.48, pi), pitch: 0.78 },
 }
 export const fabrics = [0xffffff, 0xa3f6bc, 0xffa2b1, 0xffdc8c, 0xd0a3ff]
-export function wing() {
+const thresholds = [
+  { name: 'Reception', z: -4.8 },
+  { name: 'Chamber', z: 0.7 },
+].map(({ name, z }) => ({
+  name,
+  z,
+  ...doorway({
+    x: -2.65,
+    z: z + 2.75,
+    facing: 'east',
+    span: 5.5,
+    opening: 1.6,
+    height: 3.42,
+    loss: 30,
+  }),
+}))
+export const doorPlaces: Record<string, Mark> = Object.fromEntries(
+  thresholds.flatMap(({ name, stops }) => screenPlaces(name, stops)),
+)
+export function wing(screens = false) {
   const panels: Panel[] = []
   // A pair of open doorways on four gallery bays. All wall segments
   // participate in routing, sound attenuation, reach and first-person views.
-  for (const z of [-4.8, 0.7]) {
+  for (const { z, panels: leaves } of thresholds) {
     panels.push({
       x: -4.46,
       z,
@@ -52,17 +72,19 @@ export function wing() {
       loss: 35,
       finish: 'plaster',
     })
-    for (const side of [-1, 1])
-      panels.push({
-        x: -2.65,
-        z: z + 2.75 + side * 1.775,
-        y: 0,
-        width: 0.16,
-        height: 3.42,
-        depth: 1.95,
-        loss: 30,
-        finish: 'lattice',
-      })
+    if (screens) panels.push(...structuredClone(leaves))
+    else
+      for (const side of [-1, 1])
+        panels.push({
+          x: -2.65,
+          z: z + 2.75 + side * 1.775,
+          y: 0,
+          width: 0.16,
+          height: 3.42,
+          depth: 1.95,
+          loss: 30,
+          finish: 'lattice',
+        })
   }
   return panels
 }
@@ -72,6 +94,7 @@ export function court(
   responsive = true,
   northHall = false,
   bench = false,
+  screens = false,
 ): Trial {
   if (!residents.length || residents.length > stations.length)
     throw Error('Choose one to five residents')
@@ -84,11 +107,11 @@ export function court(
     depth: 0.4,
   })
   const room: Room = {
-    westRooms: true,
+    westRooms: screens ? 'screens' : true,
     ...(responsive ? { responsive: true } : {}),
     tables: [table(1.28, 3.42), table(-4.75, 1.9), table(-4.67, -3.85)],
     cases: [],
-    panels: wing(),
+    panels: wing(screens),
     items: [
       { ...gallery.object, location: { at: { x: 1.28, y: 1.015, z: 3.54 } } },
       {
@@ -118,7 +141,7 @@ export function court(
     room.courtBounds = { ...hall.bounds, far: north.z - hallDepth }
     for (const side of [-1, 1]) room.tables.push(table(2.75 * side, north.z - 4.02))
   }
-  const landmarks = { ...(northHall ? palacePlaces : places) }
+  const landmarks = { ...(northHall ? palacePlaces : places), ...(screens ? doorPlaces : {}) }
   if (northHall && bench) {
     const mark = landmarks['North hall']
     const rest = { x: mark.x, y: 0.45, z: mark.z - 0.616 }
@@ -159,8 +182,10 @@ type DayScene = {
   planted?: boolean
   interoception?: boolean
   lowReach?: boolean
+  followHand?: boolean
   northHall?: boolean
   bench?: boolean
+  screens?: boolean
 }
 export function dayScene({
   setting,
@@ -178,14 +203,16 @@ export function dayScene({
   planted,
   interoception,
   lowReach,
+  followHand,
   northHall,
   bench,
+  screens,
 }: DayScene) {
   const cast = profiles(residents)
   if (setting && !setting.room?.floor) throw Error('A custom setting needs explicit floor bounds')
   const trial = setting
     ? populate(setting, cast)
-    : court(cast, !!decorate, !!responsive, northHall, bench)
+    : court(cast, !!decorate, !!responsive, northHall, bench, screens)
   if (pacedSpeech) trial.setup.pacedSpeech = true
   if (voiceMemory) trial.setup.voiceMemory = voiceMemory
   if (pacedSpeech && competingSpeech) trial.setup.competingSpeech = true
@@ -197,5 +224,6 @@ export function dayScene({
   if (planted) trial.setup.planted = true
   if (interoception) trial.setup.interoception = true
   if (lowReach) trial.setup.lowReach = true
+  if (followHand) trial.setup.followHand = true
   return trial
 }
