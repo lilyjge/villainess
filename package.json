@@ -31,6 +31,7 @@
     "continuous:phases": ".venv/bin/python -B -m host.phases",
     "experiments": ".venv/bin/python -B -m host",
     "day": ".venv/bin/python -B -m host.day",
+    "day:record": "node scripts/record-day.mjs",
     "day:build": "tsc --noEmit && node scripts/build-day.mjs && node scripts/offline.mjs --day",
     "day:view": "vite --host 127.0.0.1 --open /day.html",
     "day:launch": "npm run day:build && node scripts/launch-day.mjs"

@@ -144,7 +144,9 @@ export class Architecture {
         this.cut(wing as Group, i === 0 ? eye.x < -7 : i === 1 ? eye.x > 7 : eye.z < -20),
       )
     }
-    this.cut(this.ceiling, eye.y > 2.92 || (eye.x < hall.wall && eye.y > 2.15))
+    // The beam underside is at 2.804 m. Leave room for the near plane
+    // and projecting brackets during a pan across one of the four bays.
+    this.cut(this.ceiling, eye.y > 2.66 || (eye.x < hall.wall && eye.y > 2.15))
     this.cut(this.doors.wall, eye.x < hall.wall + 0.1)
     this.cut(this.doors.rear, eye.z > hall.front - 0.1)
     this.cut(this.rail, eye.x > hall.rail - 0.13 && eye.y < 5)
