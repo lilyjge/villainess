@@ -1,7 +1,7 @@
 import './style.css'
 import { hz } from '../core/gait.ts'
 import { feltWork } from '../world/effort.ts'
-import { use, edit, configuration } from './setup.ts'
+import { use, edit, configuration, rememberLesson } from './setup.ts'
 import { ActionCamera } from './camera.ts'
 import { receipts } from './usage.ts'
 import { connect } from './live.ts'
@@ -286,7 +286,7 @@ async function start() {
       habits.observe((localEyes ??= new Eyes(scene)))
     practice = habits ? new Practice(habits) : undefined
     $('#guide').hidden = !practice
-    $('#saveLocal').hidden = true
+    $('#saveLocal').hidden = !habits?.minds.some((m) => m.repeat)
     state = replay ? replay.at(replay.start) : rounds!.world.state
     $('h1').textContent = document.title =
       recording?.title || local?.setting?.title || 'A day at court'
@@ -353,7 +353,16 @@ async function start() {
         control.join(undefined)
         shot('figure', true)
       }
-      for (const id of ['local', 'open', 'restart', 'preview', 'record', 'guide', 'asRole'])
+      for (const id of [
+        'local',
+        'open',
+        'restart',
+        'preview',
+        'record',
+        'guide',
+        'asRole',
+        'demonstrate',
+      ])
         $<HTMLButtonElement>('#' + id).disabled = running
     })
   }
@@ -863,7 +872,8 @@ async function start() {
     if (watching) {
       choose(selected, false)
       firstPerson(true)
-    } else if (automatic !== resume) {
+    } else if (rounds?.minds[selected]?.repeat && !resume) choose(selected)
+    else if (automatic !== resume) {
       if (resume) setAuto(true)
       else shot('gallery', true)
     }
@@ -893,7 +903,7 @@ async function start() {
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
-  function localPreview(asRole: boolean) {
+  function localPreview(asRole: boolean, teach = false) {
     const count = $<HTMLInputElement>('#count')
     if (receiving || !count.reportValidity()) return
     try {
@@ -906,6 +916,15 @@ async function start() {
       if (asRole) {
         choose(role, false)
         guide(true)
+        if (teach && practice?.demonstrate()) {
+          control.teaching()
+          $('#mode').textContent = 'Demonstrating · No calls'
+          $('#hint').textContent =
+            'WASD step · Q/E turn · X end movement · G discard · Finish each move before the next'
+        }
+      } else {
+        const index = config.residents.findIndex((p) => p.lesson)
+        if (index >= 0) choose(config.residents[role]?.lesson ? role : index)
       }
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Could not preview this setup.')
@@ -913,6 +932,23 @@ async function start() {
   }
   $('#preview').onclick = () => localPreview(false)
   $('#asRole').onclick = () => localPreview(true)
+  $('#demonstrate').onclick = () => localPreview(true, true)
+  $('#redoLesson').onclick = () => {
+    if (!practice?.example || !preview) return
+    edit(seat)
+    localPreview(true, true)
+  }
+  $('#tryLesson').onclick = () => {
+    if (receiving || !practice?.example || !practice.canTry || !preview) return
+    const role = seat
+    try {
+      const next = rememberLesson(role, practice.example.steps, preview)
+      load(undefined, next)
+      choose(role)
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Could not keep the example.')
+    }
+  }
   $('#local').onclick = () => load()
   $('#continue').onclick = () => {
     if (!replay || receiving || $('#continue').hidden) return
@@ -1049,6 +1085,15 @@ async function start() {
     $('#clock').textContent = clock(state.tick)
     if (replay) seek.value = String(state.tick)
     control.refresh()
+    if (preview && rounds && practice?.seat === undefined && !first) {
+      const current = rounds.minds[seat].repeat
+      const text =
+        current && (!current.result || state.tick - current.result.tick < 5 * hz)
+          ? 'Demonstration · ' + current.activity
+          : spectatorHint
+      const hint = $('#hint')
+      if (hint.textContent !== text) hint.textContent = text
+    }
     messages()
     info()
     requestAnimationFrame(frame)

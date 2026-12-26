@@ -2,6 +2,7 @@ import type { State, Hand, Voice } from '../world/types.ts'
 import type { Eyes } from '../perception/eyes.ts'
 import type { UV } from '../perception/projection.ts'
 import { aimAt, type Practice, type Target } from './practice.ts'
+import { describeStep, maxSteps } from '../content/lesson.ts'
 import { direction } from './steering.ts'
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -155,6 +156,9 @@ export function direct(current: () => Practice | undefined, state: () => State, 
     const active = seat !== undefined && !!guide
     guide?.guide(seat, keepMotion)
     const card = el('practice')
+    el('showing').hidden = true
+    el('leave').textContent = 'Watch'
+    select('aimMode').querySelector<HTMLOptionElement>('[value="follow"]')!.disabled = false
     card.hidden = !active
     document.querySelector('main')!.classList.toggle('guiding', active)
     el('guide').setAttribute('aria-pressed', String(active))
@@ -231,6 +235,7 @@ export function direct(current: () => Practice | undefined, state: () => State, 
       case 'down':
         use({ action: 'look', yaw: 0, pitch: action === 'ahead' ? 0.055 : 0.94 })
         break
+      case 'wait':
       case 'nod':
       case 'shake':
       case 'smile':
@@ -301,6 +306,11 @@ export function direct(current: () => Practice | undefined, state: () => State, 
   return {
     key,
     join,
+    teaching() {
+      el('showing').hidden = false
+      el('leave').textContent = 'Discard'
+      select('aimMode').querySelector<HTMLOptionElement>('[value="follow"]')!.disabled = true
+    },
     refresh() {
       const guide = current()
       if (guide?.seat === undefined) return
@@ -311,6 +321,19 @@ export function direct(current: () => Practice | undefined, state: () => State, 
       if (visible && center.textContent !== body) center.textContent = body
       const switched = guide.takeHandChange()
       if (switched) select('handSide').value = switched
+      if (guide.example) {
+        const { steps, ended } = guide.example
+        const recent = steps.at(-1)
+        const label = ended
+          ? ended + ' · ' + steps.length + ' kept'
+          : steps.length +
+            '/' +
+            maxSteps +
+            ' · ' +
+            (recent ? describeStep(recent) : 'Show one step at a time')
+        if (el('showingState').textContent !== label) el('showingState').textContent = label
+        el<HTMLButtonElement>('tryLesson').disabled = !guide.canTry
+      }
       const text = guide.status
       if (el('guideState').textContent !== text) el('guideState').textContent = text
     },

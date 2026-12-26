@@ -2,6 +2,7 @@ import qing from './qing.json' with { type: 'json' }
 import { cast, dayScene, fabrics, palacePlaces, doorPlaces } from './room.ts'
 import { furnishDoors } from '../content/doorway.ts'
 import { profiles, localLines, type Person, type Setting } from '../content/setting.ts'
+import { describeStep, lesson, type Lesson } from '../content/lesson.ts'
 import { editStays } from './stays.ts'
 import { World } from '../world/world.ts'
 
@@ -57,11 +58,39 @@ function boxes<T>(
   if (!inputs.length) container.textContent = 'None available'
 }
 
+export function rememberLesson(seat: number, steps: Lesson, previous: Draft) {
+  const config = configuration()
+  if (
+    previous.setting !== config.setting ||
+    JSON.stringify(previous.residents[seat]) !== JSON.stringify(config.residents[seat])
+  )
+    throw Error('The role or layout has changed. Start a new demonstration from Setup.')
+  draft[seat].lesson = lesson(steps)
+  edit(seat)
+  return configuration()
+}
+
+el('forget').onclick = () => {
+  const i = which.selectedIndex
+  delete draft[i].lesson
+  edit(i)
+}
+
 export function edit(seat: number) {
   const i = Math.min(seat, draft.length - 1)
   which.replaceChildren(...draft.map((p, index) => new Option(p.role, String(index))))
   which.value = String(i)
   const p = draft[i]
+  el('lessonSteps').replaceChildren(
+    ...(p.lesson ?? []).map((s) => {
+      const row = document.createElement('li')
+      row.textContent = describeStep(s)
+      return row
+    }),
+  )
+  el('exampleName').textContent = 'Local demonstration' + (p.lesson ? ' · ' + p.lesson.length : '')
+  el('demonstrate').textContent = p.lesson ? 'Show a new example' : 'Demonstrate'
+  el('forget').hidden = !p.lesson
   fields[0].value = p.role
   fields[1].value = p.identity
   fields[2].value = p.goal

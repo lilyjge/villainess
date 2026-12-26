@@ -136,12 +136,24 @@ export function lesson(data: Lesson) {
 export function describeStep(step: LessonStep) {
   if ('target' in step) {
     const t = step.target
-    if (t.action === 'strike') return t.side + ' ' + t.limb
+    if (t.action === 'strike')
+      return (t.limb === 'foot' ? 'Kick' : 'Tap') + ' · ' + t.side + ' ' + t.limb
+    if (t.action === 'reach' || t.action === 'place')
+      return (t.action === 'reach' ? 'Pick up' : 'Set down') + ' · ' + t.hand
     if (t.action === 'write') return 'write “' + t.text + '”'
     return t.action + ('hand' in t ? ' · ' + t.hand : '')
   }
   const a = step.move
   if (a.action === 'walk') return a.place
+  if (a.action === 'release')
+    return (!a.power ? 'Let go' : a.power < 0.5 ? 'Toss' : 'Throw') + ' · ' + a.side
+  if (a.action === 'step')
+    return (
+      'Step ' + (a.left > 0 ? 'left' : a.left < 0 ? 'right' : a.forward > 0 ? 'forward' : 'back')
+    )
+  if (a.action === 'turn')
+    return Math.abs(a.by) === Math.PI ? 'Turn around' : 'Turn ' + (a.by > 0 ? 'left' : 'right')
+  if (a.action === 'wait') return 'Wait two seconds'
   if (a.action === 'speak') return a.speech.volume + ' · “' + a.speech.text + '”'
   return a.action
 }

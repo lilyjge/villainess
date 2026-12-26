@@ -76,6 +76,7 @@ for (const file of [
   'first',
   'practice',
   'guide',
+  'teach',
   'continue',
   'light',
   'materials',

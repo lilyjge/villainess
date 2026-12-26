@@ -70,6 +70,17 @@ In a finished recording, **G** or **Take part here** opens a local copy at the d
 
 Run `node --test tests/practice.test.ts tests/resume.test.ts` and, after `npm run day:build`, `node tests/day-practice.mjs`, `node tests/day-guide.mjs` and `node tests/day-continue.mjs`. The same [motor adapter](../src/perception/actions.ts) resolves a click on the displayed first-person image and a model's aim on a supplied exposure. The depth read for a click expires immediately. Tests vary the visible object, repeat behind a screen, reject stale and borrowed views, replay the movements, check listener audibility and open a saved run offline.
 
+## Demonstrate a short activity
+
+In **Setup** choose a resident, expand **Local demonstration** and press **Demonstrate**. Start with **清宫 · Qing court → 近身宫女**. Choose **Pick up** and tap the fan. Wait for the hand to show **holding** and the movement to finish. Use **Move… → Chamber desk**. After arriving, select **Set down** and tap the bare tabletop. **Keep & watch** attaches the example to that role in Setup and starts a fresh preview. **Inspect** shows the step or a reason for stopping. Try another first-person view with **F**. Use **Setup → Export cast** to keep the example after closing the viewer.
+
+- Give one movement at a time. **WASD** asks for one step without turning in this mode. **Q** and **E** turn 45°. Dragging changes the direction of a look. **Move… → Wait 2 seconds** can give someone else time. Speech uses your literal words. Following a moving person is available in free play.
+- **Retry** starts over. A failed movement or **X** during an action closes the example at the preceding step. Keep the completed part or retry. **Discard** or leaving the role drops the unkept example. **Remove** in Setup clears a kept example. Starting a replacement leaves the previous example intact until you keep the new one.
+- Each resident with an example tries it once when you start **Preview movement**, then chooses their own activities. They use a [fresh eye image](cognition.md#trying-a-demonstrated-activity) for every visual aim. They can lose a detail or mistake a similar one for it. Changing an object’s position, the room or where they start can change the outcome.
+- A lesson contains up to 16 movements, small picture samples, relative directions, speech or writing and familiar place names. These belong to the local cast and any recording saved with that cast. The launcher omits them from both kinds of host request. The Python CLI expects a cast without browser-only fields. Continuing a completed recording does not start the lesson over.
+
+Run `node tests/day-teach.mjs` after building. The test demonstrates a pickup and release in the offline viewer, saves and reimports the example, checks the physical replay and tries a replacement on a narrow phone display. Run `node tests/day-launcher.mjs` with the default rehearsal to check that the submitted request and returned recording contain no local demonstration.
+
 ## Run and save locally
 
 From the project root use a **new** output directory for a new performance. The commands below never use a subscription.

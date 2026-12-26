@@ -138,6 +138,30 @@ try {
   await page.fill('#seconds', live ? '90' : '15')
   await page.fill('#limit', live ? '145' : '11')
   if (!live) {
+    const example = JSON.parse(await readFile('src/day/qing.json', 'utf8'))
+    example[0].lesson = [
+      {
+        move: {
+          action: 'speak',
+          speech: { text: 'Keep this demonstration here.', volume: 'normal' },
+        },
+      },
+    ]
+    await page.setInputFiles('#profileFile', {
+      name: 'example.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(example)),
+    })
+    await page.waitForFunction(() =>
+      document.querySelector('#lessonSteps').textContent.includes('Keep this demonstration here.'),
+    )
+    page.on('request', (r) => {
+      if (
+        r.url() === url + 'start' &&
+        /lesson|Keep this demonstration here|Local only\./.test(r.postData() ?? '')
+      )
+        errors.push('Local demonstration entered the launch request')
+    })
     await click('#localSpeech summary')
     await page.fill('#acknowledge', 'Local only.')
     await click('#localSpeech summary')
@@ -178,6 +202,8 @@ try {
   assert.equal(data.cast[0].role, '常在')
   assert.equal(status.spec.residents[0].localSpeech, undefined)
   assert.equal(data.cast[0].localSpeech, undefined)
+  assert.equal(status.spec.residents[0].lesson, undefined)
+  assert.equal(data.cast[0].lesson, undefined)
   assert.deepEqual(data.cast[0].familiar, [1])
   // A page refresh reattaches to the same session, without dispatching a call.
   await page.reload()

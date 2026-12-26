@@ -78,6 +78,11 @@
       <footer>
         <section id="voices" aria-live="polite"></section>
         <section id="practice" class="glass" aria-label="Act as this resident" hidden>
+          <div class="row playline" id="showing" hidden>
+            <span id="showingState" aria-live="polite"></span>
+            <button id="redoLesson" title="Start over with the same role">Retry</button>
+            <button id="tryLesson" title="Save this example to the role and restart the preview" disabled>Keep &amp; watch</button>
+          </div>
           <div class="row playline">
             <div id="guideState"></div>
             <button id="centerEyes" title="Look straight ahead (C)" hidden>Look ahead</button>
@@ -116,6 +121,7 @@
                 <option value="ahead">Look ahead (C)</option>
                 <option value="down">Look down</option>
                 <option value="stand">Stand</option>
+                <option value="wait">Wait 2 seconds</option>
               </optgroup>
               <optgroup label="Keep facing (Shift + WASD)">
                 <option value="step-left">Step left</option>
@@ -394,6 +400,22 @@
               Local previews and rehearsals follow familiar places. Only subscription agents
               interpret the goals.
             </p>
+            <details id="example">
+              <summary id="exampleName">Local demonstration</summary>
+              <p>
+                Show this resident an activity through their eyes. Use up to 16 movements.
+                They’ll try it once at the start of each preview, then go about their day.
+              </p>
+              <ol id="lessonSteps"></ol>
+              <div class="row">
+                <button id="demonstrate" type="button">Demonstrate</button>
+                <button id="forget" type="button" hidden>Remove</button>
+              </div>
+              <p>
+                Local saves include small picture samples and any words you use.
+                Examples stay out of rehearsals and subscription runs.
+              </p>
+            </details>
             <details id="layout">
               <summary id="layoutName">Palace layout</summary>
               <div class="row">
