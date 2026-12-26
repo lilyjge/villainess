@@ -154,7 +154,7 @@ Allow effectively perfect retention initially. A sampled image may be recalled e
 
 For example, search yesterday afternoon for a red box, inspect two matching images, then read the conversation around the second. A missing textual caption should not prevent visual recall. Old images can inform her choice. Only current eligible frames supply new aiming targets. Retain the projection used for a pending aim so that moving the object can cause a miss.
 
-Let the agent decide when to search long-term history. Indexing may be automatic. Begin without entity-triggered reminders or a model interpreting every frame. Keep private evidence independent of the replay archive, hidden geometry, world identifiers and other minds. The sole cross-life exception belongs to the protagonist in milestone 9.
+Let the agent decide when to search long-term history. Indexing may be automatic. Begin without entity-triggered reminders or a model interpreting every frame. Keep private evidence independent of the replay archive, hidden geometry, world identifiers and other minds. The sole cross-life exception belongs to the protagonist in [milestone 10](../PLAN.md#10-add-one-optional-scenario-and-regression).
 
 ### C. What she writes
 
@@ -394,5 +394,5 @@ Across the full hosted run there were 112 distinct final responses and 53 privat
 ## What would change our minds?
 
 - **Missed recognition.** Give her a new encounter with someone from months earlier and no explicit recall question. If she routinely fails to search, compare agent-led search with small evidence-based reminders or reminders for pending intentions alone. Hold recent context and budgets fixed. Measure false associations, distractions, missed opportunities and latency. If she searches but cannot find the evidence, improve retrieval first.
-- **Delayed reaction.** In [7A](../PLAN.md#7a-explore-richer-control-and-awareness), compare option A with B, where an early command ends the turn, and C, where commands can occur during the loop. Repeat with matched sensory inputs before varying body feedback. Measure reaction distance, duplicated effects, interrupted commitments and cost.
+- **Delayed reaction.** In [milestone 7](../PLAN.md#7-embodiment-and-consciousness), compare option A with B, where an early command ends the turn, and C, where commands can occur during the loop. Repeat with matched sensory inputs before varying body feedback. Measure reaction distance, duplicated effects, interrupted commitments and cost.
 - **Long deliberation.** If final-only notes cause lost work or expensive repetition, try editable private drafts within a turn. Test what survives a timeout before allowing durable intermediate writes. Defer a separate belief store, attention language or continuation mechanism until a concrete failure warrants it.

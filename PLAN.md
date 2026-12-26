@@ -14,9 +14,10 @@ Build a persistent 3D world where people can notice each other, pursue their own
 | 4 · Complete | One autonomous character interprets private evidence and acts through her own body. |
 | 5A–5C · Complete | She maintains an intention and responds to interruptions while the world keeps moving. |
 | [6 · Complete](docs/milestone-6.md#results-and-limits) | One character uses the same architecture across experiments, recalls earlier experiences and pursues intentions while acting. |
-| 7 · Planned | Explore richer bodily awareness and control, then connect autonomous characters with different perspectives. |
-| 8 · Planned | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
-| 9 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
+| [7 · Planned](#7-embodiment-and-consciousness) | Matched trials show how body feedback and command timing affect one character’s actions. |
+| [8 · Planned](#8-multiple-autonomous-characters) | Characters act together on a shared clock while keeping their evidence, intentions and memories private. |
+| 9 · Planned | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
+| 10 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
 
 Start with the [agent design](#how-a-character-experiences-the-palace) for the reasoning behind the tests. Review [milestone 3](#3-give-every-agent-an-actual-view-and-local-hearing--complete) with recorded commands and [milestone 4](#4-test-one-autonomous-character) with the matched trials below.
 
@@ -244,9 +245,24 @@ Start with one character who can live for weeks, pursue unrelated goals and retu
 
 **Review before milestone 7.** Compare the first sighting and the eventual request in **Box visible red**, **Box silk red** and **Box incidental red**. Check **Walk late** and **Contact timeout** in the controls, then the two **Before release** recordings in 5C and 6. Review [timing, cost and regressions](docs/milestone-6.md#results-and-limits) before advancing.
 
-## 7. Body feedback and multiple autonomous characters
+## Working on milestones 7 and 8 in parallel
 
-### 7A. Explore richer control and awareness
+Use separate Codex sessions and Git worktrees for `codex/milestone-7` and `codex/milestone-8`. Start both from the same local `main` commit containing this plan. Use the milestone 6 implementation as the control in both studies. Each milestone can reach review independently.
+
+**One clock.** A mind requests fresh observations and submits commands for its own body. The simulation advances time, samples each actor’s senses and resolves commands against the world at arrival. Two overlapping requests lasting the same second advance the world by one scaled second in total. A fresh look waits for that actor’s next exposure while everyone else keeps moving. Record actor, decision, tick and ordering for replay. Keep routing identifiers private to the simulator.
+
+| Owner | Scope and files |
+| --- | --- |
+| 7 · Individual mind | Own [the turn interface](host/mind.py), optional body feedback, recall experiments and single-character trials. Keep alternative command timing behind explicit experiment options. Exercise early commands with a scripted clock if needed. |
+| 8 · Coordination | Own [the continuous runner](src/agent/continuous.ts), [clock and session orchestration](host/character.py) and [scheduling](src/agent/scheduler.ts). Route private observations, pending requests and results per actor. Run social trials with the milestone 6 turn interface by default. |
+
+**Shared changes.** Keep one editor per source file. Agree on the message shape and owner before changing a shared interface, including command validation, perception or replay. Put new trials and tests in separate files per milestone. Update only your milestone’s section here.
+
+**Experiments and integration.** Run recorded controls independently with separate output directories. Stagger hosted studies across sessions to avoid distorting latency and share a single request budget. Preserve simultaneous requests *within* milestone 8 trials. Review and merge each milestone separately. Before merging the second, test the combined changes against the milestone 6 controls and both new suites. Check that overlapping decisions advance time once, private evidence stays isolated and replay reproduces command order and physical effects.
+
+## 7. Embodiment and consciousness
+
+How should one character sense and control her body while she thinks? Use the milestone 6 character as the baseline. Keep other actors’ behavior scripted so each comparison changes one thing at a time.
 
 **When can she act?** Compare milestone 6’s option A (private reads, one final response) with option B (an early command ends the turn) and option C (commands during deliberation). Use the same corridor walk and spoken errand. Vary the timing of contact and the length of recall. Compare reaction distance, missed cues, repeated effects, continuity of intentions and cost. Hold body feedback fixed first, then test how richer awareness changes the result.
 
@@ -257,17 +273,21 @@ Keep the milestone 6 mind interface usable with the existing senses. Compare two
 - **Level 1, proprioception.** Try posture, hand position relative to the body, grip, velocity, reach and movement progress. Let the motor controller coordinate joints and handle contact.
 - **Level 2, perceived space.** Try distance to a visible surface, depth and remembered spatial relationships with their original observation times. Test reaching and navigation with and without this information. Move a target after observation and repeat behind an occluder. Check that remembered position never becomes live tracking.
 
-Exclude privileged queries about concealed objects, exact hidden locations, other minds or simulator identities. Compare control, timing and privacy before deciding what to keep. The social trials can proceed with the original body interface.
+Exclude privileged queries about concealed objects, exact hidden locations, other minds or simulator identities.
 
-### 7B. Connect multiple autonomous characters
+**Review.** Replay the same trials with each change enabled and disabled. Compare physical outcomes, response times, privacy and cost against milestone 6. Decide separately which changes to keep. A finding that the existing interface works best is a valid outcome.
+
+## 8. Multiple autonomous characters
+
+How do independent minds interact when they share a world but have different evidence? Milestone 8 can use the milestone 6 interface regardless of which experiments succeed in milestone 7. Give each character a private history, notebook and attention schedule. Keep the shared world moving while their decisions overlap.
 
 Start with two simultaneous requests using different private evidence. Repeat the two-gate and bow trials with an autonomous partner. For the bow, score visible motion, interpretation and response separately. [Mind the Motions](https://arxiv.org/abs/2511.15887) reports both missed cues and overinterpretation. Allow uncertainty when several motives fit.
 
-**Review.** Try a handoff, a refusal and a misleading account. Let each person choose how to respond. A promise changes the participants’ expectations. Compare a third person who overhears it, one who hears a later account and one who hears neither. Inspect each person’s evidence and beliefs for leaks.
+**Review.** Try a handoff, a refusal and a misleading account. Let each person choose how to respond. A promise changes the participants’ expectations. Compare a third person who overhears it, one who hears a later account and one who hears neither. Replay the encounter without model calls. Trace each person’s knowledge back to their own observations or testimony. Change a cue hidden from one witness and verify that their input stays identical until an observable consequence reaches them.
 
 **Further reading.** [Ella](https://arxiv.org/html/2506.24019) builds individual memories from sensor data. [ALIVE-World](https://arxiv.org/html/2611.20956v1) combines images with dialogue and spatial context. [ENCOUNTER](https://arxiv.org/html/2612.21536) samples gestures over time. [AgentViSS](https://arxiv.org/html/2606.15152v2) and [VS-Bench](https://arxiv.org/html/2506.02387) motivate comparing what each input reveals. [SimWorld](https://arxiv.org/html/2512.01078) and [AI2-THOR](https://ai2thor.allenai.org/ithor/documentation/objects/object-types/) illustrate reusable actions and object properties.
 
-## 8. Demonstrate an ordinary day at court and improve visual quality
+## 9. Demonstrate an ordinary day at court and improve visual quality
 
 Give people independent duties, preferences and relationships, with room to explore, lose interest or change plans. Try arranging a private meeting and returning a borrowed fan with the same engine. Change the cast, object or setting through data. Remove all goals tied to a plot and verify that people still act. Use small test situations, with no extra full story production.
 
@@ -275,7 +295,7 @@ Give agents an ordinary goal without a suggested solution. Move a useful object 
 
 Follow the [animation workflow](AGENTS.md#character-and-animation-workflow) for the next original character. Verify gestures and handoffs in first person and across the courtyard, including interrupted contact. Add the remaining cast for the pilot and the small chamber and hearing room where they meet. Reuse measured bays and modest architectural detail. Improve expressions, gestures, lighting and environment detail. Compare higher-resolution private views with the spectator view in sun and shade. Benchmark five distinct moving figures, sensor renders and a roaming camera together on the Mac.
 
-## 9. Add one optional scenario and regression
+## 10. Add one optional scenario and regression
 
 In *The Crimson Sachet*, a senior consort has bribed a maid, the inspector has a tip and the protagonist knows only that a search is coming. The Empress wants order. Agents can choose whom to trust and how to act. A hearing can consider only what reaches it. A genuine first-life victory counts. Removing the scenario must leave a functioning palace.
 
