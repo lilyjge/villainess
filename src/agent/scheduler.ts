@@ -19,7 +19,7 @@ export type Schedule = {
   legacyCourt?: boolean
   coordinated?: boolean
   watchStart?: boolean
-  glimpses?: boolean
+  glimpses?: boolean | 'edges'
   briefMotion?: boolean
   detailOnRequest?: boolean
   predictMotion?: boolean
@@ -67,7 +67,7 @@ export class Scheduler {
     )
     channel.attention = this.watch
     if (schedule.glimpses) {
-      this.glimpses = depth.glimpses(id, schedule.briefMotion)
+      this.glimpses = depth.glimpses(id, schedule.briefMotion, schedule.glimpses === 'edges')
       const p = run.world.body(id)
       this.glimpses.observe(channel.sight, channel.focus === 'busy', p.yaw + p.gaze.yaw)
     }

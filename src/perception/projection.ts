@@ -90,7 +90,7 @@ export class Projections {
   }
   private leases = new Map<string, Set<number>>()
 
-  glimpses(actor: string, motion = false) {
+  glimpses(actor: string, motion = false, edges = false) {
     const detector = motion ? new BriefMotion() : undefined
     return new Glimpses(
       (view) => {
@@ -104,6 +104,7 @@ export class Projections {
       detector
         ? (view, heading) => this.briefMotion(actor, view.frame, view.tick, heading, detector)?.cue
         : undefined,
+      edges,
     )
   }
   change(

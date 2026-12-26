@@ -67,7 +67,8 @@ async def run(root, axis, depth, covered=False, retain=True, motion=False):
     )
     controller = Encounter(axis)
     config = setup(args)
-    config["schedule"]["glimpses"] = retain
+    if not retain:
+        config["schedule"]["glimpses"] = False
     # Keep the brightness-only control isolated from directional comparison.
     config["schedule"]["briefMotion"] = motion
     with (

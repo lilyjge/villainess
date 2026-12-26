@@ -42,7 +42,7 @@ export type Window = {
   gestureLooks?: boolean | 'dense'
   localRoutes?: boolean[]
   appearanceMemory?: boolean
-  glimpses?: boolean
+  glimpses?: boolean | 'edges'
   briefMotion?: boolean
   faceOrientation?: boolean
 }

@@ -44,8 +44,8 @@ for (const path of process.argv.slice(2)) {
         }
         const report = []
         const buffers = first.people.map((p) => [
-          eyes.projections.glimpses(p.id, true),
-          eyes.projections.glimpses(p.id, true),
+          eyes.projections.glimpses(p.id, true, true),
+          eyes.projections.glimpses(p.id, true, true),
         ])
         const known = first.people.map(
           (_, i) => new Set(openings.filter(([seat]) => seat === i).map(([, t]) => t)),

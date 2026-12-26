@@ -12,10 +12,10 @@ import type { Sight } from '../src/perception/evidence.ts'
 
 const width = 160,
   height = 112
-function stream() {
+function stream(edges = false) {
   const camera = new PerspectiveCamera(60, width / height, 0.036, 54)
   const depth = new Projections()
-  const buffer = depth.glimpses('one')
+  const buffer = depth.glimpses('one', false, edges)
   function observe(
     tick: number,
     peak = false,
@@ -73,6 +73,23 @@ test('self movement, competing work, far dates and illuminance changes do not le
     assert.equal(buffer.take(which === 'stale' ? 380 : 20), undefined, which)
   }
 })
+test('three high-contrast samples need nearby returning edges of both polarities', () => {
+  for (const mode of ['old', 'compact', 'uniform', 'few', 'scattered', 'near', 'away']) {
+    const { observe, buffer } = stream(mode !== 'old')
+    const initial = picture().luma
+    const luma = initial.slice()
+    for (const i of [105, 125]) luma[i] -= 34
+    luma[126] += mode === 'uniform' ? -33 : 33
+    luma[106] += 17
+    if (mode !== 'few') luma[mode === 'scattered' ? 188 : 145] -= 19
+    observe(0)
+    observe(10, false, { luma }, mode === 'near')
+    if (mode === 'away') initial[106] += 9
+    observe(20, false, { luma: initial })
+    assert.equal(buffer.take(20)?.tick, mode === 'compact' ? 10 : undefined, mode)
+  }
+})
+
 test('a brief change adds no wakeup and preserves the current picture at the image limit', () => {
   for (const budget of [2, 3]) {
     const camera = new PerspectiveCamera(60, width / height, 0.036, 54)

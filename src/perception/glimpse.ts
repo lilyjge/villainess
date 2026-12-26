@@ -50,31 +50,37 @@ function stable(a: Surface, mid: Surface, b: Surface, indices: number[]) {
 // steady look. The endpoints must broadly agree at the same samples.
 // This can catch a passing object as well as a fleeting movement.
 // No actor, detector, label, world event or second camera is consulted.
-function returned(a: Sight, mid: Sight, b: Sight, depth: Depth) {
+function returned(a: Sight, mid: Sight, b: Sight, depth: Depth, edges: boolean) {
   const width = Math.ceil(a.width / 8)
   const height = Math.ceil(a.height / 8)
   const side = 6
   const changes: number[] = []
+  const weak: number[] = []
   for (let i = 0; i < a.luma.length; i++) {
     const before = a.luma[i],
       peak = mid.luma[i],
       after = b.luma[i]
-    if (
-      Math.abs(before - after) > 14 ||
-      Math.min(Math.abs(before - peak), Math.abs(peak - after)) < 28
-    )
+    const drift = Math.abs(before - after)
+    const excursion = Math.min(Math.abs(before - peak), Math.abs(peak - after))
+    if (drift > 14 || excursion < 28) {
+      if (edges && excursion >= 16 && drift < excursion / 2) weak.push(i)
       continue
+    }
     changes.push(i)
     // Reject a brief global change of light or camera motion.
     if (changes.length > a.luma.length * 0.12) return 0
   }
-  if (changes.length < 4) return 0
+  // A compact edge can move and return across just a few coarse
+  // samples. Require extra evidence of opposite-polarity returns right
+  // beside the high-contrast ones. Uniform changes cannot qualify.
+  const checkEdges = edges && weak.length >= 2 && weak.length < a.luma.length * 0.12
+  if (changes.length < (checkEdges ? 3 : 4)) return 0
   const start = depth(a),
     peak = depth(mid),
     end = depth(b)
   if (!start || !peak || !end) return 0
   const eligible = stable(start, peak, end, changes)
-  if (eligible.length < 4) return 0
+  if (eligible.length < (checkEdges ? 3 : 4)) return 0
   // Maximum number of returns in a local patch. Overlapping windows
   // prevent a movement that straddles cell boundaries from disappearing.
   const votes = new Uint8Array(width * height)
@@ -86,6 +92,19 @@ function returned(a: Sight, mid: Sight, b: Sight, depth: Depth) {
       for (let k = Math.max(0, x - side + 1); k <= x; k++)
         best = Math.max(best, ++votes[j * width + k])
   }
+  if (best < 4 && best >= 3 && checkEdges) {
+    const support = stable(start, peak, end, weak)
+    for (const i of eligible) {
+      const close = (j: number) =>
+        Math.abs((j % width) - (i % width)) <= 2 &&
+        Math.abs(Math.floor(j / width) - Math.floor(i / width)) <= 2
+      const strong = eligible.filter(close)
+      if (strong.length < 3) continue
+      const lighter = (j: number) => mid.luma[j] > a.luma[j]
+      if (!strong.some(lighter) || strong.every(lighter)) continue
+      if (support.filter(close).length >= 2) return 4
+    }
+  }
   return best
 }
 
@@ -96,7 +115,9 @@ export class Glimpses {
   private depth: Depth
   private motion?: Motion
   private noticed?: ShortMovement
-  constructor(depth: Depth, motion?: Motion) {
+  private edges: boolean
+  constructor(depth: Depth, motion?: Motion, edges = false) {
+    this.edges = edges
     this.depth = depth
     this.motion = motion
   }
@@ -141,7 +162,7 @@ export class Glimpses {
     // Keep one representative midpoint. Prefer a distinct local return.
     for (let i = 0; i + 2 < count; i++) {
       const middle = this.recent[Math.floor((i + count - 1) / 2)]
-      const weight = returned(this.recent[i], middle, view, this.depth)
+      const weight = returned(this.recent[i], middle, view, this.depth, this.edges)
       if (weight >= 4 && weight > (this.candidate?.weight ?? 0))
         this.candidate = { image: picture(middle), weight }
     }

@@ -271,7 +271,7 @@ def setup(args):
             "retrace": situated,
             "headMovement": situated,
             "writing": situated,
-            "glimpses": situated,
+            "glimpses": "edges" if situated else False,
             "briefMotion": situated,
             "faceOrientation": situated,
             "sceneMemory": situated,
