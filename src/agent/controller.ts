@@ -9,6 +9,7 @@ type Pixel = { frame: number; uv: UV }
 type Act =
   | ({ action: 'look' | 'walk' } & Pixel)
   | ({ action: Manipulation['action']; hand: Hand } & Pixel)
+  | { action: 'walk'; place: string }
   | { action: 'walk'; left: number; forward: number }
   | { action: 'turn'; degrees: number }
   | { action: 'look'; yaw: number; pitch: number }
@@ -28,7 +29,10 @@ export type Decision = {
 
 export type Mode = 'facts' | 'vision' | 'description'
 export type Packet = ReturnType<typeof encode>
-export type Rehearsal = { beforeStep: (world: World) => void; pauseOnWords: boolean }
+export type Rehearsal = {
+  beforeStep: (world: World) => void
+  pauseOnWords: boolean
+}
 
 // A controlled observation schedule for the paused experiment. Ask for the
 // current view at each mark regardless of motion, then bundle those views.
@@ -69,7 +73,7 @@ function translate(a: Act, packet: Packet, yaw: number, speech: Voice | null): R
     case 'turn':
       return { action: 'turn', yaw: yaw + radians(a.degrees) }
     case 'walk':
-      return { action: 'walk', offset: [a.left, 0, a.forward] }
+      return 'place' in a ? null : { action: 'walk', offset: [a.left, 0, a.forward] }
     case 'look':
       return { action: 'look', gaze: { yaw: radians(a.yaw), pitch: radians(a.pitch) } }
     case 'point':
@@ -97,6 +101,13 @@ export function issue(
   const actor = controls(run, depth, id)
   const a = choice.action
   function attempt() {
+    if ('place' in a) {
+      const known = run.channel(id).destinations
+      if (!known || !Object.hasOwn(known, a.place) || !packet.personal.places.includes(a.place))
+        return false
+      const { x, z } = known[a.place]
+      return world.enqueue(id, { action: 'walk', to: { x, z } })
+    }
     if (a.action === 'try')
       return world.enqueue(id, { action: 'unsupported', capability: a.capability })
     if (a.action === 'resume') return actor.resume()

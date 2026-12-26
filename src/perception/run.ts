@@ -8,6 +8,7 @@ import { encode } from './adapter.ts'
 
 export type Profile = {
   context: Context
+  destinations?: Readonly<Record<string, { x: number; z: number }>>
   familiar?: Familiar
   focus?: Focus
   // A fixed offset within the sampling period can spread GPU work. Never
@@ -23,6 +24,7 @@ export type Archive = {
 }
 
 class Channel {
+  readonly destinations?: Profile['destinations']
   sensors: Sensors
   attention: Pick<Attention, 'update'> = new Attention()
   context: Context
@@ -34,6 +36,7 @@ class Channel {
   sight?: Sight
 
   constructor(vision: Vision, interval: number, profile?: Profile) {
+    this.destinations = profile?.destinations
     this.sensors = new Sensors(vision, profile?.familiar, interval, profile?.visualPhase)
     this.context = structuredClone(profile?.context ?? { goal: '', places: [], memories: [] })
     this.focus = profile?.focus

@@ -48,6 +48,9 @@ class Elapsed:
 class Session:
     """Keep replay and transport separate from Life. No evaluator access from a read."""
 
+    instructions = INSTRUCTIONS
+    reply = Choice
+
     def __init__(self, model, send, *, playback=False, script=None):
         self.model = model
         self.send = send
@@ -104,7 +107,7 @@ class Session:
 
     async def ask(self, key, packet):
         try:
-            result = await self.model.ask(key, packet, INSTRUCTIONS, Choice)
+            result = await self.model.ask(key, packet, self.instructions, self.reply)
             return result["choice"]
         except Unfinished:
             return None
@@ -112,7 +115,7 @@ class Session:
     def audit(self, key, packet, choice, prior):
         db = self.store.db
         digest = fingerprint(
-            attempt_request(self.store, key, self.model.name, packet, INSTRUCTIONS, Choice)
+            attempt_request(self.store, key, self.model.name, packet, self.instructions, self.reply)
         )
         if prior and prior["digest"] != digest:
             raise ValueError("Changed private input")

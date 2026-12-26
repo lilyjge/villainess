@@ -10,7 +10,14 @@ await visualWorker(async (page) => {
     const { openShared } = await import('/src/agent/shared.ts')
     const { social } = await import('/src/content/social.ts')
     const { loadArchive } = await import('/src/review.ts')
-    let trial
+    const { court } = await import('/src/day/room.ts')
+    const { loadModel } = await import('/src/motion/rig.ts')
+    const { Eyes } = await import('/src/perception/eyes.ts')
+    let trial, dayEyes, watching
+    function show(result) {
+      if (watching) result.spectator = trial.snapshot()
+      return result
+    }
     window.exchange = ({
       op,
       scene,
@@ -26,13 +33,21 @@ await visualWorker(async (page) => {
     }) => {
       if (op === 'startShared') {
         if (trial) throw Error('Unfinished trial')
+        watching = scene.task === 'day'
+        if (watching) {
+          return (async () => {
+            dayEyes ??= new Eyes((await loadModel('/models/consort-day.glb')).scene)
+            trial = openShared(dayEyes, court(scene.residents), schedule)
+            return show(trial.advance(0))
+          })()
+        }
         trial = openShared(eyes, social(scene), schedule)
         return trial.advance(0)
       }
       if (trial?.observe) {
-        if (op === 'advanceShared') return trial.advance(until)
+        if (op === 'advanceShared') return show(trial.advance(until))
         if (op === 'observeShared') return trial.observe(route)
-        if (op === 'finishSharedTurn') return trial.finishTurn(route, answer)
+        if (op === 'finishSharedTurn') return show(trial.finishTurn(route, answer))
         if (op !== 'endShared') throw Error('Expected a shared trial operation')
         const result = trial.finish()
         result.archive = loadArchive(JSON.stringify(result.archive))

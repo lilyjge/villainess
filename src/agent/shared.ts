@@ -6,7 +6,12 @@ import { clockStep, collect, type PrivateSample } from './continuous.ts'
 import { activityRef } from './pending.ts'
 import { Scheduler, type Dispatch } from './scheduler.ts'
 
-export type Window = { turns: number[]; decisionTicks: number; horizon?: number }
+export type Window = {
+  turns: number[]
+  decisionTicks: number
+  intervalTicks?: number
+  horizon?: number
+}
 type Route = { seat: number; serial: number; decision: number }
 type Arrival = Route & Dispatch & { activity: string | null; kind: 'open' | 'view' }
 type Answer = Parameters<Scheduler['finish']>[1]
@@ -17,12 +22,14 @@ type Answer = Parameters<Scheduler['finish']>[1]
 export function openShared(
   eyes: Pick<Eyes, 'arrange' | 'read' | 'projections'>,
   trial: Trial,
-  { turns, decisionTicks, horizon = 0 }: Window,
+  { turns, decisionTicks, intervalTicks = 0, horizon = 0 }: Window,
 ) {
   if (
     turns.length !== trial.setup.people.length ||
     ![decisionTicks, ...turns].every((n) => Number.isSafeInteger(n) && n > 0) ||
     !Number.isSafeInteger(horizon) ||
+    !Number.isSafeInteger(intervalTicks) ||
+    intervalTicks < 0 ||
     horizon < 0
   )
     throw Error('Invalid shared study window')
@@ -55,6 +62,7 @@ export function openShared(
     }),
     route: null as Route | null,
     exposure: Infinity,
+    next: 0,
     closed: false,
     settled: false,
   }))
@@ -65,8 +73,18 @@ export function openShared(
   let lastReply = 0
 
   function open(a: Actor): Arrival {
+    a.next = tick() + intervalTicks
     const opening = tick() === 0 ? run.input(a.body.id)! : undefined
     const { serial, packet } = a.scheduler.request(opening)
+    if (a.channel.destinations) {
+      const known = a.channel.destinations
+      const nearby = packet.personal.places.filter(
+        (place) =>
+          Object.hasOwn(known, place) &&
+          Math.hypot(a.body.x - known[place].x, a.body.z - known[place].z) < 0.85,
+      )
+      Object.assign(packet.personal, { nearby })
+    }
     a.route = { seat: a.seat, serial, decision: ++sequence }
     return { ...a.route, kind: 'open', packet, activity: activityRef(a.body.active) }
   }
@@ -141,7 +159,8 @@ export function openShared(
             packet: a.scheduler.refresh(route.serial),
             activity: activityRef(a.body.active),
           })
-        } else if (!a.closed && tick() < decisionTicks && a.scheduler.ready) arrivals.push(open(a))
+        } else if (!a.closed && tick() >= a.next && tick() < decisionTicks && a.scheduler.ready)
+          arrivals.push(open(a))
       }
       settled = actors.every((a) => a.settled)
     }
@@ -169,5 +188,5 @@ export function openShared(
       renderMs,
     }
   }
-  return { advance, observe, finishTurn, finish }
+  return { advance, observe, finishTurn, finish, snapshot: () => world.state }
 }
