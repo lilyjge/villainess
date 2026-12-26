@@ -3,6 +3,7 @@ import { advanceGait, durations } from '../core/gait.ts'
 import {
   bearingTo,
   blocksStep,
+  blockedByPanel,
   held,
   navigationFor,
   resting,
@@ -16,7 +17,7 @@ import { headEnd, validHead, type HeadRequest } from './head.ts'
 import { transition, validDisplay, finishFace, type Expression } from './expression.ts'
 import { findSeat, seatClear, validSupport } from './seat.ts'
 import { seatTicks, torso } from './posture.ts'
-import { anticipate } from './passing.ts'
+import { anticipate, stalled } from './passing.ts'
 import { contact, indicate, moveLid } from './contact.ts'
 import { prepare, remainder, type Move, type Order, type Queued } from './sequence.ts'
 import { validEar } from './masking.ts'
@@ -160,6 +161,8 @@ export class World {
   }
   private check() {
     const s = this.state
+    if (s.passing !== undefined && typeof s.passing !== 'boolean' && s.passing !== 'yield')
+      throw Error('Invalid passing mode')
     const ids = new Set<string>()
     for (const p of s.people) {
       if (
@@ -181,6 +184,24 @@ export class World {
           Math.abs(p.carriage.swing) > 1.01)
       )
         throw Error('Invalid arm motion')
+      const { progress, laneUntil, aside } = p.active ?? {}
+      if (
+        (progress !== undefined &&
+          (!progress ||
+            !Number.isSafeInteger(progress.tick) ||
+            progress.tick < 0 ||
+            progress.tick > s.tick ||
+            !Number.isFinite(progress.remaining) ||
+            progress.remaining < 0)) ||
+        (laneUntil !== undefined &&
+          (!Number.isSafeInteger(laneUntil) || laneUntil < 0 || laneUntil > s.tick + hz * 8)) ||
+        (aside !== undefined &&
+          (!aside ||
+            laneUntil === undefined ||
+            !validPoint(aside.at) ||
+            !Number.isFinite(aside.yaw)))
+      )
+        throw Error('Invalid movement through a crowd')
       const tracking = p.fixation?.motion
       if (
         tracking &&
@@ -574,6 +595,23 @@ export class World {
     this.emit(p, { kind: 'move', to, yaw: p.yaw })
     if (blocked) {
       delete a.steering
+      if (
+        this.state.passing === 'yield' &&
+        a.command.action === 'walk' &&
+        a.command.allowNear &&
+        !a.command.trail &&
+        blocksStep(this.state, p, a.command.to) &&
+        distance(p, a.command.to) <= 0.84 &&
+        this.nav.clearPath(p, a.command.to) &&
+        !blockedByPanel(this.state, p, a.command.to)
+      ) {
+        // The next step is occupied. A named stop can finish on its near
+        // edge, but never through a panel or on a precise displacement.
+        a.path = []
+        a.blocked = 0
+        p.last = 'arrive'
+        return true
+      }
       if (!a.blocked)
         this.stimulate(p.id, {
           site: 'feet',
@@ -674,6 +712,11 @@ export class World {
             distance(p, dest) > 1e-6 ? Math.atan2(dest.x - p.x, dest.z - p.z) : p.yaw,
             steer,
           )
+          // Evaluate the actual end of the step, including changes to the route.
+          if (p.active && this.state.passing === 'yield' && stalled(this.state.tick, p)) {
+            this.fail(p, 'blocked path')
+            return false
+          }
           return done && c.facing === undefined
         }
         if (p.fixation) return this.travel(p, c.facing ?? p.yaw)

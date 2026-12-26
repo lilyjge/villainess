@@ -151,7 +151,7 @@ type DayScene = {
   pacedSpeech?: boolean
   voiceMemory?: boolean
   competingSpeech?: boolean
-  passing?: boolean
+  passing?: Room['passing']
   timedOffers?: boolean
   balanced?: boolean
   northHall?: boolean
@@ -179,7 +179,7 @@ export function dayScene({
   if (pacedSpeech) trial.setup.pacedSpeech = true
   if (voiceMemory) trial.setup.voiceMemory = true
   if (pacedSpeech && competingSpeech) trial.setup.competingSpeech = true
-  if (passing) trial.setup.passing = true
+  if (passing) trial.setup.passing = passing
   if (timedOffers) trial.setup.timedOffers = true
   if (balanced) trial.setup.balanced = true
   return trial

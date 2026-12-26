@@ -27,7 +27,8 @@ await visualWorker(async (page, { browser }) => {
     const raf = () => new Promise((resolve) => requestAnimationFrame(resolve))
     window.testCourt = async ({ count, observe, view, ms }) => {
       const room = court(undefined, true, true, true).setup
-      room.passing = true
+      room.passing = 'yield'
+      room.balanced = true
       room.pacedSpeech = true
       const cast = room.people
       room.people = Array.from({ length: count }, (_, i) => ({

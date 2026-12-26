@@ -134,7 +134,7 @@ def setup(args):
         "pacedSpeech": True,
         "voiceMemory": True,
         "competingSpeech": True,
-        "passing": True,
+        "passing": "yield",
         "timedOffers": True,
         "balanced": True,
     }

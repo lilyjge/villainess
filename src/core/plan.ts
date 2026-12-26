@@ -50,6 +50,12 @@ export const ease = (n: number) => {
 export const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const inside = (p: Point, r: Rect) =>
   p.x >= r.left && p.x <= r.right && p.z >= r.far && p.z <= r.near
+export function segmentDistance(a: Point, b: Point, q: Point) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z
+  const t = clamp(((q.x - a.x) * dx + (q.z - a.z) * dz) / (dx * dx + dz * dz || 1))
+  return distance(q, { x: a.x + t * dx, z: a.z + t * dz })
+}
 // Exact 2D segment vs axis aligned boxes, including grazing the edge.
 export function crosses(a: Point, b: Point, r: Rect): boolean {
   let lo = 0,
@@ -106,12 +112,24 @@ export function navigation(obstacles: Rect[], radius = clearance, bounds: Rect =
 
   // Shortest route through the gallery and around furniture. Attach query endpoints
   // to the small graph of visible obstacle corners without rebuilding the whole map.
-  function route(a: Point, b: Point): Point[] | null {
+  function route(a: Point, b: Point, around: readonly Point[] = []): Point[] | null {
     if (!walkable(a) || !walkable(b)) return null
-    if (clearPath(a, b)) return [{ ...b }]
-    const n = corners.length,
-      nodes = [...corners, a, b],
-      open = new Set(nodes.map((_, i) => i))
+    const gap = 2 * radius
+    const free = (from: Point, to: Point) => !around.some((q) => segmentDistance(from, to, q) < gap)
+    if (!free(a, a) || !free(b, b)) return null
+    if (clearPath(a, b) && free(a, b)) return [{ ...b }]
+    // Attach only the observed stationary discs for this query. The small
+    // arc samples are outside contact, including the chord between neighbours.
+    const n = corners.length
+    const nodes = [...corners, a, b]
+    for (const q of around) {
+      for (let k = 0; k < 16; k++) {
+        const r = (k * Math.PI) / 8
+        const point = { x: q.x + Math.cos(r) * (gap + 0.072), z: q.z + Math.sin(r) * (gap + 0.072) }
+        if (walkable(point) && free(point, point)) nodes.push(point)
+      }
+    }
+    const open = new Set(nodes.map((_, i) => i))
     const costs = nodes.map(() => Infinity),
       prev = nodes.map(() => -1)
     costs[n] = 0
@@ -137,7 +155,7 @@ export function navigation(obstacles: Rect[], radius = clearance, bounds: Rect =
             : clearPath(nodes[i], nodes[j])
               ? distance(nodes[i], nodes[j])
               : Infinity
-        if (best + step < costs[j]) {
+        if (best + step < costs[j] && free(nodes[i], nodes[j])) {
           costs[j] = best + step
           prev[j] = i
         }

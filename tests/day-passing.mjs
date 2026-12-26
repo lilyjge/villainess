@@ -12,7 +12,7 @@ await visualWorker(async (page) => {
       const { dayScene } = await import('/src/day/room.ts')
       const eyes = new Eyes((await loadModel('/models/consort-day.glb')).scene)
       function run(direction, screen) {
-        const trial = dayScene({ ...fixture, passing: true, pacedSpeech: true })
+        const trial = dayScene({ ...fixture, passing: 'yield', pacedSpeech: true })
         const setup = trial.setup
         setup.tables = []
         setup.items = []

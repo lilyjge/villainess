@@ -55,7 +55,7 @@ export type Room = {
   pacedSpeech?: boolean
   voiceMemory?: boolean
   competingSpeech?: boolean
-  passing?: boolean
+  passing?: boolean | 'yield'
   timedOffers?: boolean
   balanced?: boolean
   coldPerSecond?: number
@@ -118,6 +118,9 @@ export type Active = {
   path: Point[]
   seat?: SeatPlan
   blocked: number
+  progress?: { remaining: number; tick: number }
+  laneUntil?: number
+  aside?: { at: Point; yaw: number }
   steering?: { until: number; yaw: number; pace: number }
   hinge?: number
   panel?: { index: number; from: number; to: number; at: XYZ; ticks: number }

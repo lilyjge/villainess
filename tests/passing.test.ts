@@ -117,3 +117,90 @@ test('a door, facing away, or looking up blocks anticipatory steering', () => {
     assert.equal(!!a.active?.steering, condition === 'open')
   }
 })
+
+function gap(width: number, offset: number, rotate: boolean) {
+  const point = (x: number, z: number) => (rotate ? { x: z, z: -x } : { x, z })
+  const yaw = rotate ? Math.PI / 2 : 0
+  const walls = [1, -1].map((side) => ({
+    ...point(side * (width / 2 + 1.7), 0),
+    y: 0,
+    width: rotate ? 0.2 : 3.4,
+    depth: rotate ? 3.4 : 0.2,
+    height: 3,
+    loss: 30,
+  }))
+  const w = new World({
+    floor: { left: -5, right: 5, near: 5, far: -5 },
+    panels: walls,
+    tables: [],
+    cases: [],
+    items: [],
+    passing: 'yield',
+    balanced: true,
+    responsive: true,
+    people: [
+      { id: 'a', ...point(0, -3 + offset), yaw },
+      { id: 'b', ...point(0, 3 + offset), yaw: yaw + Math.PI },
+    ],
+  })
+  const end = [point(0, 3), point(0, -3)]
+  for (const [i, p] of w.state.people.entries()) w.enqueue(p.id, { action: 'walk', to: end[i] })
+  let minimum = 10
+  const waited = new Set<string>()
+  let saved
+  for (let i = 0; i < 600; i++) {
+    w.step()
+    const [a, b] = w.state.people
+    minimum = Math.min(minimum, distance(a, b))
+    for (const p of [a, b]) {
+      const target = p.active?.aside?.at
+      if (target && distance(p, target) < 1e-5) {
+        waited.add(p.id)
+        saved ??= w.save()
+      }
+    }
+    if (!a.active && !b.active) break
+  }
+  if (saved) {
+    const copy = new World(saved)
+    copy.advance(w.state.tick - saved.state.tick)
+    assert.deepEqual(copy.save(), w.save())
+  }
+  assert.ok(minimum > 0.7)
+  for (const [i, p] of w.state.people.entries()) {
+    assert.equal(p.last, 'arrive')
+    assert.ok(distance(p, end[i]) < 1e-6)
+  }
+  assert.deepEqual(
+    w.events.filter((e) => e.kind === 'touch' || e.kind === 'fail'),
+    [],
+  )
+  return [...waited]
+}
+
+test('walkers share a wide passage or step aside for one another before a narrow gap', () => {
+  for (const rotate of [false, true]) {
+    for (const offset of [0, 0.3, -0.45]) {
+      for (const width of [1.45, 1.6, 2]) assert.deepEqual(gap(width, offset, rotate), [])
+      for (const width of [0.93, 1.2]) {
+        const waited = gap(width, offset, rotate)
+        assert.equal(waited.length, 1)
+        if (offset) assert.equal(waited[0], offset < 0 ? 'a' : 'b')
+      }
+    }
+  }
+})
+
+test('a stationary figure changes the approach but cannot waive contact at a precise destination', () => {
+  for (const allowNear of [false, true]) {
+    const w = pair({ x: 0, z: 0, yaw: Math.PI })
+    w.state.passing = 'yield'
+    w.enqueue('a', { action: 'walk', to: { x: 0, z: 0 }, facing: 0, allowNear })
+    w.advance(600)
+    assert.equal(w.body('a').last === 'arrive', allowNear)
+  }
+  const w = pair({ x: 0, z: 0, yaw: 0 })
+  w.state.passing = 'yield'
+  w.enqueue('a', straight)
+  assert.ok(traverse(w).closest > 0.65)
+})

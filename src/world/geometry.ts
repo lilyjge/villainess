@@ -7,6 +7,7 @@ import {
   hall,
   navigation,
   rect,
+  segmentDistance,
 } from '../core/plan.ts'
 import { seatBack, torso } from './posture.ts'
 import type { Point } from '../core/plan.ts'
@@ -52,22 +53,16 @@ export function navigationFor(room: Room) {
   return navigation([...walls, ...obstacles], clearance, room.courtBounds)
 }
 
-export function blocksStep(s: State, actor: Body, to: Point) {
-  if (
-    s.panels.some(
-      (p) => (p.open === false || p.rail) && crosses(actor, to, footprint(p, clearance)),
-    )
+export function blockedByPanel(s: State, actor: Point, to: Point) {
+  return s.panels.some(
+    (p) => (p.open === false || p.rail) && crosses(actor, to, footprint(p, clearance)),
   )
-    return true
+}
+export function blocksStep(s: State, actor: Body, to: Point) {
+  if (blockedByPanel(s, actor, to)) return true
   // Sweep the leg of this tick against each occupied disc. Earlier moves have
   // already committed in stable seat order. Never tunnel through a waiting body.
-  const dx = to.x - actor.x,
-    dz = to.z - actor.z
-  function crowded(other: Point) {
-    const along = ((other.x - actor.x) * dx + (other.z - actor.z) * dz) / (dx * dx + dz * dz || 1)
-    const t = Math.min(1, Math.max(0, along))
-    return distance(other, { x: actor.x + t * dx, z: actor.z + t * dz }) < clearance * 2
-  }
+  const crowded = (other: Point) => segmentDistance(actor, to, other) < clearance * 2
   return s.people.some(
     (other) => other !== actor && (crowded(other) || (other.support && crowded(seatCenter(other)))),
   )

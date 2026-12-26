@@ -13,6 +13,8 @@ function series(passing) {
   let metres = 0,
     blocked = 0,
     longest = 0,
+    detours = 0,
+    longestDetour = 0,
     stopped = 0,
     arrivals = 0,
     nearest = Infinity
@@ -29,7 +31,7 @@ function series(passing) {
       world.state.passing = passing
       const bodies = world.state.people
       const walking = new Set()
-      const traces = bodies.map((p) => ({ x: p.x, z: p.z, wait: 0 }))
+      const traces = bodies.map((p) => ({ x: p.x, z: p.z, wait: 0, best: Infinity, last: 0 }))
       for (let tick = 1; tick <= 300 * hz; tick++) {
         run.step()
         for (let i = 0; i < bodies.length; i++) {
@@ -41,6 +43,20 @@ function series(passing) {
           a.z = p.z
           for (let j = i + 1; j < bodies.length; j++)
             nearest = Math.min(nearest, distance(p, bodies[j]))
+          // Count elapsed time without meaningful progress along the path.
+          // Walking back and forth through a doorway is not standing still.
+          if (p.active?.command.action === 'walk' && p.active.path.length) {
+            const path = p.active.path
+            let remaining = distance(p, path[0])
+            for (let j = 1; j < path.length; j++) remaining += distance(path[j - 1], path[j])
+            if (remaining + 0.1 < a.best) {
+              a.best = remaining
+              a.last = tick
+            }
+            const stalled = tick - a.last
+            if (stalled === hz * 4) detours++
+            longestDetour = Math.max(longestDetour, stalled)
+          } else a.best = Infinity
           if (p.active?.command.action === 'walk' && d < 0.00005) {
             a.wait++
             longest = Math.max(longest, a.wait)
@@ -65,6 +81,8 @@ function series(passing) {
     metres: Math.round(metres),
     secondsBlocked: +(blocked / hz).toFixed(2),
     longestStillTicks: longest,
+    noProgressOverFourSeconds: detours,
+    longestDetourSeconds: +(longestDetour / hz).toFixed(2),
     abandoned: stopped,
     completedWalks: arrivals,
     nearest,
@@ -72,9 +90,10 @@ function series(passing) {
 }
 const before = series(false)
 console.log(before)
-const after = series(true)
+const after = series(process.argv.includes('--legacy') ? true : 'yield')
 console.log(after)
 assert.ok(after.longestStillTicks < 3 * hz)
+if (after.passing === 'yield') assert.equal(after.noProgressOverFourSeconds, 0)
 if (count >= 5) {
   assert.ok(after.abandoned < before.abandoned * 0.6)
   assert.ok(after.secondsBlocked < before.secondsBlocked * 0.65)

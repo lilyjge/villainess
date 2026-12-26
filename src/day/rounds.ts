@@ -226,7 +226,7 @@ export class Rounds {
       pacedSpeech: true,
       voiceMemory: true,
       competingSpeech: true,
-      passing: true,
+      passing: 'yield',
       timedOffers: true,
       balanced: true,
       northHall,

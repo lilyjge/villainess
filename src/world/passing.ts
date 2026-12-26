@@ -1,8 +1,8 @@
 // Short-horizon motor steering. The headless simulation uses a conservative
 // estimate of which torsos are in sight. No routes, action labels or future
 // positions of other walkers are consulted. Actual contacts remain in World.
-import { angle, clamp, clearance, distance, type Point } from '../core/plan.ts'
-import { speed } from '../core/gait.ts'
+import { angle, clamp, clearance, distance, segmentDistance, type Point } from '../core/plan.ts'
+import { speed, hz } from '../core/gait.ts'
 import { navigationFor, obstructs, throughWall } from './geometry.ts'
 import type { Body, State } from './types.ts'
 
@@ -34,7 +34,7 @@ function visible(s: State, p: Body, q: Body, nav: Floor) {
 
 // Select a standing space from the same frontage once the intended spot
 // is visibly occupied. A precise untargeted displacement cannot move its goal.
-function beside(p: Body, goal: Point, facing: number, others: Walker[], nav: Floor) {
+function beside(p: Body, goal: Point, facing: number, others: Walker[], nav: Floor, sweep = false) {
   const c = Math.cos(facing),
     d = Math.sin(facing)
   let best = Infinity,
@@ -52,11 +52,21 @@ function beside(p: Body, goal: Point, facing: number, others: Walker[], nav: Flo
     const candidate = { x: goal.x + l * c + f * d, z: goal.z - l * d + f * c }
     if (!nav.clearPath(p, candidate) || others.some((q) => distance(q, candidate) < gap + 0.055))
       continue
+    if (sweep && others.some((q) => segmentDistance(p, candidate, q) < gap)) continue
     const cost = distance(p, candidate) + Math.abs(f) * 0.45
     if (cost < best) {
       best = cost
       found = candidate
     }
+  }
+  if (!found && sweep) {
+    // A frontage may end in a wall. The near edge in the line of approach
+    // is still a valid place to stop when the command permits it.
+    const l = distance(p, goal)
+    const k = Math.min(1, 0.82 / (l || 1))
+    const near = { x: goal.x + (p.x - goal.x) * k, z: goal.z + (p.z - goal.z) * k }
+    if (nav.clearPath(p, near) && !others.some((q) => segmentDistance(p, near, q) < gap))
+      return near
   }
   return found
 }
@@ -77,9 +87,118 @@ function risk(p: Point, q: Walker, vx: number, vz: number, horizon: number) {
   return (danger * danger * 2.4 + (sep < gap ? 3 : 0)) / (0.5 + t)
 }
 
+// A standing person can block a bend as well as a straight path.
+// Re-attach the goal to the static floor avoiding only what is in sight.
+function detour(p: Body, nav: Floor, others: Walker[], tick: number) {
+  const a = p.active!
+  if (a.command.action !== 'walk' || a.command.trail) return false
+  const still = others.filter((q) => Math.hypot(q.vx, q.vz) < 0.09)
+  if (!still.some((q) => distance(p, q) < 1.75 && segmentDistance(p, a.path[0], q) < gap))
+    return false
+  const path = nav.route(p, a.path.at(-1)!, still)
+  if (!path) return false
+  a.path = path
+  a.laneUntil = tick + Math.ceil(1.55 * hz)
+  delete a.steering
+  return true
+}
+
+// An attempted detour can keep the feet moving without closing the distance.
+// Count only progress on this person's own remaining route, including bends.
+export function stalled(tick: number, p: Body) {
+  const a = p.active!
+  if (!a.path.length) return false
+  let remaining = distance(p, a.path[0])
+  for (let i = 1; i < a.path.length; i++) remaining += distance(a.path[i - 1], a.path[i])
+  if (!a.progress || remaining + 0.1 < a.progress.remaining) a.progress = { remaining, tick }
+  return tick - a.progress.tick > 3.75 * hz
+}
+
+// Try to stay to one side of a visible oncoming person, especially when a
+// short steering correction would run into a doorpost. Sample contiguous
+// space at shoulder width relative to the two walkers, never the other's path.
+function share(s: State, p: Body, q: Walker, nav: Floor) {
+  const a = p.active!
+  if (a.command.action !== 'walk' || a.command.trail) return false
+  const d = distance(p, q)
+  if (d < 1.5 || d > 2.95) return false
+  const dx = (q.x - p.x) / d,
+    dz = (q.z - p.z) / d
+  if (q.vx * dx + q.vz * dz > -0.28) return false
+  const goal = a.path[0],
+    length = distance(p, goal)
+  if (length < d * 0.45 || ((goal.x - p.x) * dx + (goal.z - p.z) * dz) / length < 0.79) return false
+  const site = (along: number, lateral: number) => ({
+    x: p.x + dx * along - dz * lateral,
+    z: p.z + dz * along + dx * lateral,
+  })
+  const half = Math.min(d * 0.22, 0.41)
+  const entry = (lateral: number) => site(d / 2 - half, lateral)
+  const exit = (lateral: number) => site(d / 2 + half, lateral)
+  const extent = (sign: number) => {
+    let w = 0
+    while (w < 1.0 && nav.clearPath(entry(sign * (w + 0.035)), exit(sign * (w + 0.035)))) w += 0.035
+    return w
+  }
+  const left = extent(-1),
+    right = extent(1)
+  if (left + right < 0.7) {
+    // One lane only. The person already nearer the constriction goes first.
+    // With a symmetric approach the shared floor axes break the exact tie.
+    const narrow = (along: number) => [0.4, -0.4].every((off) => !nav.walkable(site(along, off)))
+    let first = d,
+      last = 0
+    for (let i = 0; i <= 24; i++) {
+      const v = (d * i) / 24
+      if (narrow(v)) {
+        first = Math.min(v, first)
+        last = Math.max(v, last)
+      }
+    }
+    if (last <= first) return false
+    const bias = Math.abs(dx) > Math.abs(dz) ? dx : dz
+    if (first + last + 0.19 * bias < d) {
+      a.laneUntil = s.tick + Math.ceil(((d - 0.18) / speed) * hz)
+      return true
+    }
+    const forward = Math.min(0.46, first - 0.24)
+    for (const side of [0.92, -0.92]) {
+      const at = site(forward, side)
+      if (!nav.clearPath(p, at)) continue
+      const path = nav.route(at, a.path.at(-1)!)
+      if (!path) continue
+      a.path = [at, ...path]
+      a.laneUntil = s.tick + Math.ceil(((d - forward + 0.16) / speed) * hz)
+      a.aside = { at, yaw: Math.atan2(dx, dz) }
+      return true
+    }
+    return false
+  }
+  if (Math.min(left, right) > 0.75) return false
+  const side = (right - left) / 2 + Math.min(0.44, (left + right) * 0.5 - 0.01)
+  const start = entry(side),
+    end = exit(side)
+  if (!nav.clearPath(p, start) || !nav.clearPath(start, end)) return false
+  const path = nav.route(end, a.path.at(-1)!)
+  if (!path) return false
+  a.path = [start, end, ...path]
+  a.laneUntil = s.tick + Math.ceil(((distance(p, start) + distance(start, end)) / speed) * hz) + 32
+  delete a.steering
+  return true
+}
+
 export function anticipate(s: State, p: Body, nav: Floor) {
   const a = p.active!
   if (!a.path.length || a.command.action !== 'walk') return
+  if (a.laneUntil) {
+    if (!a.blocked && s.tick < a.laneUntil) {
+      if (a.aside && distance(a.aside.at, p) < 1e-5 && distance(a.path[0], p) > 1e-5)
+        return { until: a.laneUntil, yaw: a.aside.yaw, pace: 0 }
+      return
+    }
+    delete a.aside
+    delete a.laneUntil
+  }
   if (a.blocked) return // resolve an actual obstruction by contact
   if (a.steering && s.tick < a.steering.until && distance(p, a.path[0]) > 0.14) return a.steering
   delete a.steering
@@ -99,7 +218,7 @@ export function anticipate(s: State, p: Body, nav: Floor) {
     distance(a.path[0], to) < 0.01 &&
     others.some((q) => distance(q, to) < gap && Math.hypot(q.vx, q.vz) < 0.12)
   ) {
-    const spot = beside(p, to, facing, others, nav)
+    const spot = beside(p, to, facing, others, nav, s.passing === 'yield')
     if (spot) a.path[0] = spot
   }
   const goal = a.path[0],
@@ -113,6 +232,8 @@ export function anticipate(s: State, p: Body, nav: Floor) {
   const directHazard = (q: Walker) =>
     risk(p, q, Math.sin(yaw) * speed, Math.cos(yaw) * speed, horizon)
   const threats = others.filter((q) => directHazard(q) > 0.4)
+  if (s.passing === 'yield' && threats.some((q) => share(s, p, q, nav))) return
+  if (s.passing === 'yield' && detour(p, nav, others, s.tick)) return
   const yieldToRight = threats.some((q) => side(q) > 0.62)
   const passingFirst =
     threats.length > 0 && threats.every((q) => side(q) < -0.62 && distance(p, q) > 1.06)
