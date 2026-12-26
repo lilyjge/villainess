@@ -32,7 +32,7 @@ class Encounter(Script):
         return 0, reply
 
 
-async def run(root, axis, depth, covered=False, retain=True):
+async def run(root, axis, depth, covered=False, retain=True, motion=False):
     fixtures = Path("tests/fixtures")
     layout = json.loads((fixtures / "workroom.json").read_text())
     layout["room"].update(tables=[], items=[])
@@ -53,7 +53,7 @@ async def run(root, axis, depth, covered=False, retain=True):
     path = root / "room.json"
     path.write_text(json.dumps(layout))
     args = SimpleNamespace(
-        out=root / f"{axis}-{depth}-{covered}-{retain}",
+        out=root / (("motion-" if motion else "") + f"{axis}-{depth}-{covered}-{retain}"),
         cast=fixtures / "workers.json",
         live=False,
         replay=False,
@@ -68,6 +68,8 @@ async def run(root, axis, depth, covered=False, retain=True):
     controller = Encounter(axis)
     config = setup(args)
     config["schedule"]["glimpses"] = retain
+    # Keep the brightness-only control isolated from directional comparison.
+    config["schedule"]["briefMotion"] = motion
     with (
         patch("host.day.Rehearsal", return_value=controller),
         patch("host.day.setup", return_value=config),
@@ -79,12 +81,14 @@ async def run(root, axis, depth, covered=False, retain=True):
     images = later["images"]
     assert images[-1]["tick"] == 180
     assert later["targets"] == [{"frame": images[-1]["frame"], "coordinates": "uv from top left"}]
-    print(args.out.name, [i["tick"] for i in images], later["triggers"], flush=True)
+    cue = later["personal"].get("briefMotion")
+    print(args.out.name, [i["tick"] for i in images], later["triggers"], cue, flush=True)
     assert len(images) == (2 if axis and retain and not covered else 1)
     tape = args.out / "day.json"
     before = json.loads(tape.read_bytes())
     last = [t for t in before["turns"] if t["seat"] == 1][-1]
     assert last["image"] == images[-1]
+    assert last.get("briefMotion") == cue
     assert before["usage"]["attempts"] == 4
     if len(images) == 2:
         assert 0 < images[0]["tick"] < 55
@@ -100,7 +104,11 @@ async def run(root, axis, depth, covered=False, retain=True):
         await asyncio.to_thread(
             subprocess.run, ["node", "tests/day-replay.mjs", str(args.out)], check=True
         )
-    return fingerprint(controller.reports), fingerprint([first, later | {"images": images[-1:]}])
+    return (
+        fingerprint(controller.reports),
+        fingerprint([first, later | {"images": images[-1:]}]),
+        cue,
+    )
 
 
 async def main(root):

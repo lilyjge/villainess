@@ -32,6 +32,8 @@ for (const path of process.argv.slice(2)) {
           },
         })
         eyes.arrange(first)
+        eyes.projections.enableSpeechMotion(first.people.map((p) => p.id))
+        const movement = []
         const events = Array.from({ length: player.end + 1 }, () => [])
         // Reconstruct motor events, including any updates between views.
         const { World } = await import('/src/world/world.ts')
@@ -42,8 +44,8 @@ for (const path of process.argv.slice(2)) {
         }
         const report = []
         const buffers = first.people.map((p) => [
-          eyes.projections.glimpses(p.id),
-          eyes.projections.glimpses(p.id),
+          eyes.projections.glimpses(p.id, true),
+          eyes.projections.glimpses(p.id, true),
         ])
         const known = first.people.map(
           (_, i) => new Set(openings.filter(([seat]) => seat === i).map(([, t]) => t)),
@@ -57,14 +59,20 @@ for (const path of process.argv.slice(2)) {
             const actual = observed.find((e) => e.sense === 'sight')
             if (!actual) continue
             shots++
+            const heading = p.yaw + p.gaze.yaw
+            // A colour sample belongs only to its own exposure.
+            buffers[seat][0].observe(actual, false, heading)
             for (const [id, rig] of eyes.stage.rigs) rig.group.visible = id === p.id
             // Use a separate frame id for this discarded comparison.
             const alone = actual.moving
               ? actual
               : { ...actual, frame: actual.frame + 10000, ...eyes.read(s, p, actual.frame + 10000) }
             for (const rig of eyes.stage.rigs.values()) rig.group.visible = true
-            buffers[seat][0].observe(actual)
-            buffers[seat][1].observe(alone)
+            buffers[seat][1].observe(alone, false, heading)
+            for (const [index, b] of buffers[seat].entries()) {
+              const cue = b.takeMotion(tick)
+              if (cue) movement.push({ seat, tick, alone: !!index, ...cue })
+            }
             if (known[seat].has(tick)) {
               const [withOthers, withoutOthers] = buffers[seat].map(
                 (b) => b.take(tick)?.tick ?? null,
@@ -75,6 +83,7 @@ for (const path of process.argv.slice(2)) {
         }
         return {
           shots,
+          movement,
           examined: report.length,
           opportunities: report.filter((r) => r.withOthers || r.withoutOthers),
         }

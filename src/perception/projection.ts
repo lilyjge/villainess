@@ -3,6 +3,7 @@ import { silhouette, type Search } from './orient.ts'
 import { Appearances } from './appearance.ts'
 import { SpeechMotion } from './speech-motion.ts'
 import { gestureSamples } from './gesture.ts'
+import { BriefMotion } from './brief-motion.ts'
 import { Glimpses } from './glimpse.ts'
 import { field, Pursuit } from './pursuit.ts'
 import { hz } from '../core/gait.ts'
@@ -52,6 +53,12 @@ export class Projections {
     const surface = this.records.get(actor)?.get(frame)
     if (surface?.tick === tick) return silhouette(surface, sector, this.movement.get(actor))
   }
+  briefMotion(actor: string, frame: number, tick: number, heading: number, detector: BriefMotion) {
+    const view = this.records.get(actor)?.get(frame)
+    if (view?.tick !== tick) return
+    const light = this.movement.get(actor)?.light(view)
+    if (light) return detector.observe(view, light, heading)
+  }
   gestures(actor: string, frame: number, tick: number, heading: number) {
     const view = this.records.get(actor)?.get(frame)
     if (view?.tick !== tick) return []
@@ -76,15 +83,21 @@ export class Projections {
   }
   private leases = new Map<string, Set<number>>()
 
-  glimpses(actor: string) {
-    return new Glimpses((view) => {
-      const surface = this.records.get(actor)?.get(view.frame)
-      return surface?.tick === view.tick &&
-        surface.width === view.width &&
-        surface.height === view.height
-        ? surface
-        : undefined
-    })
+  glimpses(actor: string, motion = false) {
+    const detector = motion ? new BriefMotion() : undefined
+    return new Glimpses(
+      (view) => {
+        const surface = this.records.get(actor)?.get(view.frame)
+        return surface?.tick === view.tick &&
+          surface.width === view.width &&
+          surface.height === view.height
+          ? surface
+          : undefined
+      },
+      detector
+        ? (view, heading) => this.briefMotion(actor, view.frame, view.tick, heading, detector)?.cue
+        : undefined,
+    )
   }
   change(
     actor: string,

@@ -3,8 +3,10 @@ import { depthAt, type Surface } from './flow.ts'
 import { hz } from '../core/gait.ts'
 import { picture } from './attention.ts'
 import type { Image, Sight } from './evidence.ts'
+import type { ShortMovement } from './brief-motion.ts'
 
 type Depth = (view: Sight) => Surface | undefined
+type Motion = (view: Sight, heading: number) => ShortMovement | undefined
 
 // Work only with the three measured surfaces. The live camera can shift
 // during breathing and while articulating without a deliberate change
@@ -92,11 +94,19 @@ function returned(a: Sight, mid: Sight, b: Sight, depth: Depth) {
 export class Glimpses {
   private recent: Sight[] = []
   private depth: Depth
-  constructor(depth: Depth) {
+  private motion?: Motion
+  private noticed?: ShortMovement
+  constructor(depth: Depth, motion?: Motion) {
     this.depth = depth
+    this.motion = motion
+  }
+  takeMotion(tick: number) {
+    const cue = this.noticed
+    this.noticed = undefined
+    return cue && tick >= cue.tick && tick - cue.tick <= 6 * hz ? cue : undefined
   }
   private candidate?: { image: Image; weight: number }
-  observe(view: Sight, busy = false) {
+  observe(view: Sight, busy = false, heading = 0) {
     const last = this.recent.at(-1)
     if (
       view.moving ||
@@ -117,6 +127,16 @@ export class Glimpses {
     if (this.candidate && view.tick - this.candidate.image.tick > hz * 6) this.candidate = undefined
     this.recent.push(view)
     while (this.recent.length > 7 || this.recent[0].tick < view.tick - hz) this.recent.shift()
+    // A coherent reversal can be subtle enough to lose the coarse
+    // brightness vote. If its peak is still in view memory, allow the
+    // original picture to compete for the one earlier slot.
+    const seen = this.motion?.(view, heading)
+    if (seen) {
+      this.noticed = seen
+      const peak = this.recent.find((p) => p.tick === seen.peak)
+      if (peak && (this.candidate?.weight ?? 0) < 7)
+        this.candidate = { image: picture(peak), weight: 7 }
+    }
     const count = this.recent.length
     // Keep one representative midpoint. Prefer a distinct local return.
     for (let i = 0; i + 2 < count; i++) {

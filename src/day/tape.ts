@@ -1,3 +1,4 @@
+import type { ShortMovement } from '../perception/brief-motion.ts'
 import type { State, Voice } from '../world/types.ts'
 import { patience } from '../world/turns.ts'
 import { World } from '../world/world.ts'
@@ -105,6 +106,20 @@ function validReminder(e: Reminder, now: number, focus: Reminder[]) {
   }
 }
 
+function validMotion(m: ShortMovement, now: number) {
+  return (
+    !!m &&
+    [m.start, m.peak, m.tick].every(Number.isSafeInteger) &&
+    m.start >= 0 &&
+    m.start < m.peak &&
+    m.peak < m.tick &&
+    m.tick <= now &&
+    m.tick - m.start <= 70 &&
+    now - m.tick <= 360 &&
+    ['down and back', 'side to side'].includes(m.pattern) &&
+    ['ahead', 'ahead left', 'ahead right'].includes(m.where)
+  )
+}
 export type Turn = {
   seat: number
   tick: number
@@ -112,6 +127,7 @@ export type Turn = {
   speech?: Voice
   action?: { action: string; place?: string; sequence?: { action: string }[]; retrace?: number }
   thought?: string
+  briefMotion?: ShortMovement
   possibleAddress?: { heardAt: number; bearing: 'left' | 'right' | 'ahead' | 'behind' }
   recentStops?: { place: string; tick: number }[]
   routeReason?: 'rest' | 'preferred' | 'explore' | 'return'
@@ -250,6 +266,8 @@ export function readTape(t: Tape) {
           turn.result.spokeAt > previous ||
           turn.result.spokeAt - turn.tick > patience)) ||
       (turn.notes && !Array.isArray(turn.notes)) ||
+      (turn.briefMotion !== undefined &&
+        !validMotion(turn.briefMotion, turn.opened ?? turn.tick)) ||
       (turn.possibleAddress !== undefined &&
         (!turn.possibleAddress ||
           !Number.isSafeInteger(turn.possibleAddress.heardAt) ||

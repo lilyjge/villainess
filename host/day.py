@@ -263,6 +263,7 @@ def setup(args):
             "headMovement": situated,
             "writing": situated,
             "glimpses": situated,
+            "briefMotion": situated,
             "sceneMemory": situated,
             "appearanceMemory": situated,
             "visitMemory": situated,
@@ -379,6 +380,8 @@ class Recording:
         turn["image"] = max(record["input"]["images"], key=lambda im: im["tick"])
         turn["dialogue"] = record["input"]["dialogue"]
         personal = record["input"]["personal"]
+        if brief := personal.get("briefMotion"):
+            turn["briefMotion"] = brief
         if cue := personal.get("possibleAddress"):
             turn["possibleAddress"] = cue
         if stops := personal.get("recentStops"):

@@ -20,6 +20,7 @@ export type Schedule = {
   coordinated?: boolean
   watchStart?: boolean
   glimpses?: boolean
+  briefMotion?: boolean
   detailOnRequest?: boolean
   predictMotion?: boolean
   images: number
@@ -66,8 +67,9 @@ export class Scheduler {
     )
     channel.attention = this.watch
     if (schedule.glimpses) {
-      this.glimpses = depth.glimpses(id)
-      this.glimpses.observe(channel.sight, channel.focus === 'busy')
+      this.glimpses = depth.glimpses(id, schedule.briefMotion)
+      const p = run.world.body(id)
+      this.glimpses.observe(channel.sight, channel.focus === 'busy', p.yaw + p.gaze.yaw)
     }
   }
 
@@ -135,8 +137,10 @@ export class Scheduler {
     if (latest.selected.tick === now) this.observe(latest.selected)
     if (this.glimpses) {
       const channel = run.channel(id)
-      if (channel.sight?.tick === now)
-        this.glimpses.observe(channel.sight, channel.focus === 'busy')
+      if (channel.sight?.tick === now) {
+        const p = run.world.body(id)
+        this.glimpses.observe(channel.sight, channel.focus === 'busy', p.yaw + p.gaze.yaw)
+      }
     }
     if (this.schedule.policy === 'deliberate') return
     for (let i = signalCursor; i < run.signals.length; i++) {
@@ -207,6 +211,8 @@ export class Scheduler {
       triggers: this.triggers.size ? [...this.triggers] : ['periodic'],
     }
     const packet = opening ?? encode(selection, latest.personal)
+    const motion = this.glimpses?.takeMotion(now)
+    if (motion) Object.assign(packet.personal, { briefMotion: motion })
     if (packet.images.length > this.remaining) throw Error('Image budget exceeded')
     if (!opening || this.schedule.policy === 'deliberate') packet.targets = packet.targets.slice(-1)
     const serial = this.slot.begin(packet)

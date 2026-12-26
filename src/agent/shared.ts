@@ -38,6 +38,7 @@ export type Window = {
   localRoutes?: boolean[]
   appearanceMemory?: boolean
   glimpses?: boolean
+  briefMotion?: boolean
 }
 type Route = { seat: number; serial: number; decision: number }
 type Arrival = Route &
@@ -78,6 +79,7 @@ export function openShared(
     localRoutes = [],
     appearanceMemory = false,
     glimpses = false,
+    briefMotion = false,
   }: Window,
 ) {
   if (
@@ -145,6 +147,7 @@ export function openShared(
       predictMotion,
       detailOnRequest,
       glimpses,
+      briefMotion,
       images: 2 * turns[seat],
     }),
     route: null as Route | null,

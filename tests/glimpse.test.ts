@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PerspectiveCamera } from 'three'
+import { readTape } from '../src/day/tape.ts'
+import { recordRoutines } from '../src/day/capture.ts'
+import { Glimpses } from '../src/perception/glimpse.ts'
 import { Scheduler } from '../src/agent/scheduler.ts'
 import { desktop, stone } from '../src/content/reach.ts'
 import { Projections } from '../src/perception/projection.ts'
@@ -112,4 +115,60 @@ test('a brief change adds no wakeup and preserves the current picture at the ima
     assert.equal(scheduler.counts.requests, 2)
     scheduler.abort()
   }
+})
+
+test('motion can retain one actual image, expires and is reported once', () => {
+  for (const mode of ['ordinary', 'busy', 'late', 'moving']) {
+    const movement = {
+      start: 0,
+      peak: 10,
+      tick: 30,
+      pattern: 'down and back',
+      where: 'ahead',
+    } as const
+    const buffer = new Glimpses(
+      () => undefined,
+      (view) => (view.tick === 30 ? movement : undefined),
+    )
+    for (let tick = 0; tick <= 30; tick += 10)
+      buffer.observe(
+        { ...picture(), tick, frame: tick + 1, sense: 'sight', moving: mode === 'moving' },
+        mode === 'busy',
+      )
+    const tick = mode === 'late' ? 400 : 90
+    assert.equal(buffer.take(tick)?.tick, mode === 'ordinary' ? 10 : undefined)
+    assert.equal(buffer.takeMotion(tick), mode === 'ordinary' ? movement : undefined)
+    assert.equal(buffer.takeMotion(tick), undefined)
+  }
+})
+test('a recorded glimpse must predate the decision and use a recognized direction', () => {
+  const fixture = recordRoutines(2)
+  const check = (patch: object) => {
+    const briefMotion = {
+      start: 5,
+      peak: 25,
+      tick: 45,
+      pattern: 'down and back' as const,
+      where: 'ahead' as const,
+      ...patch,
+    }
+    const turn = {
+      tick: 100,
+      opened: 60,
+      seat: 0,
+      briefMotion,
+      result: { status: 'finished' as const },
+    }
+    readTape({ ...fixture, turns: [turn] })
+  }
+  check({})
+  for (const patch of [
+    { tick: 61 },
+    { start: -2 },
+    { peak: 0 },
+    { peak: 45 },
+    { where: 'behind' },
+    { pattern: 'agreement' },
+  ])
+    assert.throws(() => check(patch), /Invalid turn/)
 })
