@@ -20,7 +20,36 @@ export function posture(support: Support) {
   return { drop, back, weight, lean, height: support.height }
 }
 export type Posture = ReturnType<typeof posture>
-export function torso(p: Point & { yaw: number; support?: Support }, y: number) {
+// Sagittal posture on a fixed base. The joint spacings below are the
+// protagonist's bind-pose measurements in metres. Segment rotations are
+// absolute in body space, just as they are in the analytic rig.
+export function crouch(weight: number) {
+  return {
+    drop: 0.648 * weight,
+    back: 0.172 * weight,
+    hip: 0.64 * weight,
+    spine: 1.19 * weight,
+    chest: 1.47 * weight,
+    neck: 0.91 * weight,
+  }
+}
+
+export function torso(p: Point & { yaw: number; support?: Support; bend?: number }, y: number) {
+  if (p.bend) {
+    const b = crouch(p.bend)
+    let above = y - b.drop,
+      forward = -b.back
+    const segment = (start: number, end: number, turn: number) => {
+      const length = Math.max(0, Math.min(y, end) - start)
+      above -= length * (1 - Math.cos(turn))
+      forward += length * Math.sin(turn)
+    }
+    segment(0.977, 1.083, b.hip)
+    segment(1.083, 1.203, b.spine)
+    segment(1.203, 1.422, b.chest)
+    segment(1.422, 1.52, b.neck)
+    return { x: p.x + forward * Math.sin(p.yaw), y: above, z: p.z + forward * Math.cos(p.yaw) }
+  }
   if (!p.support) return { x: p.x, y, z: p.z }
   const { lean, drop, back } = posture(p.support)
   const dy = Math.max(0, Math.min(0.34, y - 1.083))

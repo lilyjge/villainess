@@ -60,6 +60,14 @@ export function blockedByPanel(s: State, actor: Point, to: Point) {
 }
 export function blocksStep(s: State, actor: Body, to: Point) {
   if (blockedByPanel(s, actor, to)) return true
+  if (
+    s.lowReach &&
+    s.items.some((i) => {
+      const b = resting(i)
+      return b && Math.abs(b.y) < eps && crosses(actor, to, footprint(b, groundClearance))
+    })
+  )
+    return true
   // Sweep the leg of this tick against each occupied disc. Earlier moves have
   // already committed in stable seat order. Never tunnel through a waiting body.
   const crowded = (other: Point) => segmentDistance(actor, to, other) < clearance * 2
@@ -204,9 +212,39 @@ export function clearVolume(room: Room, b: Box, except?: Panel) {
   return !room.cases.some((c) => stopAngle(c, b) > c.angle + eps)
 }
 
+// A movable floor load can obstruct the next step. Keep it out of the
+// static navigation graph, so moving the item has immediate physical effect.
+const groundClearance = 0.245
+export function onGround(room: Room, b: Box) {
+  if (!room.lowReach || Math.abs(b.y) >= eps) return false
+  const floor = room.floor ?? room.courtBounds ?? hall.bounds
+  const box = footprint(b)
+  if (
+    box.left < floor.left ||
+    box.right > floor.right ||
+    box.near > floor.near ||
+    box.far < floor.far
+  )
+    return false
+  if (
+    !room.floor &&
+    Object.values(architecture).some(
+      (r) =>
+        !(room.westRooms && r === architecture.rooms) &&
+        box.right > r.left &&
+        box.left < r.right &&
+        box.near > r.far &&
+        box.far < r.near,
+    )
+  )
+    return false
+  return true
+}
+
 // A rigid load needs support under its centre or a bridge spanning both lips.
 export function supported(room: Room, b: Box) {
   if (!clearVolume(room, b)) return false
+  if (onGround(room, b)) return true
   if (room.tables.some((t) => Math.abs(top(t) - b.y) < eps && contains(t, b, eps))) return true
   return room.cases.some((c) => {
     if (Math.abs(c.y + c.rim - b.y) < eps) return fitsOpening(c, b)
@@ -243,6 +281,12 @@ export function atGrip(item: Item, at: XYZ): Box {
 
 export function spaceFree(room: Room, b: Box, except: Item, moving?: ReadonlySet<Item>) {
   return (
+    !(
+      room.lowReach &&
+      Math.abs(b.y) < eps &&
+      'people' in room &&
+      (room as State).people.some((p) => crosses(p, p, footprint(b, groundClearance)))
+    ) &&
     !obstructsSeated(room, b) &&
     !room.items.some((i) => {
       const other = resting(i)

@@ -1,4 +1,5 @@
 import { supports, topsAt, underPressure, loadAbove } from './loads.ts'
+import { aimGrip } from './bend.ts'
 import { torso } from './posture.ts'
 import { clearance, crosses, distance } from '../core/plan.ts'
 import {
@@ -72,7 +73,7 @@ function transfer(body: Body, item: Item, to: Location, emit: Emit) {
 }
 
 function shoulderAt(p: Body, hand: Hand) {
-  const at = torso(p, 1.35),
+  const at = torso(p, p.bend ? 1.37 : 1.35),
     side = hand === 'left' ? 0.123 : -0.123
   return { x: at.x + Math.cos(p.yaw) * side, y: at.y, z: at.z - Math.sin(p.yaw) * side }
 }
@@ -87,7 +88,8 @@ export function approach(
   const center = torso(body, 1.35)
   const forward = (at.x - center.x) * Math.sin(body.yaw) + (at.z - center.z) * Math.cos(body.yaw)
   if (body.support && at.y < body.support.height + 0.18 && forward < 0.54) return 'blocked motion'
-  if (forward < -0.05 || Math.hypot(distance(shoulder, at), at.y - shoulder.y) > body.reach)
+  const reach = body.bend ? Math.min(0.6, body.reach) : body.reach
+  if (forward < -0.05 || Math.hypot(distance(shoulder, at), at.y - shoulder.y) > reach)
     return 'out of reach'
   if (
     throughWall(shoulder, at, s) ||
@@ -256,7 +258,11 @@ export function contact(
   if (action === 'place' || action === 'offer') {
     if (!load) return 'empty hand'
   } else if (load) return 'occupied'
-  const failure = approach(s, body, cmd)
+  const failure = approach(
+    s,
+    body,
+    body.bend && action === 'place' ? { hand, at: aimGrip(s, body, cmd) } : cmd,
+  )
   if (failure) {
     if (failure === 'blocked motion') touch(body, hand, emit, 0.45)
     return failure
@@ -316,6 +322,7 @@ export function contact(
       ...s.cases.filter((c) => contains(c, at, tolerance)).flatMap((c) => [c.y + c.rim, top(c)]),
     ]
     planes.push(...topsAt(s, at, tolerance))
+    if (s.lowReach) planes.push(0)
     const base = { ...at, y: planes.find((y) => Math.abs(at.y - y) <= tolerance) ?? at.y }
     const b = { ...load, ...base }
     if (covered(s, base, b.depth, b.height) || !spaceFree(s, b, load)) return 'blocked motion'

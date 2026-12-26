@@ -48,7 +48,7 @@ export function exert(s: State, p: Body, prior: Pick<Body, 'x' | 'z' | 'yaw'>) {
   const travel = clamp((distance(p, prior) * hz) / speed)
   const turning = clamp((Math.abs(angle(p.yaw - prior.yaw)) * hz) / 4.05)
   const seated = p.support?.descent === seatTicks
-  const changing = p.support && !seated
+  const changing = (p.support && !seated) || p.bend
   const work = travel ** 2 * (1 + 0.26 * load) + 0.14 * turning + (changing ? 0.55 : 0)
   const drive = clamp(0.44 * work + 0.08 * load)
   const seconds = drive > w.air ? 4.8 : seated ? 6 : 9

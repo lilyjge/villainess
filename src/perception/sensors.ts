@@ -58,6 +58,7 @@ function proprioception(s: State, p: Body): Self {
                 : 'rising',
         }
       : {}),
+    ...(p.bend ? { posture: 'stooping' as const } : {}),
     ...(s.pacedSpeech ? { speaking: !!p.utterance } : {}),
     ...(p.head ? { head: p.head.axis } : {}),
     ...(exertion ? { exertion } : {}),

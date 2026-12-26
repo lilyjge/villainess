@@ -19,6 +19,7 @@ import { moveSlide, movePanel } from './slide.ts'
 import { headEnd, validHead, type HeadRequest } from './head.ts'
 import { transition, validDisplay, finishFace, type Expression } from './expression.ts'
 import { findSeat, seatClear, validSupport } from './seat.ts'
+import { adjust, prepareBend, recover, validBend } from './bend.ts'
 import { seatTicks, torso } from './posture.ts'
 import { anticipate, stalled } from './passing.ts'
 import { contact, indicate, moveLid } from './contact.ts'
@@ -32,7 +33,7 @@ import {
   speechTicks,
   validGlance,
 } from './acoustics.ts'
-import { contactTick, handTicks, hz, releaseTicks, slideLimit } from './types.ts'
+import { contactTick, handTicks, hz, slideLimit } from './types.ts'
 import type {
   Body,
   Command,
@@ -220,6 +221,7 @@ export class World {
         throw Error('Invalid physical effort')
       if (!!p.feet !== !!s.planted || !validFeet(p) || (p.support && !feetReady(p)))
         throw Error('Invalid footing')
+      if (!validBend(s, p)) throw Error('Invalid low reach')
       if (!validGlance(p, s)) throw Error('Invalid glance')
       const tracking = p.fixation?.motion
       if (
@@ -268,6 +270,7 @@ export class World {
       ids.add(p.id)
     }
     if (
+      (s.lowReach !== undefined && typeof s.lowReach !== 'boolean') ||
       !Number.isFinite(s.coldPerSecond ?? 0) ||
       (s.courtBounds && s.floor) ||
       (s.canopies !== undefined &&
@@ -386,7 +389,7 @@ export class World {
   }
   private release(p: Body) {
     if (p.active && ('hand' in p.active.command || p.active.command.action === 'bow'))
-      p.recovery = { tick: this.state.tick, active: p.active }
+      p.recovery = { tick: this.state.tick, active: p.active, ...(p.bend ? { bend: p.bend } : {}) }
     p.active = null
   }
   // Pause only the unfinished portion. An extended offer can still be resumed
@@ -595,6 +598,7 @@ export class World {
     if (!path) return this.fail(p, 'blocked path')
     p.active = { command, start: this.state.tick - 1, committed: false, path, blocked: 0 }
     if (order) p.active.order = order
+    if (this.state.lowReach) prepareBend(this.state, p)
     if (command.action === 'write') startWriting(p, command)
     if (command.action === 'sit') {
       const plan = findSeat(this.state, p, command.at)
@@ -710,6 +714,10 @@ export class World {
     const a = p.active!
     const c = a.command,
       age = this.state.tick - a.start
+    if (a.bend && !adjust(this.state, p)) {
+      this.fail(p, 'blocked motion')
+      return false
+    }
     switch (c.action) {
       case 'sit': {
         const plan = a.seat!
@@ -828,7 +836,7 @@ export class World {
       const prior = p.feet ? (before?.[index] ?? { x: p.x, z: p.z, yaw: p.yaw }) : undefined
       if (p.head && this.state.tick >= headEnd(p.head)) delete p.head
       if (p.expression && this.state.tick >= finishFace(p.expression)) delete p.expression
-      if (p.recovery && this.state.tick - p.recovery.tick >= releaseTicks) delete p.recovery
+      if (p.recovery) recover(p, this.state.tick)
       p.cold = clamp(p.cold + (this.state.coldPerSecond ?? 0) / hz)
       // Interrupted halfway through a transfer, recover to the feet first.
       // A seated person may talk, look or reach without losing support.
@@ -839,7 +847,12 @@ export class World {
           ['walk', 'turn', 'sit', 'bow'].includes(p.queue[0]?.action))
       )
         this.begin(p, { action: 'stand' })
-      if (!p.active && p.queue.length && !(p.utterance && p.queue[0].action === 'speak'))
+      if (
+        !p.active &&
+        !p.recovery?.bend &&
+        p.queue.length &&
+        !(p.utterance && p.queue[0].action === 'speak')
+      )
         this.next(p, p.queue.shift()!)
       const action = p.active?.command.action
       if (this.state.responsive && !p.fixation) {

@@ -67,6 +67,7 @@ export type Room = {
   balanced?: boolean
   planted?: boolean
   interoception?: boolean
+  lowReach?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -127,6 +128,7 @@ export type Active = {
   start: number
   committed: boolean
   path: Point[]
+  bend?: number // requested lowering for this hand motion
   seat?: SeatPlan
   blocked: number
   progress?: { remaining: number; tick: number }
@@ -172,7 +174,8 @@ export type Body = Required<Spawn> &
     fixation?: { until: number; target: XYZ | Gaze; motion?: { tick: number; velocity: XYZ } }
     revision: number
     active: Active | null
-    recovery?: { tick: number; active: Active }
+    bend?: number // current depth shared by sensors, contacts and rig
+    recovery?: { tick: number; active: Active; bend?: number }
     queue: Queued[]
     paused: {
       remaining: Queued[]

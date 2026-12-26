@@ -6,6 +6,7 @@ import { approach, covered, touch } from './contact.ts'
 import {
   clearVolume,
   footprint,
+  onGround,
   overlaps,
   obstructsSeated,
   railAxis,
@@ -127,7 +128,8 @@ export function moveSlide(s: State, body: Body, cmd: Slide, emit: Emit): Failure
       : !supported(s, span) || !continuous(s, from, next)
   )
     return block()
-  if (group.size > 1 && !parent && !s.tables.some((t) => fitsOn(t, span))) return block()
+  if (group.size > 1 && !parent && !onGround(s, span) && !s.tables.some((t) => fitsOn(t, span)))
+    return block()
   const updates = []
   for (const item of group) {
     if (!('at' in item.location)) return block()

@@ -278,6 +278,7 @@ export function openShared(
             !a.route &&
             (a.closed || next >= decisionTicks) &&
             !a.body.active &&
+            !a.body.bend &&
             (!a.body.support || a.body.support.descent === seatTicks) &&
             !a.body.fixation &&
             !a.body.glance?.sector &&

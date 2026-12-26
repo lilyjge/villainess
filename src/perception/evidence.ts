@@ -39,7 +39,7 @@ export type Self = {
   exertion?: Sensation[]
   head?: 'pitch' | 'yaw' | 'roll'
   step?: { index: number; total: number; pending?: boolean }
-  posture?: 'lowering' | 'seated' | 'rising'
+  posture?: 'lowering' | 'seated' | 'rising' | 'stooping'
   offering?: { hand: 'left' | 'right'; phase: 'lifting' | 'extended' | 'lowering' }
   hands: Record<'left' | 'right', 'light load' | 'heavy load' | 'empty'>
   last: Effect | null
