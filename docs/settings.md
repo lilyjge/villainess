@@ -2,6 +2,10 @@
 
 In the local launcher open **Setup → Palace layout → Import layout**, choose the workroom file, then use **Import cast** for the worker profiles. Open **Familiar voices and places** to change what the selected resident knows. Choose **Free rehearsal** to see the result. Switching to either court preset restores the palace. If you import a cast from a different layout, use **Use all places** or select the new destinations for each affected resident.
 
+In **Setup**, select the Qing or gallery roles, adjust the number of residents and choose **Preview movement**. The browser can do this offline. To change rooms, open **Palace layout**, import [workroom.json](../tests/fixtures/workroom.json), then import [workers.json](../tests/fixtures/workers.json) as the cast. The resident with two known destinations can only visit those two by name. With no known places they stay nearby and look around. You can adjust each list under **Familiar voices and places**.
+
+The preview cycles through known places in a seeded order. Restart repeats it. The opening **Routines** view also has optional scripted words and a delivery from the gallery file. A recorded rehearsal in the launcher uses the full private camera, clock and recording system with a simple walk-and-look controller. Neither local mode interprets the free-text goals. A previous recording remains available via **Recording** while previewing a new setup.
+
 The palace is one set of starting data. [A small workroom](../tests/fixtures/workroom.json) uses the same people, clocks, sensory contracts, physical actions and replay in a room beyond the gallery's bounds. It is a geometry fixture built from the existing meshes. Run this from the project root with a fresh output folder.
 
 ```sh

@@ -96,13 +96,24 @@ short enough to utter in a breath. Let others reply. Use "read" only when needed
 
 class Rehearsal(Script):
     def record(self, name, seat, serial, packet):
+        # No text interpretation. These controls only consult this person's
+        # body and local evidence. Vary the cadence without a shared RNG.
+        here = packet["personal"].get("nearby", [])
         places = packet["personal"]["places"]
-        place = places[seat % len(places)] if places else None
-        return 800, finish(
-            action={"action": "walk", "place": place} if serial == 1 and place else None,
-            speech="Good morning." if seat == 0 and serial == 1 else None,
-            delay=3,
-        )
+        index = seat + serial - 1
+        cue = next((s for s in reversed(packet["sensations"]) if s.get("words")), None)
+        action = None
+        if cue and cue.get("bearing") in {"left", "right"}:
+            yaw = 45 if cue["bearing"] == "left" else -45
+            action = {"yaw": yaw, "pitch": 5, "action": "look"}
+        elif packet["self"]["activity"] == "idle":
+            start = index % max(1, len(places))
+            stop = next((p for p in places[start:] + places[:start] if p not in here), None)
+            if stop and (index % 4 != 2 or serial == 1):
+                action = {"action": "walk", "place": stop}
+            else:
+                action = {"yaw": (index * 23) % 63 - 31, "pitch": 8, "action": "look"}
+        return 650 + (seat * 113 + serial * 71) % 410, finish(action=action, delay=3 + index % 3)
 
 
 def setup(args):

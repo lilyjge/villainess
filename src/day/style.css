@@ -483,7 +483,7 @@ code {
 }
 #launch label {
   font-size: 12px;
-  width: 23%;
+  width: 30%;
 }
 #launch input {
   font-size: 14px;
@@ -511,33 +511,27 @@ button:disabled {
   }
 }
 @media (min-width: 760px) {
-  dialog:has(#launch:not([hidden])) {
-    max-width: min(880px, 94vw);
-    width: 860px;
+  #settings {
+    max-width: min(900px, 94vw);
+    width: 890px;
   }
-  dialog:has(#launch:not([hidden])) form {
+  .setup-grid {
     display: grid;
-    grid-template-columns: 1.13fr 1fr;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
     column-gap: 26px;
   }
-  dialog:has(#launch:not([hidden])) form > * {
-    grid-column: 1;
-  }
-  dialog:has(#launch:not([hidden])) form > :nth-child(-n + 3) {
-    grid-column: 1/-1;
-  }
-  dialog:has(#launch:not([hidden])) form > label {
+  #profiles > label {
     margin: 5px 0;
   }
-  dialog:has(#launch:not([hidden])) #launch {
-    grid-column: 2;
-    grid-row: 4/9;
-    align-self: start;
+  #launch {
+    padding: 0;
+    border: none;
+    margin: 0;
   }
-  dialog:has(#launch:not([hidden])) #castFiles {
-    grid-column: 2;
-    grid-row: 9;
-    align-self: start;
+  #castFiles {
+    padding-top: 13px;
+    margin-top: 14px;
+    border-top: 1px solid var(--line);
   }
 }
 

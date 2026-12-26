@@ -4,7 +4,12 @@ import type { Sound } from '../perception/evidence.ts'
 import type { Body, Command, Event } from '../world/types.ts'
 import { held } from '../world/geometry.ts'
 import { World } from '../world/world.ts'
-import { cast, court, places, type Resident } from './room.ts'
+import { Listening } from '../perception/listening.ts'
+import type { Person, Setting } from '../content/setting.ts'
+import type { Profile } from '../perception/run.ts'
+import { cast, dayScene, type Resident } from './room.ts'
+
+type Routine = Person & Partial<Pick<Resident, 'delivery' | 'rounds' | 'words'>>
 
 // Local preview uses explicit routine data, never interprets a free-text goal.
 // The same physical commands and hearing rules apply in both modes.
@@ -24,10 +29,31 @@ export class Habit {
   private respond?: Sound
   private jobClosed = false
   private seed: number
-  private person: Resident
-  constructor(person: Resident, seed: number) {
+  private person: Pick<Routine, 'words' | 'rounds' | 'delivery'>
+  private places: NonNullable<Profile['destinations']>
+  readonly listening = new Listening()
+  constructor(person: Routine, seed: number, profile: Profile) {
     this.seed = seed
-    this.person = person
+    this.places = profile.destinations ?? {}
+    const known = (name: string) => Object.hasOwn(this.places, name)
+    this.person = {
+      words: person.words,
+      rounds: person.rounds?.filter(known),
+      delivery:
+        person.delivery && known(person.delivery.from) && known(person.delivery.to)
+          ? person.delivery
+          : undefined,
+    }
+  }
+  private refill() {
+    if (this.person.rounds) this.stops = [...this.person.rounds]
+    else {
+      this.stops = Object.keys(this.places)
+      for (let end = this.stops.length - 1; end > 0; end--) {
+        const pick = Math.floor(this.random() * (end + 1))
+        ;[this.stops[pick], this.stops[end]] = [this.stops[end], this.stops[pick]]
+      }
+    }
   }
   private random() {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
@@ -61,7 +87,7 @@ export class Habit {
       if (voice.words && this.random() < 0.65) {
         this.lastSpoke = tick
         issue({ action: 'bow', lowerEyes: this.random() < 0.7 })
-      } else if (!voice.words && this.random() < 0.48) {
+      } else if (!voice.words && this.person.words?.length && this.random() < 0.48) {
         this.lastSpoke = tick
         const text = this.person.words[Math.floor(this.random() * this.person.words.length)]
         issue({
@@ -77,27 +103,40 @@ export class Habit {
       if (job) this.destination = carrying ? job.to : job.from
       else {
         // Complete a personal circuit, varying the order of the middle stops.
-        if (!this.stops.length) this.stops = [...this.person.rounds]
+        if (!this.stops.length) this.refill()
+        if (!this.stops.length) {
+          this.activity = 'Looking around'
+          issue(
+            look(this.random() * 1.5 - 0.75, this.random() * 0.28),
+            wait(80 + Math.floor(this.random() * 150)),
+            look(),
+          )
+          return
+        }
         const index = this.stops.length >= 3 && tick > 0 && this.random() < 0.35 ? 1 : 0
         this.destination = this.stops.splice(index, 1)[0]
       }
-      const target = places[this.destination]
+      const target = this.places[this.destination]
       if (distance(p, target) > 0.04) {
         this.activity = 'Walking to ' + this.destination.toLowerCase()
         issue(look(), { action: 'walk', to: { x: target.x, z: target.z } })
         return
       }
     }
-    const target = places[this.destination]
+    const target = this.places[this.destination]
     if (distance(p, target) > 0.08) {
       // A stopped body waits before choosing a fresh route. No automatic success.
       this.activity = 'Making room'
       this.destination = ''
       this.next = tick + 54 + Math.floor(this.random() * 90)
-      if (job && carrying && this.random() < 0.3) issue({ action: 'walk', to: places.Chamber })
+      if (job && carrying && this.random() < 0.3) {
+        const alternatives = Object.values(this.places).filter((m) => distance(m, target) > 0.9)
+        const stop = alternatives.sort((a, b) => distance(a, target) - distance(b, target))[0]
+        if (stop) issue({ action: 'walk', to: { x: stop.x, z: stop.z } })
+      }
       return
     }
-    issue({ action: 'turn', yaw: target.yaw })
+    issue({ action: 'turn', yaw: target.yaw ?? p.yaw })
     if (job) {
       this.activity = carrying ? 'Setting down a load' : 'Reaching for a load'
       issue(
@@ -133,10 +172,19 @@ export class Rounds {
   world: World
   minds: Habit[]
   private trial
-  constructor(residents = cast, seed = 109) {
-    this.trial = court(residents)
+  constructor(residents: Routine[] = cast, seed = 109, setting?: Setting) {
+    this.trial = dayScene({
+      residents,
+      setting,
+      decorate: true,
+      responsive: true,
+      pacedSpeech: true,
+    })
     this.world = new World(this.trial.setup)
-    this.minds = residents.map((r, i) => new Habit(r, seed + 113 * i))
+    this.minds = residents.map(
+      (r, i) =>
+        new Habit(r, seed + 113 * i, this.trial.profiles!.get(this.world.state.people[i].id)!),
+    )
   }
   step() {
     const { world, minds } = this
@@ -144,16 +192,22 @@ export class Rounds {
     const before = world.events.length
     people.forEach((p, i) => minds[i].decide(world, p))
     world.step()
-    for (let j = before; j < world.events.length; j++) {
-      const e = world.events[j]
-      people.forEach((p, i) => {
-        if (p.id === e.actor) minds[i].effect(e)
-        else if (e.kind === 'voice' || e.kind === 'noise') {
-          const sound = hear(world.state, p, e, this.trial.profiles?.get(p.id)?.familiar)
-          if (sound) minds[i].listen(sound)
+    people.forEach((p, i) => {
+      const mind = minds[i]
+      const sounds: Sound[] = []
+      const profile = this.trial.profiles?.get(p.id)
+      for (let j = before; j < world.events.length; j++) {
+        const e = world.events[j]
+        if (p.id === e.actor) mind.effect(e)
+        else {
+          const sound = hear(world.state, p, e, profile?.familiar)
+          if (sound && e.kind === 'word') mind.listening.receive(e.actor, sound, sounds)
+          else if (sound) sounds.push(sound)
         }
-      })
-    }
+      }
+      mind.listening.advance(world.state.tick, sounds)
+      for (const sound of sounds) mind.listen(sound)
+    })
     // The local preview can run indefinitely. Keep only recent onsets for captions.
     if (world.state.tick % 600 === 0) {
       const first = world.events.findIndex((e) => e.tick > world.state.tick - 900)

@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from host.day import DayStore, meter, play, setup
+from host.day import DayStore, Rehearsal, meter, play, setup
 from host.locomotion import CourtChoice, WalkChoice
 from host.model import InvalidReply
 
@@ -72,6 +72,28 @@ class Court(unittest.IsolatedAsyncioTestCase):
                 await play(self.args)
             smoke.assert_not_awaited()
             worker.assert_not_called()
+
+    def test_recorded_walk_consults_only_personal_places_and_current_activity(self):
+        control = Rehearsal()
+        idle = {
+            "self": {"activity": "idle"},
+            "personal": {"places": ["Bench", "Door"], "nearby": ["Bench"]},
+            "sensations": [],
+        }
+
+        def act(packet, serial=1):
+            reply = control.record("test", 0, serial, packet)[1]["finish"]
+            self.assertIsNone(reply["speech"])
+            return reply["action"]
+
+        for t in (1, 2, 4, 5):
+            self.assertEqual(act(idle, t), {"action": "walk", "place": "Door"})
+        moving = idle | {"self": {"activity": "walk"}}
+        self.assertIsNone(act(moving))
+        self.assertEqual(
+            act(moving | {"sensations": [{"bearing": "right", "words": "Hello."}]})["yaw"], -45
+        )
+        self.assertEqual(act(idle | {"personal": {"places": []}})["action"], "look")
 
     def test_navigation(self):
         reply = CourtChoice.model_validate(

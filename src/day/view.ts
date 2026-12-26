@@ -1,5 +1,5 @@
 import './style.css'
-import { use, edit, configuration } from './setup.ts'
+import { use, edit, configuration, type Draft } from './setup.ts'
 import { connect } from './live.ts'
 import { entries, speakingTime } from './journal.ts'
 import {
@@ -119,14 +119,19 @@ async function start() {
     $('#goal').textContent = residents[i].goal
     if (follow) shot(lens.shot === 'portrait' ? 'portrait' : 'figure', true)
   }
-  function load(recording?: Tape) {
-    replay = recording ? new Replay(recording) : undefined
-    rounds = replay ? undefined : new Rounds()
+  let preview: Draft | undefined
+  function load(recording?: Tape, local?: Draft) {
+    const session = recording ? new Replay(recording) : undefined
+    const habits = session ? undefined : new Rounds(local?.residents, 109, local?.setting)
+    preview = local
+    replay = session
+    rounds = habits
     state = replay ? replay.at(0) : rounds!.world.state
-    $('h1').textContent = document.title = recording?.title || 'A day at court'
+    $('h1').textContent = document.title =
+      recording?.title || local?.setting?.title || 'A day at court'
     $('[data-shot=estate]').hidden = !!state.floor
     $('[data-shot=gallery] span').textContent = state.floor ? 'Room' : 'Court'
-    residents = recording?.cast ?? cast
+    residents = recording?.cast ?? local?.residents ?? cast
     closeLog()
     filter.value = ''
     $('#log').hidden = !replay
@@ -148,7 +153,9 @@ async function start() {
     seek.max = String(replay?.end ?? 0)
     $('#mode').textContent = replay
       ? (recording!.usage.model === 'recorded' ? 'Rehearsal' : 'Agent replay') + ' · No calls'
-      : 'Local routines · No calls'
+      : local
+        ? 'Movement preview · No calls'
+        : 'Local routines · No calls'
     viewer.arrange(state)
     choose(0, false)
     shot('gallery', true)
@@ -169,7 +176,7 @@ async function start() {
         inspection = -1
         if (!journal.hidden) listEntries()
       }
-      for (const id of ['local', 'open', 'restart'])
+      for (const id of ['local', 'open', 'restart', 'preview', 'record'])
         $<HTMLButtonElement>('#' + id).disabled = running
     })
   }
@@ -402,7 +409,17 @@ async function start() {
   $('#inspect').onclick = $('#close').onclick = inspect
   $('#hide').onclick = $('#restore').onclick = hide
   $('#play').onclick = toggle
-  $('#restart').onclick = () => load(replay?.tape)
+  $('#restart').onclick = () => load(replay?.tape, preview)
+  $('#preview').onclick = () => {
+    const count = $<HTMLInputElement>('#count')
+    if (receiving || !count.reportValidity()) return
+    try {
+      load(undefined, configuration())
+      editor.close()
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Could not preview this setup.')
+    }
+  }
   $('#local').onclick = () => load()
   $('#record').onclick = () => load(tape)
   $('#speed').onclick = () => {
@@ -443,7 +460,7 @@ async function start() {
     } else if (e.key === 'h') hide()
     else if (e.key === 'i') inspect()
     else if (e.key === 'l' && replay) $('#log').click()
-    else if (e.key === 'r' && !receiving) load(replay?.tape)
+    else if (e.key === 'r' && !receiving) load(replay?.tape, preview)
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
       choose((seat + (e.key === 'ArrowRight' ? 1 : -1) + residents.length) % residents.length)
     else if (['1', '2', '3', '4'].includes(e.key)) shots[+e.key - 1].click()

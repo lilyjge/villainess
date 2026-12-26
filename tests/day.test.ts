@@ -197,3 +197,43 @@ test('a walk and a finite fixation share one clock and survive a restore', () =>
   w.cancel(p.id)
   assert.equal(p.fixation, undefined)
 })
+
+test('a movement preview knows only personal destinations in an unrelated room', async () => {
+  const { default: layout } = await import('./fixtures/workroom.json', { with: { type: 'json' } })
+  const { default: people } = await import('./fixtures/workers.json', { with: { type: 'json' } })
+  const sample = new Rounds(people, 93, layout)
+  const other = new Rounds(
+    people.map((p) => ({ ...p, goal: 'An entirely different intention.' })),
+    93,
+    layout,
+  )
+  const seen = [new Set(), new Set()]
+  for (let i = 0; i < 60 * 60; i++) {
+    sample.step()
+    other.step()
+    sample.minds.forEach((m, i) => {
+      if (m.destination) seen[i].add(m.destination)
+    })
+    if (!(i % 60)) assert.deepEqual(sample.world.state, other.world.state)
+  }
+  assert.deepEqual(seen, [new Set(['Back', 'Bench']), new Set(['Back', 'Bench', 'Storage'])])
+  assert.ok(!sample.world.events.some((e) => e.kind === 'voice'))
+})
+
+test('a stranger without place knowledge may listen and look around without inheriting a route', () => {
+  const residents = cast.slice(0, 2).map((p) => ({ ...p, knownPlaces: [], familiar: [] }))
+  const sample = new Rounds(residents)
+  sample.world.enqueue('resident-0', {
+    action: 'speak',
+    voice: { volume: 'call', text: 'Hello.' },
+    ticks: 42,
+  })
+  for (let i = 0; i < 60 * 5; i++) sample.step()
+  assert.equal(sample.minds[1].heard[0]?.words, 'Hello.')
+  assert.equal(sample.minds[1].heard[0]?.speaker, undefined)
+  assert.ok(
+    !sample.world.events.some(
+      (e) => e.kind === 'start' && ['walk', 'reach'].includes(e.command.action),
+    ),
+  )
+})

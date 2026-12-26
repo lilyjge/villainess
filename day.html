@@ -105,68 +105,85 @@
         <p id="cost"></p>
         <p>
           Subscription runs send each person’s views, speech, goals and relevant history to the
-          model service. Rehearsals stay local and follow fixed instructions. Saved recordings
-          include private views and notes.
+          model service. Saved recordings include private views and notes.
         </p>
-        <div class="row">
-          <button id="ordinary" type="button">Gallery roles</button>
-          <button id="qing" type="button">清宫 · Qing court</button>
-        </div>
-        <label>Resident<select id="which"></select></label>
-        <label>Role<input id="name" required maxlength="50" /></label>
-        <label
-          >Personal background<textarea required id="identity" maxlength="900"></textarea>
-        </label>
-        <label>Private goal<textarea required id="aim" maxlength="900"></textarea></label>
-        <details id="knowledge">
-          <summary>Familiar voices and places</summary>
-          <h3>Voices this person recognizes</h3>
-          <div id="familiar"></div>
-          <h3>Known destinations</h3>
-          <div id="knownPlaces"></div>
-          <button type="button" id="allPlaces">Use all places</button>
-        </details>
-        <section id="launch" hidden>
-          <div class="row">
-            <label>Residents<input id="count" type="number" min="1" max="5" value="5" /></label>
-            <label>Seconds<input id="seconds" type="number" min="10" max="180" value="60" /></label>
-            <label
-              >Min. gap (s)<input id="interval" type="number" min="2" max="12" value="5"
-            /></label>
-            <label>Call cap<input id="limit" type="number" min="8" max="400" value="100" /></label>
-          </div>
-          <p id="estimate"></p>
-          <details id="layout">
-            <summary id="layoutName">Palace layout</summary>
+        <div class="setup-grid">
+          <section id="profiles">
             <div class="row">
-              <button type="button" id="pickLayout">Import layout</button>
-              <input id="layoutFile" type="file" hidden accept=".json" />
-              <button type="button" id="resetLayout">Use palace</button>
+              <button id="ordinary" type="button">Gallery roles</button>
+              <button id="qing" type="button">清宫 · Qing court</button>
             </div>
-          </details>
-          <p>
-            The cap includes two image checks, private reads and retries. Use
-            <strong>Stop calls</strong> to finish outstanding work. Pausing or closing this page
-            lets the session continue.
-          </p>
-          <div class="row">
-            <button id="rehearse" type="button">Free rehearsal</button>
-            <button class="primary" id="begin" type="button">Start with subscription</button>
-          </div>
-        </section>
-        <section id="cli">
-          <p>
-            Open Court.command in the project folder to start a run. You can export this cast and
-            import it there, or use this command from the project folder.
-          </p>
-          <code>npm run day -- --live --cast ~/Downloads/court.json --limit 80</code>
-        </section>
-        <div class="row" id="castFiles">
-          <button type="button" id="pickCast">Import cast</button>
-          <input id="profileFile" type="file" hidden accept=".json" />
-          <button class="primary" type="button" id="save">
-            <i data-icon="download"></i>Export cast
-          </button>
+            <label>Resident<select id="which"></select></label>
+            <label>Role<input id="name" required maxlength="50" /></label>
+            <label
+              >Personal background<textarea required id="identity" maxlength="900"></textarea>
+            </label>
+            <label>Private goal<textarea required id="aim" maxlength="900"></textarea></label>
+            <details id="knowledge">
+              <summary>Familiar voices and places</summary>
+              <h3>Voices this person recognizes</h3>
+              <div id="familiar"></div>
+              <h3>Known destinations</h3>
+              <div id="knownPlaces"></div>
+              <button type="button" id="allPlaces">Use all places</button>
+            </details>
+          </section>
+          <section id="launch">
+            <div class="row">
+              <label
+                >Residents<input id="count" required type="number" min="1" max="5" value="5"
+              /></label>
+              <button id="preview" type="button"><i data-icon="play"></i>Preview movement</button>
+            </div>
+            <p>
+              Local previews and rehearsals follow familiar places. Only subscription agents
+              interpret the goals.
+            </p>
+            <details id="layout">
+              <summary id="layoutName">Palace layout</summary>
+              <div class="row">
+                <button type="button" id="pickLayout">Import layout</button>
+                <input id="layoutFile" type="file" hidden accept=".json" />
+                <button type="button" id="resetLayout">Use palace</button>
+              </div>
+            </details>
+            <section id="hostControls" hidden>
+              <div class="row">
+                <label
+                  >Seconds<input id="seconds" type="number" min="10" max="180" value="60"
+                /></label>
+                <label
+                  >Min. gap (s)<input id="interval" type="number" min="2" max="12" value="5"
+                /></label>
+                <label
+                  >Call cap<input id="limit" type="number" min="8" max="400" value="100"
+                /></label>
+              </div>
+              <p id="estimate"></p>
+              <p>
+                The cap includes two image checks, private reads and retries. Use
+                <strong>Stop calls</strong> to finish outstanding work. Pausing or closing this page
+                lets the session continue.
+              </p>
+              <div class="row">
+                <button id="rehearse" type="button">Record rehearsal</button>
+                <button class="primary" id="begin" type="button">Start with subscription</button>
+              </div>
+            </section>
+            <section id="cli">
+              <p>
+                Open <strong>Court.command</strong> in the project folder to record a rehearsal or
+                start a subscription run. Import the cast and any custom layout there.
+              </p>
+            </section>
+            <div class="row" id="castFiles">
+              <button type="button" id="pickCast">Import cast</button>
+              <input id="profileFile" type="file" hidden accept=".json" />
+              <button class="primary" type="button" id="save">
+                <i data-icon="download"></i>Export cast
+              </button>
+            </div>
+          </section>
         </div>
       </form>
     </dialog>

@@ -30,7 +30,7 @@ export function connect(
     dry = el<HTMLButtonElement>('rehearse')
   const dialog = el<HTMLDialogElement>('settings')
   const estimate = el('estimate')
-  el('launch').hidden = false
+  el('hostControls').hidden = false
   el('cli').hidden = true
 
   function preview() {
