@@ -78,6 +78,9 @@ function translate(a: Attempt, packet: Packet, yaw: number, speech: Voice | null
     if (a.action === 'watch') return null
     if (a.action === 'sit') return { action: 'sit', ...point }
     if (a.action === 'approach') return { action: a.action, ...point, shortOf: a.shortOf }
+    if (a.action === 'write' && !packet.actions.includes('write')) return null
+    if (a.action === 'write')
+      return { action: 'write', ...point, hand: a.hand, text: a.text, size: a.size }
     if (a.action === 'slide') return { action: a.action, ...point, hand: a.hand, shift: a.shift }
     if (a.action === 'offer') return { action: 'offer', ...point, hand: a.hand }
     if ('hand' in a) return { action: a.action, ...point, hand: a.hand }

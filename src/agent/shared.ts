@@ -19,6 +19,7 @@ export type Window = {
   approach?: boolean
   coordinated?: boolean
   slide?: boolean
+  writing?: boolean
   seating?: boolean
   tracking?: boolean
   sequences?: boolean
@@ -45,6 +46,7 @@ export function openShared(
     approach = false,
     coordinated = false,
     slide = false,
+    writing = false,
     seating = false,
     tracking = false,
     sequences = false,
@@ -121,6 +123,7 @@ export function openShared(
     if (sequences) packet.actions = [...packet.actions, 'sequence']
     if (retrace) packet.actions = [...packet.actions, 'retrace']
     if (tracking) packet.actions = [...packet.actions, 'watch']
+    if (writing) packet.actions = [...packet.actions, 'write']
     if (seating) packet.actions = [...packet.actions, 'sit', 'stand']
     return packet
   }

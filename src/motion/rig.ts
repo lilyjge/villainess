@@ -24,6 +24,7 @@ interface Joint {
   origin: Vector3
   local: Vector3
   rest: Quaternion
+  bind: Quaternion
   point: Vector3
   rotation: Quaternion
   parent: Joint | null
@@ -52,6 +53,7 @@ export class Rig {
         this.joints.set(o.name, {
           bone: o,
           origin,
+          bind: o.quaternion.clone(),
           local: o.position.clone(),
           rest,
           rotation: new Quaternion(),
@@ -108,6 +110,11 @@ export class Rig {
       tmp.copy(p.rotation).multiply(p.rest).invert()
     } else tmp.identity()
     j.bone.quaternion.copy(tmp).multiply(delta).multiply(j.rest)
+  }
+  inherit(name: string) {
+    const joint = this.joints.get(name)!
+    joint.bone.quaternion.copy(joint.bind)
+    joint.rotation.copy(joint.parent!.rotation)
   }
   orient(name: string, delta: Quaternion) {
     this.set(this.joints.get(name)!, delta)

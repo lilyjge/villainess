@@ -47,7 +47,9 @@ for (const dir of process.argv.slice(2)) {
   }
   console.log('Maximum difference across JS runtimes', error)
   assert.ok(error < 1e-9)
-  const contacts = effects.filter((e) => e.kind === 'transfer' || (e.kind === 'shift' && e.first))
+  const contacts = effects.filter(
+    (e) => e.kind === 'transfer' || ((e.kind === 'shift' || e.kind === 'mark') && e.first),
+  )
   const list = entries(tape)
   const seat = (id) => tape.frames[0].people.findIndex((p) => p.id === id)
   assert.deepEqual(
@@ -60,7 +62,19 @@ for (const dir of process.argv.slice(2)) {
       .filter((e) => e.kind === 'voice')
       .map((e) => [e.tick, seat(e.actor), e.voice.text, e.voice.volume]),
   )
+  const marks = effects.filter((e) => e.kind === 'mark')
+  for (const e of marks) {
+    const prior = tape.frames[0].items.find((item) => item.id === e.item).marks
+    for (const tick of [e.tick, e.tick - 1, e.tick]) {
+      const expected = marks.filter((m) => m.item === e.item && m.tick <= tick).map((m) => m.glyph)
+      assert.deepEqual(replay.at(tick).items.find((i) => i.id === e.item).marks, [
+        ...prior,
+        ...expected,
+      ])
+    }
+  }
   for (const e of [...contacts, ...contacts.slice().reverse()]) {
+    if (e.kind === 'mark') continue
     for (const [tick, expected] of [
       [e.tick, e.to],
       [e.tick - 1, e.from],

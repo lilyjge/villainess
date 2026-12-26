@@ -168,7 +168,15 @@ export function panel(p: Panel, align = false): Group {
 export function portable(item: Item) {
   const { width: w, height: h, depth: d, color } = item
   const b = new Batch('Portable')
-  b.box(0, h / 2, 0, w, h, d, color, solid)
+  if (item.shape === 'cylinder') {
+    const tip = item.pigment ? Math.min(h * 0.18, w * 0.87) : 0
+    b.cyl(0, tip + (h - tip) / 2, 0, w / 2, h - tip, color, solid)
+    if (item.pigment) b.cyl(0, tip / 2, 0, w * 0.23, tip, item.pigment.color, solid)
+  } else if (item.pigment) {
+    const tip = Math.min(h * 0.23, 0.014)
+    b.box(0, tip + (h - tip) / 2, 0, w, h - tip, d, color, solid)
+    b.box(0, tip / 2, 0, w * 0.53, tip, d * 0.53, item.pigment.color, solid)
+  } else b.box(0, h / 2, 0, w, h, d, color, solid)
   if (item.finish === 'pleated') {
     for (const i of [-1, 1]) {
       b.box(0, h * 0.5, i * d * 0.46, w, h * 1.01, d * 0.08, inks.dark)

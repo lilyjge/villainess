@@ -6,6 +6,7 @@ import type { Body, Panel, State, XYZ } from '../world/types.ts'
 import { obstructs } from '../world/geometry.ts'
 import { Architecture } from './set.ts'
 import { shade } from './paint.ts'
+import { markingSurface } from './marks.ts'
 import { chest, panel, portable, table } from './props.ts'
 import { pavilion, roofBox } from './estate.ts'
 
@@ -22,6 +23,7 @@ export class Stage extends Architecture {
   private screens: Group[] = []
   private panels: Panel[] = []
   private loads: Group[] = []
+  private surfaces: (ReturnType<typeof markingSurface> | undefined)[] = []
   private covers: { cover: Group; box: ReturnType<typeof roofBox> }[] = []
   private roofModules = new Map<number, Group>()
   constructor(model: Object3D, spectator = false) {
@@ -54,7 +56,11 @@ export class Stage extends Architecture {
     this.lids = cases.map((c) => c.lid)
     this.screens = s.panels.map((p) => panel(p, !!(s.floor || s.westRooms)))
     this.panels = s.panels
+    this.surfaces.forEach((layer) => layer?.dispose())
     this.loads = s.items.map(portable)
+    this.surfaces = s.items.map((item, i) =>
+      item.marks ? markingSurface(this.loads[i], item) : undefined,
+    )
     for (const group of [
       ...s.tables.map(table),
       ...cases.flatMap((c) => [c.base, c.lid]),
@@ -90,7 +96,10 @@ export class Stage extends Architecture {
       this.screens[i].visible = !p.open
       if (p.rail) this.screens[i].position.set(p.x, p.y, p.z)
     })
-    s.items.forEach((item, i) => this.loads[i].position.copy(itemBase(item, this.rigs)))
+    s.items.forEach((item, i) => {
+      this.loads[i].position.copy(itemBase(item, this.rigs))
+      this.surfaces[i]?.draw(item)
+    })
     if (!s.floor) this.petals.tick(s.tick / hz)
   }
   eyes(camera: PerspectiveCamera, p: Body) {

@@ -1,3 +1,4 @@
+import type { Glyph, Lettering, Writing } from './writing.ts'
 import type { Work } from './effort.ts'
 import type { Footing } from './footing.ts'
 import type { Carriage } from './carriage.ts'
@@ -28,10 +29,13 @@ export type Item = Size & {
   id: string
   label: string
   color: number
+  shape?: 'cylinder'
   finish?: 'pleated' | 'polished'
   kg: number
   friction?: number // coefficient against the resting surface
   bearingKg?: number // optional load limit on a rigid horizontal top
+  marks?: Glyph[] // a flat upper face that can take pigment
+  pigment?: { color: number; units: number } // contact at base centre
   grip: number // grip span in metres
   anchor?: XYZ // offset from base centre to the grip
   location: Location
@@ -87,6 +91,7 @@ export type Utterance = {
 }
 export type Slide = { action: 'slide'; hand: Hand; at: XYZ; delta: Point }
 export type Manipulation =
+  | Lettering
   | Slide
   | { action: 'offer'; hand: Hand; at: XYZ; holdTicks?: number }
   | {
@@ -129,6 +134,8 @@ export type Active = {
   hinge?: number
   panel?: { index: number; from: number; to: number; at: XYZ; ticks: number }
   handEnd?: number
+  shaft?: number
+  writing?: Writing
   slide?: { item: string; origin: XYZ; progress: number }
   indication?: XYZ // position of the extended index finger
   grip?: XYZ
@@ -200,6 +207,7 @@ export type Change =
   | { kind: 'gesture'; head: HeadRequest }
   | { kind: 'transfer'; item: string; from: Location; to: Location }
   | { kind: 'shift'; item: string; from: { at: XYZ }; to: { at: XYZ }; first: boolean }
+  | { kind: 'mark'; item: string; glyph: Glyph; first: boolean }
   | { kind: 'lid'; angle: number; at: XYZ }
   | { kind: 'panel'; from: XYZ; to: XYZ; at: XYZ }
   | { kind: 'door'; open: boolean; at: XYZ }

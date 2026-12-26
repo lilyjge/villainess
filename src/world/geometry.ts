@@ -222,6 +222,15 @@ export function supported(room: Room, b: Box) {
   })
 }
 
+export function shaft(item: Item) {
+  return item.shape === 'cylinder' &&
+    item.width >= 0.01 &&
+    item.width <= 0.02 &&
+    item.height >= 4 * item.width
+    ? item.width
+    : undefined
+}
+
 export function gripAnchor(item: Item) {
   return item.anchor ?? { x: 0, y: item.height, z: 0 }
 }

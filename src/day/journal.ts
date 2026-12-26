@@ -23,24 +23,28 @@ export function entries(tape: Tape) {
       b = frames[i]
     if (
       !a.items.some(
-        (item, j) => JSON.stringify(item.location) !== JSON.stringify(b.items[j].location),
+        (item, j) =>
+          JSON.stringify(item.location) !== JSON.stringify(b.items[j].location) ||
+          item.marks?.length !== b.items[j].marks?.length,
       )
     )
       continue
     const segment = new World({ state: a, events: [] })
     segment.advance(b.tick - a.tick)
     for (const e of segment.events) {
-      if (e.kind !== 'transfer' && !(e.kind === 'shift' && e.first)) continue
+      if (e.kind !== 'transfer' && !((e.kind === 'shift' || e.kind === 'mark') && e.first)) continue
       const item = a.items.find((p) => p.id === e.item)!
       const seat = a.people.findIndex((p) => p.id === e.actor)
       const verb =
-        e.kind === 'shift'
-          ? 'Slid'
-          : 'at' in e.to
-            ? 'Set down'
-            : 'at' in e.from
-              ? 'Picked up'
-              : 'Received'
+        e.kind === 'mark'
+          ? 'Wrote'
+          : e.kind === 'shift'
+            ? 'Slid'
+            : 'at' in e.to
+              ? 'Set down'
+              : 'at' in e.from
+                ? 'Picked up'
+                : 'Received'
       list.push({ seat, tick: e.tick, kind: 'contact', words: verb + ' · ' + item.label })
     }
   }

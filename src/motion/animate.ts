@@ -6,6 +6,7 @@ import type { Posture } from '../world/posture.ts'
 import { limb, type Footing } from '../world/footing.ts'
 import type { Inclination } from '../world/head.ts'
 import type { Shape } from '../world/expression.ts'
+import { precision, type Shaft } from './precision.ts'
 import { Rig, rotation, v } from './rig.ts'
 
 const up = v(0, 1, 0)
@@ -22,7 +23,14 @@ type Pose = {
   lift: number
   withdraw: number
 }
-type Arm = { target: Vector3; direction?: Vector3; weight: number; pinch: number; point: boolean }
+type Arm = {
+  shaft?: Shaft
+  target: Vector3
+  direction?: Vector3
+  weight: number
+  pinch: number
+  point: boolean
+}
 export type Motion = Gait & {
   time: number
   carrying: boolean
@@ -256,6 +264,7 @@ function arms(
     .origin('Grip' + suffix)
     .clone()
     .sub(r.origin(palm))
+  const fit = control?.shaft ? precision(r, suffix, sign, control.shaft, fingerAxis) : undefined
   const hold = carry + (1 - carry) * reach
   const handTurn = balanced ? rotation(0.15 * stride, sign * 0.085, -sign * 0.12) : new Quaternion()
   if (fold > 0) {
@@ -319,6 +328,7 @@ function arms(
           .sub(r.origin(palm))
       : fingerAxis
     const turn = new Quaternion().setFromUnitVectors(axis.normalize(), dir.normalize())
+    if (fit) turn.slerp(fit.wrist, control.shaft!.weight)
     wrist.lerp(control.target.clone().sub(offset.applyQuaternion(turn)), control.weight)
     handTurn.slerp(turn, control.weight)
   }
@@ -338,8 +348,11 @@ function arms(
       0.06 * turn +
       0.021 * Math.sin(a.time * 1.6 + sign),
   )
-  r.expression('Pinch' + suffix, control?.pinch ?? Math.max(carry, fold * 0.16))
-  if (a.arms) {
+  const pinch = control?.pinch ?? Math.max(carry, fold * 0.16)
+  r.expression('Pinch' + suffix, fit ? mix(pinch, fit.pinch, control!.shaft!.weight) : pinch)
+  if (fit) fit.close(handTurn)
+  else if (a.arms) {
+    for (const part of ['Thumb', 'ThumbTip', 'Index', 'IndexTip']) r.inherit(part + suffix)
     // Reset the pointing pose as well as applying it. Seeking a recording
     // should give identical fingers from either side of a gesture.
     const curl = control?.point

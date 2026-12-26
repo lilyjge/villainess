@@ -5,7 +5,7 @@ import { footPhase } from '../world/footing.ts'
 import { posture } from '../world/posture.ts'
 import { inclination, type Inclination } from '../world/head.ts'
 import { faceAt } from '../world/expression.ts'
-import { held, gripAnchor as anchor } from '../world/geometry.ts'
+import { held, shaft, gripAnchor as anchor } from '../world/geometry.ts'
 import {
   contactTick,
   releaseTicks,
@@ -52,7 +52,15 @@ export function poseBody(rig: Rig, s: State, p: Body) {
       rest.y -= sitting.drop
       rest.z -= sitting.back
     }
-    if (item) arms[key] = { target: rest, weight: 1, pinch: 1, point: false }
+    const diameter = item && shaft(item)
+    if (item)
+      arms[key] = {
+        target: rest,
+        weight: 1,
+        pinch: 1,
+        point: false,
+        shaft: diameter ? { diameter, weight: 1 } : undefined,
+      }
     if (!c || !('hand' in c) || c.hand !== hand) continue
     if (c.action === 'point') {
       if (!item) {
@@ -92,7 +100,20 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     goal.y += 0.12 * Math.sin(reach * Math.PI)
     const target = item ? rest.lerp(goal, reach) : goal
     lean = Math.max(lean, reach * clamp((goal.z + (sitting?.back ?? 0) - 0.29) * 6))
-    arms[key] = { target, weight: item ? 1 : reach, pinch: item ? 1 : 0, point: false }
+    const width = diameter ?? a?.shaft
+    const grasping = c.action === 'reach' || c.action === 'accept'
+    const closing = grasping
+      ? ease((age - contactTick) / 10)
+      : item
+        ? 1
+        : 1 - ease(((recovery?.tick ?? s.tick) - (a?.released ?? a!.start + contactTick)) / 12)
+    arms[key] = {
+      target,
+      weight: item ? 1 : reach,
+      pinch: item ? 1 : 0,
+      point: false,
+      shaft: width && closing > 0 ? { diameter: width, weight: closing } : undefined,
+    }
   }
   // A short onset, changing syllable rhythm and a closed mouth at the end.
   // These curves are evaluated from the original tick even after a seek.

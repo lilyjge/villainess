@@ -26,6 +26,8 @@ for (const file of [
   'drape',
   'footing',
   'effort',
+  'grip',
+  'writing',
   'seated',
   'face',
   'detail',

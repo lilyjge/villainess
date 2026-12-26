@@ -7,9 +7,10 @@ import type { Run } from './run.ts'
 
 type Aim = { frame: number; uv: UV } | { offset: [number, number, number] }
 export type HandRequest = { hand: Hand } & (
-  | { action: Exclude<Manipulation['action'], 'slide' | 'offer'> }
+  | { action: Exclude<Manipulation['action'], 'slide' | 'write' | 'offer'> }
   | { action: 'offer'; holdTicks?: number }
   | { action: 'slide'; shift: [number, number] }
+  | { action: 'write'; text: string; size: number }
 )
 export type Request =
   | (HandRequest & Aim)
@@ -42,6 +43,7 @@ export function controls(run: Run, depth: Projections, id: string) {
     if (!request || typeof request.action !== 'string' || !request.action.trim()) return null
     if (
       request.action !== 'approach' &&
+      request.action !== 'write' &&
       request.action !== 'slide' &&
       request.action !== 'sit' &&
       request.action !== 'stand' &&
@@ -58,6 +60,14 @@ export function controls(run: Run, depth: Projections, id: string) {
       if (request.action === 'look') return { action: 'look', gaze: bearingTo(p, point) }
       if (request.action === 'point')
         return { action: 'point', hand: request.hand, ticks: request.ticks, toward: point }
+      if (request.action === 'write')
+        return {
+          action: 'write',
+          at: point,
+          hand: request.hand,
+          text: request.text,
+          size: request.size,
+        }
       if (request.action === 'slide') {
         if (
           !Array.isArray(request.shift) ||

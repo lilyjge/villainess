@@ -10,6 +10,7 @@ import {
   spaceFree,
   validRail,
 } from './geometry.ts'
+import { startWriting, unfinished, validLine, validMedium, validWriting, write } from './writing.ts'
 import { atEase, validWork, exert, comfort } from './effort.ts'
 import { feetReady, standing, stepFeet, validFeet } from './footing.ts'
 import { carryThrough, turnLead } from './carriage.ts'
@@ -89,6 +90,8 @@ function validate(cmd: Command) {
       return typeof cmd.capability === 'string'
     case 'speak':
       return !!cmd.ticks && validVoice(cmd.voice)
+    case 'write':
+      return !!cmd.hand && validPoint(cmd.at) && Number.isFinite(cmd.at.y) && validLine(cmd)
     case 'slide':
       return (
         !!cmd.hand &&
@@ -227,6 +230,11 @@ export class World {
           !validEar(p.ear, s.tick, (id) => id !== p.id && s.people.some((b) => b.id === id)))
       )
         throw Error('Invalid listening state')
+      if (
+        !validWriting(p, s.tick) ||
+        (p.active?.command.action === 'write' && !validate(p.active.command))
+      )
+        throw Error('Invalid writing state')
       if (!validSupport(s, p)) throw Error('Invalid body support')
       if (p.head !== undefined && !validHead(p.head, s.tick)) throw Error('Invalid head movement')
       if (p.expression !== undefined && !validDisplay(p.expression, s.tick))
@@ -293,6 +301,12 @@ export class World {
         !item.id.trim() ||
         typeof item.label !== 'string' ||
         !rgb(item.color) ||
+        !validMedium(item) ||
+        (item.shape !== undefined &&
+          (item.shape !== 'cylinder' ||
+            item.depth !== item.width ||
+            item.marks !== undefined ||
+            item.bearingKg !== undefined)) ||
         (item.anchor && (!validPoint(item.anchor) || !Number.isFinite(item.anchor.y))) ||
         Object.hasOwn(l, 'owner') === Object.hasOwn(l, 'at') ||
         ('owner' in l && !['left', 'right'].includes(l.hand)) ||
@@ -380,6 +394,7 @@ export class World {
         a.hinge !== undefined ||
         a.panel !== undefined ||
         a.slide !== undefined ||
+        a.writing !== undefined ||
         (a.command.action === 'offer' && held(this.state, p, a.command.hand)))
     ) {
       const c = a.command
@@ -389,6 +404,9 @@ export class World {
       else if (c.action === 'offer' && c.holdTicks !== undefined && a.committed) {
         const holdTicks = a.start + contactTick + c.holdTicks - this.state.tick
         if (holdTicks > 0) restore({ ...c, holdTicks })
+      } else if (c.action === 'write' && a.writing) {
+        const rest = unfinished(c, a.writing)
+        if (rest) restore(rest)
       } else if (c.action === 'slide' && a.slide) {
         // Resume only the untravelled distance, aiming where contact stopped.
         const remainingRatio = 1 - a.slide.progress
@@ -569,6 +587,7 @@ export class World {
     if (!path) return this.fail(p, 'blocked path')
     p.active = { command, start: this.state.tick - 1, committed: false, path, blocked: 0 }
     if (order) p.active.order = order
+    if (command.action === 'write') startWriting(p, command)
     if (command.action === 'sit') {
       const plan = findSeat(this.state, p, command.at)
       if (typeof plan === 'string') return this.fail(p, plan)
@@ -749,6 +768,14 @@ export class World {
         return age >= durations.bow * hz
       case 'unsupported':
         return true
+      case 'write': {
+        const failure = write(this.state, p, c, this.emit)
+        if (failure) {
+          this.fail(p, failure)
+          return false
+        }
+        return age >= handTicks(c, a)
+      }
       default: {
         if (!a.committed && age >= contactTick) {
           const failure = contact(this.state, p, c, this.emit)
@@ -790,7 +817,7 @@ export class World {
       ? this.state.people.map(({ x, z, yaw }) => ({ x, z, yaw }))
       : undefined
     for (const [index, p] of this.state.people.entries()) {
-      const prior = p.feet ? before?.[index] ?? { x: p.x, z: p.z, yaw: p.yaw } : undefined
+      const prior = p.feet ? (before?.[index] ?? { x: p.x, z: p.z, yaw: p.yaw }) : undefined
       if (p.head && this.state.tick >= headEnd(p.head)) delete p.head
       if (p.expression && this.state.tick >= finishFace(p.expression)) delete p.expression
       if (p.recovery && this.state.tick - p.recovery.tick >= releaseTicks) delete p.recovery

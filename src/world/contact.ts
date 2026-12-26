@@ -15,6 +15,7 @@ import {
   overlaps,
   railAxis,
   resting,
+  shaft,
   spaceFree,
   stopAngle,
   throughWall,
@@ -45,6 +46,16 @@ export function touch(body: Body, hand: Hand, emit: Emit, strength: number, load
       strength,
     },
   })
+}
+
+function anchor(body: Body, item: Item, at: XYZ, b: Box) {
+  const diameter = shaft(item)
+  if (diameter) {
+    // The cue supplies the grip height. Close around the shaft without
+    // moving its centre onto a visible point on its outer circumference.
+    body.active!.contactAt = { x: b.x, y: at.y, z: b.z }
+    item.anchor = { x: 0, y: at.y - b.y, z: 0 }
+  } else item.anchor = { x: at.x - b.x, y: at.y - b.y, z: at.z - b.z }
 }
 
 function transfer(body: Body, item: Item, to: Location, emit: Emit) {
@@ -234,7 +245,12 @@ function clearOffer(s: State, giver: Body, item: Item, b: Box) {
 
 // Contact is resolved once, with current geometry. A command contains a fixed
 // point, never a tracked item or a privileged reference to a recipient.
-export function contact(s: State, body: Body, cmd: Manipulation, emit: Emit): Failure | null {
+export function contact(
+  s: State,
+  body: Body,
+  cmd: Exclude<Manipulation, { action: 'write' }>,
+  emit: Emit,
+): Failure | null {
   const { action, hand, at } = cmd
   const load = held(s, body, hand)
   if (action === 'place' || action === 'offer') {
@@ -280,7 +296,8 @@ export function contact(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
       if (offer.holdTicks !== undefined) {
         // Preserve the base as the object changes hands. Each person may
         // take a different part of the same object.
-        item.anchor = { x: at.x - box.x, y: at.y - box.y, z: at.z - box.z }
+        anchor(body, item, at, box)
+        if (shaft(item)) giver.active.shaft = item.width
         giver.active.released = s.tick
       }
       transfer(body, item, { owner: body.id, hand }, emit)
@@ -305,6 +322,7 @@ export function contact(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
     const tree = supports(s, { item: load, box: b })
     if (!tree) return 'no support'
     if (underPressure(s, tree, load)) return 'obstruction'
+    if (shaft(load)) body.active!.shaft = load.width
     body.active!.grip = load.anchor ?? { x: 0, y: load.height, z: 0 }
     transfer(body, load, { at: base }, emit)
     emit(body, { kind: 'noise', sound: 'knock', at: base })
@@ -352,7 +370,7 @@ export function contact(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
     touch(body, hand, emit, 0.38)
     return 'grip'
   }
-  item.anchor = { x: at.x - b.x, y: at.y - b.y, z: at.z - b.z }
+  anchor(body, item, at, b)
   transfer(body, item, { owner: body.id, hand }, emit)
   return null
 }
