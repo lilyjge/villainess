@@ -8,7 +8,7 @@ import type { World } from '../world/world.ts'
 type Pixel = { frame: number; uv: UV }
 type Act =
   | ({ action: 'approach'; shortOf: number } & Pixel)
-  | ({ action: 'look' | 'walk' | 'sit' } & Pixel)
+  | ({ action: 'look' | 'walk' | 'sit' | 'watch' } & Pixel)
   | { action: 'offer'; extend: [number, number, number]; holdSeconds: number; hand: Hand }
   | (HandRequest & Pixel)
   | { action: 'walk'; place: string }
@@ -71,6 +71,7 @@ function translate(a: Act, packet: Packet, yaw: number, speech: Voice | null): R
     if (a.action === 'point')
       return { action: 'point', hand: a.hand, frame: a.frame, uv: a.pointAt, ticks: 96 }
     const point = { frame: a.frame, uv: a.uv }
+    if (a.action === 'watch') return null
     if (a.action === 'sit') return { action: 'sit', ...point }
     if (a.action === 'approach') return { action: a.action, ...point, shortOf: a.shortOf }
     if (a.action === 'slide') return { action: a.action, ...point, hand: a.hand, shift: a.shift }
@@ -121,6 +122,12 @@ export function issue(
   const actor = controls(run, depth, id)
   const a = choice.action
   function attempt() {
+    if (a.action === 'watch') {
+      if (!packet.actions.includes('watch') || !packet.targets.some((t) => t.frame === a.frame))
+        return false
+      const aim = depth.tracker(id)?.follow(a.frame, a.uv, world.state.tick)
+      return !!aim && world.fixate(id, aim.target, aim.ticks, aim.velocity)
+    }
     if ('place' in a) {
       const known = run.channel(id).destinations
       if (!known || !Object.hasOwn(known, a.place) || !packet.personal.places.includes(a.place))

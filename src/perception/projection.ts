@@ -1,4 +1,5 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three'
+import { field, Pursuit } from './pursuit.ts'
 import { hz } from '../core/gait.ts'
 import type { XYZ } from '../world/types.ts'
 import type { Sight } from './evidence.ts'
@@ -10,6 +11,21 @@ export type UV = [number, number]
 // side. It records no object identity. A later lookup cannot follow a prop.
 export class Projections {
   private records = new Map<string, Map<number, Surface>>()
+  private followers = new Map<string, Pursuit>()
+  tracker(actor: string) {
+    return this.followers.get(actor)
+  }
+  enableTracking(ids: string[]) {
+    this.followers.clear()
+    for (const id of ids) this.followers.set(id, new Pursuit())
+  }
+  colors(actor: string, frame: number, pixels: Uint8Array) {
+    const follower = this.tracker(actor)
+    if (!follower) return
+    const surface = this.records.get(actor)?.get(frame)
+    if (!surface) throw Error('Missing paired depth exposure')
+    follower.see(field(frame, surface, pixels), this.leases.has(actor))
+  }
   private leases = new Map<string, Set<number>>()
 
   change(actor: string, a: Sight, b: Sight, ignoreWithin = 0, mixedDetail = false) {
@@ -80,6 +96,7 @@ export class Projections {
   }
   clear() {
     this.leases.clear()
+    this.followers.clear()
     this.records.clear()
   }
 }

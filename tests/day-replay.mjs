@@ -15,11 +15,13 @@ for (const dir of process.argv.slice(2)) {
     const actual = replay.at(state.tick)
     assert.deepEqual(actual.items, state.items)
     assert.deepEqual(actual.cases, state.cases)
+    assert.deepEqual(actual.panels, state.panels)
     for (const [i, p] of state.people.entries()) {
       const other = actual.people[i]
       for (const key of ['x', 'z', 'yaw', 'motion', 'stride'])
         error = Math.max(error, Math.abs(other[key] - p[key]))
       assert.deepEqual(other.gaze, p.gaze)
+      assert.deepEqual(other.support, p.support)
       assert.deepEqual(faceAt(other.expression, actual.tick), faceAt(p.expression, state.tick))
     }
   }

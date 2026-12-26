@@ -52,7 +52,10 @@ await visualWorker(async (page, { browser }) => {
       if (view === 'palace') viewer.lens.direct(15.5, 0.93, 0.69, 1.1, 1.9, -2.1)
       else viewer.lens.direct(7, 0.19, 0.53, 1, 0.4, 0.2)
       viewer.lens.spin = true
-      if (observe) sensors.arrange(s)
+      if (observe) {
+        sensors.arrange(s)
+        sensors.projections.enableTracking(s.people.map((p) => p.id))
+      }
       viewer.draw(s, 0, 0.01, true)
       if (observe) for (const p of s.people) sensors.read(s, p, 0)
       const draws = [],

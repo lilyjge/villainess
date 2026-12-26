@@ -18,6 +18,7 @@ export type Window = {
   coordinated?: boolean
   slide?: boolean
   seating?: boolean
+  tracking?: boolean
 }
 type Route = { seat: number; serial: number; decision: number }
 type Arrival = Route & Dispatch & { activity: string | null; kind: 'open' | 'view' }
@@ -40,6 +41,7 @@ export function openShared(
     coordinated = false,
     slide = false,
     seating = false,
+    tracking = false,
   }: Window,
 ) {
   if (
@@ -69,7 +71,10 @@ export function openShared(
       renderMs += performance.now() - start
       return view
     },
-    (s) => eyes.arrange(s),
+    (s) => {
+      eyes.arrange(s)
+      if (tracking) eyes.projections.enableTracking(s.people.map((p) => p.id))
+    },
     (seat, sample) => collect(samples[seat], sample),
   )
   const { world } = run
@@ -99,6 +104,7 @@ export function openShared(
   function describe(packet: Dispatch['packet']) {
     if (slide) packet.actions = [...packet.actions, 'slide']
     if (approach) packet.actions = [...packet.actions, 'approach']
+    if (tracking) packet.actions = [...packet.actions, 'watch']
     if (seating) packet.actions = [...packet.actions, 'sit', 'stand']
     return packet
   }
@@ -138,6 +144,8 @@ export function openShared(
         })
       }
     }
+    const status = tracking && eyes.projections.tracker(a.body.id)?.status
+    if (status) Object.assign(packet.personal, { tracking: status })
     a.route = { seat: a.seat, serial, decision: ++sequence }
     return {
       ...a.route,
@@ -172,6 +180,20 @@ export function openShared(
   function finishTurn(route: Route, answer: Answer) {
     const a = pending(route)
     const result = a.scheduler.finish(route.serial, answer)
+    const tracker = tracking && eyes.projections.tracker(a.body.id)
+    const motion = answer?.action?.action
+    if (
+      tracker &&
+      tracker.active &&
+      motion &&
+      motion !== 'watch' &&
+      motion !== 'wait' &&
+      result.status === 'finished' &&
+      result.motion === 'issued'
+    ) {
+      tracker.stop()
+      if (a.body.fixation?.motion) world.releaseGaze(a.body.id)
+    }
     a.route = null
     a.closed = route.serial >= turns[a.seat] || result.status === 'expired'
     lastReply = tick()
@@ -187,6 +209,7 @@ export function openShared(
   let archived = 0
   function advance(until: number) {
     if (!Number.isSafeInteger(until) || until < tick()) throw Error('Expected an absolute tick')
+    const eyeMovements: State[] = []
     while (!settled && !arrivals.length && tick() < until) {
       const next = tick() + 1
       // A study limit closes new turns only. Await every pending reply,
@@ -219,6 +242,17 @@ export function openShared(
           a.channel.inspect = true
       }
       clockStep(run, schedules)
+      if (tracking) {
+        let moved = false
+        for (const a of actors) {
+          const follow = eyes.projections.tracker(a.body.id)
+          if (!follow?.active || a.channel.sight?.tick !== tick()) continue
+          const aim = follow.advance()
+          if (aim && world.fixate(a.body.id, aim.target, aim.ticks, aim.velocity)) moved = true
+          else a.scheduler.progress()
+        }
+        if (moved) eyeMovements.push(structuredClone(world.state))
+      }
       for (const a of actors) {
         if (settling && a.channel.sight?.tick === tick()) a.settled = true
         if (tick() === a.exposure) {
@@ -249,6 +283,7 @@ export function openShared(
       arrivals: arrivals.splice(0),
       samples: samples.map((s) => s.splice(0)),
       done: settled,
+      ...(eyeMovements.length ? { eyeMovements } : {}),
     }
   }
 

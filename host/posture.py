@@ -51,3 +51,31 @@ needed. You take a few steps, turn and lower yourself if there is room. Check
 self.posture. You can look, speak, gesture and reach from a seat. Use action
 "stand" to rise. Walking, turning or bowing will first bring you to your feet.
 """
+
+
+class WatchAction(Aim):
+    action: Literal["look", "walk", "sit", "watch"]
+
+
+Watching = replace_actions(PostureFinal, {PictureAction: WatchAction})
+
+
+class WatchingFinal(PostureFinal):
+    action: Watching
+
+
+class WatchingFinish(PostureFinish):
+    finish: WatchingFinal
+
+
+class WatchingChoice(PostureChoice):
+    choice: Read | WatchingFinish
+
+
+PURSUIT = """
+To keep watching a moving patch in a picture, give frame, uv, action "watch".
+Pick a distinct detail. Your eyes can try to follow it for six seconds while
+you walk or speak. You may lose it, or follow something that looks similar.
+personal.tracking reports following, lost or finished. A fresh action other
+than wait redirects attention. This does not move your feet or guide your hands.
+"""

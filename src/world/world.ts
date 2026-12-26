@@ -164,6 +164,17 @@ export class World {
         ![p.gaze.pitch, p.gaze.yaw].every(Number.isFinite)
       )
         throw new Error('Invalid body properties')
+      const tracking = p.fixation?.motion
+      if (
+        tracking &&
+        (!Number.isSafeInteger(tracking.tick) ||
+          tracking.tick > s.tick ||
+          p.fixation!.until - tracking.tick > 10 ||
+          !tracking.velocity ||
+          !validPoint(tracking.velocity) ||
+          !Number.isFinite(tracking.velocity.y))
+      )
+        throw Error('Invalid pursuit')
       if (!validSupport(s, p)) throw Error('Invalid body support')
       if (p.expression !== undefined && !validDisplay(p.expression, s.tick))
         throw Error('Invalid facial movement')
@@ -339,8 +350,13 @@ export class World {
   }
   // An intentional look can overlap a movement. The target is either a
   // body-relative direction or the first surface seen in a private frame.
-  fixate(id: string, target: Gaze | XYZ, ticks = 75) {
+  fixate(id: string, target: Gaze | XYZ, ticks = 75, velocity?: XYZ) {
     if (!Number.isSafeInteger(ticks) || ticks <= 0) return false
+    if (
+      velocity &&
+      (ticks > 10 || 'yaw' in target || !validPoint(velocity) || !Number.isFinite(velocity.y))
+    )
+      return false
     if (
       'yaw' in target
         ? !validate({ action: 'look', gaze: target })
@@ -350,7 +366,11 @@ export class World {
     const p = this.body(id)
     delete p.glance
     p.fixation = { until: this.state.tick + ticks, target: structuredClone(target) }
+    if (velocity) p.fixation.motion = { tick: this.state.tick, velocity: { ...velocity } }
     return true
+  }
+  releaseGaze(id: string) {
+    delete this.body(id).fixation
   }
   private look(p: Body, gaze: Gaze) {
     const yaw = clamp(gaze.yaw, -1.25, 1.25),
@@ -654,8 +674,15 @@ export class World {
         this.emit(p, { kind: 'finish' })
       }
       if (p.fixation) {
-        const { target, until } = p.fixation
-        this.look(p, 'yaw' in target ? target : bearingTo(p, target))
+        const { target, until, motion } = p.fixation
+        if (motion && !('yaw' in target)) {
+          const d = this.state.tick - motion.tick
+          const v = motion.velocity
+          this.look(
+            p,
+            bearingTo(p, { x: target.x + v.x * d, y: target.y + v.y * d, z: target.z + v.z * d }),
+          )
+        } else this.look(p, 'yaw' in target ? target : bearingTo(p, target))
         if (this.state.tick >= until) delete p.fixation
       }
     }

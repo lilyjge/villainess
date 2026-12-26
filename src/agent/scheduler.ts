@@ -137,6 +137,11 @@ export class Scheduler {
     }
   }
 
+  progress() {
+    this.triggers.add('progress')
+    this.wake = Math.min(this.wake, this.run.world.state.tick)
+  }
+
   get ready() {
     const now = this.run.world.state.tick
     return (

@@ -30,7 +30,7 @@ from .locomotion import (
 from .mind import PERSON, Turn
 from .model import Model
 from .perspective import INTERPRETATION, PersonalChoice, PerspectiveTurn, recorded_basis
-from .posture import POSTURE, PostureChoice
+from .posture import POSTURE, PURSUIT, PostureChoice, WatchingChoice
 from .shared import run
 from .smoke import smoke
 from .social_cases import Script
@@ -189,6 +189,7 @@ def setup(args):
             "coordinated": True,
             "movingScreens": True,
             "facialMovement": True,
+            "tracking": getattr(args, "memory", "situated") == "situated",
             "sceneMemory": getattr(args, "memory", "situated") == "situated",
             "seating": getattr(args, "memory", "situated") == "situated",
             "interpretation": getattr(args, "memory", "situated") == "situated",
@@ -231,6 +232,14 @@ class Recording:
         if isinstance(result, dict) and "spectator" in result:
             state = result.pop("spectator")
             frames = self.data["frames"]
+            # Local visual feedback can steer gaze between replies. Store
+            # each correction as a spectator boundary, even on large jumps.
+            for movement in result.pop("eyeMovements", []):
+                if frames and movement["tick"] <= frames[-1]["tick"]:
+                    raise ValueError("Out of order tracking view")
+                frames.append(movement)
+                if self.publish:
+                    self.publish(movement, None)
             if op == "finishSharedTurn":
                 seat = args["route"]["seat"]
                 answer = args["answer"] or {}
@@ -407,6 +416,9 @@ were only intended.
                             if config["schedule"].get("seating"):
                                 session.reply = PostureChoice
                                 session.instructions += POSTURE
+                                if config["schedule"].get("tracking"):
+                                    session.reply = WatchingChoice
+                                    session.instructions += PURSUIT
                 elif config["memory"] == "recent-completions":
                     session.turn_type = CourtTurn
                 else:

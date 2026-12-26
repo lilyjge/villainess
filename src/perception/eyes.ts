@@ -145,6 +145,7 @@ export class Eyes {
     renderer.setRenderTarget(null)
     this.display.render(renderer)
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels)
+    this.projections.colors(p.id, frame, this.pixels)
     const png =
       this.encoding === 'rgb'
         ? rgbPNG(this.pixels, width, height)
