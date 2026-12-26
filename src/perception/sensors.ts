@@ -140,6 +140,7 @@ export class Sensors {
         moving:
           this.moved ||
           !!(p.support && p.support.descent < seatTicks) ||
+          (!!p.brace && p.brace.age > 0 && p.brace.age < 41) ||
           p.active?.command.action === 'bow' ||
           p.motion > 0.01,
       })

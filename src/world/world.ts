@@ -18,6 +18,7 @@ import { guidedStep, validGap } from './follow.ts'
 import { atRest, followGaze, validAim } from './eye-head.ts'
 import { carryThrough, turnLead } from './carriage.ts'
 import { adjustReach, validCorrection } from './correction.ts'
+import { advanceBrace, recoil, validBrace } from './brace.ts'
 import { beforeMotion } from './surfaces.ts'
 import { advanceRigid, validRigid, validRest } from './rigid.ts'
 import { drive, driving, validDrive, validStroke } from './stroke.ts'
@@ -270,6 +271,8 @@ export class World {
         throw Error('Invalid reach correction')
       if (!validStroke(s, p)) throw Error('Invalid stroke')
       if (!validBend(s, p)) throw Error('Invalid low reach')
+      if (p.brace !== undefined && (!s.avoidance || !validBrace(p.brace)))
+        throw Error('Invalid protective movement')
       if (!validGlance(p, s)) throw Error('Invalid glance')
       const tracking = p.fixation?.motion
       if (
@@ -328,6 +331,7 @@ export class World {
       (s.followHand !== undefined && typeof s.followHand !== 'boolean') ||
       (s.gatherSleeves !== undefined && typeof s.gatherSleeves !== 'boolean') ||
       (s.dynamics !== undefined && typeof s.dynamics !== 'boolean') ||
+      (s.avoidance !== undefined && typeof s.avoidance !== 'boolean') ||
       (s.leanReach !== undefined && typeof s.leanReach !== 'boolean') ||
       (s.lowReach !== undefined && typeof s.lowReach !== 'boolean') ||
       !Number.isFinite(s.coldPerSecond ?? 0) ||
@@ -1027,6 +1031,7 @@ export class World {
       : undefined
     for (const [index, p] of this.state.people.entries()) {
       const prior = p.feet ? (before?.[index] ?? { x: p.x, z: p.z, yaw: p.yaw }) : undefined
+      if (p.brace) advanceBrace(p)
       if (p.head && this.state.tick >= headEnd(p.head)) delete p.head
       if (p.expression && this.state.tick >= finishFace(p.expression)) delete p.expression
       if (p.recovery) recover(p, this.state.tick)
@@ -1130,6 +1135,14 @@ export class World {
             e.kind === 'door',
         )
       advanceRigid(this.state, this.events, disturbed, surfaces)
+      if (this.state.avoidance)
+        for (let n = firstEvent; n < this.events.length; n++) {
+          const e = this.events[n]
+          if (e.kind !== 'touch' || e.touch.direction !== 'against' || e.touch.strength < 0.46)
+            continue
+          if (e.touch.site === 'head' || e.touch.site === 'torso')
+            recoil(this.body(e.actor), e.touch.strength)
+        }
       if (this.state.responsive)
         for (let n = firstEvent; n < this.events.length; n++) {
           const e = this.events[n]

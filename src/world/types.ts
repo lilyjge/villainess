@@ -1,3 +1,4 @@
+import type { Brace } from './brace.ts'
 import type { Glyph, Lettering, Writing } from './writing.ts'
 import type { Correction, Stroke } from '../core/motor.ts'
 import type { Work } from './effort.ts'
@@ -93,6 +94,7 @@ export type Room = {
   contactRoutes?: boolean
   carryLoads?: boolean
   dynamics?: boolean
+  avoidance?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -198,6 +200,7 @@ export type Body = Required<Spawn> &
   Gait & {
     support?: Support
     expression?: Display
+    brace?: Brace
     head?: HeadMotion
     neck?: Gaze
     carriage?: Carriage

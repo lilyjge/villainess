@@ -1,6 +1,7 @@
 // Standing coordinates remain on the floor between the feet. The same
 // timed transfer drives the rig and the position of the head and shoulders.
 import { ease } from '../core/plan.ts'
+import { protection } from './brace.ts'
 import type { Point } from '../core/plan.ts'
 import type { Body, Hand } from './types.ts'
 
@@ -63,10 +64,48 @@ type Trunk = Point & {
   yaw: number
   support?: Support
   bend?: number
+  brace?: Body['brace']
   active?: { incline?: true } | null
   recovery?: { active: { incline?: true } }
 }
-export function torso(
+// Use the same spine, chest and neck lengths for the physical head,
+// the ears and the visual pose. The planted base does not slide.
+export function torso(p: Trunk, y: number, incline?: boolean) {
+  const origin = column(p, y, incline)
+  if (!p.brace || y <= 1.083) return origin
+  const guard = protection(p)
+  if (!guard || !guard.back) return origin
+  const { roll: tilt, back } = guard
+  let side = 0,
+    forward = 0
+  function turn(lo: number, hi: number, k: number) {
+    const length = Math.max(0, Math.min(y, hi) - lo)
+    const roll = tilt * k,
+      pitch = -back * k
+    side -= Math.sin(roll) * length
+    forward += Math.cos(roll) * Math.sin(pitch) * length
+    origin.y -= length * (1 - Math.cos(roll) * Math.cos(pitch))
+  }
+  turn(1.083, 1.203, 0.55)
+  turn(1.203, 1.422, 1)
+  turn(1.422, 1.52, 0.85)
+  const length = Math.max(0, Math.min(y, 1.587) - 1.52)
+  if (length) {
+    const x = -Math.sin(guard.tip) * length
+    const upright = length * Math.cos(guard.tip)
+    const z = Math.sin(guard.duck) * upright
+    side += Math.cos(guard.turn) * x + Math.sin(guard.turn) * z
+    forward += Math.cos(guard.turn) * z - Math.sin(guard.turn) * x
+    origin.y += Math.cos(guard.duck) * upright - length
+  }
+  const c = Math.cos(p.yaw),
+    s = Math.sin(p.yaw)
+  origin.x += c * side + s * forward
+  origin.z += c * forward - s * side
+  return origin
+}
+
+function column(
   p: Trunk,
   y: number,
   incline: boolean = !!(p.active ?? p.recovery?.active)?.incline,

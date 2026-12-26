@@ -34,6 +34,12 @@ The [moving surfaces](../src/world/surfaces.ts) include sliding screens, hinged 
 
 Run `node --test tests/surfaces.test.ts`. A 0.1 kg box or cylinder approaches at 4.5 m/s. The walker approaches, stands still or recedes at 1.06 m/s. Across 19 starting distances per direction and shape, the average absolute difference from the normal rebound calculation was under 0.08 m/s for each shape. A partition and a near miss both prevented touch. Other tests include stepping onto a low object, striking one with the side of a shoe and restoring partway through a step.
 
+## Protective movement
+
+A room can set `avoidance: true`. A brief [protective movement](../src/world/brace.ts) can follow a visual warning or strong head or trunk pressure. Pressure alone gives no direction. In a free stance the upper body leans and the head turns. During a constrained manipulation the response is limited to the face and head. The physics proxy, eye socket, ears and skeleton move together, and actions continue. A warning never cancels an incoming collision.
+
+Run `node --test tests/protection.test.ts` for delay, refusal to stack simultaneous responses, recovery, checkpoint validation and a comparison against the GLB. For 390 standing poses across four headings and both directions, the collision centre stayed within 12 mm of the reference point in the animated head. The approximation is less precise during a walk, bend or head gesture.
+
 ## Driving a movement
 
 A release opens either hand. Power zero drops the load. A greater input drives the hand forward and upwards before the fingers open. The mass relative to lifting capacity and accumulated arm effort reduce the excursion. Each piece of a stack leaves the actual grip with the preceding velocity and can then move independently.

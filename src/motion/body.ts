@@ -7,6 +7,7 @@ import { drivenFoot, footPhase, standing } from '../world/footing.ts'
 import { recoveryTime, liftTicks, waistAim } from '../world/bend.ts'
 import { posture, crouch } from '../world/posture.ts'
 import { inclination, type Inclination } from '../world/head.ts'
+import { protection } from '../world/brace.ts'
 import { faceAt } from '../world/expression.ts'
 import { held, shaft, gripAnchor as anchor } from '../world/geometry.ts'
 import {
@@ -246,6 +247,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     incline: a?.incline,
     gatherSleeves: s.gatherSleeves,
     meeting: a?.change ? fade * together(age) : undefined,
+    guard: protection(p),
     face: p.expression ? faceAt(p.expression, s.tick) : undefined,
     gaze: {
       pitch: aim?.pitch ?? nominal,

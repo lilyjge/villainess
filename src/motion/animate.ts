@@ -5,6 +5,7 @@ import type { Work } from '../world/effort.ts'
 import { crouch, type Posture } from '../world/posture.ts'
 import { limb, type Footing } from '../world/footing.ts'
 import type { Inclination } from '../world/head.ts'
+import type { protection } from '../world/brace.ts'
 import type { Shape } from '../world/expression.ts'
 import { gatherSleeve, surfaceGrip, precision, type Shaft } from './precision.ts'
 import { Rig, rotation, v } from './rig.ts'
@@ -49,6 +50,7 @@ export type Motion = Gait & {
   incline?: true
   gatherSleeves?: boolean
   meeting?: number
+  guard?: ReturnType<typeof protection>
   face?: Shape
   aim?: { yaw: number; pitch: number; horizontal: number; vertical: number }
   head?: Inclination
@@ -64,6 +66,8 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   const flexion = crouch(b, a.incline)
   r.drape.pose(r.pieces, a.sitting, b)
   const lean = a.sitting?.lean ?? 0
+  const back = a.guard?.back ?? 0,
+    roll = a.guard?.roll ?? 0
   const walk = a.motion,
     phase = a.stride,
     sway = Math.sin(phase + 0.05)
@@ -125,14 +129,14 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   )
   r.rotate(
     'Spine',
-    flexion.spine + lean + 0.218 * p.bow + 0.009 * breath + 0.04 * p.reach,
+    flexion.spine + lean - back * 0.55 + 0.218 * p.bow + 0.009 * breath + 0.04 * p.reach,
     0.012 * drift - 0.055 * p.glance,
-    hipX * 0.48,
+    hipX * 0.48 + roll * 0.55,
   )
   const chest = rotation(
-    flexion.chest + lean + 0.385 * p.bow + 0.016 * walk - 0.009 * breath + 0.079 * p.reach,
+    flexion.chest + lean - back + 0.385 * p.bow + 0.016 * walk - 0.009 * breath + 0.079 * p.reach,
     counter * 0.9 - 0.13 * p.glance + 0.016 * drift + 0.105 * p.reach,
-    0.024 * turn + 0.014 * drift,
+    0.024 * turn + 0.014 * drift + roll,
   )
   r.orient('Chest', chest)
   const cue = a.head
@@ -140,7 +144,8 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   // of the movement and the head carries the full rotation in aim space.
   r.rotate(
     'Neck',
-    flexion.neck +
+    flexion.neck -
+      back * 0.85 +
       lean * 0.51 +
       0.49 * p.bow +
       0.096 * p.reach +
@@ -152,7 +157,7 @@ export function animate(r: Rig, a: Motion, offset = 0) {
       0.44 * aside +
       (cue?.yaw ?? 0) * 0.27 +
       0.4 * (a.aim?.yaw ?? 0),
-    0.015 * breath + 0.016 * turn + (cue?.roll ?? 0) * 0.27,
+    0.015 * breath + 0.016 * turn + (cue?.roll ?? 0) * 0.27 + roll * 0.85,
   )
   const aim = rotation(
     0.645 * p.bow +
@@ -161,6 +166,7 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     a.gaze ? 0 : 0.017 * breath + 0.017 * drift + 0.052 * p.glance + 0.035 * rest,
   )
   if (cue) aim.multiply(rotation(cue.pitch, cue.yaw, cue.roll))
+  if (a.guard) aim.multiply(rotation(a.guard.duck, a.guard.turn, a.guard.tip))
   r.orient('Head', aim)
   r.rotate(
     'Skirt',
@@ -232,7 +238,11 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     )
   }
   // Neural decisions never need to drive micro-movements such as breathing or blinking.
-  const blink = Math.max(bell((t + 1.27) % 4.98, 0.188), bell((t + 3.58) % 7.68, 0.158))
+  const blink = Math.max(
+    a.guard?.blink ?? 0,
+    bell((t + 1.27) % 4.98, 0.188),
+    bell((t + 3.58) % 7.68, 0.158),
+  )
   const gaze = a.aim
     ? clamp(-a.aim.horizontal * 2.15, -0.85, 0.85)
     : 0.765 * p.eyes +
