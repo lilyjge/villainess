@@ -2,6 +2,20 @@
 
 A resident can hear a claim, believe it, promise something and still fail to carry it out. These are different events. Inspect the personal view, then check the actual contact on the dialogue timeline. The two records can disagree.
 
+## Who chooses an action?
+
+In **Inspect**, expand the line just below the personal view. The controller can differ between two people in the same recording. A film of someone looking at a passerby is weak evidence about why they looked. The [source label](../src/day/origin.ts) follows the recorded session and role. Local exports may combine automatic movement and user input, and older ones cannot attribute every gesture.
+
+| Source | What is predetermined | What can vary |
+| --- | --- | --- |
+| [Scripted example](../src/day/court.json) | Stops, possible lines, pickup and placement coordinates | Timing, glances, other people, success of physical actions |
+| [Browser rules](../src/day/rounds.ts) | Explicit scoring, responses, intervals, optional demonstration or lines | Which places look attractive, what can be seen, interruptions, encounters, physical outcomes |
+| [Recorded rehearsal or local role](../host/day.py) | A small route and listening controller ignores prose goals | Current senses, planned stays and recorded interactions |
+| [Model role](../src/agent/shared.ts) | Available movements, model instructions, sensory limits, reflexes, physics | A model receives personal evidence and the private goal. It can choose a tactic, speak, decline, wait, remember or try an action. It can also misjudge what happened. |
+| [Direct control](../src/day/practice.ts) | The spectator chooses a movement or line | Contacts, other people and what the chosen role can see |
+
+Run `node --test tests/origin.test.ts`. Replacing every prose goal and background in the two local presets left all frames and lines unchanged during 16-second headless checks. Moving the example object 27 cm left the attempted motion unchanged and prevented the transfer. This is a check on a script and a physics boundary. It cannot establish that anyone understood the goal. `.venv/bin/python -B -m unittest tests.test_day tests.test_mixed` checks the separation between controller types with local stand-ins. The [older model records](day.md#what-happened) demonstrate some improvisation on the inputs available in those versions. They do not validate a general theory of human behaviour.
+
 ## Where the boundaries are
 
 1. A [world step](../src/world/world.ts) advances every body at 60 Hz. The world alone changes positions, supports, grips and ownership. A [private camera](../src/perception/eyes.ts) sees opaque geometry, including walls hidden from the spectator. A frame means a particular exposure through one pair of eyes. Its depth is held locally only for an eligible aim.

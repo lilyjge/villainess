@@ -4,6 +4,8 @@ On this Mac, double-click **Court.command** in the checkout. From a terminal the
 
 ## Three ways to watch
 
+**Inspect** shows the [decision source](cognition.md#who-chooses-an-action) under a person’s view. Expand it for details. An inactive goal is free text kept for a future model run. Replaying a recording never invokes its original decision maker.
+
 | Mode | What happens | Subscription |
 | --- | --- | --- |
 | Routines or **Preview movement** | The browser follows local routes. The opening gallery cast also uses a few prepared lines and a delivery. Restart repeats the same walk. | None |

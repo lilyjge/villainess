@@ -3,6 +3,7 @@ import { hz } from '../core/gait.ts'
 import { feltWork } from '../world/effort.ts'
 import { use, edit, configuration, rememberLesson } from './setup.ts'
 import { ActionCamera } from './camera.ts'
+import { originOf } from './origin.ts'
 import { receipts } from './usage.ts'
 import { connect } from './live.ts'
 import { library } from './library.ts'
@@ -202,7 +203,9 @@ async function start() {
       $('#saveLocal').hidden = false
     } else {
       control.join(undefined)
-      $('#mode').textContent = preview ? 'Movement preview · No calls' : 'Local routines · No calls'
+      $('#mode').textContent = preview
+        ? 'Movement preview · No calls'
+        : 'Scripted example · No calls'
     }
     captions = ''
     inspection = lastView = -1
@@ -324,7 +327,7 @@ async function start() {
             : 'Agent replay') + ' · No calls'
       : local
         ? 'Movement preview · No calls'
-        : 'Local routines · No calls'
+        : 'Scripted example · No calls'
     viewer.arrange(state)
     listening = new Listener(residents, state, recording)
     eyes?.arrange(state)
@@ -558,6 +561,16 @@ async function start() {
     if (!changed && now - inspection < 15) return
     current = turn
     inspection = now
+    const source = originOf(residents[seat], {
+      tape: replay?.tape,
+      recording: receiving,
+      preset: !preview,
+      guided: practice?.seat === seat,
+      demonstrating: !!practice?.example,
+    })
+    $('#sourceLabel').textContent = source.name
+    $('#sourceDetail').textContent = source.basis
+    $('#goalLabel').textContent = source.goal ? 'Private goal' : 'Goal text · inactive'
     $('#hands').textContent =
       state.items
         .filter((i) => 'owner' in i.location && i.location.owner === body.id)
@@ -659,9 +672,9 @@ async function start() {
             : 'Awaiting first decision'
       $('#current').textContent = replay?.tape.local
         ? 'Last recorded input'
-        : residents[seat].routine
-          ? 'Local routine'
-          : 'Last decision'
+        : source.goal
+          ? 'Last model decision'
+          : 'Last local decision'
       $('#activity').textContent =
         turn?.thought ||
         (turn?.routeReason && turn?.action?.place && route(turn.routeReason, turn.action.place)) ||
@@ -809,7 +822,7 @@ async function start() {
       eye.hidden = first
       if (!first) eye.src = personalCamera().read(state, body, now + 1)!.png
       $('#exposure').textContent = 'Current view · ' + clock(now)
-      $('#current').textContent = 'Local routine'
+      $('#current').textContent = 'Activity'
       const mind = rounds!.minds[seat]
       $('#activity').textContent =
         body.paused?.reason === 'company'

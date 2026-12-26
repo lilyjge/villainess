@@ -290,6 +290,21 @@ output {
   overflow: auto;
   scrollbar-width: thin;
 }
+#decisionSource {
+  margin-top: 5px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+#decisionSource summary {
+  font-weight: 550;
+}
+#decisionSource p {
+  border-left: 1px solid var(--gold);
+  padding: 0 4px 0 10px;
+}
+#decisionSource + h3 {
+  margin-top: 8px;
+}
 #eye,
 #focus img {
   width: 100%;

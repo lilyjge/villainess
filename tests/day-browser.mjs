@@ -71,6 +71,14 @@ try {
   await shot('face')
   await click('#people button:nth-child(2)')
   await click('#inspect')
+  await page.waitForFunction(
+    () => document.querySelector('#sourceLabel').textContent === 'Scripted example',
+  )
+  await click('#sourceLabel')
+  assert.match(await page.innerText('#sourceDetail'), /pickup.*preset/)
+  assert.match(await page.innerText('#goalLabel'), /inactive/i)
+  await shot('source-preset')
+  await click('#sourceLabel')
   await shot('eyes')
   assert.match(await page.locator('#eye').getAttribute('src'), /^data:image\/png/)
   await click('#setup')
@@ -124,6 +132,9 @@ try {
   assert.equal(await page.locator('#goal').innerText(), '在院里散心。')
   await page.keyboard.press('r')
   assert.equal(await page.locator('#people button').count(), 3)
+  await page.waitForFunction(
+    () => document.querySelector('#sourceLabel').textContent === 'Local rules',
+  )
   await shot('movement')
   await click('#setup')
   await page.setInputFiles('#layoutFile', 'tests/fixtures/workroom.json')
@@ -334,6 +345,11 @@ try {
         document.querySelector('#people button:nth-child(2)').getAttribute('aria-pressed') ===
         'true',
     )
+    assert.equal(await page.innerText('#sourceLabel'), 'Model recording')
+    assert.equal((await page.innerText('#goalLabel')).toLowerCase(), 'private goal')
+    await click('#sourceLabel')
+    await shot('source-model')
+    await click('#sourceLabel')
     await shot('automatic')
     await page.mouse.move(655, 400)
     await page.mouse.wheel(0, 48)

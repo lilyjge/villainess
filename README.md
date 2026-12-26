@@ -2,6 +2,8 @@
 
 ## Watch the court
 
+The opening gallery is a scripted example. **Inspect** identifies [who chose the action](docs/cognition.md#who-chooses-an-action) for each person. Only model roles interpret private goal text. Playback makes no requests.
+
 Open **[Court.command](Court.command)** on this Mac or run `npm run day:launch`. The palace starts with five people moving through the galleries, two west rooms, the court and the north hall. Press **A** to follow the action, **3** for a portrait or **4** to look over the roofs. Press **F** to see through a resident’s eyes with their own audible captions. Switch with the arrow keys. Use **I** for evidence and private notes. The launch and movement preview use no subscription calls.
 
 - To try the controls yourself, select a resident and press **G**. In a finished recording this starts a local copy from the current moment. **Recording** takes you back. Or choose **Setup → 清宫 · Qing court → 近身宫女 → Try this role locally**, select **Pick up** and tap the folded fan. [Actions and local saves](docs/day.md#take-part-locally) use no calls.
