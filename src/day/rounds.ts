@@ -7,6 +7,7 @@ import { Company } from '../agent/company.ts'
 import { Address } from '../agent/address.ts'
 import { Remarks } from '../agent/remarks.ts'
 import { Greeting } from '../agent/greeting.ts'
+import { Cadence } from '../agent/cadence.ts'
 import { PassingLook } from '../agent/passing-look.ts'
 import { SilentLook } from '../agent/silent-look.ts'
 import { JointLook } from '../agent/joint-look.ts'
@@ -53,6 +54,7 @@ export class Habit {
   readonly encounters = new Encounters()
   readonly response: ListeningPause
   readonly greeting: Greeting
+  readonly cadence: Cadence
   readonly looking: PassingLook
   readonly gestures: JointLook
   readonly silent: SilentLook
@@ -68,6 +70,7 @@ export class Habit {
     this.address = new Address(profile.callWords, seed)
     this.response = new ListeningPause(seed, this.encounters)
     this.greeting = new Greeting(seed, this.encounters)
+    this.cadence = new Cadence(seed)
     this.looking = new PassingLook(seed)
     this.gestures = new JointLook(seed)
     this.silent = new SilentLook(seed)
@@ -295,6 +298,7 @@ export class Habit {
     this.gestures.clear()
     this.silent.clear()
     this.greeting.clear()
+    this.cadence.clear()
     this.looking.clear()
     this.choice = undefined
     this.settled = undefined
@@ -417,6 +421,7 @@ export class Rounds {
         const sensors = this.sensors
         const { tick } = world.state
         if (mind.address.step(p, world.state)) attended = true
+        if (mind.cadence.step(p, tick)) attended = true
         let seen = false
         if (
           mind.response.step(
@@ -549,7 +554,10 @@ export class Rounds {
         }
       }
       mind.listening.advance(world.state, sounds)
-      for (const sound of sounds) mind.listen(sound, !!this.sensors)
+      for (const sound of sounds) {
+        if (this.sensors && i !== this.guide) mind.cadence.hear(sound)
+        mind.listen(sound, !!this.sensors)
+      }
     })
     // The local preview can run indefinitely. Keep only recent onsets for captions.
     if (world.state.tick % 600 === 0) {

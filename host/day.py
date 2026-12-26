@@ -290,6 +290,7 @@ def setup(args):
             "appearanceMemory": situated,
             "visitMemory": situated,
             "passingLooks": situated,
+            "footsteps": situated,
             "gestureLooks": "dense" if situated else False,
             "localRoutes": [
                 not getattr(args, "live", False) or bool(p.get("routine")) for p in cast

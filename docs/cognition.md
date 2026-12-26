@@ -324,6 +324,10 @@ Run `node tests/day-company.mjs`. In the second room only the moving neighbour h
 
 Run `node tests/day-alongside.mjs` to compare the two sides and two ways of starting. In the open aisle the autonomous walkers spent about 8.5 s abreast. At a 1.35 m opening the joining walker dropped back, passed behind the other person and drew alongside again on both trials. The test compares the recorded body on all 768 ticks of each trial.
 
+[A study of side-by-side walking](https://pubmed.ncbi.nlm.nih.gov/22727358/) found that auditory feedback helped people synchronize. Here the [listener](../src/agent/cadence.ts) can use the timing of another walk as a reason to glance to one side. Five or more similarly spaced footfalls from the same quadrant over at least 1.6 seconds can elicit a turn. Speech, a competing rhythm, handling an object or changing course can take precedence. Only a subsequent image can reveal who might be there. A regular beat from several people can fool the listener. This is a simulation choice. The experiment studied synchronization, not when people turn their heads.
+
+Run `node tests/day-cadence.mjs`. On a straight 6.1 m walk the scheduled observer turned after 147 ticks, in the correct direction both in the open and behind a sound-transmitting partition. Through a sound barrier the two directions gave identical observer requests, image samples and poses. Local residents made the same choices. There were six scheduled decisions in each test. Private image count and cost can still vary with movement.
+
 ### Following on foot
 
 [Pedestrian following experiments](https://pubmed.ncbi.nlm.nih.gov/24511143/) found that walkers adjust speed in response to optical expansion. [Object tracking experiments](https://pubmed.ncbi.nlm.nih.gov/15204042/) give a reason to care about continuity when features change. This implementation borrows two ideas, coordinating pace by sight and requiring a continuous track. It uses simulated depth and the rate of change of range. It makes no claim to reproduce the participants’ visual computation.

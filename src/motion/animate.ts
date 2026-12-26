@@ -127,15 +127,22 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     ),
     hipRotation,
   )
+  // Share a large sideways look with the trunk while walking. The head
+  // still has an absolute aim. A carried load keeps its usual posture.
+  const turnOfHead = a.aim?.yaw ?? 0
+  const twist =
+    a.feet && !a.carrying
+      ? Math.sign(turnOfHead) * 0.215 * ease((Math.abs(turnOfHead) - 0.94) / 0.32) * walk
+      : 0
   r.rotate(
     'Spine',
     flexion.spine + lean - back * 0.55 + 0.218 * p.bow + 0.009 * breath + 0.04 * p.reach,
-    0.012 * drift - 0.055 * p.glance,
+    0.012 * drift - 0.055 * p.glance + 0.45 * twist,
     hipX * 0.48 + roll * 0.55,
   )
   const chest = rotation(
     flexion.chest + lean - back + 0.385 * p.bow + 0.016 * walk - 0.009 * breath + 0.079 * p.reach,
-    counter * 0.9 - 0.13 * p.glance + 0.016 * drift + 0.105 * p.reach,
+    counter * 0.9 - 0.13 * p.glance + 0.016 * drift + 0.105 * p.reach + twist,
     0.024 * turn + 0.014 * drift + roll,
   )
   r.orient('Chest', chest)
@@ -156,7 +163,7 @@ export function animate(r: Rig, a: Motion, offset = 0) {
       0.04 * drift -
       0.44 * aside +
       (cue?.yaw ?? 0) * 0.27 +
-      0.4 * (a.aim?.yaw ?? 0),
+      0.4 * (turnOfHead - twist),
     0.015 * breath + 0.016 * turn + (cue?.roll ?? 0) * 0.27 + roll * 0.85,
   )
   const aim = rotation(

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { World } from '../src/world/world.ts'
+import { Cadence } from '../src/agent/cadence.ts'
 import { PassingLook } from '../src/agent/passing-look.ts'
 import { notice } from '../src/world/acoustics.ts'
 function walk() {
@@ -70,6 +71,48 @@ test('a new side voice can preempt a glance without supplying a source position'
   assert.equal(p.glance?.from.yaw, 0)
   assert.doesNotThrow(() => new World(w.save()))
 })
+test('a sustained rhythm can turn the listener but a mixed beat, interruption or deliberate look takes priority', () => {
+  for (const mode of ['steady', 'uneven', 'competing', 'speech', 'busy']) {
+    const { w, p } = walk(),
+      notice = new Cadence(0)
+    const beats = mode === 'uneven' ? [0, 24, 57, 79, 103] : [0, 24, 48, 72, 96]
+    for (let age = 0; age < 109; age++) {
+      if (beats.includes(age))
+        notice.hear({
+          tick: w.state.tick,
+          sense: 'hearing',
+          sound: 'step',
+          bearing: age === 48 && mode === 'competing' ? 'right' : 'left',
+          strength: 'faint',
+        })
+      if (age === 100 && mode === 'speech')
+        notice.hear({
+          tick: w.state.tick,
+          sense: 'hearing',
+          sound: 'voice',
+          bearing: 'right',
+          strength: 'clear',
+          words: 'Morning.',
+        })
+      if (age === 100 && mode === 'busy') w.fixate(p.id, { pitch: 0.1, yaw: 0 }, 40)
+      assert.equal(notice.step(p, w.state.tick), age === 108 && mode === 'steady', mode)
+      w.step()
+    }
+    if (mode !== 'steady') {
+      assert.equal(p.glance, undefined)
+      continue
+    }
+    const invalid = w.save()
+    invalid.state.people[0].glance!.rhythm = 180
+    assert.throws(() => new World(invalid))
+    const again = new World(w.save())
+    w.advance(84)
+    again.advance(84)
+    assert.deepEqual(w.save(), again.save())
+    assert.equal(p.glance, undefined)
+  }
+})
+
 test('reject malformed glances and allow an explicit look to interrupt before a new exposure', () => {
   const { w, p, sample } = walk()
   assert.ok(sample())

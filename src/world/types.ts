@@ -222,6 +222,7 @@ export type Body = Required<Spawn> &
       sector?: Sector
       patch?: XYZ
       passing?: number
+      rhythm?: number
       indicated?: number
       sound?: number
       called?: number

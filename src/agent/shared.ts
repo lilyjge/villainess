@@ -11,6 +11,7 @@ import { clockStep, collect, type PrivateSample } from './continuous.ts'
 import { guideHand, refineHand, renew } from './follow.ts'
 import { Address } from './address.ts'
 import { Facing } from '../perception/front.ts'
+import { Cadence } from './cadence.ts'
 import { PassingLook } from './passing-look.ts'
 import { JointLook } from './joint-look.ts'
 import { Visits } from './visits.ts'
@@ -41,6 +42,7 @@ export type Window = {
   retrace?: boolean
   visitMemory?: boolean
   passingLooks?: boolean
+  footsteps?: boolean
   gestureLooks?: boolean | 'dense'
   localRoutes?: boolean[]
   appearanceMemory?: boolean
@@ -86,6 +88,7 @@ export function openShared(
     retrace = false,
     visitMemory = false,
     passingLooks = false,
+    footsteps = false,
     gestureLooks = false,
     localRoutes = [],
     appearanceMemory = false,
@@ -151,6 +154,7 @@ export function openShared(
         ? new JointLook(109 + 113 * seat)
         : undefined,
     facing: faceOrientation && world.state.socialGaze === 'motion' ? new Facing() : undefined,
+    cadence: footsteps && world.state.socialGaze ? new Cadence(109 + 113 * seat) : undefined,
     looking: passingLooks && world.state.socialGaze ? new PassingLook(109 + 113 * seat) : undefined,
     visits: visitMemory
       ? new Visits(trial.profiles?.get(body.id) ?? {}, 109 + 113 * seat)
@@ -388,7 +392,10 @@ export function openShared(
       clockStep(run, schedules)
       for (let i = firstSignal; i < run.signals.length; i++) {
         const { seat, observed } = run.signals[i]
-        if (observed.sense === 'hearing') actors[seat].address.hear(observed)
+        if (observed.sense === 'hearing') {
+          actors[seat].address.hear(observed)
+          actors[seat].cadence?.hear(observed)
+        }
       }
       if (waiting) for (const a of waiting) if (a.body.speechFrom === tick()) onsets.push(a.seat)
       if (visitMemory) {
@@ -414,6 +421,7 @@ export function openShared(
         let moved = false
         for (const a of actors) {
           if (a.address.step(a.body, world.state)) moved = true
+          if (a.cadence?.step(a.body, tick())) moved = true
           const sight = a.channel.sight
           if (sight?.tick !== tick()) continue
           if (

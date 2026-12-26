@@ -132,7 +132,7 @@ export function articulate(voice: Voice, now: number): Utterance | null {
 export function notice(s: State, p: Body, e: Event, delay: number) {
   if (
     p.fixation ||
-    (p.glance && p.glance.passing === undefined) ||
+    (p.glance && p.glance.passing === undefined && p.glance.rhythm === undefined) ||
     p.recovery ||
     (p.speechUntil ?? 0) > s.tick ||
     p.gaze.pitch > 0.53
@@ -196,6 +196,21 @@ export function validGlance(p: Body, s: State) {
   )
     return false
   const { sector, patch } = g
+  if (g.rhythm !== undefined)
+    return (
+      !!s.socialGaze &&
+      !sector &&
+      !patch &&
+      g.start <= s.tick &&
+      g.indicated === undefined &&
+      g.called === undefined &&
+      g.passing === undefined &&
+      g.sound === undefined &&
+      Number.isSafeInteger(g.rhythm) &&
+      g.rhythm >= 41 &&
+      g.rhythm <= 51 &&
+      Math.abs(g.yaw) <= 1.53
+    )
   if (g.sound !== undefined)
     return (
       !!s.dynamics &&
@@ -268,7 +283,13 @@ export function orient(p: Body, tick: number) {
   const age = tick - start
   if (age < 0) return
   let to = from
-  const duration = p.glance.sound ?? p.glance.passing ?? p.glance.indicated ?? p.glance.called ?? 76
+  const duration =
+    p.glance.rhythm ??
+    p.glance.sound ??
+    p.glance.passing ??
+    p.glance.indicated ??
+    p.glance.called ??
+    76
   if (age < duration) {
     if (patch) {
       const goal = bearingTo(p, patch)
