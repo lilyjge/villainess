@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { World } from '../src/world/world.ts'
 import type { Body } from '../src/world/types.ts'
 
-function room(socialGaze = true) {
+function room(socialGaze: boolean | 'motion' = true) {
   const world = new World({
     people: [
       { id: 'one', x: 0, z: 0, yaw: 0 },
@@ -42,6 +42,20 @@ test('a glance targets the visible patch and cannot follow a source behind it', 
   }
   assert.equal(a.glance, undefined)
   assert.equal(a.gaze.yaw, 0)
+})
+
+test('keep a centred gaze stable and reject a future auditory cue', () => {
+  const w = room('motion')
+  const a = w.body('one')
+  const old = { ...a.gaze }
+  a.glance!.patch = { x: 0.017, y: 1.573, z: 1.19 }
+  const copy = w.save()
+  copy.state.people[0].glance!.sector!.heard = w.state.tick + 1
+  assert.throws(() => new World(copy), /glance/)
+  for (let t = 0; t < 115; t++) {
+    w.step()
+    assert.deepEqual(a.gaze, old)
+  }
 })
 
 test('reject corrupt glances when resuming a saved world', () => {

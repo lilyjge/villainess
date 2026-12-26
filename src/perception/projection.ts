@@ -1,10 +1,10 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three'
 import { silhouette } from './orient.ts'
-import type { Sector } from '../world/types.ts'
+import { SpeechMotion } from './speech-motion.ts'
 import { Glimpses } from './glimpse.ts'
 import { field, Pursuit } from './pursuit.ts'
 import { hz } from '../core/gait.ts'
-import type { XYZ } from '../world/types.ts'
+import type { Sector, XYZ } from '../world/types.ts'
 import type { Sight } from './evidence.ts'
 import { depthAt, flow, type Surface } from './flow.ts'
 
@@ -22,16 +22,23 @@ export class Projections {
     this.followers.clear()
     for (const id of ids) this.followers.set(id, new Pursuit())
   }
+  private movement = new Map<string, SpeechMotion>()
+  enableSpeechMotion(ids: string[]) {
+    this.movement.clear()
+    for (const id of ids) this.movement.set(id, new SpeechMotion())
+  }
   orient(actor: string, frame: number, tick: number, sector: Sector) {
     const surface = this.records.get(actor)?.get(frame)
-    if (surface?.tick === tick) return silhouette(surface, sector)
+    if (surface?.tick === tick) return silhouette(surface, sector, this.movement.get(actor))
   }
   colors(actor: string, frame: number, pixels: Uint8Array) {
     const follower = this.tracker(actor)
-    if (!follower) return
+    const movement = this.movement.get(actor)
+    if (!follower && !movement) return
     const surface = this.records.get(actor)?.get(frame)
     if (!surface) throw Error('Missing paired depth exposure')
-    follower.see(field(frame, surface, pixels), this.leases.has(actor))
+    movement?.see(surface, pixels)
+    follower?.see(field(frame, surface, pixels), this.leases.has(actor))
   }
   private leases = new Map<string, Set<number>>()
 
@@ -115,5 +122,6 @@ export class Projections {
     this.leases.clear()
     this.followers.clear()
     this.records.clear()
+    this.movement.clear()
   }
 }

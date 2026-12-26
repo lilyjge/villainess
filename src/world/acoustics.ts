@@ -132,7 +132,10 @@ export function notice(s: State, p: Body, e: Event, delay: number) {
   const offset = side * (walking ? 0.53 : 0.94)
   const from = { ...p.gaze }
   p.glance = { start: s.tick + delay, from, yaw: clamp(from.yaw + offset, -1.12, 1.12) }
-  if (s.socialGaze) p.glance.sector = { side, heading: p.yaw + from.yaw }
+  if (s.socialGaze) {
+    p.glance.sector = { side, heading: p.yaw + from.yaw }
+    if (s.socialGaze === 'motion') p.glance.sector.heard = s.tick
+  }
 }
 
 export function validGlance(p: Body, s: State) {
@@ -154,7 +157,14 @@ export function validGlance(p: Body, s: State) {
     !s.socialGaze ||
     !sector ||
     ![-1, 0, 1].includes(sector.side) ||
-    !Number.isFinite(sector.heading)
+    !Number.isFinite(sector.heading) ||
+    (s.socialGaze === 'motion'
+      ? !Number.isSafeInteger(sector.heard) ||
+        sector.heard! < 0 ||
+        sector.heard! > s.tick ||
+        sector.heard! >= g.start ||
+        g.start - sector.heard! > 24
+      : sector.heard !== undefined)
   )
     return false
   return (
@@ -172,7 +182,13 @@ export function orient(p: Body, tick: number) {
   if (age < 76) {
     if (patch) {
       const goal = bearingTo(p, patch)
-      to = { yaw: clamp(goal.yaw, -1.12, 1.12), pitch: clamp(goal.pitch, -0.62, 0.7) }
+      // Keep the current fixation when already looking at the source.
+      // Tiny changes to its silhouette should not move the whole head.
+      const centred =
+        sector?.side === 0 &&
+        sector.heard !== undefined &&
+        Math.hypot(goal.yaw - from.yaw, goal.pitch - from.pitch) < 0.052
+      if (!centred) to = { yaw: clamp(goal.yaw, -1.12, 1.12), pitch: clamp(goal.pitch, -0.62, 0.7) }
     } else if (sector?.side !== 0) to = { yaw, pitch: 0.04 }
   }
   const dx = to.yaw - p.gaze.yaw,

@@ -1,6 +1,7 @@
 import { Vector3, Vector4 } from 'three'
 import { angle } from '../core/plan.ts'
 import { depthAt, type Surface } from './flow.ts'
+import type { SpeechMotion } from './speech-motion.ts'
 import type { Sector, XYZ } from '../world/types.ts'
 
 // An intelligible voice supplies one quadrant. Look for an upright contour
@@ -11,7 +12,7 @@ function distance(view: Surface, x: number, y: number) {
   return (near * far) / (far - depthAt(view, x, y) * (far - near))
 }
 
-export function silhouette(view: Surface, sector: Sector): XYZ | undefined {
+export function silhouette(view: Surface, sector: Sector, motion?: SpeechMotion): XYZ | undefined {
   const { width, height, inverse } = view
   const project = inverse.clone().invert()
   const point = (x: number, y: number) =>
@@ -24,8 +25,7 @@ export function silhouette(view: Surface, sector: Sector): XYZ | undefined {
   const eyeX = origin.x / origin.w,
     eyeZ = origin.z / origin.w
   const projected = new Vector4()
-  let best = Infinity,
-    aim: XYZ | undefined
+  const patches: { point: XYZ; score: number; bearing: number }[] = []
   function check(left: number, right: number, y: number) {
     if (right - left < 4) return
     const mid = (left + right) >> 1
@@ -64,10 +64,7 @@ export function silhouette(view: Surface, sector: Sector): XYZ | undefined {
       0.23 * error +
       0.008 * d +
       0.34 * Math.min(Math.abs(c.y - 1.57), Math.abs(c.y - 1.15))
-    if (score < best) {
-      best = score
-      aim = { x: c.x, y: c.y, z: c.z }
-    }
+    patches.push({ point: { x: c.x, y: c.y, z: c.z }, score, bearing })
   }
   // A short vertical stride leaves enough rows even on the smaller sensor.
   const step = Math.max(1, Math.floor(height / 100))
@@ -84,5 +81,13 @@ export function silhouette(view: Surface, sector: Sector): XYZ | undefined {
       previous = d
     }
   }
-  return aim
+  patches.sort((a, b) => a.score - b.score)
+  if (!motion || sector.heard === undefined || patches.length < 2) return patches[0]?.point
+  // Several rows can describe the same contour. Only compare distinct spots.
+  const unique: typeof patches = []
+  for (const patch of patches) {
+    const { x, z } = patch.point
+    if (!unique.some(({ point }) => Math.hypot(x - point.x, z - point.z) < 0.36)) unique.push(patch)
+  }
+  return motion.choose(sector.heard, unique)
 }

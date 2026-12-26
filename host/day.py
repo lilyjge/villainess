@@ -135,7 +135,7 @@ def setup(args):
         "pacedSpeech": True,
         "voiceMemory": True,
         "competingSpeech": True,
-        "socialGaze": True,
+        "socialGaze": "motion",
         "passing": "yield",
         "timedOffers": True,
         "balanced": True,

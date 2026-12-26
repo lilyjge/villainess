@@ -88,6 +88,7 @@ export function openShared(
     (s) => {
       eyes.arrange(s)
       if (tracking) eyes.projections.enableTracking(s.people.map((p) => p.id))
+      if (s.socialGaze === 'motion') eyes.projections.enableSpeechMotion(s.people.map((p) => p.id))
     },
     (seat, sample) => collect(samples[seat], sample),
   )

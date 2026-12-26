@@ -61,7 +61,7 @@ export type Room = {
   pacedSpeech?: boolean
   voiceMemory?: boolean
   competingSpeech?: boolean
-  socialGaze?: boolean
+  socialGaze?: boolean | 'motion'
   passing?: boolean | 'yield'
   timedOffers?: boolean
   balanced?: boolean
@@ -85,7 +85,7 @@ export type Spawn = Point & {
 }
 export type Setup = Room & { people: Spawn[] }
 export type Gaze = { yaw: number; pitch: number }
-export type Sector = { heading: number; side: -1 | 0 | 1 }
+export type Sector = { heading: number; side: -1 | 0 | 1; heard?: number }
 export type Voice = { text: string; volume: 'whisper' | 'normal' | 'call' }
 export type Utterance = {
   volume: Voice['volume']
