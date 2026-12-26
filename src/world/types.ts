@@ -74,6 +74,7 @@ export type Room = {
   eyeHead?: boolean
   lowReach?: boolean
   leanReach?: boolean
+  gatherSleeves?: boolean
   followHand?: boolean
   contactRoutes?: boolean
   carryLoads?: boolean

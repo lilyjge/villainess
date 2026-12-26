@@ -6,7 +6,7 @@ import { crouch, type Posture } from '../world/posture.ts'
 import { limb, type Footing } from '../world/footing.ts'
 import type { Inclination } from '../world/head.ts'
 import type { Shape } from '../world/expression.ts'
-import { surfaceGrip, precision, type Shaft } from './precision.ts'
+import { gatherSleeve, surfaceGrip, precision, type Shaft } from './precision.ts'
 import { Rig, rotation, v } from './rig.ts'
 
 const up = v(0, 1, 0)
@@ -46,6 +46,7 @@ export type Motion = Gait & {
   sitting?: Posture
   bend?: number
   incline?: true
+  gatherSleeves?: boolean
   face?: Shape
   aim?: { yaw: number; pitch: number; horizontal: number; vertical: number }
   head?: Inclination
@@ -362,7 +363,7 @@ function arms(
           .clone()
           .addScaledVector(axis, 0.92)
           .sub(r.origin(palm))
-      : fingerAxis
+      : fingerAxis.clone()
     const turn = new Quaternion().setFromUnitVectors(axis.normalize(), dir.normalize())
     if (contact)
       turn.slerp(
@@ -371,10 +372,20 @@ function arms(
       )
     if (fit) turn.slerp(fit.wrist, control.shaft!.weight)
     wrist.lerp(control.target.clone().sub(offset.applyQuaternion(turn)), control.weight)
-    handTurn.slerp(turn, control.weight)
+    // Interpolate through a palm-down ready position. Otherwise a small
+    // change in aim can flip the shortest wrist rotation by half a turn.
+    if (a.gatherSleeves && contact && control.weight < 1) {
+      const ready = surfaceGrip(r, suffix, fingerAxis, v(0, -0.16, 0.345), sign)
+      handTurn.slerp(ready, ease(control.weight / 0.54))
+      handTurn.slerp(turn, ease((control.weight - 0.16) / 0.84))
+    } else handTurn.slerp(turn, control.weight)
   }
-  // Lift before extending over a work surface, and reverse the arc on withdrawal.
-  if (contact) {
+  const lifted =
+    a.gatherSleeves && contact && control
+      ? gatherSleeve(r, suffix, sign, shoulder, wrist, control.target, contact)
+      : undefined
+  if (contact && !lifted) {
+    // Keep the older gesture for recordings made with the original hand.
     const arch = Math.sin(contact * Math.PI)
     wrist.y += 0.242 * arch * (1 - contact)
     wrist.z -= 0.119 * arch
@@ -389,7 +400,7 @@ function arms(
   // avoid a one-frame jump as the hands return to the standing pose.
   if (a.bend && control?.cradle) pole.lerp(v(1.47 * sign, -0.52, -0.32), ease(a.bend / 0.34))
   if (contact) {
-    pole.lerp(v(sign, 0.86, -0.1), contact)
+    pole.lerp(v(sign, lifted?.elbow ?? 0.86, -0.1), contact)
     pole.x += sign * 0.84 * Math.sin(contact * Math.PI)
   }
   r.solve('UpperArm' + suffix, 'Forearm' + suffix, palm, wrist, pole)
@@ -407,7 +418,7 @@ function arms(
       0.06 * turn +
       0.021 * Math.sin(a.time * 1.6 + sign),
   )
-  if (contact) cuff.slerp(rotation(0.94, -sign * 0.98, -sign * 0.47), gatherUp)
+  if (contact) cuff.slerp(lifted?.cuff ?? rotation(0.94, -sign * 0.98, -sign * 0.47), gatherUp)
   r.orient('Cuff' + suffix, cuff)
   const pinch = Math.max(
     control?.pinch ?? Math.max(carry, fold * 0.16),

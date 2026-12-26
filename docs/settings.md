@@ -153,6 +153,10 @@ The `rest` point selects the support for a preview. It never gives the hosted ag
 
 New days enable `leanReach`. For standing reaches, placements and short sliding motions with the aim 0.85–1.39 m high, [posture](cognition.md#reaching-with-the-whole-body) depends on the person’s own reach, grip offset and initial aim. The person can stop before or after touching a surface. A walk waits for balance to return. A heavy or blocked object can stay where it was. Run `node --test tests/bend.test.ts` and `node tests/day-lean.mjs` to check both hands, contact timing and the skinned garment.
 
+With `gatherSleeves` enabled, the arm bends around the edge of the work surface, the palm tips down and the cuff lifts as the wrist extends. [The hand solver](../src/motion/precision.ts) uses the current rig’s arm span. It cannot grant a transfer. Older recordings retain their original motion.
+
+Run `node tests/day-sleeves.mjs --full --compare` for a 90-point grid with paper and 180 further positions with paper or a heavier block in the other hand. The test checks the skinned arm, fingers and cuff every tick. Both versions transferred 233 items and missed 37. Arm penetration over 1 mm fell from 13 attempts to zero. The largest change in grip position between 60 Hz frames fell from 121 to 26 mm. These checks cover the tested desk heights and aims. Loose cloth, sleeves crossing one another and other supports can still intersect.
+
 ### Reaching down
 
 In a new day the floor can support an item. Set the base of its `location.at` at `y: 0` within the floor bounds. Leave room for feet, walls, furniture and other loads. The same item can be slid, retrieved, set on a bench or put back down. It can now obstruct a step. Its position never enters another person's map of familiar places. A path around a new obstruction may take another decision.

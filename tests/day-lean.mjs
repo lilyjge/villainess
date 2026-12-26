@@ -37,6 +37,7 @@ for (const [h, z, item] of [
       panels: [],
       lowReach: true,
       leanReach: true,
+      gatherSleeves: true,
       balanced: true,
       planted: true,
       responsive: true,

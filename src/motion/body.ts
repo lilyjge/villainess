@@ -204,6 +204,7 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     sitting,
     bend: p.bend,
     incline: a?.incline,
+    gatherSleeves: s.gatherSleeves,
     face: p.expression ? faceAt(p.expression, s.tick) : undefined,
     gaze: {
       pitch: aim?.pitch ?? nominal,

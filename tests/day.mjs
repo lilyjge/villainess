@@ -45,6 +45,7 @@ for (const file of [
   'drape',
   'bend',
   'lean',
+  'sleeves',
   'footing',
   'effort',
   'grip',

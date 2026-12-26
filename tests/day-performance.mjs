@@ -39,6 +39,7 @@ await visualWorker(async (page, { browser }) => {
       room.contactRoutes = true
       room.lowReach = true
       room.leanReach = true
+      room.gatherSleeves = true
       room.eyeHead = true
       room.followHand = true
       room.carryLoads = true

@@ -299,6 +299,7 @@ export class World {
       (s.carryLoads !== undefined && typeof s.carryLoads !== 'boolean') ||
       (s.contactRoutes !== undefined && typeof s.contactRoutes !== 'boolean') ||
       (s.followHand !== undefined && typeof s.followHand !== 'boolean') ||
+      (s.gatherSleeves !== undefined && typeof s.gatherSleeves !== 'boolean') ||
       (s.leanReach !== undefined && typeof s.leanReach !== 'boolean') ||
       (s.lowReach !== undefined && typeof s.lowReach !== 'boolean') ||
       !Number.isFinite(s.coldPerSecond ?? 0) ||

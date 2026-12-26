@@ -205,6 +205,7 @@ def setup(args):
         "eyeHead": True,
         "lowReach": True,
         "leanReach": True,
+        "gatherSleeves": True,
         "followHand": True,
         "contactRoutes": True,
         "carryLoads": True,

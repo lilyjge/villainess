@@ -184,6 +184,7 @@ type DayScene = {
   eyeHead?: boolean
   lowReach?: boolean
   leanReach?: boolean
+  gatherSleeves?: boolean
   carryLoads?: boolean
   contactRoutes?: boolean
   followHand?: boolean
@@ -209,6 +210,7 @@ export function dayScene({
   eyeHead,
   lowReach,
   leanReach,
+  gatherSleeves,
   carryLoads,
   contactRoutes,
   followHand,
@@ -234,6 +236,7 @@ export function dayScene({
   if (eyeHead) trial.setup.eyeHead = true
   if (lowReach) trial.setup.lowReach = true
   if (leanReach) trial.setup.leanReach = true
+  if (gatherSleeves) trial.setup.gatherSleeves = true
   if (carryLoads) trial.setup.carryLoads = true
   if (contactRoutes) trial.setup.contactRoutes = true
   if (followHand) trial.setup.followHand = true

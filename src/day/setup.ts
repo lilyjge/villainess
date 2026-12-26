@@ -222,6 +222,7 @@ export function configuration(): Draft {
       screens: true,
       lowReach: true,
       leanReach: true,
+      gatherSleeves: true,
     }).setup,
   )
   return data

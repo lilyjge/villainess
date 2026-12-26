@@ -301,6 +301,7 @@ export class Rounds {
       eyeHead: true,
       lowReach: true,
       leanReach: true,
+      gatherSleeves: true,
       followHand: true,
       contactRoutes: true,
       carryLoads: true,

@@ -1,5 +1,5 @@
-import { Quaternion } from 'three'
-import { clamp, mix } from '../core/plan.ts'
+import { Quaternion, type Vector3 } from 'three'
+import { clamp, ease, mix } from '../core/plan.ts'
 import { Rig, v, rotation } from './rig.ts'
 
 // A vertical shaft offers three opposing contact patches. The fit uses
@@ -36,6 +36,14 @@ export function precision(
   }
 }
 
+function armSpan(rig: Rig, suffix: string) {
+  const elbow = rig.origin('Forearm' + suffix)
+  return (
+    elbow.distanceTo(rig.origin('UpperArm' + suffix)) +
+    elbow.distanceTo(rig.origin('Hand' + suffix))
+  )
+}
+
 // Angle the fingertips down without asking the two-link arm to stretch.
 // Roll the little finger away from a horizontal work surface.
 export function surfaceGrip(
@@ -45,11 +53,7 @@ export function surfaceGrip(
   delta: ReturnType<typeof v>,
   sign: number,
 ) {
-  const elbow = rig.origin('Forearm' + suffix)
-  const span =
-    elbow.distanceTo(rig.origin('UpperArm' + suffix)) +
-    elbow.distanceTo(rig.origin('Hand' + suffix)) -
-    0.0018
+  const span = armSpan(rig, suffix) - 0.0018
   const r = delta.length()
   const d = axis.length()
   const pitch = Math.atan2(-delta.y, Math.hypot(delta.x, delta.z))
@@ -66,4 +70,42 @@ export function surfaceGrip(
   const up = v(0, 1, 0).projectOnPlane(z).normalize()
   const roll = Math.atan2(upper.clone().cross(up).dot(z), upper.dot(up))
   return q.premultiply(new Quaternion().setFromAxisAngle(z, roll))
+}
+
+// A long, loose cuff hangs underneath a close reach. Turn the lining
+// out and lift the elbow as the wrist travels over the surface. Adjust
+// the wrist path before solving the arm. All distances are in metres.
+export function gatherSleeve(
+  rig: Rig,
+  suffix: string,
+  sign: number,
+  shoulder: Vector3,
+  wrist: Vector3,
+  target: Vector3,
+  contact: number,
+) {
+  const depth = ease((wrist.z - 0.24) / 0.235)
+  const across = ease((-sign * target.x + 0.07) / 0.245)
+  const high = ease((target.y - 1.15) / 0.18)
+  const arch = Math.sin(contact * Math.PI)
+
+  // Keep the fingertips clear as the palm rolls over. Maximise
+  // clearance earlier than extension and reverse on the way out.
+  const raise = 0.104 + 0.11 * across + 0.174 * high * (1 - across)
+  wrist.y += raise * arch * (1 - contact) + 0.022 * across * Math.sqrt(Math.max(0, arch))
+  wrist.z -= (0.098 + 0.019 * across + 0.029 * high * (1 - across)) * arch
+  wrist.x += sign * 0.125 * across * arch
+
+  // Reserve 8 mm at full extension for the fingers to remain curved.
+  // The remaining span on this rig covers the whole 0.6 m leaning reach.
+  const fingers = rig.origin('Grip' + suffix).distanceTo(rig.origin('Hand' + suffix))
+  const span = armSpan(rig, suffix) + fingers - 0.008
+  const strain = ease((target.distanceTo(shoulder) - span) / 0.078)
+  wrist.y += 0.123 * strain * ease(contact / 0.7)
+  wrist.z -= 0.105 * strain * ease(contact / 0.67)
+  const lift = ease((wrist.z - 0.205) / 0.245)
+  return {
+    elbow: -0.38 + 1.3 * Math.max(across * 0.84, depth) + 0.24 * depth * across,
+    cuff: rotation(0.085 + 0.955 * lift, -sign * (1.25 - 0.1 * lift), -sign * (0.08 + 0.29 * lift)),
+  }
 }
