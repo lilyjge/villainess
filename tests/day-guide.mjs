@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { walkingLimits } from '../src/core/walking.ts'
+import { hz } from '../src/world/types.ts'
 import { Replay } from '../src/day/tape.ts'
 import { entries } from '../src/day/journal.ts'
 import { audience } from '../src/day/audience.ts'
@@ -113,7 +115,15 @@ try {
       d(first, position(end)),
     )
     assert.ok(d(first, position(end)) > 1.18)
-    assert.equal(d(position(end), position(stopped)), 0)
+    // A released key lets the walker brake. The first downloaded frame
+    // may already lie partway through the stop.
+    const v = position(end).velocity
+    const speed = Math.hypot(v.x, v.z)
+    let expected = 0
+    for (let u = speed - walkingLimits.halt / hz; u > 0; u -= walkingLimits.halt / hz)
+      expected += u / hz
+    assert.ok(Math.abs(d(position(end), position(stopped)) - expected) < 1e-5)
+    assert.deepEqual(position(stopped).velocity, { x: 0, z: 0 })
     await page.keyboard.down('q')
     await page.waitForTimeout(500)
     await key('Enter')
@@ -122,7 +132,7 @@ try {
     await page.keyboard.up('q')
     const typed = await save()
     assert.ok(Math.abs(position(typed).yaw - position(end).yaw) > 0.65)
-    assert.equal(d(position(typed), position(end)), 0)
+    assert.equal(d(position(typed), position(stopped)), 0)
     assert.equal(await page.inputValue('#say'), 'wasd QWE')
     assert.equal(position(typed).active, null)
     await page.reload()
