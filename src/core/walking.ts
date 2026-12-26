@@ -13,8 +13,23 @@ export const walkingLimits = {
 export function atRestOnFoot() {
   return { x: 0, z: 0 }
 }
-export function rolling(p: { velocity?: Point }) {
-  return !!p.velocity && (p.velocity.x !== 0 || p.velocity.z !== 0)
+export function rolling(p: { velocity?: Point; spin?: number }) {
+  return !!p.spin || (!!p.velocity && (p.velocity.x !== 0 || p.velocity.z !== 0))
+}
+
+// Radians and seconds. A freely moving walker and one keeping a loaded
+// surface level use the same brake law. A sudden request to reverse can
+// still carry the body past the target before the return.
+export const pivots = {
+  free: { rate: 4.05, acceleration: 27 },
+  level: { rate: 1.48, acceleration: 3.5 },
+}
+export function turnRate(rate: number, remaining: number, dt: number, level = false) {
+  const limit = level ? pivots.level : pivots.free
+  const mag = Math.min(limit.rate, brakingLimit(Math.abs(remaining), dt, limit.acceleration))
+  const target = Math.sign(remaining) * mag
+  const next = rate + clamp(target - rate, -limit.acceleration * dt, limit.acceleration * dt)
+  return Math.abs(next) < 1e-8 ? 0 : next
 }
 
 // Semi-implicit Euler. At a trial speed v, n positive steps before

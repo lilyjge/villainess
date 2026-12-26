@@ -211,6 +211,7 @@ def setup(args):
         "balanced": True,
         "planted": True,
         "momentum": True,
+        "pivots": True,
         "interoception": True,
         "eyeHead": True,
         "lowReach": True,

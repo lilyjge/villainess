@@ -67,7 +67,8 @@ test('hold a direction across the initial pivot and combine keys without turning
   assert.ok(p.x < 12 && p.z > -10)
   assert.ok(Math.abs(angle(p.yaw + Math.PI / 4)) < 1e-8)
   keys('a', false)
-  advance(38)
+  // Allow the first lateral step to finish before checking the corrected heading.
+  advance(48)
   keys('s', false)
   // Momentum carries a small lateral component through a change of course.
   assert.ok(Math.abs(p.yaw) < 0.02)
@@ -114,7 +115,8 @@ test('pressing into a wall stops there, without revealing a detour or retrying f
   assert.deepEqual(p.queue, [])
   keys('a', false)
   keys('s', true)
-  advance(88)
+  // A half turn also has to accelerate from rest.
+  advance(94)
   keys('s', false)
   assert.ok(p.x > 11.95)
 })

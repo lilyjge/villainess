@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { hz, speed } from '../src/core/gait.ts'
-import { brakingLimit, walkingLimits, rolling } from '../src/core/walking.ts'
-import { distance, type Point } from '../src/core/plan.ts'
+import { brakingLimit, walkingLimits, rolling, pivots, turnRate } from '../src/core/walking.ts'
+import { angle, distance, type Point } from '../src/core/plan.ts'
 import { World } from '../src/world/world.ts'
 
 const room = () => ({
@@ -38,6 +38,56 @@ function trace(to: Point, trail: Point[] = []) {
   assert.ok(!w.events.some((e) => e.kind === 'fail'))
   return samples
 }
+
+test('the same acceleration bound controls short and reversing turns with and without a load', () => {
+  for (const level of [false, true])
+    for (const hz of [30, 60, 120]) {
+      const { rate, acceleration } = level ? pivots.level : pivots.free
+      for (const target of [0.001, 0.37, 1.9, -Math.PI]) {
+        let position = 0,
+          v = 0
+        for (let i = 0; i < hz * 4; i++) {
+          const step = turnRate(v, target - position, 1 / hz, level)
+          assert.ok(Math.abs(step) <= rate + 1e-7 && Math.abs(step - v) * hz <= acceleration + 1e-7)
+          position += step / hz
+          assert.ok(Math.abs(position) <= Math.abs(target) + 1e-7)
+          v = step
+        }
+        assert.ok(Math.abs(target - position) < 1e-8 && v === 0)
+      }
+      assert.ok(turnRate(rate, -0.2, 1 / hz, level) > 0)
+    }
+})
+test('a pivot has a stopping arc on cancel, survives restore and can cross the yaw seam', () => {
+  const w = new World({ ...room(), pivots: true }),
+    p = w.body('self')
+  w.enqueue(p.id, { action: 'turn', yaw: 3 })
+  w.advance(20)
+  w.cancel(p.id)
+  const from = p.yaw
+  w.enqueue(p.id, { action: 'wait', ticks: 10 })
+  const restart = new World(w.save())
+  for (let i = 0; i < 30; i++) {
+    w.step()
+    restart.step()
+    assert.deepEqual(w.state, restart.state)
+    if (p.spin) assert.equal(p.active, null)
+  }
+  assert.ok(p.yaw - from > 0.25 && p.yaw - from < 0.31)
+  w.enqueue(p.id, { action: 'turn', yaw: 3.11 }, { action: 'turn', yaw: -3.05 })
+  for (let i = 0; i < 110; i++) {
+    const before = p.yaw
+    w.step()
+    const step = angle(p.yaw - before)
+    assert.ok(step >= -1e-8 && step * hz <= pivots.free.rate + 1e-7)
+  }
+  assert.ok(Math.abs(p.yaw + 3.05) < 1e-7)
+  for (const spin of [NaN, -4.06, Infinity]) {
+    const bad = w.save()
+    bad.state.people[0].spin = spin
+    assert.throws(() => new World(bad), /turning velocity/)
+  }
+})
 
 test('the discrete stopping bound reaches the goal with no residual velocity', () => {
   for (const rate of [30, 60, 90, 120])

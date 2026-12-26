@@ -1,5 +1,5 @@
 import { angle, clamp, distance } from './plan.ts'
-import { groundedStep, rolling } from './walking.ts'
+import { groundedStep, rolling, turnRate } from './walking.ts'
 import type { Point } from './plan.ts'
 
 export const hz = 60
@@ -17,6 +17,7 @@ export type Gait = Point & {
   motion: number
   stride: number
   velocity?: Point
+  spin?: number
 }
 type Step = {
   dest?: Point
@@ -24,13 +25,14 @@ type Step = {
   rest?: readonly Point[]
   dir?: Point
   pace?: number
+  level?: boolean
   obstructed?: (to: Point) => boolean
 }
 export function advanceGait(
   body: Gait,
   dt: number,
   targetYaw: number,
-  { dest, last, rest, dir, obstructed, pace = 1 }: Step = {},
+  { dest, last, rest, dir, obstructed, level, pace = 1 }: Step = {},
 ) {
   const dist = dest ? distance(body, dest) : 0
   let arrived = false,
@@ -38,7 +40,8 @@ export function advanceGait(
     footfall = false
   const diff = angle(targetYaw - body.yaw)
   const maxTurn = 4.05 * dt
-  const step = clamp(diff, -maxTurn, maxTurn)
+  if (body.spin !== undefined) body.spin = turnRate(body.spin, diff, dt, level)
+  const step = body.spin === undefined ? clamp(diff, -maxTurn, maxTurn) : body.spin * dt
   body.yaw = angle(body.yaw + step)
   body.turn += (step / Math.max(dt, 1e-5) - body.turn) * (1 - Math.exp(-14 * dt))
   const ready = Math.abs(diff) < 0.43

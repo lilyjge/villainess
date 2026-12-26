@@ -49,6 +49,12 @@ export function localStart(cast: Person[], setting: Setting | undefined, current
         : atRestOnFoot()
     }
   }
+  if (!moment.pivots) {
+    // Legacy recordings saved only an animation signal for turning.
+    // Keep the recorded heading and build a physical rate from rest.
+    moment.pivots = true
+    for (const p of moment.people) p.spin = 0
+  }
   moment.contactRoutes = true
   moment.carryLoads = true
   if (!moment.interoception) {

@@ -86,6 +86,7 @@ export type Room = {
   balanced?: boolean
   planted?: boolean
   momentum?: boolean
+  pivots?: boolean
   interoception?: boolean
   eyeHead?: boolean
   lowReach?: boolean

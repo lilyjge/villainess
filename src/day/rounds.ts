@@ -367,6 +367,7 @@ export class Rounds {
       balanced: true,
       planted: true,
       momentum: true,
+      pivots: true,
       interoception: true,
       eyeHead: true,
       lowReach: true,

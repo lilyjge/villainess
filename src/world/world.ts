@@ -1,5 +1,5 @@
 import { clamp, distance, type Point } from '../core/plan.ts'
-import { atRestOnFoot, rolling, walkingLimits } from '../core/walking.ts'
+import { atRestOnFoot, pivots, rolling, walkingLimits } from '../core/walking.ts'
 import { advanceGait, durations } from '../core/gait.ts'
 import {
   bearingTo,
@@ -169,6 +169,7 @@ function initial(data: Setup, life: number): State {
     ...(room.interoception ? { work: atEase() } : {}),
     ...(room.planted ? { feet: standing(p) } : {}),
     ...(room.momentum ? { velocity: atRestOnFoot() } : {}),
+    ...(room.pivots ? { spin: 0 } : {}),
     ...(room.balanced ? { carriage: { release: 0, swing: 0 } } : {}),
     revision: 0,
     stride: 0,
@@ -268,6 +269,16 @@ export class World {
           : p.velocity !== undefined
       )
         throw Error('Invalid ground velocity')
+      if (
+        s.pivots
+          ? s.pivots !== true ||
+            !s.momentum ||
+            p.spin === undefined ||
+            !Number.isFinite(p.spin) ||
+            Math.abs(p.spin) > pivots.free.rate + 1e-6
+          : p.spin !== undefined
+      )
+        throw Error('Invalid turning velocity')
       if (s.eyeHead ? s.eyeHead !== true || !validAim(p) : p.neck !== undefined)
         throw Error('Invalid head aim')
       if (s.interoception ? s.interoception !== true || !validWork(p.work) : p.work !== undefined)
@@ -742,11 +753,13 @@ export class World {
           stride: p.stride,
           motion: p.motion,
           turn: p.turn,
+          ...(p.spin !== undefined ? { spin: 0 } : {}),
           ...(p.velocity ? { velocity: atRestOnFoot() } : {}),
         }
       : undefined
     let attempt: Point | undefined
     const { blocked, arrived, footfall, diff } = advanceGait(p, 1 / hz, steer?.yaw ?? yaw, {
+      level: !!p.steady,
       dest: steer ? { x: p.x + Math.sin(steer.yaw), z: p.z + Math.cos(steer.yaw) } : dest,
       pace: p.work ? (guidedPace ?? steer?.pace ?? 1) * comfort(p) : (guidedPace ?? steer?.pace),
       last: a.path.length === 1,
@@ -855,7 +868,7 @@ export class World {
     if (guidedPace !== undefined) return false
     if (arrived) a.path.shift()
     if (dest && !a.path.length) p.last = 'arrive'
-    return dest ? !a.path.length : Math.abs(diff) < 0.02
+    return dest ? !a.path.length : Math.abs(diff) < (p.spin === undefined ? 0.02 : 1e-7) && !p.spin
   }
   // A cancelled walk can take another step before stopping. Keep the
   // same vetoes on ground, contact and carried loads during braking.
@@ -864,8 +877,17 @@ export class World {
       advanceGait(p, 1 / hz, p.yaw)
       return
     }
-    const before = { x: p.x, z: p.z, motion: p.motion, stride: p.stride }
+    const before = {
+      x: p.x,
+      z: p.z,
+      motion: p.motion,
+      stride: p.stride,
+      yaw: p.yaw,
+      turn: p.turn,
+      ...(p.spin !== undefined ? { spin: 0 } : {}),
+    }
     const { footfall } = advanceGait(p, 1 / hz, p.yaw, {
+      level: !!p.steady,
       obstructed: (to) => !this.nav.clearPath(p, to) || blocksStep(this.state, p, to),
     })
     const resistance = p.steady && advanceHands(this.state, p, true)
