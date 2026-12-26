@@ -6,6 +6,7 @@ remain replayable, including their exact text and order of properties.
 
 from functools import partial
 
+from .brief import BRIEF, EDITION, DailyChoice
 from .cognition import GUIDANCE, VOICES, Attention, SituatedTurn
 from .expression import FACIAL_MOVEMENT, VisibleChoice
 from .head import HEAD_MOVEMENT, HeadChoice
@@ -85,6 +86,17 @@ SITUATED = (
 
 
 def configure(session, config):
+    _recorded_contract(session, config)
+    edition = config.get("guidance")
+    if edition is None:
+        return
+    if edition != EDITION or session.reply is not WritingChoice:
+        raise ValueError("Unknown or incomplete guidance edition")
+    session.instructions = BRIEF
+    session.reply = DailyChoice
+
+
+def _recorded_contract(session, config):
     scene, timing = config["scene"], config["schedule"]
     if "setting" in scene:
         session.instructions = "You are one person. " + PERSON + session.context

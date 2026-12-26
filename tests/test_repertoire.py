@@ -1,12 +1,17 @@
 """Every recorded prefix has its original schema and instructions."""
 
 import unittest
+from copy import deepcopy
 from types import SimpleNamespace
 
+from host.brief import BRIEF, EDITION, DailyChoice, without_labels
 from host.day import Day
 from host.locomotion import CourtChoice, ExchangeChoice
 from host.perspective import PersonalChoice, PerspectiveTurn
 from host.repertoire import SITUATED, CourtTurn, configure
+from host.store import compact
+from host.writing import WritingChoice
+from tests.brief import contract, current
 
 
 def selected(flags, memory="situated"):
@@ -25,6 +30,32 @@ class Contracts(unittest.TestCase):
         self.assertTrue(legacy.instructions.startswith("You are one person."))
         with self.assertRaisesRegex(ValueError, "Unknown memory"):
             selected({}, "unknown")
+
+    def test_daily_guide_keeps_every_action_and_order(self):
+        full, brief = current()
+        self.assertIs(full.reply, WritingChoice)
+        self.assertIs(brief.reply, DailyChoice)
+        self.assertEqual(brief.instructions, BRIEF)
+        self.assertLess(len(BRIEF), len(full.instructions) / 2)
+        self.assertEqual(brief.turn_type.keywords, full.turn_type.keywords)
+        canonical = full.reply.model_json_schema()
+        schema = brief.reply.model_json_schema()
+        self.assertEqual(compact(without_labels(canonical)), compact(schema))
+        self.assertLess(len(compact(schema)), len(compact(canonical)))
+        self.assertEqual(full.reply.model_json_schema(), canonical)
+        self.assertTrue(schema["$defs"]["Write"]["additionalProperties"] is False)
+        self.assertEqual(schema["$defs"]["Write"]["properties"]["size"]["minimum"], 0.012)
+
+    def test_bad_edition_and_partial_schema(self):
+        for edition in ["unknown", EDITION]:
+            with self.assertRaisesRegex(ValueError, "guidance"):
+                contract({"guidance": edition, "scene": {}, "schedule": {}})
+
+    def test_preserve_properties_named_title(self):
+        original = {"title": "Record", "properties": {"title": {"title": "Book", "type": "string"}}}
+        before = deepcopy(original)
+        self.assertEqual(without_labels(original), {"properties": {"title": {"type": "string"}}})
+        self.assertEqual(original, before)
 
     def test_prefixes_have_distinct_schemas_and_extend_prior_text(self):
         flags = {"interpretation": True}

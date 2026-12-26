@@ -11,6 +11,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .brief import EDITION
 from .character import Session
 from .cognition import SituatedTurn
 from .court import finish
@@ -163,6 +164,7 @@ def setup(args):
     return {
         "scene": scene,
         "memory": memory,
+        **({"guidance": EDITION} if situated else {}),
         "backgrounds": [
             {"identity": p["identity"], "sections": [{"title": "My duties", "text": p["goal"]}]}
             for p in cast

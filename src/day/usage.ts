@@ -1,14 +1,17 @@
 import type { Tape } from './tape.ts'
 
-// Budgeting example calibrated to the five-person Qing session. Includes
-// the two initial image probes. The call ceiling is the hard constraint.
+// Approximate planning range, not a bound. See docs/day.md for the earlier
+// receipt distribution, two image probes and the new text-size adjustment.
 export function forecast(people: number, seconds: number, gap: number, cap: number) {
   const turns = people * Math.ceil(seconds / gap)
   const calls = Math.min(cap, 2 + Math.ceil(turns * 1.15))
+  const checks = Math.min(calls, 2)
+  const billed = calls - checks
   return {
     turns,
     calls,
-    thousand: Math.round(3.4 * calls),
+    lowK: Math.floor(0.25 * checks + 3.1 * billed),
+    highK: Math.ceil(0.27 * checks + 5.1 * billed),
     storage: Math.ceil((people * seconds * 1.3) / 10) * 10,
     limited: cap < turns + 2,
   }

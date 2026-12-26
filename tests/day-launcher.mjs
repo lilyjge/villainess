@@ -82,6 +82,7 @@ try {
   assert.equal(await page.inputValue('#name'), '常在')
   await page.fill('#seconds', live ? '90' : '15')
   await page.fill('#limit', live ? '145' : '11')
+  if (!live) assert.match(await page.innerText('#estimate'), /11 calls, 28–47k tokens/)
   await page.screenshot({ path: dir + '/launcher.jpg' })
   await click(live ? '#begin' : '#rehearse')
   await page.waitForSelector('#seek:visible', { timeout: 45000 })

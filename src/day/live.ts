@@ -40,7 +40,7 @@ export function connect(
       seconds = number('seconds'),
       gap = number('interval'),
       cap = number('limit')
-    const { turns, calls, storage, thousand, limited } = forecast(people, seconds, gap, cap)
+    const { turns, calls, storage, lowK, highK, limited } = forecast(people, seconds, gap, cap)
     estimate.textContent = [people, seconds, gap, cap].every(
       (n) => Number.isSafeInteger(n) && n > 0,
     )
@@ -48,15 +48,18 @@ export function connect(
         turns +
         ' decisions across ' +
         people +
-        ' residents. A similar run could use about ' +
+        ' residents. Subscription estimate · ' +
         calls +
         ' calls, ' +
-        thousand +
+        lowK +
+        '–' +
+        highK +
         'k tokens and ' +
         storage +
         (compact.checked
           ? ' MB while recording. Keeps decision images and private text. Rebuilding full histories needs the same code and renderer.'
-          : ' MB of local storage. Actual use varies.') +
+          : ' MB of local storage.') +
+        ' Token use can fall outside this estimate.' +
         (limited ? ' The cap allows fewer calls than the potential decisions.' : '')
       : 'Use positive whole numbers.'
   }
@@ -128,7 +131,12 @@ export function connect(
               ? 'Live'
               : 'Rehearsing'
       const cost = model
-        ? (change.usage.attempts ?? 0) + ' / ' + change.spec.limit + ' calls'
+        ? (change.usage.attempts ?? 0) +
+          ' / ' +
+          change.spec.limit +
+          ' calls · ' +
+          (change.usage.tokens ?? 0).toLocaleString() +
+          ' tokens reported'
         : 'No calls'
       // Keep the full editable cast when only a subset joined this run.
       update(stream, !done, status + ' · ' + cost, launched !== change.id)
