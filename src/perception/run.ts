@@ -7,7 +7,10 @@ import { Attention, type Focus, type Sample, type Selection } from './attention.
 import type { Context, Cue, Sight } from './evidence.ts'
 import { encode } from './adapter.ts'
 
+export type Stay = { place: string; seconds: number; againAfter?: number }
 export type Profile = {
+  // Optional local routine data. Kept out of channel.context and model requests.
+  stays?: Stay[]
   context: Context
   favourite?: string
   callWords?: string[]

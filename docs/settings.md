@@ -8,6 +8,8 @@ Switching to either court preset restores the palace. If an imported cast rememb
 
 The preview [chooses among known places](cognition.md#choosing-where-to-go) with a repeatable seed, personal preferences and recent experience. Restart repeats it. The opening **Routines** view also has optional scripted words and a delivery from the gallery file. A recorded rehearsal in the launcher uses the full private camera, clock and recording system with a simple walk-and-look controller. Neither local mode interprets the free-text goals. A previous recording remains available via **Recording** while previewing a new setup.
 
+For local activity add a list such as `"stays": [{"place":"Back","seconds":20,"againAfter":90},{"place":"Bench","seconds":12}]` to a resident. Both places must be known. Durations are whole seconds from 1 to 3600. Omit `againAfter` for one planned stay. The order is free. The local routine may prefer rest, choose a shorter trip or return to an interrupted stay. Recordings store the cast with this data. Starting a new local copy of a recording starts a fresh routine.
+
 The palace is one set of starting data. [A small workroom](../tests/fixtures/workroom.json) uses the same people, clocks, sensory contracts, physical actions and replay in a room beyond the gallery's bounds. It is a geometry fixture built from the existing meshes. Run this from the project root with a fresh output folder.
 
 ```sh

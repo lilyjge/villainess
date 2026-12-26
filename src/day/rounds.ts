@@ -40,6 +40,7 @@ export class Habit {
   private respond?: Sound
   private acknowledge?: number
   private lastSignal = -600
+  private settled?: string
   private jobClosed = false
   private seed: number
   private person: Pick<Routine, 'words' | 'rounds' | 'delivery'>
@@ -160,6 +161,35 @@ export class Habit {
       return
     }
     if (!this.destination) {
+      const stay = !job && this.visits.staying(tick, p)
+      if (stay) {
+        const target = this.places[stay.place]
+        if (this.settled !== stay.place) {
+          this.settled = stay.place
+          if (!p.support) {
+            issue({ action: 'turn', yaw: target.yaw ?? p.yaw })
+            if (target.rest && distance(p, target) < 0.08) issue({ action: 'sit', at: target.rest })
+          }
+        }
+        this.activity = (p.support ? 'Resting at ' : 'Spending time at ') + stay.place.toLowerCase()
+        // Look around in short bouts so a fresh sound or meeting can
+        // take priority. Do not queue the rest of the intended stay.
+        const center = this.random() < 0.45
+        const yaw = (this.random() - 0.5) * (center ? 0.32 : 1.6)
+        const pitch = (center ? (target.pitch ?? 0.08) : 0.02) + (this.random() - 0.42) * 0.29
+        issue(
+          look(yaw, pitch),
+          wait(Math.min(stay.ticks, 53 + Math.floor(this.random() ** 2 * 245))),
+        )
+        return
+      }
+      if (this.settled) {
+        this.settled = undefined
+        if (p.support) {
+          issue(look(), { action: 'stand' })
+          return
+        }
+      }
       if (job) this.destination = carrying ? job.to : job.from
       else {
         if (this.person.rounds) {
@@ -218,6 +248,11 @@ export class Habit {
         },
         look(),
       )
+    } else if (this.choice?.reason === 'stay' || this.choice?.reason === 'resume') {
+      this.settled = this.destination
+      this.activity = 'Arriving at ' + this.destination.toLowerCase()
+      if (target.rest && distance(p, target) < 0.08) issue({ action: 'sit', at: target.rest })
+      issue(look(0, target.pitch), wait(45))
     } else if (target.rest && distance(p, target) < 0.08) {
       this.activity = 'Resting at ' + this.destination.toLowerCase()
       issue(
@@ -251,6 +286,7 @@ export class Habit {
     this.greeting.clear()
     this.looking.clear()
     this.choice = undefined
+    this.settled = undefined
     this.destination = ''
     this.activity = ''
   }

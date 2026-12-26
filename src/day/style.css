@@ -391,6 +391,7 @@ summary {
 }
 #placement,
 #knowledge,
+#stays,
 #layout {
   font-size: 13px;
 }
@@ -407,6 +408,25 @@ summary {
   height: 36px;
   padding: 3px;
   cursor: pointer;
+}
+#stayRows > div {
+  display: grid;
+  grid-template-columns: minmax(76px, 1fr) minmax(94px, 1.3fr) auto;
+  gap: 4px 10px;
+  align-items: end;
+  padding: 8px 0 12px;
+  border-top: 1px solid var(--line);
+}
+#stayRows strong {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+#stayRows label {
+  margin: 0;
+}
+#stayRows button {
+  font-size: 12px;
+  padding-inline: 9px;
 }
 #knowledge > div {
   display: grid;

@@ -4,6 +4,13 @@ import { visualWorker } from '../scripts/visual-worker.mjs'
 import assert from 'node:assert/strict'
 import qing from '../src/day/qing.json' with { type: 'json' }
 await visualWorker(async (page) => {
+  for (const sideRoom of [false, true]) await follow(page, sideRoom)
+})
+
+async function follow(page, sideRoom) {
+  // Keep the straight walk for comparison and follow the current
+  // messenger independently through her turn toward reception.
+  const people = sideRoom ? qing : qing.map(({ stays, ...role }) => role)
   const rows = await page.evaluate(async (qing) => {
     const { Rounds } = await import('/src/day/rounds.ts')
     const { Practice } = await import('/src/day/practice.ts')
@@ -24,6 +31,7 @@ await visualWorker(async (page) => {
       eyes.arrange(s)
       for (let i = 0; i < t; i++) control.step()
       const probes = []
+      const startRange = Math.hypot(p.x - q.x, p.z - q.z)
       for (let n = 0; n <= 320; n += 10) {
         const initial = n === 0
         if (!initial) for (let j = 0; j < 10; j++) control.step()
@@ -61,10 +69,12 @@ await visualWorker(async (page) => {
           error: +a.error.toFixed(2),
           vertical: +a.vertical.toFixed(2),
           advance: +(0.05 - p.z).toFixed(2),
+          across: +(-0.65 - p.x).toFixed(2),
+          closing: +(startRange - Math.hypot(p.x - q.x, p.z - q.z)).toFixed(2),
         })
     }
     return rows
-  }, qing)
+  }, people)
   console.table(rows)
   for (const move of [true, false]) {
     const live = rows.filter((r) => r.move === move)
@@ -75,7 +85,12 @@ await visualWorker(async (page) => {
       live.length,
     )
     assert.equal(live.length, 20)
-    if (move) {
+    if (move && sideRoom) {
+      assert.ok(live.every((r) => !r.stray && r.advance > 1 && r.closing > 0))
+      assert.ok(
+        live.filter((r) => r.y === 1.23 && r.lost === undefined && r.across > 0.5).length >= 3,
+      )
+    } else if (move) {
       assert.ok(live.every((r) => !r.stray && r.advance > 4.2))
       assert.ok(live.filter((r) => r.lost === undefined).length >= 16)
       assert.ok(
@@ -83,4 +98,4 @@ await visualWorker(async (page) => {
       )
     }
   }
-})
+}

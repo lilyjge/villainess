@@ -6,7 +6,11 @@ import type { Sensation } from '../world/effort.ts'
 
 type Places = NonNullable<Profile['destinations']>
 type Stop = { place: string; tick: number }
-type Choice = { place: string; reason: 'rest' | 'preferred' | 'explore' | 'return' }
+type Choice = {
+  place: string
+  reason: 'rest' | 'preferred' | 'explore' | 'return' | 'stay' | 'resume'
+}
+type Plan = { ticks: number; left: number; interval: number; due: number }
 const near = 0.85
 
 // The observer's familiar landmarks, own motion and sensed effort are
@@ -20,15 +24,26 @@ export class Visits {
   private seed: number
   private sought?: string
   private sampled = -Infinity
+  private plans = new Map<string, Plan>()
 
-  constructor(profile: Pick<Profile, 'destinations' | 'favourite'>, seed = 109) {
+  constructor(profile: Pick<Profile, 'destinations' | 'favourite' | 'stays'>, seed = 109) {
     this.places = profile.destinations ?? {}
     this.favourite = profile.favourite
+    for (const stay of profile.stays ?? []) {
+      const ticks = stay.seconds * hz
+      this.plans.set(stay.place, {
+        ticks,
+        left: ticks,
+        interval: (stay.againAfter ?? Infinity) * hz,
+        due: 0,
+      })
+    }
     this.seed = seed
   }
 
   sample(tick: number, p: Point, walking: boolean) {
     if (tick - this.sampled > 10) this.since = undefined
+    const elapsed = tick - this.sampled
     this.sampled = tick
     if (walking) {
       this.since = undefined
@@ -48,7 +63,25 @@ export class Visits {
     else if (tick - this.since.tick >= 0.75 * hz) {
       this.stops.set(name, tick)
       this.failed.delete(name)
+      // Count actual stationary samples. A detour, a walk through the area,
+      // or time spent elsewhere cannot finish a pending visit.
+      const plan = this.plans.get(name)
+      if (plan && plan.due <= tick && elapsed > 0) {
+        plan.left -= Math.min(elapsed, tick - plan.due)
+        if (plan.left <= 0) {
+          plan.left = plan.ticks
+          plan.due = tick + plan.interval
+        }
+      }
     }
+  }
+
+  staying(tick: number, p: Point) {
+    if (!this.since || tick < this.sampled || tick - this.sampled > 10) return
+    const { place } = this.since
+    const plan = this.plans.get(place)
+    if (plan && plan.due <= tick && distance(p, this.places[place]) < near)
+      return { place, ticks: plan.left }
   }
 
   // The last few actual pauses. Passing through, requesting a journey
@@ -78,6 +111,7 @@ export class Visits {
   // Only for local routines. A reasoning model sees the stops it made
   // and an optional preference. It decides its next move for itself.
   choose(tick: number, p: Point, effort?: Sensation[]): Choice | undefined {
+    if (this.staying(tick, p)) return
     const tired = effort?.includes('legs tiring') || effort?.includes('breathing hard')
     const exerted = tired || effort?.includes('legs working')
     if (
@@ -102,7 +136,9 @@ export class Visits {
       const d = distance(p, mark)
       // Avoid stopping in a doorway for leisure. It stays available to
       // an explicit walk, assigned routine or a resident who prefers it.
-      if (mark.passage && place !== this.favourite) continue
+      const plan = this.plans.get(place)
+      const visit = plan && plan.due <= tick ? plan : undefined
+      if (mark.passage && place !== this.favourite && !visit) continue
       if (d < near || tick - (this.failed.get(place) ?? -Infinity) < 14 * hz) continue
       const elapsed = (tick - (this.stops.get(place) ?? -Infinity)) / hz
       // Novel destinations can be attractive. Interest in revisiting a
@@ -115,13 +151,19 @@ export class Visits {
       this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
       const variation = 0.63 * (this.seed / 4294967296)
       const cost = Math.min(22, d) * (tired ? 0.065 : exerted ? 0.038 : 0.019)
-      const score = novelty + rest + preference + variation - cost
+      // Fresh plans compete with fatigue and nearby opportunities.
+      // A partially completed stay is easier to return to just after
+      // leaving. Remember the outstanding work beyond that short boost.
+      const resume = visit && visit.left < visit.ticks
+      const purpose = visit ? 2.1 + (resume ? 1.35 * Math.exp(-elapsed / 40) : 0) : 0
+      const score = novelty + rest + preference + variation + purpose - cost
       if (score > best) {
         best = score
-        chosen = {
-          place,
-          reason: rest ? 'rest' : preference > 0 ? 'preferred' : fresh ? 'explore' : 'return',
-        }
+        let reason: Choice['reason'] = fresh ? 'explore' : 'return'
+        if (visit) reason = resume ? 'resume' : 'stay'
+        else if (rest) reason = 'rest'
+        else if (preference > 0) reason = 'preferred'
+        chosen = { place, reason }
       }
     }
     return chosen

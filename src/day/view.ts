@@ -1,4 +1,5 @@
 import './style.css'
+import { hz } from '../core/gait.ts'
 import { feltWork } from '../world/effort.ts'
 import { use, edit, configuration } from './setup.ts'
 import { ActionCamera } from './camera.ts'
@@ -562,6 +563,8 @@ async function start() {
     }
     const route = (reason: NonNullable<Turn['routeReason']>, place: string) =>
       ({
+        stay: 'Planned visit',
+        resume: 'Returning to finish a visit',
         rest: 'Seeking a rest',
         preferred: 'Favorite place',
         explore: 'Exploring',
@@ -761,6 +764,11 @@ async function start() {
             : mind.activity || 'At rest'
       rememberMotion(mind.silent.recent(now))
       rememberFacing(mind.greeting.facing.recent(now))
+      const stay = mind.visits.staying(now, body)
+      if (stay) {
+        heading(focus, 'Local plan')
+        line(now, stay.place + ' · about ' + Math.ceil(stay.ticks / hz) + 's left', focus)
+      }
       rememberStops(mind.visits.recent(now))
       $('#earlier').textContent = 'Overheard'
       notes.replaceChildren()

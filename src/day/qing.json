@@ -1,6 +1,10 @@
 [
   {
     "role": "常在",
+    "stays": [
+      { "place": "Courtyard", "seconds": 13, "againAfter": 65 },
+      { "place": "Plum tree", "seconds": 42, "againAfter": 52 }
+    ],
     "callWords": ["常在"],
     "familiar": [1],
     "identity": "我住在清宫内廷，位分是常在。平日喜静，与近身宫女相熟。说话用中文。",
@@ -8,6 +12,11 @@
   },
   {
     "role": "近身宫女",
+    "stays": [
+      { "place": "Courtyard", "seconds": 21, "againAfter": 48 },
+      { "place": "Garden rail", "seconds": 15, "againAfter": 100 },
+      { "place": "North hall", "seconds": 18, "againAfter": 160 }
+    ],
     "callWords": ["近身宫女"],
     "familiar": [0],
     "identity": "我是服侍常在的宫女，常随她出门。说话用中文。",
@@ -15,6 +24,11 @@
   },
   {
     "role": "掌事姑姑",
+    "stays": [
+      { "place": "Chamber", "seconds": 12, "againAfter": 132 },
+      { "place": "Reception room", "seconds": 16, "againAfter": 140 },
+      { "place": "North hall", "seconds": 30, "againAfter": 155 }
+    ],
     "callWords": ["掌事姑姑"],
     "familiar": [],
     "identity": "我是管这处院落日常事务的掌事姑姑。说话用中文。",
@@ -22,6 +36,10 @@
   },
   {
     "role": "传话宫女",
+    "stays": [
+      { "place": "Reception room", "seconds": 17, "againAfter": 115 },
+      { "place": "North walk", "seconds": 26, "againAfter": 140 }
+    ],
     "callWords": ["传话宫女"],
     "familiar": [],
     "identity": "我是别处来传话的宫女，对这里的人还不熟悉。说话用中文。",
@@ -29,6 +47,10 @@
   },
   {
     "role": "当值宫女",
+    "stays": [
+      { "place": "Moon gate", "seconds": 48, "againAfter": 25 },
+      { "place": "Gallery", "seconds": 8, "againAfter": 60 }
+    ],
     "callWords": ["当值宫女"],
     "familiar": [2],
     "identity": "我今日在月门附近当值，认得掌事姑姑。说话用中文。",

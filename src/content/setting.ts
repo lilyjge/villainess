@@ -5,6 +5,7 @@ import type { Room, Spawn, XYZ } from '../world/types.ts'
 import { navigationFor } from '../world/geometry.ts'
 import { furnishDoors, type NamedDoorway } from './doorway.ts'
 import { furnishHalls, type Pavilion } from './pavilion.ts'
+import type { Stay } from '../perception/run.ts'
 import type { Trial } from './recordings.ts'
 
 export type Mark = Point & { yaw: number; pitch?: number; rest?: XYZ; passage?: boolean }
@@ -24,6 +25,7 @@ export type Person = {
   callWords?: string[]
   knownPlaces?: string[]
   favourite?: string
+  stays?: Stay[]
   startAt?: string
   fabric?: number
   routine?: boolean
@@ -44,7 +46,29 @@ export function profiles(data: Person[], capacity = 5): Person[] {
     )
       throw Error('Expected a short role, background and goal.')
     const result: Person = { role, identity, goal }
-    const { callWords } = profile
+    const { callWords, stays } = profile
+    if (stays != null) {
+      const duration = (n: number) => Number.isSafeInteger(n) && n >= 1 && n <= 3600
+      if (
+        !Array.isArray(stays) ||
+        stays.length > 100 ||
+        stays.some(
+          (s) =>
+            !s ||
+            typeof s.place !== 'string' ||
+            s.place.length > 100 ||
+            !s.place.trim() ||
+            !duration(s.seconds) ||
+            (s.againAfter !== undefined && !duration(s.againAfter)),
+        ) ||
+        new Set(stays.map((s) => s.place)).size !== stays.length
+      )
+        throw Error('Use each place once, with times from 1 to 3600 seconds.')
+      if (stays.length)
+        result.stays = stays.map(({ place, seconds, againAfter }) =>
+          againAfter === undefined ? { place, seconds } : { place, seconds, againAfter },
+        )
+    }
     if (callWords != null) {
       if (
         !uniqueList(
@@ -157,6 +181,8 @@ export function populate(setting: Setting, residents: Person[]): Trial {
         throw Error('Unknown place in personal background')
       if (person.favourite && !known.includes(person.favourite))
         throw Error('Choose a favourite among the places known to ' + person.role + '.')
+      if (person.stays?.some((s) => !known.includes(s.place)))
+        throw Error('Set local stays only at places known to ' + person.role + '.')
       const familiar = new Map<string, string>()
       people.forEach((other, j) => {
         if (other.voice && (!person.familiar || person.familiar.includes(j)))
@@ -170,6 +196,7 @@ export function populate(setting: Setting, residents: Person[]): Trial {
           familiar,
           ...(person.callWords?.length ? { callWords: [...person.callWords] } : {}),
           ...(person.favourite ? { favourite: person.favourite } : {}),
+          ...(person.stays ? { stays: structuredClone(person.stays) } : {}),
           destinations,
         },
       ]

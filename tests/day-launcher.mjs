@@ -96,6 +96,10 @@ try {
   const cast = JSON.parse(await readFile(await file.path(), 'utf8'))
   assert.equal(cast[2].goal, '到廊下走走。')
   assert.equal(cast[2].routine, true)
+  assert.deepEqual(
+    cast[2].stays.map((s) => s.place),
+    ['Reception room', 'North hall'],
+  )
   assert.equal(cast[2].favourite, 'Moon gate')
   assert.equal(cast[1].routine, undefined)
   assert.deepEqual(cast[2].familiar, [0])

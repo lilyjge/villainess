@@ -160,7 +160,7 @@ export type Turn = {
   possibleFrontalView?: FacingCue
   possibleAddress?: { heardAt: number; bearing: 'left' | 'right' | 'ahead' | 'behind' }
   recentStops?: { place: string; tick: number }[]
-  routeReason?: 'rest' | 'preferred' | 'explore' | 'return'
+  routeReason?: 'rest' | 'preferred' | 'explore' | 'return' | 'stay' | 'resume'
   dialogue?: { tick: number; words?: string; speaker?: string; similarVoiceAt?: number }[]
   notes?: { aim: string; text: string; state: string }[]
   focus?: Reminder[]
@@ -325,7 +325,9 @@ export function readTape(t: Tape) {
           ))) ||
       (turn.routeReason !== undefined &&
         (!turn.action?.place ||
-          !['rest', 'preferred', 'explore', 'return'].includes(turn.routeReason))) ||
+          !['rest', 'preferred', 'explore', 'return', 'stay', 'resume'].includes(
+            turn.routeReason,
+          ))) ||
       (turn.action?.action === 'sequence' &&
         (!Array.isArray(turn.action.sequence) ||
           turn.action.sequence.length < 2 ||

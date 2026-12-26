@@ -10,7 +10,8 @@ import workshop from './fixtures/workroom.json' with { type: 'json' }
 const seeds = Number(process.argv[2] ?? 5)
 assert.ok(Number.isSafeInteger(seeds) && seeds >= 1)
 for (const [cast, setting, name] of [
-  [qing, undefined, 'Plum tree'],
+  // Isolate preference from scheduled visits to the same place.
+  [qing.map(({ stays, ...person }) => person), undefined, 'Plum tree'],
   [workers, workshop, 'Back'],
 ]) {
   const totals = []

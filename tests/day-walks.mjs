@@ -18,13 +18,16 @@ function series(passing) {
     stopped = 0,
     arrivals = 0,
     nearest = Infinity
-  for (const people of [cast, qing]) {
+  // Retain the equally free walkers from the original passage comparison.
+  // --stays exercises the current routine preset including the north hall.
+  const plan = process.argv.includes('--stays')
+  for (const people of [cast, plan ? qing : qing.map(({ stays, ...role }) => role)]) {
     for (let seed = first; seed < first + count; seed++) {
       const run = new Rounds(
         people,
         seed,
         undefined,
-        process.argv.includes('--hall') || process.argv.includes('--bench'),
+        plan || process.argv.includes('--hall') || process.argv.includes('--bench'),
         process.argv.includes('--bench'),
       )
       const { world } = run

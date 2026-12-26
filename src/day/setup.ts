@@ -2,6 +2,7 @@ import qing from './qing.json' with { type: 'json' }
 import { cast, dayScene, fabrics, palacePlaces, doorPlaces } from './room.ts'
 import { furnishDoors } from '../content/doorway.ts'
 import { profiles, type Person, type Setting } from '../content/setting.ts'
+import { editStays } from './stays.ts'
 import { World } from '../world/world.ts'
 
 const places = { ...palacePlaces, ...doorPlaces }
@@ -86,10 +87,15 @@ export function edit(seat: number) {
     if (p.favourite && (!names.includes(p.favourite) || !known.includes(p.favourite)))
       favourite.add(new Option('Unavailable · ' + p.favourite, p.favourite))
     favourite.value = p.favourite ?? ''
+    editStays(
+      p,
+      known.filter((n) => names.includes(n)),
+    )
   }
   boxes('knownPlaces', options, p.knownPlaces, (values) => {
     p.knownPlaces = values
     if (p.favourite && !values.includes(p.favourite)) delete p.favourite
+    if (p.stays) p.stays = p.stays.filter((s) => values.includes(s.place))
     refresh()
   })
   refresh()
@@ -181,6 +187,18 @@ function validCast(size: number) {
     edit(invalid)
     throw Error('Please complete all three fields.')
   }
+  const mistake = data.findIndex((p) =>
+    p.stays?.some((s) =>
+      [s.seconds, s.againAfter].some(
+        (n) => n !== undefined && (!Number.isInteger(n) || n < 1 || n > 3600),
+      ),
+    ),
+  )
+  if (mistake >= 0) {
+    edit(mistake)
+    el<HTMLDetailsElement>('stays').open = true
+    throw Error('Use whole seconds from 1 to 3600 for local visits.')
+  }
   return profiles(data)
 }
 export function configuration(): Draft {
@@ -210,6 +228,16 @@ export function configuration(): Draft {
     edit(unavailable)
     el<HTMLDetailsElement>('knowledge').open = true
     throw Error('Choose a favorite among this resident’s known places.')
+  }
+  const missingStop = residents.findIndex((p) =>
+    p.stays?.some(
+      (s) => !Object.hasOwn(names, s.place) || (p.knownPlaces && !p.knownPlaces.includes(s.place)),
+    ),
+  )
+  if (missingStop >= 0) {
+    edit(missingStop)
+    el<HTMLDetailsElement>('stays').open = true
+    throw Error('Remove unavailable visits for this layout or restore the original layout.')
   }
   const data = { residents, setting }
   new World(

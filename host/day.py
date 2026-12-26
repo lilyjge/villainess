@@ -29,6 +29,13 @@ from .usage import SEAT, TOKEN_STOP, breakdown, budget_used, estimated, meter
 from .worker import worker
 
 
+class Stay(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+    place: str = Field(min_length=1, max_length=100)
+    seconds: int = Field(ge=1, le=3600)
+    againAfter: int | None = Field(default=None, ge=1, le=3600)
+
+
 class Resident(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
     role: str = Field(min_length=1, max_length=50)
@@ -41,6 +48,7 @@ class Resident(BaseModel):
     startAt: str | None = Field(default=None, min_length=1, max_length=100)
     fabric: int | None = Field(default=None, ge=0, le=0xFFFFFF)
     routine: bool | None = None
+    stays: list[Stay] | None = Field(default=None, max_length=100)
     familiar: list[Annotated[int, Field(ge=0, lt=5)]] | None = Field(default=None, max_length=5)
     knownPlaces: list[Annotated[str, Field(min_length=1, max_length=100)]] | None = Field(
         default=None, max_length=100
@@ -221,7 +229,8 @@ def setup(args):
             decorate=True, responsive=True, northHall=True, bench=True, screens=True, joinery=True
         )
     if "setting" in scene or any(
-        {"knownPlaces", "familiar", "favourite", "startAt", "fabric", "callWords"} & p.keys()
+        {"knownPlaces", "familiar", "favourite", "startAt", "fabric", "callWords", "stays"}
+        & p.keys()
         for p in cast
     ):
         check = subprocess.run(

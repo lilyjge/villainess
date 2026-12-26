@@ -48,9 +48,13 @@ class Court(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(spec["schedule"]["turns"], [8] * 5)
             self.assertEqual(spec["schedule"]["daySkin"], 2)
             for person, background in zip(residents, spec["backgrounds"], strict=True):
-                self.assertEqual(set(person) - {"familiar", "callWords"}, {"role", "goal", "identity"})
+                self.assertEqual(
+                    set(person) - {"familiar", "callWords", "stays"}, {"role", "goal", "identity"}
+                )
                 if cast == "qing":
                     self.assertEqual(person["callWords"], [person["role"]])
+                    self.assertTrue(person["stays"])
+                    self.assertNotIn("stays", background)
                 else:
                     self.assertNotIn("callWords", person)
                 self.assertEqual(background["identity"], person["identity"])
@@ -62,6 +66,10 @@ class Court(unittest.IsolatedAsyncioTestCase):
         self.args.cast = self.out / "friends.json"
         cast = json.loads(Path("src/day/qing.json").read_text())[:2]
         cast[0].update(favourite="North hall", knownPlaces=["North hall"])
+        self.args.cast.write_text(json.dumps(cast))
+        with self.assertRaisesRegex(ValueError, "stays"):
+            setup(self.args)
+        cast[0]["stays"] = [{"place": "North hall", "seconds": 60}]
         cast[1]["routine"] = True
         self.args.cast.write_text(json.dumps(cast))
         self.assertEqual(setup(self.args)["schedule"]["localRoutes"], [True, True])

@@ -86,3 +86,78 @@ test('routines linger, dwelling requires continuous evidence and passing through
   for (let t = 530; t <= 770; t += 10) a.sample(t, places.East, false)
   assert.ok(a.choose(770, places.East))
 })
+
+test('a personal stay counts only repeated stationary evidence and resumes after leaving', () => {
+  const plan = { place: 'West', seconds: 3, againAfter: 8 }
+  const log = new Visits({ destinations: places, stays: [plan] })
+  assert.deepEqual(log.choose(0, here), { place: 'West', reason: 'stay' })
+  for (let t = 10; t < 150; t += 10) log.sample(t, places.West, true)
+  log.sample(200, places.West, false)
+  log.sample(450, places.West, false)
+  assert.equal(log.staying(450, places.West)?.ticks, 180)
+  assert.equal(log.staying(450, here), undefined)
+  for (let t = 460; t <= 550; t += 10) log.sample(t, places.West, false)
+  const left = log.staying(550, places.West)!.ticks
+  assert.ok(left > 0 && left < 180)
+  assert.equal(log.choose(550, places.West), undefined)
+  log.sample(560, places.West, true)
+  stop(log, 580, 'East')
+  assert.deepEqual(log.choose(750, places.East), { place: 'West', reason: 'resume' })
+  log.sample(800, places.West, false)
+  assert.equal(log.staying(800, places.West)?.ticks, left)
+  let tick = 800
+  while (log.staying(tick, places.West) && tick < 1100) log.sample((tick += 10), places.West, false)
+  assert.ok(tick < 1100 && tick > 800)
+  assert.equal(log.staying(tick, places.West), undefined)
+  log.sample(tick + 470, places.West, false)
+  assert.equal(log.staying(tick + 470, places.West), undefined)
+  log.sample(tick + 480, places.West, false)
+  assert.equal(log.staying(tick + 480, places.West)?.ticks, 180)
+})
+
+test('taking over a worker can interrupt a one-off stay without erasing or restarting it', () => {
+  const stay = { place: 'Bench', seconds: 12 }
+  const run = new Rounds([{ ...workers[0], startAt: 'Bench', stays: [stay] }], 109, room)
+  const p = run.world.state.people[0]
+  const mind = run.minds[0]
+  const advance = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) run.step()
+  }
+  const left = () => mind.visits.staying(run.world.state.tick, p)?.ticks
+  advance(181)
+  const remainder = left()!
+  assert.ok(remainder < 720 && remainder > 480)
+  run.guideSeat(0)
+  run.world.enqueue(p.id, { action: 'walk', to: { x: 15, z: -13 } })
+  advance(650)
+  assert.equal(left(), undefined)
+  run.guideSeat()
+  advance(2)
+  assert.deepEqual(mind.choice, { place: 'Bench', reason: 'resume' })
+  for (let i = 0; i < 700 && !left(); i++) run.step()
+  assert.ok(left() && left()! <= remainder && left()! > remainder - 30)
+  advance(remainder + 120)
+  assert.equal(left(), undefined)
+  assert.notEqual(mind.visits.choose(run.world.state.tick + 9000, here)?.reason, 'stay')
+})
+
+test('stay data is validated, private and separate from the decision channel', () => {
+  const s = { place: 'Back', seconds: 21 }
+  const draft = { ...workers[0], stays: [s] }
+  for (const stays of [
+    [s, s],
+    [{ ...s, seconds: 0 }],
+    [{ ...s, seconds: 1.5 }],
+    [{ ...s, againAfter: 4000 }],
+    [{ ...s, place: ' ' }],
+  ])
+    assert.throws(() => profiles([{ ...draft, stays }]))
+  assert.throws(() => populate(room, [{ ...draft, knownPlaces: ['Bench'] }]), /known/)
+  const day = populate(room, profiles([draft, workers[1]]))
+  const actor = day.profiles!.get('a')!
+  assert.deepEqual(actor.stays, [s])
+  assert.equal(day.profiles!.get('b')!.stays, undefined)
+  assert.deepEqual(actor.context, populate(room, workers).profiles!.get('a')!.context)
+  draft.stays[0].seconds = 10
+  assert.equal(actor.stays![0].seconds, 21)
+})
