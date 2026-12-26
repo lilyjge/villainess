@@ -16,6 +16,7 @@ import {
 import { Batch, random, shade, solid } from './paint.ts'
 import { attach, branch, shoot as shootWithStem, blossom, pinkSilk } from './growth.ts'
 import { hall } from '../core/plan.ts'
+import { limestone } from './masonry.ts'
 import { tau } from '../core/gait.ts'
 
 function blade(petal: boolean) {
@@ -120,7 +121,9 @@ function stone<T extends BufferGeometry>(g: T) {
 }
 const gem = stone(new IcosahedronGeometry(1, 2))
 const eyelet = stone(new TorusGeometry(0.73, 0.33, 7, 13))
-function crag(b: Batch, x: number, z: number, k: number) {
+const plainStone = { gem, eyelet, mineral }
+function crag(b: Batch, x: number, z: number, k: number, detailed: boolean) {
+  const { gem, eyelet, mineral } = detailed ? limestone() : plainStone
   b.add(gem, mineral, 0x939195, x, 0.11 * k, z, 0.47 * k, 0.46 * k, 0.41 * k, 0.8, 0.32, 0.3)
   b.add(
     gem,
@@ -339,8 +342,8 @@ export function garden(split = false) {
   tree(4.79, -4.76, 2.45, true)
   tree(5.38, 5.18, 2.48)
   limb(new Vector3(4.42, 1.2, -4.48), new Vector3(3.92, 1.94, -4.26), 0.082, 2, true)
-  crag(trees, 3.94, -1.47, 1.36)
-  crag(trees, 4.27, 2.24, 0.72)
+  crag(trees, 3.94, -1.47, 1.36, split)
+  crag(trees, 4.27, 2.24, 0.72, split)
   for (let i = 0; i < 33; i++)
     bush(3.39 + rand() * 2.19, rand() * 11 - 5, 0.72 + rand() * 0.44, 0.21 + rand() * 0.58)
   const side = finish()
@@ -372,7 +375,7 @@ export function garden(split = false) {
     [-0.17, -13.01, 0.96],
     [4.68, -12.93, 0.74],
   ]) {
-    crag(trees, x, z, size)
+    crag(trees, x, z, size, split)
     separate(x, z, size)
   }
   for (let i = 0; i < 5; i++) {

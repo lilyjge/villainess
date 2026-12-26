@@ -12,15 +12,15 @@ export class Architecture {
   scene = new Scene()
   petals = new Petals()
   floor = stoneFloor()
-  private arch = moonGate()
-  private plain = roof()
-  private ceiling = this.plain
+  private arch: ReturnType<typeof moonGate>
+  private plain: Group
+  private ceiling: Group
   private carved?: Group
-  private doors = doors()
-  private plainRail = railing()
-  private rail = this.plainRail
+  private doors: ReturnType<typeof doors>
+  private plainRail: Group
+  private rail: Group
   private carvedRail?: Group
-  private outside = border()
+  private outside: ReturnType<typeof border>
   private trees: ReturnType<typeof garden>
   private key = new DirectionalLight(0xffe3b9, 4.28)
   exterior = false
@@ -106,6 +106,11 @@ export class Architecture {
     }
   }
   constructor(spectator = false) {
+    this.arch = moonGate(spectator)
+    this.ceiling = this.plain = roof()
+    this.doors = doors()
+    this.rail = this.plainRail = railing()
+    this.outside = border(spectator)
     this.trees = garden(spectator)
     this.scene.background = new Color(0xffeccf)
     this.scene.fog = new FogExp2(0xffdfbb, 0.022)

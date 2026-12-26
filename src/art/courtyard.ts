@@ -10,6 +10,7 @@ import {
 import { hall } from '../core/plan.ts'
 import { Batch, solid, inks } from './paint.ts'
 import { doorWall } from './gallery.ts'
+import { ashlar, whitewash, wallTile, finishWall } from './masonry.ts'
 
 const barrel = new CylinderGeometry(1, 1, 1, 8).rotateX(Math.PI / 2)
 
@@ -39,17 +40,42 @@ function eaves(b: Batch, width: number, y: number, depth: number) {
     }
   }
 }
-function plaster(length: number, height: number, deep = 0.29) {
+function plaster(length: number, height: number, detailed: boolean, deep = 0.29) {
   const b = new Batch('Limewashed courtyard wall')
-  b.box(0, height / 2, 0, length, height, deep, 0xf0e2ce, solid)
-  b.box(0, 0.138, 0, length, 0.276, deep + 0.07, 0xa9a1a0, solid)
+  if (detailed) {
+    b.add(
+      wallTile(length, height, deep),
+      whitewash(),
+      0xfff6e6,
+      0,
+      height / 2,
+      0,
+      length,
+      height,
+      deep,
+    )
+    b.add(
+      wallTile(length, 0.276, deep + 0.07, true),
+      ashlar(),
+      0xc5bebb,
+      0,
+      0.138,
+      0,
+      length,
+      0.276,
+      deep + 0.07,
+    )
+  } else {
+    b.box(0, height / 2, 0, length, height, deep, 0xf0e2ce, solid)
+    b.box(0, 0.138, 0, length, 0.276, deep + 0.07, 0xa9a1a0, solid)
+  }
   b.box(0, 0.292, 0, length, 0.038, deep + 0.112, 0x958a83, solid)
   b.box(0, height - 0.055, 0, length, 0.131, deep + 0.057, 0xb5aba7, solid)
   eaves(b, length, height + 0.023, 0.68)
   return b.finish()
 }
 
-export function moonGate() {
+export function moonGate(detailed = false) {
   const {
     arch: { x, z, center: cy, radius: r },
   } = hall
@@ -72,7 +98,15 @@ export function moonGate() {
     bevelThickness: 0.008,
     bevelSize: 0.008,
   })
-  const mesh = new Mesh(g, new MeshStandardMaterial({ color: 0xd3c0b1, roughness: 0.94 }))
+  const finish = detailed
+    ? whitewash().clone()
+    : new MeshStandardMaterial({ color: 0xd3c0b1, roughness: 0.94 })
+  if (detailed) {
+    finishWall(g, 3.04)
+    finish.color.setHex(0xeddac9)
+  }
+  const masonry = detailed ? ashlar() : solid
+  const mesh = new Mesh(g, finish)
   mesh.position.z = -0.146
   mesh.castShadow = mesh.receiveShadow = true
   const b = new Batch('Moon gate')
@@ -85,8 +119,10 @@ export function moonGate() {
     const p = r + 0.08
     b.add(
       segments,
-      solid,
-      [0x958d8b, 0x9d9290, 0x938888, 0xa29990][i % 4],
+      masonry,
+      (detailed
+        ? [0xb2aaa8, 0xbcb0ae, 0xb0a5a5, 0xbfb6ad]
+        : [0x958d8b, 0x9d9290, 0x938888, 0xa29990])[i % 4],
       p * Math.cos(a),
       cy + p * Math.sin(a),
       0,
@@ -129,14 +165,14 @@ export function moonGate() {
   return gate
 }
 
-export function border() {
+export function border(detailed = false) {
   function side(f: number) {
-    const wall = plaster(22, 2.92)
+    const wall = plaster(22, 2.92, detailed)
     wall.position.set(f * 6.4, 0, -4.2)
     wall.rotation.y = Math.PI / 2
     return wall
   }
-  const back = plaster(13, 3.37)
+  const back = plaster(13, 3.37, detailed)
   back.position.set(0, 0, 6.58)
   back.name = 'Courtyard rear wall'
   const hall = new Group()
