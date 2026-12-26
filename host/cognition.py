@@ -23,6 +23,7 @@ class Attention:
     half_life: int = 60 * 28
     candidates: int = 128
     testimony: int = 2
+    beliefs: int = 0
     images: int = 2
     reads: int = 2
     partners: bool = True
@@ -33,6 +34,7 @@ class Attention:
             or min(self.conversation, self.half_life, self.candidates) < 1
             or self.horizon < self.conversation
             or self.testimony < 0
+            or self.beliefs < 0
         ):
             raise ValueError("Invalid focus limits")
 
@@ -167,6 +169,14 @@ def recollect(life, now, personal, utterances, policy, after=-1):
     for v in voices:
         if v.get("words") and now - v["tick"] > policy.conversation:
             candidates.append((v, features(v["words"])))
+    if policy.beliefs:
+        # Revisions are chronological. A withdrawn or corrected entry
+        # suppresses its predecessor, even when the new text is unrelated.
+        history = life.recent(now, "belief", policy.candidates)
+        superseded = {b["revises"] for b in history}
+        for b in history:
+            if b["ref"] not in superseded and b["confidence"] != "withdrawn":
+                candidates.append((b, features(b["claim"])))
     # Ubiquitous words have little diagnostic value. Only this person's
     # experience determines cue weights. No shared vocabulary statistics.
     frequency = {}
@@ -183,8 +193,21 @@ def recollect(life, now, personal, utterances, policy, after=-1):
         if entry["kind"] == "hearing" and not any(related(terms, q, frequency) for q in signals):
             continue
         maintained = state in ("active", "standing", "paused")
+        # An impression can persist briefly. Later it needs a fresh cue.
+        impression = entry["kind"] == "belief"
+        if impression and not (
+            any(related(terms, q, frequency) for q in signals) or related(terms, cues, frequency)
+        ):
+            if age > policy.conversation:
+                continue
+            overlap = 0
         # Testimony needs a present cue, or it stays in the archive.
-        if not maintained and not overlap and (state != "complete" or age > policy.conversation):
+        if (
+            not impression
+            and not maintained
+            and not overlap
+            and (state != "complete" or age > policy.conversation)
+        ):
             continue
         score = {"active": 4, "standing": 2.5, "paused": 2}.get(state, 0)
         if entry["ref"] == reminder:
@@ -195,8 +218,17 @@ def recollect(life, now, personal, utterances, policy, after=-1):
         ranked.append((score, entry["tick"], entry["ref"], entry, overlap))
     selected = []
     used = set()
+    beliefs = 0
     for _, _, _, n, overlap in sorted(ranked, reverse=True):
-        if n["kind"] == "hearing":
+        if n["kind"] == "belief":
+            if beliefs >= policy.beliefs:
+                continue
+            beliefs += 1
+            record = {
+                k: n[k] for k in ("kind", "tick", "ref", "about", "claim", "confidence", "revises")
+            }
+            record["origin"] = source(life, n["basis"], now)
+        elif n["kind"] == "hearing":
             key = (n.get("speaker"), n["words"])
             if key in used or len(used) >= policy.testimony:
                 continue
@@ -214,7 +246,11 @@ def recollect(life, now, personal, utterances, policy, after=-1):
             record["reason"] = "voice"
         else:
             record["reason"] = (
-                "cue" if overlap else "recent" if n.get("state") == "complete" else "maintained"
+                "cue"
+                if overlap
+                else "recent"
+                if n.get("state") == "complete" or n["kind"] == "belief"
+                else "maintained"
             )
         selected.append(record)
         if len(selected) == policy.slots:
@@ -240,6 +276,8 @@ class SituatedTurn(Turn):
         self.context["dialogue"] = dialogue
         self.context["intentions"] = [e for e in recall if e["kind"] == "note"]
         self.context["recalled"] = [e for e in recall if e["kind"] == "hearing"]
+        if policy.beliefs:
+            self.context["beliefs"] = [e for e in recall if e["kind"] == "belief"]
         self.context["feedback"] = self.context["feedback"][-3:]
         # Reports and requests are self-authored. Keep enough to remember
         # one's last words without replaying full plans inside each report.

@@ -132,6 +132,28 @@ class Life:
                 raise ValueError("Turn already written")
             if final.get("speech") and not spoken:
                 final = final | {"unspoken": final["speech"], "speech": None}
+            if belief := final.get("belief"):
+                revision = f"belief:{serial}"
+                old = belief["revises"]
+                if old:
+                    prior = self.inspect(old)
+                    if (
+                        not prior
+                        or prior["kind"] != "belief"
+                        or prior["tick"] > opened
+                        or self.superseded(old, tick)
+                    ):
+                        raise ValueError("Stale belief")
+                if belief["basis"] != "self":
+                    basis = self.inspect(belief["basis"])
+                    if (
+                        not basis
+                        or (basis["tick"] or 0) > tick
+                        or basis["kind"] in ("belief", "note")
+                    ):
+                        raise ValueError("Unknown basis")
+                self._add(revision, "belief", tick, belief | {"turn": ref})
+                final = final | {"belief": revision}
             self._add(ref, "output", tick, {"opened": opened, **final})
             for index, note in enumerate(final["notes"]):
                 origin = note["ref"]
@@ -164,6 +186,16 @@ class Life:
                     "INSERT OR REPLACE INTO plans VALUES (?,?,?,?,?)",
                     (plan, compact(source), tick, note["state"], revision),
                 )
+
+    def superseded(self, ref, now):
+        return (
+            self.db.execute(
+                """SELECT 1 FROM history WHERE kind='belief' AND tick <= ?
+            AND json_extract(data, '$.revises') = ? LIMIT 1""",
+                (now, ref),
+            ).fetchone()
+            is not None
+        )
 
     def inspect(self, ref):
         row = self.db.execute("SELECT kind,tick,data FROM history WHERE ref=?", (ref,)).fetchone()

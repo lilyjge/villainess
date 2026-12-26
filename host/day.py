@@ -28,6 +28,7 @@ from .locomotion import (
 )
 from .mind import PERSON, Turn
 from .model import Model
+from .perspective import INTERPRETATION, PersonalChoice, PerspectiveTurn, recorded_basis
 from .shared import run
 from .smoke import smoke
 from .social_cases import Script
@@ -123,7 +124,10 @@ class Rehearsal(Script):
                 action = {"action": "walk", "place": stop}
             else:
                 action = {"yaw": (index * 23) % 63 - 31, "pitch": 8, "action": "look"}
-        return 650 + (seat * 113 + serial * 71) % 410, finish(action=action, delay=3 + index % 3)
+        reply = finish(action=action, delay=3 + index % 3)
+        if "mayRevise" in packet:
+            reply["finish"]["belief"] = None
+        return 650 + (seat * 113 + serial * 71) % 410, reply
 
 
 def setup(args):
@@ -175,6 +179,7 @@ def setup(args):
             "approach": True,
             "coordinated": True,
             "movingScreens": True,
+            "interpretation": getattr(args, "memory", "situated") == "situated",
             "slide": True,
             "pointing": True,
             "turns": [args.turns] * len(cast),
@@ -256,6 +261,12 @@ class Recording:
         if "recalled" in record["input"]:
             turn["focus"] = record["input"]["intentions"] + record["input"]["recalled"]
             turn["prediction"] = record["input"].get("handPrediction")
+            turn["focus"].extend(record["input"].get("beliefs", []))
+            if finish.get("belief"):
+                turn["belief"] = finish["belief"] | {
+                    "ref": f"belief:{serial}",
+                    "origin": recorded_basis(record["input"], finish["belief"]["basis"]),
+                }
 
     def export(self, store, summary):
         for turn, step in zip(
@@ -348,6 +359,12 @@ were only intended.
                 if config["memory"] == "situated":
                     session.turn_type = partial(SituatedTurn, policy=Attention(partners=voices))
                     session.instructions += GUIDANCE
+                    if config["schedule"].get("interpretation"):
+                        session.reply = PersonalChoice
+                        session.turn_type = partial(
+                            PerspectiveTurn, policy=Attention(partners=voices, beliefs=2)
+                        )
+                        session.instructions += INTERPRETATION
                 elif config["memory"] == "recent-completions":
                     session.turn_type = CourtTurn
                 else:

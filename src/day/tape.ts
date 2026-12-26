@@ -3,17 +3,37 @@ import { World } from '../world/world.ts'
 import { profiles, type Person as Profile, type Setting } from '../content/setting.ts'
 export { profiles, type Profile }
 
+type Origin = { kind: string; tick?: number; speaker?: string }
+export type Belief = {
+  ref: string
+  about: 'another person' | 'myself' | 'situation'
+  claim: string
+  confidence: 'possible' | 'likely' | 'unlikely' | 'withdrawn'
+  revises: string | null
+  origin?: Origin | null
+}
+const isBelief = (b: Belief, now: number) =>
+  typeof b.ref === 'string' &&
+  typeof b.claim === 'string' &&
+  b.claim.length > 0 &&
+  b.claim.length <= 180 &&
+  ['another person', 'myself', 'situation'].includes(b.about) &&
+  ['possible', 'likely', 'unlikely', 'withdrawn'].includes(b.confidence) &&
+  (b.revises === null || typeof b.revises === 'string') &&
+  (b.origin?.tick == null || (Number.isSafeInteger(b.origin.tick) && b.origin.tick <= now))
+
 type Reminder = {
   tick: number
   reason: 'cue' | 'recent' | 'maintained' | 'voice'
 } & (
+  | ({ kind: 'belief' } & Belief)
   | { kind: 'hearing'; words: string; speaker?: string }
   | {
       kind: 'note'
       aim: string
       state: string
       text: string
-      origin?: { kind: string; tick?: number; speaker?: string } | null
+      origin?: Origin | null
     }
 )
 export type Turn = {
@@ -26,6 +46,7 @@ export type Turn = {
   dialogue?: { tick: number; words?: string; speaker?: string; similarVoiceAt?: number }[]
   notes?: { aim: string; text: string; state: string }[]
   focus?: Reminder[]
+  belief?: Belief & { basis: string }
   prediction?: {
     hand: 'left' | 'right'
     expected: 'empty' | 'loaded'
@@ -123,6 +144,7 @@ export function readTape(t: Tape) {
       turn.tick < last ||
       (turn.speech && typeof turn.speech.text !== 'string') ||
       (turn.notes && !Array.isArray(turn.notes)) ||
+      (turn.belief && !isBelief(turn.belief, turn.tick)) ||
       (turn.focus &&
         (!Array.isArray(turn.focus) ||
           turn.focus.some(
@@ -132,7 +154,9 @@ export function readTape(t: Tape) {
               e.tick > (turn.opened ?? turn.tick) ||
               (e.kind === 'hearing'
                 ? typeof e.words !== 'string'
-                : e.kind !== 'note' || typeof e.aim !== 'string'),
+                : e.kind === 'belief'
+                  ? !isBelief(e, e.tick)
+                  : e.kind !== 'note' || typeof e.aim !== 'string'),
           ))) ||
       (turn.image && !turn.image.png.startsWith('data:image/png;base64,'))
     )

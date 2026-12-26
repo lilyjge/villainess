@@ -118,7 +118,27 @@ try {
         tick: 70,
         opened: 60,
         result: { status: 'finished' },
+        belief: {
+          ref: 'belief:2',
+          about: 'another person',
+          claim: 'The visitor may be checking.',
+          confidence: 'possible',
+          revises: 'belief:1',
+          basis: 'sense:14',
+          origin: { kind: 'hearing', tick: 54 },
+        },
         focus: [
+          {
+            kind: 'belief',
+            ref: 'belief:1',
+            about: 'another person',
+            claim: 'The visitor knows.',
+            confidence: 'likely',
+            revises: null,
+            tick: 25,
+            origin: { kind: 'hearing', speaker: 'Visitor', tick: 6 },
+            reason: 'cue',
+          },
           {
             kind: 'hearing',
             speaker: 'Visitor',
@@ -155,6 +175,8 @@ try {
   for (const text of [
     'Visitor',
     'Sort tools',
+    'Impression · likely',
+    'The visitor knows.',
     'paused',
     'unexpected',
     'felt empty',
@@ -162,6 +184,7 @@ try {
   ])
     assert.ok(focus.includes(text), text)
   assert.equal(await page.locator('#hands').innerText(), 'Empty hands')
+  assert.match(await page.locator('#notes').innerText(), /possible.*may be checking/)
   await shot('focus')
   await click('#people button:nth-child(2)')
   await page.waitForFunction(() => !document.querySelector('#focus').textContent)
@@ -172,6 +195,7 @@ try {
   await click('#people button:first-child')
   await page.waitForTimeout(80)
   assert.equal(await page.locator('#focus').innerText(), '')
+  assert.doesNotMatch(await page.locator('#notes').innerText(), /checking/)
   const workshop = new World(populate(room, workers).setup)
   const setup = structuredClone(workshop.state)
   workshop.advance(60)

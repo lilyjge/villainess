@@ -33,7 +33,7 @@ import type { Shot } from '../view.ts'
 import type { State } from '../world/types.ts'
 import { cast } from './room.ts'
 import { Rounds } from './rounds.ts'
-import { type Profile, Replay, type Tape, type Turn } from './tape.ts'
+import { type Belief, type Profile, Replay, type Tape, type Turn } from './tape.ts'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>(id)!
 const icons = () =>
@@ -349,6 +349,20 @@ async function start() {
       d.words
     if (turns) {
       if (!changed) return
+      const beliefLine = (b: Belief) => {
+        const source = b.origin
+        const when = source?.tick != null ? clock(source.tick) : ''
+        const former = b.revises && turns.find((t) => t.belief?.ref === b.revises)
+        return [
+          b.confidence,
+          b.about,
+          b.claim,
+          source && [source.kind, source.speaker, when].filter(Boolean).join(' '),
+          former && 'Revises ' + clock(former.tick),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      }
       eye.hidden = !turn?.image
       if (turn?.image) eye.src = turn.image.png
       $('#exposure').textContent = turn?.image
@@ -380,6 +394,8 @@ async function start() {
               'Earlier words · ' + (entry.speaker ?? 'A voice') + ' · ' + entry.words,
               focus,
             )
+          } else if (entry.kind === 'belief') {
+            line(entry.tick, 'Impression · ' + beliefLine(entry), focus)
           } else {
             const source = entry.origin
             const origin =
@@ -410,9 +426,18 @@ async function start() {
       }
       $('#earlier').textContent = 'Personal notes'
       notes.replaceChildren()
-      for (const t of turns.slice().reverse())
+      const revised = new Set(turns.map((t) => t.belief?.revises).filter(Boolean))
+      for (const t of turns.slice().reverse()) {
+        if (t.belief)
+          line(
+            t.tick,
+            (revised.has(t.belief.ref) ? 'Earlier impression' : 'Impression') +
+              ' · ' +
+              beliefLine(t.belief),
+          )
         for (const n of t.notes ?? [])
           line(t.tick, [n.state, n.aim, n.text].filter(Boolean).join(' · '))
+      }
       if (!notes.childElementCount) notes.textContent = 'No entries yet.'
     } else {
       focus.replaceChildren()
