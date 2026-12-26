@@ -225,6 +225,16 @@ try {
       await page.inputValue('#name'),
       await page.locator('#people button[aria-pressed=true]').innerText(),
     )
+    if (await page.locator('#spend').isVisible()) {
+      await click('#spend summary')
+      const summary = await page.locator('#cost').innerText()
+      const calls = Number(summary.match(/(\d+) recorded requests/)[1])
+      const total = await page
+        .locator('#spend tbody tr')
+        .evaluateAll((rows) => rows.reduce((sum, row) => sum + Number(row.cells[1].textContent), 0))
+      assert.equal(total, calls)
+      await shot('usage')
+    }
     await page.keyboard.press('Escape')
     await click('#local')
     assert.equal(await page.locator('#seek').isVisible(), false)

@@ -316,6 +316,29 @@ code {
   color: var(--muted);
   font-size: 13px;
 }
+#spend {
+  font-size: 13px;
+}
+#spend div {
+  overflow: auto;
+}
+#spend table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  border-collapse: collapse;
+}
+#spend th,
+#spend td {
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+#spend :is(td, th):first-child {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 #cost {
   color: var(--gold);
 }

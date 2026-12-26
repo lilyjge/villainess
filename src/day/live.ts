@@ -1,3 +1,4 @@
+import { forecast } from './usage.ts'
 import type { Draft } from './setup.ts'
 import type { State } from '../world/types.ts'
 import type { Tape, Turn } from './tape.ts'
@@ -38,12 +39,7 @@ export function connect(
       seconds = number('seconds'),
       gap = number('interval'),
       cap = number('limit')
-    const turns = people * Math.ceil(seconds / gap)
-    // From the observed five-person runs. Probe and read retries remain
-    // subject to the cap. This is neither a price nor a quota guarantee.
-    const calls = Math.min(cap, Math.ceil(turns * 1.15) + 2)
-    const storage = Math.ceil((people * seconds * 1.3) / 10) * 10
-    const thousand = Math.round(calls * 3.4)
+    const { turns, calls, storage, thousand, limited } = forecast(people, seconds, gap, cap)
     estimate.textContent = [people, seconds, gap, cap].every(
       (n) => Number.isSafeInteger(n) && n > 0,
     )
@@ -57,7 +53,8 @@ export function connect(
         thousand +
         'k tokens and ' +
         storage +
-        ' MB of local storage. Actual use varies.'
+        ' MB of local storage. Actual use varies.' +
+        (limited ? ' The cap allows fewer calls than the potential decisions.' : '')
       : 'Use positive whole numbers.'
   }
   el('launch').oninput = preview

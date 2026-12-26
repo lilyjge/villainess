@@ -2,14 +2,13 @@
 
 import argparse
 import asyncio
-import json
 import secrets
 import socket
 import sqlite3
 import threading
 import time
 import webbrowser
-from contextlib import asynccontextmanager, closing
+from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Literal
@@ -19,8 +18,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from .day import Resident, meter, play
+from .day import Resident, play
 from .store import compact
+from .usage import breakdown, read_calls
 
 
 class Launch(BaseModel):
@@ -97,17 +97,7 @@ class Show:
         path = self.directory / "run.sqlite3"
         if path.is_file():
             try:
-                with closing(
-                    sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=0.1)
-                ) as db:
-                    db.row_factory = sqlite3.Row
-                    calls = [
-                        dict(row) | {"usage": json.loads(row["usage"] or "null")}
-                        for row in db.execute(
-                            "SELECT retry,images,ms,usage,model FROM attempts ORDER BY id"
-                        )
-                    ]
-                    self.usage = meter(calls)
+                self.usage = breakdown(read_calls(path))
             except sqlite3.OperationalError:
                 pass
         return {

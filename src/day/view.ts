@@ -1,5 +1,6 @@
 import './style.css'
 import { use, edit, configuration, type Draft } from './setup.ts'
+import { receipts } from './usage.ts'
 import { connect } from './live.ts'
 import { entries, speakingTime } from './journal.ts'
 import {
@@ -389,20 +390,7 @@ async function start() {
     }
   }
   $('#setup').onclick = () => {
-    const u = replay?.tape.usage
-    $('#cost').textContent =
-      u && u.model !== 'recorded'
-        ? u.attempts +
-          ' recorded requests · ' +
-          u.retries +
-          ' retries · ' +
-          u.images +
-          ' images · ' +
-          u.tokens.toLocaleString() +
-          ' reported tokens' +
-          (u.unreported ? ' · ' + u.unreported + ' missing reports' : '') +
-          (u.medianMs ? ' · ' + (u.medianMs / 1000).toFixed(1) + 's median' : '')
-        : 'No subscription calls in this mode.'
+    receipts(replay?.tape)
     edit(seat)
     editor.showModal()
   }

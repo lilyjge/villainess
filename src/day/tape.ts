@@ -35,6 +35,12 @@ export type Turn = {
   image?: { png: string; tick: number }
   result: { status: string; motion?: string; spoken?: boolean }
 }
+type Counts = {
+  attempts: number
+  retries: number
+  images: number
+  tokens: number
+}
 export type Tape = {
   version: 1
   title?: string
@@ -53,6 +59,8 @@ export type Tape = {
     outputTokens?: number
     medianMs?: number
     p90Ms?: number
+    checks?: Counts
+    residents?: (Counts & { seat: number; openings: number; followups: number })[]
   }
   reason?: string
 }
@@ -70,6 +78,27 @@ export function readTape(t: Tape) {
   )
     throw Error('Choose a day.json court recording.')
   profiles(t.cast)
+  const clean = (record: Counts) =>
+    record &&
+    [record.attempts, record.images, record.tokens, record.retries].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    )
+  const u = t.usage
+  if (
+    (u.model && u.model !== 'recorded' && !clean(u)) ||
+    (u.checks && !clean(u.checks)) ||
+    (u.residents &&
+      (!Array.isArray(u.residents) ||
+        u.residents.some(
+          (r) =>
+            !clean(r) ||
+            !Number.isInteger(r.seat) ||
+            !t.cast[r.seat] ||
+            !Number.isSafeInteger(r.followups) ||
+            r.followups < 0,
+        )))
+  )
+    throw Error('Invalid usage report')
   let previous = -1
   for (const frame of t.frames) {
     if (

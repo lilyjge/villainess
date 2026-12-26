@@ -3,8 +3,6 @@
 import argparse
 import asyncio
 import json
-import math
-import statistics
 import subprocess
 import time
 from contextlib import closing
@@ -32,6 +30,7 @@ from .smoke import smoke
 from .social_cases import Script
 from .store import Store, compact
 from .trials import Playback
+from .usage import breakdown, meter
 from .worker import worker
 
 
@@ -174,26 +173,6 @@ def setup(args):
     }
 
 
-def meter(calls):
-    times = sorted(r["ms"] for r in calls if r.get("ms") is not None)
-    usage = [r["usage"] or {} for r in calls]
-    return {
-        "attempts": len(calls),
-        "retries": sum(r["retry"] > 0 for r in calls),
-        "images": sum(r["images"] for r in calls),
-        "tokens": sum(u.get("total_tokens") or 0 for u in usage),
-        "inputTokens": sum(u.get("input_tokens") or 0 for u in usage),
-        "outputTokens": sum(u.get("output_tokens") or 0 for u in usage),
-        "cachedTokens": sum(
-            (u.get("input_tokens_details") or {}).get("cached_tokens") or 0 for u in usage
-        ),
-        "unreported": sum(u.get("total_tokens") is None for u in usage),
-        "medianMs": statistics.median(times) if times else None,
-        "p90Ms": times[math.ceil(len(times) * 0.9) - 1] if times else None,
-        "model": calls[0]["model"] if calls else None,
-    }
-
-
 class Recording:
     """Only the spectator sees the joined states. Never include these in packets."""
 
@@ -276,7 +255,7 @@ class Recording:
             assert (step["seat"], step["resolved"]) == (turn["seat"], turn["tick"])
             if step["result"]["status"] == "finished":
                 self.enrich(turn, store, step)
-        self.data["usage"] = meter(store.receipts())
+        self.data["usage"] = breakdown(store.receipts())
         path = self.directory / "day.json"
         path.with_suffix(".tmp").write_text(compact(self.data))
         path.with_suffix(".tmp").replace(path)
