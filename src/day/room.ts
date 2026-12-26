@@ -58,7 +58,7 @@ export function wing() {
   }
   return panels
 }
-export function court(residents: Resident[] = cast): Trial {
+export function court(residents: Resident[] = cast, decorate = true): Trial {
   if (!residents.length || residents.length > stations.length)
     throw Error('Choose one to five residents')
   const table = (x: number, z: number) => ({
@@ -88,6 +88,23 @@ export function court(residents: Resident[] = cast): Trial {
         location: { at: { x: -4.67, y: 1.015, z: -3.73 } },
       },
     ],
+  }
+  if (decorate) {
+    // Reuse the approved silk panels along the western wall. Like any
+    // screen they occupy floor space and block sight in both renderers.
+    for (const z of [-2.05, 3.45]) {
+      for (const offset of [-1.4, 0, 1.4])
+        setup.panels.push({
+          x: -6.15,
+          y: 0,
+          z: z + offset,
+          width: 0.09,
+          depth: 1.37,
+          height: 2.76,
+          finish: offset === 0 ? 'silk' : 'lattice',
+          loss: 7,
+        })
+    }
   }
   const familiar = new Map(setup.people.map((p, i) => [p.voice!, residents[i].role]))
   const profiles = new Map(

@@ -26,7 +26,10 @@ export class Architecture {
       this.scene.add(...Object.values(this.grounds))
     }
     this.doors.wall.visible = !rooms
-    if (this.grounds) for (const part of Object.values(this.grounds)) part.visible = rooms
+    if (this.grounds) {
+      for (const part of Object.values(this.grounds)) part.visible = rooms
+      this.grounds.outer.visible = false
+    }
   }
   constructor() {
     this.scene.background = new Color(0xffeccf)
@@ -84,6 +87,11 @@ export class Architecture {
   }
   tick(t: number, eye: Vector3, focus: Point & { y: number }) {
     this.petals.tick(t)
+    if (this.grounds) {
+      this.grounds.outer.visible = this.exterior
+      this.grounds.roof.position.y = this.exterior ? 4.22 : 3.76
+      if (this.scene.fog instanceof FogExp2) this.scene.fog.density = this.exterior ? 0.014 : 0.022
+    }
     if (this.exterior && this.grounds) {
       for (const group of [
         this.ceiling,

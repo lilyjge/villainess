@@ -30,6 +30,7 @@ await visualWorker(async (page) => {
       last,
       route,
       until,
+      closeAdmissions,
     }) => {
       if (op === 'startShared') {
         if (trial) throw Error('Unfinished trial')
@@ -37,7 +38,7 @@ await visualWorker(async (page) => {
         if (watching) {
           return (async () => {
             dayEyes ??= new Eyes((await loadModel('/models/consort-day.glb')).scene)
-            trial = openShared(dayEyes, court(scene.residents), schedule)
+            trial = openShared(dayEyes, court(scene.residents, !!scene.decorate), schedule)
             return show(trial.advance(0))
           })()
         }
@@ -45,6 +46,7 @@ await visualWorker(async (page) => {
         return trial.advance(0)
       }
       if (trial?.observe) {
+        if (watching && closeAdmissions) trial.closeAdmissions()
         if (op === 'advanceShared') return show(trial.advance(until))
         if (op === 'observeShared') return trial.observe(route)
         if (op === 'finishSharedTurn') return show(trial.finishTurn(route, answer))

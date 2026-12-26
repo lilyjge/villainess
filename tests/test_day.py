@@ -1,0 +1,133 @@
+"""No offscreen worker or subscription required."""
+
+import json
+import tempfile
+import threading
+import unittest
+from contextlib import closing
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+from host.day import CourtChoice, DayStore, meter, play, setup
+from host.model import InvalidReply
+
+
+class Court(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.out = Path(directory.name)
+        self.args = SimpleNamespace(
+            cast=Path("src/day/court.json"),
+            people=5,
+            speed=0.75,
+            turns=8,
+            interval=4,
+            seconds=30,
+            replay=False,
+            live=False,
+            limit=8,
+            out=self.out,
+        )
+
+    def test_profiles(self):
+        for cast in ["court", "qing"]:
+            self.args.cast = Path("src/day") / (cast + ".json")
+            spec = setup(self.args)
+            residents = spec["scene"]["residents"]
+            self.assertEqual(spec["schedule"]["turns"], [8] * 5)
+            for person, background in zip(residents, spec["backgrounds"], strict=True):
+                self.assertEqual(set(person), {"role", "goal", "identity"})
+                self.assertEqual(background["identity"], person["identity"])
+                self.assertEqual([s["text"] for s in background["sections"]], [person["goal"]])
+        self.args.people = 2
+        self.assertEqual(len(setup(self.args)["backgrounds"]), 2)
+
+    def test_blank_or_large_profile(self):
+        self.args.cast = self.out / "input.json"
+        for goal in [" ", None, 15, "a" * 901]:
+            self.args.cast.write_text(json.dumps([{"role": "A", "identity": "B", "goal": goal}]))
+            with self.assertRaises(ValueError):
+                setup(self.args)
+
+    def test_navigation(self):
+        reply = CourtChoice.model_validate(
+            {
+                "choice": {
+                    "finish": {
+                        "notes": [],
+                        "thought": None,
+                        "action": {"action": "walk", "place": "Gallery"},
+                        "sources": [],
+                        "speech": None,
+                        "reconsiderAfterSeconds": None,
+                    }
+                }
+            }
+        )
+        packet = {"availableSources": [], "personal": {"places": ["Gallery"]}}
+        reply.check(packet)
+        packet["personal"]["places"] = []
+        with self.assertRaises(InvalidReply):
+            reply.check(packet)
+
+    def test_stop_and_reservations(self):
+        store = DayStore(self.out)
+        with closing(store.db):
+            store.stopped = threading.Event()
+            k = ("day", 1, "seat-0")
+            first = store.reserve(k, "fixture", "a", 2, 2)
+            store.finish(
+                first,
+                30,
+                "invalid reply",
+                None,
+                {
+                    "total_tokens": 82,
+                    "input_tokens": 80,
+                    "input_tokens_details": {"cached_tokens": 60},
+                    "output_tokens": 2,
+                },
+                None,
+                None,
+            )
+            store.stopped.set()
+            with self.assertRaisesRegex(RuntimeError, "Stopped by spectator"):
+                store.reserve(k, "fixture", "a", 2, 2)
+            store.stopped.clear()
+            store.reserve(k, "fixture", "a", 2, 2)
+            with self.assertRaisesRegex(RuntimeError, "limit reached"):
+                store.reserve(("day", 1, "seat-1"), "fixture", "b", 1, 2)
+            usage = meter(store.receipts())
+            for field, value in {
+                "attempts": 2,
+                "retries": 1,
+                "images": 4,
+                "unreported": 1,
+                "tokens": 82,
+                "cachedTokens": 60,
+                "outputTokens": 2,
+                "inputTokens": 80,
+                "medianMs": 30,
+                "p90Ms": 30,
+            }.items():
+                self.assertEqual(usage[field], value)
+
+    async def test_early_stop(self):
+        self.args.live = True
+        stop = threading.Event()
+        stop.set()
+        with (
+            patch(
+                "host.day.smoke", new=AsyncMock(side_effect=RuntimeError("Stopped by spectator"))
+            ),
+            patch("host.day.worker") as worker,
+        ):
+            self.assertIsNone(await play(self.args, stopped=stop))
+            worker.assert_not_called()
+        self.assertFalse((self.out / "day.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -240,7 +240,8 @@ class Encounter:
             if not 0 <= seat < len(self.lives) or arrival["packet"]["tick"] != tick:
                 raise ValueError("Stale private view")
             if arrival["kind"] == "open" and seat not in self.active:
-                turn = Turn(self.lives[seat], arrival, arrival["activity"])
+                turn_type = getattr(self.session, "turn_type", Turn)
+                turn = turn_type(self.lives[seat], arrival, arrival["activity"])
                 step = route | {"opened": tick, "calls": []}
                 self.steps.append(step)
                 self.active[seat] = Active(route, turn, step)

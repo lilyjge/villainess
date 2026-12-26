@@ -11,6 +11,7 @@ export type Window = {
   decisionTicks: number
   intervalTicks?: number
   horizon?: number
+  openingOnly?: boolean
 }
 type Route = { seat: number; serial: number; decision: number }
 type Arrival = Route & Dispatch & { activity: string | null; kind: 'open' | 'view' }
@@ -22,7 +23,7 @@ type Answer = Parameters<Scheduler['finish']>[1]
 export function openShared(
   eyes: Pick<Eyes, 'arrange' | 'read' | 'projections'>,
   trial: Trial,
-  { turns, decisionTicks, intervalTicks = 0, horizon = 0 }: Window,
+  { turns, decisionTicks, intervalTicks = 0, horizon = 0, openingOnly = false }: Window,
 ) {
   if (
     turns.length !== trial.setup.people.length ||
@@ -133,7 +134,13 @@ export function openShared(
     return { tick: lastReply, result }
   }
 
+  // Freeze admissions on a recorded budget boundary, letting pending
+  // requests, leased views and already committed work finish normally.
+  function closeAdmissions() {
+    decisionTicks = tick()
+  }
   const arrivals = actors.map(open)
+  let archived = 0
   function advance(until: number) {
     if (!Number.isSafeInteger(until) || until < tick()) throw Error('Expected an absolute tick')
     while (!settled && !arrivals.length && tick() < until) {
@@ -178,6 +185,15 @@ export function openShared(
       }
       settled = actors.every((a) => a.settled)
     }
+    // Long performances already persist every exposure in the private
+    // histories. Keep the opening views and all poses and effects here.
+    // Do not mutate any live channel or the views leased for a pending aim.
+    if (openingOnly) {
+      while (archived < run.moments.length) {
+        const moment = run.moments[archived++]
+        if (moment.state.tick > 0) moment.witnesses = []
+      }
+    }
     return {
       tick: tick(),
       arrivals: arrivals.splice(0),
@@ -202,5 +218,5 @@ export function openShared(
       renderMs,
     }
   }
-  return { advance, observe, finishTurn, finish, snapshot: () => world.state }
+  return { advance, observe, finishTurn, finish, closeAdmissions, snapshot: () => world.state }
 }

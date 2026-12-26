@@ -3,14 +3,18 @@
 import argparse
 import asyncio
 import json
+import math
+import statistics
 import time
 from contextlib import closing
 from pathlib import Path
 from typing import Literal
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from .character import Session
 from .court import finish
-from .mind import BodyCommand, Choice, Final, Finish, Read
+from .mind import BodyCommand, Choice, Final, Finish, Read, Turn
 from .model import InvalidReply, Model, Reply
 from .shared import run
 from .smoke import smoke
@@ -18,6 +22,13 @@ from .social_cases import Script
 from .store import Store, compact
 from .trials import Playback
 from .worker import worker
+
+
+class Resident(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, strict=True)
+    role: str = Field(min_length=1, max_length=50)
+    identity: str = Field(min_length=1, max_length=900)
+    goal: str = Field(min_length=1, max_length=900)
 
 
 class Destination(Reply):
@@ -44,9 +55,53 @@ class CourtChoice(Choice):
                 raise InvalidReply("Unfamiliar destination")
 
 
+class CourtTurn(Turn):
+    """Retain the latest revision of finished business alongside ongoing plans."""
+
+    def __init__(self, life, dispatch, activity):
+        super().__init__(life, dispatch, activity, images=2, reads=2)
+        recent = [n for n in life.intentions() if n["state"] == "complete"]
+        self.context["intentions"].extend(
+            {key: n[key] for key in ("ref", "id", "tick", "state", "aim", "text")}
+            for n in recent[:3]
+        )
+
+
+class DayStore(Store):
+    stopped = None
+
+    def reserve(self, *args):
+        if self.stopped and self.stopped.is_set():
+            raise RuntimeError("Stopped by spectator")
+        return super().reserve(*args)
+
+
 class Day(Session):
+    reason = None
+
+    async def ask(self, key, packet):
+        try:
+            return await super().ask(key, packet)
+        except RuntimeError as error:
+            message = str(error)
+            if message in ("Run request limit reached", "Stopped by spectator"):
+                self.reason = self.reason or message
+            elif message.startswith(("Subscription login required", "Stopped at ")):
+                # Preserve the work already done if a provider refuses later
+                # calls. Do not issue a new request after a terminal failure.
+                if self.store.stopped is None:
+                    raise
+                self.store.stopped.set()
+                self.reason = self.reason or "Provider stopped. Check the launcher terminal."
+                print(message, flush=True)
+            else:
+                raise
+            return None
+
     reply = CourtChoice
-    instructions = Session.instructions + """
+    instructions = (
+        Session.instructions
+        + """
 You can walk to a familiar place by its exact name from personal.places. Nearby names
 are landmarks you recognize at the opening of this turn. They tell you nothing about
 who or what is there. On arrival you face the familiar landmark. A hand stays loaded
@@ -55,6 +110,7 @@ the previous one. Use null to let it finish. Live at an ordinary human pace. You
 not speak every time you think, or explain your actions to an audience. Keep speech
 short enough to utter in a breath. Let others reply. Use "read" only when needed.
 """
+    )
 
 
 class Rehearsal(Script):
@@ -68,21 +124,25 @@ class Rehearsal(Script):
 
 
 def setup(args):
-    cast = json.loads(args.cast.read_text())[: args.people]
-    if not 1 <= len(cast) <= 5:
+    data = json.loads(args.cast.read_text())
+    if not isinstance(data, list) or not 1 <= len(data) <= 5 or not 1 <= args.people <= 5:
         raise ValueError("Choose one to five residents")
-    for person in cast:
-        for key in ("role", "identity", "goal"):
-            if not isinstance(person.get(key), str) or not 0 < len(person[key].strip()) <= 900:
-                raise ValueError(f"Expected a short {key}")
+    # Only a profile is used in a hosted run. Local preview routes and
+    # dialogue from the default file are never offered as decisions.
+    cast = [
+        Resident.model_validate(person, extra="ignore").model_dump()
+        for person in data[: args.people]
+    ]
     return {
-        "scene": {"task": "day", "residents": cast},
+        "scene": {"task": "day", "residents": cast, "decorate": True},
+        "memory": "recent-completions",
         "backgrounds": [
             {"identity": p["identity"], "sections": [{"title": "My duties", "text": p["goal"]}]}
             for p in cast
         ],
         "speed": args.speed,
         "schedule": {
+            "openingOnly": True,
             "turns": [args.turns] * len(cast),
             "intervalTicks": round(args.interval * 60),
             "decisionTicks": 60 * args.seconds,
@@ -90,14 +150,22 @@ def setup(args):
     }
 
 
-def meter(store):
-    calls = store.receipts()
+def meter(calls):
+    times = sorted(r["ms"] for r in calls if r.get("ms") is not None)
+    usage = [r["usage"] or {} for r in calls]
     return {
         "attempts": len(calls),
         "retries": sum(r["retry"] > 0 for r in calls),
         "images": sum(r["images"] for r in calls),
-        "tokens": sum((r["usage"] or {}).get("total_tokens", 0) for r in calls),
-        "unreported": sum(not r["usage"] for r in calls),
+        "tokens": sum(u.get("total_tokens") or 0 for u in usage),
+        "inputTokens": sum(u.get("input_tokens") or 0 for u in usage),
+        "outputTokens": sum(u.get("output_tokens") or 0 for u in usage),
+        "cachedTokens": sum(
+            (u.get("input_tokens_details") or {}).get("cached_tokens") or 0 for u in usage
+        ),
+        "unreported": sum(u.get("total_tokens") is None for u in usage),
+        "medianMs": statistics.median(times) if times else None,
+        "p90Ms": times[math.ceil(len(times) * 0.9) - 1] if times else None,
         "model": calls[0]["model"] if calls else None,
     }
 
@@ -105,12 +173,26 @@ def meter(store):
 class Recording:
     """Only the spectator sees the joined states. Never include these in packets."""
 
-    def __init__(self, send, directory, config):
+    def __init__(self, send, directory, config, publish=None):
+        self.publish = publish
+        self.closed = False
+        self.boundary = None
         self.worker = send
         self.directory = directory
         self.data = {"version": 1, "cast": config["scene"]["residents"], "frames": [], "turns": []}
 
     def send(self, op, **args):
+        # This part runs on the host thread, outside the offloaded clock pulse.
+        if op == "finishSharedTurn" and not self.closed:
+            decision = args["route"]["decision"]
+            if self.session.reason or self.boundary == decision:
+                args["closeAdmissions"] = True
+                self.closed = True
+                if not self.session.playback:
+                    self.session.store.db.execute(
+                        "INSERT INTO halt VALUES (?,?)", (decision, self.session.reason)
+                    )
+                self.data["reason"] = self.session.reason or self.reason
         result = self.worker(op, **args)
         if isinstance(result, dict) and "spectator" in result:
             state = result.pop("spectator")
@@ -118,38 +200,65 @@ class Recording:
             if op == "finishSharedTurn":
                 seat = args["route"]["seat"]
                 answer = args["answer"] or {}
-                self.data["turns"].append({
-                    "seat": seat, "tick": state["tick"], "speech": answer.get("speech"),
-                    "action": answer.get("action"), "result": result["result"],
-                })
+                self.data["turns"].append(
+                    {
+                        "seat": seat,
+                        "tick": state["tick"],
+                        "speech": answer.get("speech"),
+                        "action": answer.get("action"),
+                        "result": result["result"],
+                    }
+                )
             # Save every command boundary. Between them the same 60 Hz world
             # can advance without replaying inference or interpolating grips.
-            if op != "advanceShared" or result["done"] or state["tick"]-frames[-1]["tick"] >= 60:
+            if op != "advanceShared" or result["done"] or state["tick"] - frames[-1]["tick"] >= 60:
                 if frames and state["tick"] == frames[-1]["tick"]:
                     frames.pop()
                 frames.append(state)
+                if self.publish:
+                    turn = self.data["turns"][-1] if op == "finishSharedTurn" else None
+                    if turn and turn["result"]["status"] == "finished":
+                        self.enrich(turn, self.session.store, args["route"])
+                    self.publish(state, turn)
         return result
 
+    def enrich(self, turn, store, route):
+        serial, seat = route["serial"], route["seat"]
+        job = store.db.execute(
+            "SELECT job FROM decisions WHERE trial='day' AND step=? AND job LIKE ? "
+            "ORDER BY attempt DESC LIMIT 1",
+            (serial, f"seat-{seat}-call-%"),
+        ).fetchone()[0]
+        record = store.decision(("day", serial, job))
+        finish = record["answer"]["choice"]["finish"]
+        turn.update(
+            notes=finish["notes"], thought=finish["thought"], opened=record["input"]["opened"]
+        )
+        turn["image"] = max(record["input"]["images"], key=lambda im: im["tick"])
+        turn["dialogue"] = record["input"]["dialogue"]
+
     def export(self, store, summary):
-        for turn, step in zip(self.data["turns"], sorted(summary["steps"],key=lambda s:s["calls"][-1]["answerOrder"]),strict=True):
+        for turn, step in zip(
+            self.data["turns"],
+            sorted(summary["steps"], key=lambda s: s["calls"][-1]["answerOrder"]),
+            strict=True,
+        ):
             assert (step["seat"], step["resolved"]) == (turn["seat"], turn["tick"])
             if step["result"]["status"] == "finished":
-                record = store.decision(step["calls"][-1]["key"])
-                finish = record["answer"]["choice"]["finish"]
-                turn.update(notes=finish["notes"], thought=finish["thought"], opened=step["opened"])
-                turn["image"] = record["input"]["images"][-1]
-        self.data["usage"] = meter(store)
+                self.enrich(turn, store, step)
+        self.data["usage"] = meter(store.receipts())
         path = self.directory / "day.json"
         path.with_suffix(".tmp").write_text(compact(self.data))
         path.with_suffix(".tmp").replace(path)
         return path
 
 
-async def play(args):
+async def play(args, publish=None, stopped=None):
     directory = args.out
     if args.replay and not (directory / "run.sqlite3").exists():
         raise ValueError("Missing recording")
-    store = Store(directory)
+    store = DayStore(directory)
+    store.stopped = stopped
     with closing(store.db):
         if args.replay:
             config = store.trials()["day"]["shared"]
@@ -157,23 +266,39 @@ async def play(args):
             script = None
         else:
             config = setup(args)
+            store.db.execute("CREATE TABLE IF NOT EXISTS halt(decision INTEGER, reason TEXT)")
             if store.receipts():
                 raise ValueError("Choose a fresh directory or use --replay")
             script = None if args.live else Rehearsal()
             if script:
-                model = Model(store, 1000, script)
+                model = Model(store, args.limit, script)
                 model.name = "recorded"
             else:
                 model = Model(store, args.limit)
-                await smoke(model)
+                try:
+                    await smoke(model)
+                except RuntimeError as error:
+                    if str(error) != "Stopped by spectator":
+                        raise
+                    return
+                if stopped and stopped.is_set():
+                    return
         with worker() as send:
-            tape = Recording(send, directory, config)
+            tape = Recording(send, directory, config, publish)
             session = Day(model, tape.send, playback=args.replay, script=script)
+            tape.session = session
+            if config.get("memory"):
+                session.turn_type = CourtTurn
+                halt = store.db.execute("SELECT * FROM halt").fetchone()
+                if halt:
+                    tape.boundary, tape.reason = halt
             try:
                 summary = await run(session, "day", config)
             finally:
-                print(meter(store), flush=True)
-            print(tape.export(store, summary), "through tick", tape.data["frames"][-1]["tick"])
+                print(meter(store.receipts()), flush=True)
+            path = tape.export(store, summary)
+            print(path, "through tick", tape.data["frames"][-1]["tick"])
+            return tape.data.get("reason", "Session complete")
 
 
 if __name__ == "__main__":
@@ -183,15 +308,20 @@ if __name__ == "__main__":
     modes.add_argument("--replay", action="store_true")
     parser.add_argument("--cast", type=Path, default=Path("src/day/court.json"))
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--people", type=int, choices=range(1,6), default=5)
+    parser.add_argument("--people", type=int, choices=range(1, 6), default=5)
     parser.add_argument("--turns", type=int, default=8)
     parser.add_argument("--seconds", type=int, default=30)
-    parser.add_argument("--speed", type=float, default=.5)
-    parser.add_argument("--interval", type=float, default=3)
+    parser.add_argument("--speed", type=float, default=0.75)
+    parser.add_argument("--interval", type=float, default=4)
     parser.add_argument("--limit", type=int, default=80)
     args = parser.parse_args()
-    if not (1<=args.turns<=120 and 1<=args.seconds<=300 and 0<args.speed<=1 and
-            0<=args.interval<=60 and 3<=args.limit<=1000):
+    if not (
+        1 <= args.turns <= 120
+        and 1 <= args.seconds <= 300
+        and 0 < args.speed <= 1
+        and 0 <= args.interval <= 60
+        and 3 <= args.limit <= 1000
+    ):
         parser.error("Invalid session limits")
     if args.replay and not args.out:
         parser.error("Replay needs --out")

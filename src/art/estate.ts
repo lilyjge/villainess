@@ -174,5 +174,26 @@ export function estate() {
   beyond.position.set(-1, 1.1, -24)
   beyond.scale.setScalar(1.4)
   wings.add(beyond)
-  return { roof, west, north, wings }
+  // Close the distant skyline when the spectator looks over the roofs.
+  const outer = new Group()
+  const ground = new Batch('Outer court')
+  ground.box(0, -0.19, -3, 118, 0.31, 118, 0x958672, solid)
+  for (const side of [-1, 1]) {
+    const veranda = wing.clone()
+    veranda.rotation.y = Math.PI
+    veranda.position.set(side * 7, 0, 10.8)
+    outer.add(veranda)
+    for (const z of [-18, 4]) {
+      const court = wing.clone()
+      court.rotation.y = (-side * Math.PI) / 2
+      court.position.set(side * 19, 0, z)
+      outer.add(court)
+    }
+    const rear = wing.clone()
+    rear.position.set(side * 14, 0, -26)
+    outer.add(rear)
+  }
+  outer.add(ground.finish(false))
+  outer.visible = false
+  return { roof, west, north, wings, outer }
 }

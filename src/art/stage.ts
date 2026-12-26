@@ -56,6 +56,8 @@ export class Stage extends Architecture {
     this.pool.forEach((r, i) => {
       r.group.visible = i < s.people.length
       if (r.group.visible) {
+        for (const piece of r.pieces)
+          piece.castShadow = this.spectator && (i === 0 || !!s.westRooms)
         r.dye(s.people[i].fabric)
         this.rigs.set(s.people[i].id, r)
       }
