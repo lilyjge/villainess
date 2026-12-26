@@ -12,11 +12,18 @@ const levels = { call: 74, normal: 59, whisper: 37, step: 36, knock: 46, slide: 
 function acoustics(s: State, p: Body, at: XYZ, source: number) {
   const ear = torso(p, 1.55)
   const r = Math.hypot(distance(ear, at), ear.y - at.y)
-  let loss = 20 * Math.log10(Math.max(1, r))
+  const spread = 20 * Math.log10(Math.max(1, r))
+  let loss = spread
   if (throughWall(ear, at, s)) loss += 31
   for (const panel of s.panels) if (!panel.open && obstructs(ear, at, panel)) loss += panel.loss
   const bearing = angle(Math.atan2(at.x - ear.x, at.z - ear.z) - p.yaw - p.gaze.yaw)
-  return { level: source - loss, bearing }
+  return { level: source - loss, bearing, range: r, barrier: loss - spread }
+}
+
+export type Noise = Extract<Event, { kind: 'noise' }>
+export function transmitted(s: State, p: Body, e: Noise) {
+  const received = acoustics(s, p, e.at, e.level ?? levels[e.sound])
+  if (received.level >= 20) return received
 }
 
 // Sample all sounding mouths after bodies move and before any of this
@@ -40,7 +47,7 @@ export function listenTogether(s: State) {
     for (const { stream, at, source } of mouths)
       if (stream !== p.id) {
         const sound = acoustics(s, p, at, source)
-        if (sound.level >= 20) voices.push({ stream, ...sound })
+        if (sound.level >= 20) voices.push({ stream, level: sound.level, bearing: sound.bearing })
       }
     if (s.turnTaking) hearFloor(p, s.tick, voices)
     if (!voices.length && !p.ear) continue

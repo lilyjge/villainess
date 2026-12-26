@@ -35,6 +35,7 @@ With three out of five set to local and a 90-second window at a five-second gap,
 | Click a figure or role, or use left/right | Select a resident. Try the fifth figure in the opening routines to enter the north hall. |
 | Drag, scroll, Shift-drag | Orbit, zoom, pan. **H** hides the controls. |
 | Space, **R**, timeline | Play or pause, restart, seek a recording. Live sessions buffer until the next update. |
+| **M** or speaker | Hear footsteps, sliding and impacts from the selected seat, including your own movement. Starts muted. Speech stays in captions. |
 | **F** or **5** | See through the selected resident’s eyes. Captions show only audible speech. Left and right switch people, **F** returns to follow. |
 | **I** | Inspect the selected person's evidence. A recording shows the dated decision view. A local routine shows a new first-person render. |
 | **L** | In a recording, search spoken words, roles and object contacts. Select a line for **Within earshot**, then a listener to follow them. Select an object contact to check a claimed success. |
@@ -137,7 +138,7 @@ npm run test:cognition
 npm run day:benchmark
 ```
 
-The [recorder](../scripts/record-day.mjs) uses the local browser and FFmpeg to render silent H.264 at 1920 × 1080 and 30 fps. The two examples write `test-results/day/Daylight.mp4` and `Recording.mp4`. Use `--stills` for a local framing check. A session can take a camera JSON path and output name in the same positions as the first command. See [preview-shots.json](../scripts/preview-shots.json) for examples. Each cut gives a zero-based seat, mode, start and end in seconds. Optional `from` and `to` arrays specify framing height, yaw and tilt in radians, then X, Y and Z pan in metres. Use `caption: false` to hide the selected person's words. Filming uses public speech and the recorded physical scene.
+The [recorder](../scripts/record-day.mjs) uses the local browser and FFmpeg to render silent H.264 at 1920 × 1080 and 30 fps. The two examples write `test-results/day/Daylight.mp4` and `Recording.mp4`. Use `--stills` for a local framing check. A session can take a camera JSON path and output name in the same positions as the first command. See [preview-shots.json](../scripts/preview-shots.json) for examples. Each cut gives a zero-based seat, mode, start and end in seconds. Optional `from` and `to` arrays specify framing height, yaw and tilt in radians, then X, Y and Z pan in metres. Use `caption: false` to hide the selected person's words. Filming uses public speech and the recorded physical scene. Add `--sound` for stereo mechanical noise at each selected resident’s ears. [The short motion check](physics.md#watch-the-control-check) has a working camera list for this.
 
 Run `node tests/day-life.mjs --seconds 300 --qing --out test-results/day/walk` to record a five-minute preview through the same private cameras as the interactive page. Pick a fresh directory. Drop `--qing` for the opening routines. Change `--seed 109` to vary the walk. This check is offline. The saved `day.json` contains local movements and speech, including physical checkpoints for seeking. Use the recorder above with that directory to frame a clip.
 

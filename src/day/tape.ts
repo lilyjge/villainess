@@ -1,6 +1,6 @@
 import type { FacingCue } from '../perception/front.ts'
 import type { ShortMovement } from '../perception/brief-motion.ts'
-import type { State, Voice } from '../world/types.ts'
+import type { Event, State, Voice } from '../world/types.ts'
 import { patience } from '../world/turns.ts'
 import { World } from '../world/world.ts'
 import { profiles, type Person as Profile, type Setting } from '../content/setting.ts'
@@ -371,6 +371,20 @@ export class Replay {
   }
   get end() {
     return this.tape.frames.at(-1)!.tick
+  }
+  // Observe events only along an actual forward playback interval.
+  // Step into each boundary before loading its authoritative state. A
+  // seek uses at() directly and cannot sound any skipped contact.
+  playTo(tick: number, sample: (s: State, events: Event[]) => void) {
+    if (tick <= this.world.state.tick || tick > this.end || !Number.isSafeInteger(tick))
+      return this.at(tick)
+    this.at(this.world.state.tick)
+    while (this.world.state.tick < tick) {
+      this.world.step()
+      sample(this.world.state, this.world.events)
+      this.at(this.world.state.tick)
+    }
+    return this.world.state
   }
   at(tick: number) {
     if (!Number.isSafeInteger(tick) || tick < this.start || tick > this.end)

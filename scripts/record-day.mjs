@@ -1,16 +1,18 @@
-// Offline camera pass over a saved day. Only spoken lines and visible motion
+// Offline camera pass over a saved day. Only spoken lines and world motion
 // are used. No personal images, reports, goals or inference enter the capture.
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { spawn } from 'node:child_process'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { visualWorker } from './visual-worker.mjs'
 import { recordRoutines } from '../src/day/capture.ts'
-import { readTape } from '../src/day/tape.ts'
+import { Replay, readTape } from '../src/day/tape.ts'
+import { delay, listen, rate, render } from '../src/day/sound.ts'
 
 const flags = process.argv.slice(2)
 const stills = flags.includes('--stills')
+const sound = !stills && flags.includes('--sound')
 const [session, shots, name = 'Recording'] = flags.filter((k) => !k.startsWith('--'))
 assert.ok(
   session && /^[a-zA-Z0-9_-]+$/.test(name),
@@ -22,6 +24,7 @@ const fps = 30,
 const root = 'test-results/day'
 const target = resolve(root, name + '.mp4')
 const staging = resolve(root, name + '.' + process.pid + '.tmp.mp4')
+const pcm = staging + '.f32'
 const dir = resolve(root, 'views', name)
 await mkdir(dir, { recursive: true })
 const json = async (file) => JSON.parse(await readFile(file, 'utf8'))
@@ -47,7 +50,34 @@ const begin = frames[0].tick / 60
 const end = frames.at(-1).tick / 60
 const views = cuts ?? [{ start: begin, end, mode: 'figure', seat: 0 }]
 assert.ok(Array.isArray(views) && views.length, 'Expected at least one camera view')
+// Follow each camera's seat. Include the tail of an impact that
+// happened just before a cut. Keep the audio duration frame-exact.
+function mix(replay, seat, first, count) {
+  const n = Math.round((count * rate) / fps)
+  const channels = new Float32Array(2 * n)
+  replay.at(Math.max(replay.start, first - 60))
+  replay.playTo(Math.min(replay.end, first + Math.ceil((count * 60) / fps)), (s, events) => {
+    for (let j = events.length - 1; j >= 0 && events[j].tick === s.tick; j--) {
+      const e = events[j]
+      if (e.kind !== 'noise') continue
+      const cue = listen(s, s.people[seat], e, events)
+      if (!cue) continue
+      const start = Math.round(rate * ((s.tick - first) / 60 + delay(cue)))
+      const [l, r] = render(cue)
+      for (let k = Math.max(0, -start); k < l.length && k + start < n; k++) {
+        channels[2 * (k + start)] += l[k]
+        channels[2 * (k + start) + 1] += r[k]
+      }
+    }
+  })
+  for (let j = 0; j < n; j++) {
+    const gain = Math.min(1, j / 120, (n - 1 - j) / 120)
+    for (const k of [2 * j, 2 * j + 1]) channels[k] = 0.91 * Math.tanh(1.4 * channels[k]) * gain
+  }
+  return Buffer.from(channels.buffer)
+}
 const timeline = []
+const ranges = []
 for (const [index, view] of views.entries()) {
   const { start, end: stop, seat, mode, from, to } = view
   assert.ok(
@@ -63,6 +93,7 @@ for (const [index, view] of views.entries()) {
   for (const pose of [from, to])
     if (pose) assert.ok(pose.length === 6 && pose.every(Number.isFinite) && pose[0] > 0)
   const count = Math.max(1, Math.round((stop - start) * fps))
+  ranges.push({ seat, first: Math.round(start * 60), count })
   const sample = new Set([
     0,
     Math.floor(count * 0.25),
@@ -135,42 +166,66 @@ await visualWorker(async (page) => {
     },
     { tape, views, width, height },
   )
-  let encoder, done
-  if (!stills) {
-    encoder = spawn(
-      'ffmpeg',
-      [
-        '-v',
-        'error',
-        '-y',
-        '-f',
-        'image2pipe',
-        '-framerate',
-        String(fps),
-        '-vcodec',
-        'mjpeg',
-        '-i',
-        '-',
-        '-an',
-        '-vcodec',
-        'libx264',
-        '-threads',
-        '4',
-        '-preset',
-        'medium',
-        '-crf',
-        '16',
-        '-pix_fmt',
-        'yuv420p',
-        '-movflags',
-        '+faststart',
-        staging,
-      ],
-      { stdio: ['pipe', 'ignore', 'inherit'] },
-    )
-    done = once(encoder, 'exit')
-  }
+  let encoder,
+    done,
+    audioCreated = false
   try {
+    if (!stills) {
+      if (sound) {
+        const replay = new Replay(source)
+        for (const { seat, first, count } of ranges) {
+          await writeFile(pcm, mix(replay, seat, first, count), { flag: audioCreated ? 'a' : 'wx' })
+          audioCreated = true
+        }
+      }
+      encoder = spawn(
+        'ffmpeg',
+        [
+          '-v',
+          'error',
+          '-y',
+          '-f',
+          'image2pipe',
+          '-framerate',
+          String(fps),
+          '-vcodec',
+          'mjpeg',
+          '-i',
+          '-',
+          ...(sound
+            ? [
+                '-f',
+                'f32le',
+                '-ar',
+                String(rate),
+                '-ac',
+                '2',
+                '-i',
+                pcm,
+                '-acodec',
+                'aac',
+                '-b:a',
+                '160k',
+              ]
+            : ['-an']),
+          '-vcodec',
+          'libx264',
+          '-threads',
+          '4',
+          '-preset',
+          'medium',
+          '-crf',
+          '16',
+          '-pix_fmt',
+          'yuv420p',
+          '-movflags',
+          '+faststart',
+          staging,
+        ],
+        { stdio: ['pipe', 'ignore', 'inherit'] },
+      )
+      done = once(encoder, 'exit')
+    }
     for (const [n, step] of timeline.entries()) {
       const data = await page.evaluate((params) => window.capture(params), step)
       const jpg = Buffer.from(data, 'base64')
@@ -188,5 +243,6 @@ await visualWorker(async (page) => {
     console.log(timeline.length, 'frames', stills ? dir : target)
   } finally {
     if (encoder?.exitCode === null) encoder.kill()
+    if (audioCreated) await unlink(pcm)
   }
 })

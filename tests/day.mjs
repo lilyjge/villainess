@@ -59,6 +59,7 @@ for (const file of [
   'dynamics',
   'stroke',
   'physics',
+  'sound',
   'drop',
   'writing',
   'seated',

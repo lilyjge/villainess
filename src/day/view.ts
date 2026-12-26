@@ -9,6 +9,7 @@ import { library } from './library.ts'
 import { entries, speakingTime, type Line } from './journal.ts'
 import { audience } from './audience.ts'
 import { Listener } from './listener.ts'
+import { Monitor } from './sound.ts'
 import {
   createIcons,
   Flower2,
@@ -31,6 +32,8 @@ import {
   NotebookText,
   Download,
   MessagesSquare,
+  Volume2,
+  VolumeX,
 } from 'lucide'
 import { artworkReady } from '../art/paint.ts'
 import { loadModel } from '../motion/rig.ts'
@@ -69,6 +72,8 @@ const icons = () =>
       NotebookText,
       Download,
       MessagesSquare,
+      Volume2,
+      VolumeX,
     },
     nameAttr: 'data-icon',
   })
@@ -118,6 +123,32 @@ async function start() {
     lastView = -1
   let localEyes: Eyes | undefined
   let listening: Listener
+  const sound = new Monitor()
+  const monitor = $<HTMLButtonElement>('#sound')
+  const soundLabel = () => {
+    monitor.title =
+      (sound.on ? 'Mute' : 'Listen to') +
+      ' footsteps, sliding and impacts · ' +
+      residents[seat].role +
+      ' (M)'
+    monitor.setAttribute('aria-label', monitor.title)
+  }
+  monitor.hidden = typeof AudioContext === 'undefined'
+  monitor.onclick = async () => {
+    monitor.disabled = true
+    try {
+      await sound.toggle()
+      monitor.innerHTML = sound.on ? '<i data-icon="volume-2"></i>' : '<i data-icon="volume-x"></i>'
+      icons()
+      pressed(monitor, sound.on)
+      soundLabel()
+    } catch {
+      monitor.title = 'Audio unavailable in this browser'
+      monitor.setAttribute('aria-label', monitor.title)
+    } finally {
+      monitor.disabled = false
+    }
+  }
   let practice: Practice | undefined
   const control = direct(
     () => practice,
@@ -215,7 +246,10 @@ async function start() {
     redraw = snap
   }
   function pause(on: boolean) {
-    if (on) practice?.dropKeys()
+    if (on) {
+      practice?.dropKeys()
+      sound.flush()
+    }
     paused = on
     acc = 0
     last = performance.now()
@@ -223,7 +257,9 @@ async function start() {
     icons()
   }
   function choose(i: number, follow = true) {
+    if (i !== seat) sound.flush()
     seat = i
+    soundLabel()
     if (practice?.seat !== undefined && practice.seat !== seat) control.join(seat)
     inspection = -1
     current = undefined
@@ -238,6 +274,7 @@ async function start() {
   let preview: Start | undefined
   let origin: { tick: number; seat: number } | undefined
   function load(recording?: Tape, local?: Start) {
+    sound.flush()
     const session = recording ? new Replay(recording) : undefined
     const habits = session ? undefined : playLocally(local)
     if (!local?.moment) origin = undefined
@@ -321,6 +358,7 @@ async function start() {
   }
   function jump(tick: number) {
     if (!replay) return
+    sound.flush()
     state = replay.at(tick)
     auto.reset()
     inspection = -1
@@ -882,6 +920,7 @@ async function start() {
     }
   }
   $('#speed').onclick = () => {
+    sound.flush()
     speed = speed === 2 ? 0.5 : speed * 2
     $('#speed').textContent = speed + '×'
   }
@@ -924,6 +963,7 @@ async function start() {
       e.preventDefault()
       toggle()
     } else if (e.key === 'g' && !receiving) $(practice ? '#guide' : '#continue').click()
+    else if (e.key === 'm' && !monitor.hidden) monitor.click()
     else if (e.key === 'h') hide()
     else if (e.key === 'f' || e.key === '5') $('#first').click()
     else if (e.key === 'i' && practice?.seat === undefined) inspect()
@@ -956,12 +996,19 @@ async function start() {
       const n = Math.floor(acc)
       acc -= n
       if (replay) {
-        state = replay.at(Math.min(state.tick + n, replay.end))
+        const from = state.tick
+        const target = Math.min(from + n, replay.end)
+        state = sound.on
+          ? replay.playTo(target, (s, events) =>
+              sound.sample(s, seat, events, s.tick - from - 1, speed),
+            )
+          : replay.at(target)
         if (!receiving && state.tick === replay.end) pause(true)
       } else
         for (let i = 0; i < n; i++) {
           practice!.step()
           listening.observe(state, rounds!.world.events)
+          if (sound.on) sound.sample(state, seat, rounds!.world.events, i, speed)
         }
     }
     if (automatic) dispatch()

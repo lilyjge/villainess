@@ -12,6 +12,12 @@ An incoming impulse can dislodge a previously placed object. Quiet bodies sleep 
 
 The event record includes the affected item, position and an estimate of net collision impulse over a substep. Local hearing gets an attenuated knock with approximate strength and direction. It gets no identifier or force value. A screen can mask the sound. The camera uses the same orientation as the solid. A hit test at an empty corner of a rotated bounding box misses.
 
+## Listening to movement
+
+The optional [sound monitor](../src/day/sound.ts) uses the same distance, facing, wall and screen path as [personal hearing](../src/world/acoustics.ts). It includes the listener’s own steps. There is no transmission below the simulation’s threshold. Turning the spectator camera leaves the path unchanged. Seeking or switching ears clears pending sounds. During playback the world steps through each contact, even when the next pose is a saved checkpoint.
+
+For headphones, the monitor approximates the propagation delay at 343 m/s, offsets the farther ear, filters obstructed paths and compresses levels. Short friction bursts and decaying resonances approximate [sound from physical contact](https://graphics.berkeley.edu/papers/Obrien-SSR-2002-07/Obrien-SSR-2002-07.pdf). Step speed affects the secondary contact. Object mass and impulse affect brightness and drive. This is a small procedural approximation. There is no measured material response, room acoustic solution or synthesized speech. Agents still receive coarse private evidence. No model consumes these audio samples.
+
 ## Starting, turning and stopping on foot
 
 New days use `momentum: true`. A [ground velocity](../src/core/walking.ts) in metres per second survives a seek or change of control. Each step limits the change in velocity, approaches the requested direction and checks for contact. Tight bends reduce the approach speed. The brake looks ahead along the path and inverts the discrete sum of the remaining decelerating steps. Short trips can finish without reaching cruising speed. The same calculation applies to a deliberate walk, a follower, a keyboard step and a walk to sit down.
@@ -55,7 +61,8 @@ Run the following local commands from the repository root. No subscription or mo
 ```sh
 npm run day:build
 node tests/day-drop.mjs
-node tests/day-physics.mjs test-results/day/tryPhysics
-node scripts/offline.mjs --day test-results/day/tryPhysics/day.json test-results/day/Physics.html
-npm run day:record -- test-results/day/tryPhysics scripts/physics-shots.json Physics
+node tests/day-physics.mjs test-results/day/physicalCurrent
+node scripts/offline.mjs --day test-results/day/physicalCurrent/day.json test-results/day/MotionSound.html
+node tests/day-sound.mjs test-results/day/MotionSound.html
+npm run day:record -- test-results/day/physicalCurrent scripts/physics-motion-shots.json MotionSound --sound
 ```

@@ -618,6 +618,8 @@ button:disabled {
   #launch button {
     font-size: 12px;
   }
+}
+@media (max-width: 465px) {
   #dock .rule {
     margin: 0 2px;
   }
