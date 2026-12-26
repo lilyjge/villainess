@@ -232,6 +232,63 @@ export function limb(p: Site, f: Footing, side: Side) {
     sign: sign(side),
   }
 }
+type Leg = {
+  foot: Point & { lift: number }
+  socket: XYZ
+  length: number
+  ankle: number
+}
+
+// Move a little toward a late supporting foot. Both legs constrain the
+// remaining vertical distance from ankle to socket by the same geometry.
+export function fitPelvis(legs: Leg[], x: number, y: number, z: number, offset = 0) {
+  let lateral = x + offset,
+    fore = z,
+    sink = 0
+  for (const { foot, socket } of legs) {
+    const dx = foot.x - socket.x - x
+    const dz = foot.z - socket.z - z
+    const reach = Math.hypot(dx, dz)
+    const shift = clamp(0.54 * (reach - 0.275) - foot.lift, 0, 0.066) / (reach || 1)
+    lateral += dx * shift
+    fore += dz * shift
+  }
+  for (const { foot, socket, length, ankle } of legs) {
+    const planar = (foot.x - socket.x - lateral) ** 2 + (foot.z - socket.z - fore) ** 2
+    const required = socket.y + y - ankle - foot.lift - Math.sqrt(Math.max(0, length ** 2 - planar))
+    sink = clamp(Math.max(sink, required), 0, 0.078)
+  }
+  return { lateral, fore, sink }
+}
+
+// Measured from the neutral rig. The headless body can take a step with
+// the same support limits, without loading bones or graphics libraries.
+const legLength = Math.hypot(0.013, 0.455, 0.024) + Math.hypot(0.01, 0.441, 0.047) - 0.0004
+export function walkingHips(
+  site: Site,
+  feet: Footing,
+  side: number,
+  drop: number,
+  counter: number,
+) {
+  const roll = -side * 0.78
+  const legs = sides.map((s) => {
+    const width = 0.072 * sign(s)
+    const x = width * Math.cos(roll)
+    return {
+      foot: limb(site, feet, s),
+      socket: {
+        x: x * Math.cos(counter),
+        y: 0.977 + width * Math.sin(roll),
+        z: x * Math.sin(counter),
+      },
+      length: legLength,
+      ankle: 0.081,
+    }
+  })
+  return fitPelvis(legs, side, -drop, 0)
+}
+
 export function validFeet(p: Body) {
   const f = p.feet
   if (f === undefined) return true

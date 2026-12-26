@@ -30,6 +30,16 @@ Run `node --test tests/walking.test.ts tests/steering.test.ts`. Trips of 0.13 m,
 
 New turns store an angular velocity. The [braking calculation](../src/core/walking.ts) also applies in radians. A free turn allows 4.05 rad/s and 27 rad/s². With a support kept level, these become 1.48 rad/s and 3.5 rad/s². Stopping halfway through a turn takes a little more space and time. These are motor parameters for this scene. Run `node --test tests/walking.test.ts` for 30–120 Hz calculations, a reversal, wrapping past π, interruption and save restoration. Existing recordings retain the original turn timing. Taking over an older session starts angular velocity at zero.
 
+### Weight shift and cloth movement
+
+New days use `inertia: true` with linear and angular velocity. The [body response](../src/world/inertia.ts) uses the change in **actual** velocity. It leans into a moving curve and back while braking. A stationary pivot alone gives no such lean. [Curved walking measurements](https://pmc.ncbi.nlm.nih.gov/articles/PMC4325939/) found inward trunk inclination that varied with gait speed. Here the feet and hips share the work. The trunk approaches a fraction of the angle of the effective gravity vector. The gains, damping and limits are engineering estimates.
+
+The lower garment lags travel and rotation independently. [Damped oscillators](../src/core/oscillator.ts) advance at the body clock, including after the feet stop. Each save stores displacements and rates. The skirt bones use the resulting swing and torsion on top of the leg motion, with reduced freedom while sitting or bending. The fabric remains a skinned surface without self-collision or air flow.
+
+The [leg solution](../src/world/footing.ts) moves and lowers the pelvis to keep both ankle targets reachable. The skeleton uses its actual bone lengths. Physical hearing and pressure use the same stride and support calculation with measurements from the neutral rig. This still omits some contributions from head gestures and breathing.
+
+Run `node --test tests/inertia.test.ts`. The checks cover constant drive, critical damping, both turn directions, two speeds, braking, a stationary pivot and resuming from a checkpoint. Over 2,640 poses on six paths, the largest distance from the simulated head centre to the corresponding point on the imported rig fell from 37.1 mm to 6.6 mm. Check shoe and hem clearance with `node tests/day-footing.mjs 300` and again with `--qing`.
+
 ## Moving contacts
 
 The [moving surfaces](../src/world/surfaces.ts) include sliding screens, hinged lids, gripped or guided items, and each person's head, trunk, upper and lower legs and shoes. Prescribed motion gives a contacting object the relative velocity of the surface. A seated torso moves over the seat as the knees bend. A descending foot yields to low solid objects and can also send one sliding. The collision and rendering code use the same lifted ankle. A [touch](../src/world/kinematics.ts) delivers a coarse site and strength only to the person in contact. It carries no identity or motive. Someone nearby may hear a knock.

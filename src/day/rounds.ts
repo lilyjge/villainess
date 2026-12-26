@@ -390,6 +390,7 @@ export class Rounds {
       planted: true,
       momentum: true,
       pivots: true,
+      inertia: true,
       interoception: true,
       eyeHead: true,
       lowReach: true,

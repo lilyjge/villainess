@@ -182,6 +182,7 @@ type DayScene = {
   planted?: boolean
   momentum?: boolean
   pivots?: boolean
+  inertia?: boolean
   interoception?: boolean
   eyeHead?: boolean
   lowReach?: boolean
@@ -214,6 +215,7 @@ export function dayScene({
   planted,
   momentum,
   pivots,
+  inertia,
   interoception,
   eyeHead,
   lowReach,
@@ -247,6 +249,7 @@ export function dayScene({
   if (planted) trial.setup.planted = true
   if (momentum) trial.setup.momentum = true
   if (pivots) trial.setup.pivots = true
+  if (inertia) trial.setup.inertia = true
   if (interoception) trial.setup.interoception = true
   if (eyeHead) trial.setup.eyeHead = true
   if (lowReach) trial.setup.lowReach = true

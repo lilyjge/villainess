@@ -212,6 +212,7 @@ def setup(args):
         "planted": True,
         "momentum": True,
         "pivots": True,
+        "inertia": True,
         "interoception": True,
         "eyeHead": True,
         "lowReach": True,

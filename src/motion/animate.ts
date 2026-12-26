@@ -1,10 +1,11 @@
 import { Quaternion, Vector3 } from 'three'
-import { tau, type Gait } from '../core/gait.ts'
+import { tau, weightShift, type Gait } from '../core/gait.ts'
 import { clamp, ease, mix } from '../core/plan.ts'
 import type { Work } from '../world/effort.ts'
 import { crouch, type Posture } from '../world/posture.ts'
-import { limb, type Footing } from '../world/footing.ts'
+import { fitPelvis, limb, type Footing } from '../world/footing.ts'
 import type { Inclination } from '../world/head.ts'
+import type { bank, lag } from '../world/inertia.ts'
 import type { protection } from '../world/brace.ts'
 import type { Shape } from '../world/expression.ts'
 import { gatherSleeve, surfaceGrip, precision, type Shaft } from './precision.ts'
@@ -52,6 +53,8 @@ export type Motion = Gait & {
   gatherSleeves?: boolean
   meeting?: number
   guard?: ReturnType<typeof protection>
+  bank?: ReturnType<typeof bank>
+  lag?: ReturnType<typeof lag>
   face?: Shape
   aim?: { yaw: number; pitch: number; horizontal: number; vertical: number }
   head?: Inclination
@@ -67,11 +70,13 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   const flexion = crouch(b, a.incline)
   r.drape.pose(r.pieces, a.sitting, b)
   const lean = a.sitting?.lean ?? 0
-  const back = a.guard?.back ?? 0,
-    roll = a.guard?.roll ?? 0
+  const back = (a.guard?.back ?? 0) - (a.bank?.pitch ?? 0),
+    roll = (a.guard?.roll ?? 0) + (a.bank?.roll ?? 0)
+  const fabric = a.lag
   const walk = a.motion,
     phase = a.stride,
-    sway = Math.sin(phase + 0.05)
+    shift = weightShift(phase, walk)
+  const { sway } = shift
   const turn = clamp(a.turn / 4, -1, 1)
   const breath =
     (Math.sin(t * 1.83 + (a.work?.phase ?? 0)) * 0.77 + Math.sin(t * 2.94) * 0.23) *
@@ -80,46 +85,31 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   r.group.position.set(a.x, 0, a.z)
   r.group.rotation.y = a.yaw
   // Lateral transfer onto the support foot. A small knee bend absorbs footfall.
-  const hipX = 0.018 * sway * walk + 0.005 * drift * (1 - walk)
-  const hipY = -(0.011 + 0.016 * Math.cos(phase) ** 2) * walk - 0.018 * p.bow - 0.005 * p.reach
-  const counter = 0.068 * walk * Math.cos(phase)
+  const hipX = shift.side + 0.005 * drift * (1 - walk)
+  const hipY = -shift.drop - 0.018 * p.bow - 0.005 * p.reach
+  const { counter } = shift
   const feet =
     a.feet && !a.sitting ? { _L: limb(a, a.feet, 'left'), _R: limb(a, a.feet, 'right') } : undefined
   if (feet && a.kick)
     Object.assign(feet[a.kick.side], { x: a.kick.x, z: a.kick.z, lift: a.kick.lift })
   const hipRotation = rotation(flexion.hip + 0.054 * p.bow, -counter + 0.015 * drift, -hipX * 0.78)
-  let lateral = hipX + (a.kick ? (a.kick.side === '_L' ? -1 : 1) * 0.054 * a.kick.shift : 0),
-    fore = -0.044 * p.bow,
-    sink = 0
-  if (feet) {
-    // Bring the pelvis a little toward a late support foot. Solve for the
-    // remaining vertical drop from the actual hip sockets and leg lengths.
-    const sockets = sleeves.map((key) => {
-      const foot = feet[key]
-      const thigh = r.origin('Thigh' + key),
-        shin = r.origin('Shin' + key),
-        ankle = r.origin('Foot' + key)
-      const socket = thigh
-        .clone()
-        .sub(r.origin('Hips'))
-        .applyQuaternion(hipRotation)
-        .add(r.origin('Hips'))
-      const length = thigh.distanceTo(shin) + shin.distanceTo(ankle) - 0.0004
-      const dx = foot.x - socket.x - hipX,
-        dz = foot.z - socket.z + 0.044 * p.bow
-      const reach = Math.hypot(dx, dz)
-      const shift = clamp(0.54 * (reach - 0.275) - foot.lift, 0, 0.066) / (reach || 1)
-      lateral += dx * shift
-      fore += dz * shift
-      return { foot, socket, length, ankle }
-    })
-    for (const { foot, socket, length, ankle } of sockets) {
-      const planar = (foot.x - socket.x - lateral) ** 2 + (foot.z - socket.z - fore) ** 2
-      const required =
-        socket.y + hipY - ankle.y - foot.lift - Math.sqrt(Math.max(0, length ** 2 - planar))
-      sink = clamp(Math.max(sink, required), 0, 0.078)
-    }
-  }
+  const push = a.kick ? (a.kick.side === '_L' ? -1 : 1) * 0.054 * a.kick.shift : 0
+  const sockets = feet
+    ? sleeves.map((key) => {
+        const foot = feet[key]
+        const thigh = r.origin('Thigh' + key),
+          shin = r.origin('Shin' + key),
+          ankle = r.origin('Foot' + key)
+        const socket = thigh
+          .clone()
+          .sub(r.origin('Hips'))
+          .applyQuaternion(hipRotation)
+          .add(r.origin('Hips'))
+        const length = thigh.distanceTo(shin) + shin.distanceTo(ankle) - 0.0004
+        return { foot, socket, length, ankle: ankle.y }
+      })
+    : []
+  const { lateral, fore, sink } = fitPelvis(sockets, hipX, hipY, -0.044 * p.bow, push)
   r.hip(
     v(
       lateral,
@@ -142,9 +132,9 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     hipX * 0.48 + roll * 0.55,
   )
   const chest = rotation(
-    flexion.chest + lean - back + 0.385 * p.bow + 0.016 * walk - 0.009 * breath + 0.079 * p.reach,
+    flexion.chest + lean - back + 0.385 * p.bow + shift.pitch - 0.009 * breath + 0.079 * p.reach,
     counter * 0.9 - 0.13 * p.glance + 0.016 * drift + 0.105 * p.reach + twist,
-    0.024 * turn + 0.014 * drift + roll,
+    (fabric ? 0 : 0.024 * turn) + 0.014 * drift + roll,
   )
   r.orient('Chest', chest)
   const cue = a.head
@@ -178,9 +168,9 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   r.orient('Head', aim)
   r.rotate(
     'Skirt',
-    -0.016 * walk + 0.017 * p.bow,
-    0.064 * turn - 0.022 * drift,
-    -0.009 * sway * walk,
+    -0.016 * walk + 0.017 * p.bow + 0.56 * (fabric?.pitch ?? 0),
+    (fabric ? 0.32 * fabric.twist : 0.064 * turn) - 0.022 * drift,
+    -0.009 * sway * walk + 0.56 * (fabric?.roll ?? 0),
   )
   for (const suffix of sleeves) {
     const left = suffix === '_L',
@@ -222,15 +212,20 @@ export function animate(r: Rig, a: Motion, offset = 0) {
     const swingHem = leg ? clamp(leg.z + 0.023, 0, 0.36) : 0
     r.rotate(
       'Hem' + suffix,
-      -0.78 * advance * walk + 0.014 * Math.sin(t * 1.9 + sign) + 0.018 * p.bow - 0.94 * swingHem,
-      0.077 * turn,
-      -0.025 * sway * walk + 0.009 * turn,
+      -0.78 * advance * walk +
+        0.014 * Math.sin(t * 1.9 + sign) +
+        0.018 * p.bow -
+        0.94 * swingHem +
+        (fabric?.pitch ?? 0),
+      fabric?.twist ?? 0.077 * turn,
+      -0.025 * sway * walk + (fabric?.roll ?? 0.009 * turn),
     )
     // The two weighted halves of the train rise as the planted foot reaches
     // its furthest point, keeping the cream lining above the paving.
     r.liftHem(
       'Hem' + suffix,
       sink +
+        (fabric ? 0.24 * Math.hypot(fabric.pitch, fabric.roll) : 0) +
         walk * (0.005 + 0.023 * (advance / 0.209) ** 2) +
         0.24 * swingHem +
         0.35 * (leg?.lift ?? 0),

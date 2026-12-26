@@ -1,4 +1,5 @@
 import type { Alignment } from './alongside.ts'
+import type { Inertia } from './inertia.ts'
 import type { Brace } from './brace.ts'
 import type { Glyph, Lettering, Writing } from './writing.ts'
 import type { Correction, Stroke } from '../core/motor.ts'
@@ -88,6 +89,7 @@ export type Room = {
   planted?: boolean
   momentum?: boolean
   pivots?: boolean
+  inertia?: boolean
   interoception?: boolean
   eyeHead?: boolean
   lowReach?: boolean
@@ -210,6 +212,7 @@ export type Body = Required<Spawn> &
     head?: HeadMotion
     neck?: Gaze
     carriage?: Carriage
+    inertia?: Inertia
     feet?: Footing
     work?: Work
     prepared?: Prepared

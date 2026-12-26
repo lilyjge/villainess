@@ -1,5 +1,6 @@
 import { clamp, distance, type Point } from '../core/plan.ts'
 import { atRestOnFoot, pivots, rolling, walkingLimits } from '../core/walking.ts'
+import { advanceInertia, atEquilibrium, validInertia } from './inertia.ts'
 import { advanceGait, durations } from '../core/gait.ts'
 import {
   bearingTo,
@@ -170,6 +171,7 @@ function initial(data: Setup, life: number): State {
     ...(room.planted ? { feet: standing(p) } : {}),
     ...(room.momentum ? { velocity: atRestOnFoot() } : {}),
     ...(room.pivots ? { spin: 0 } : {}),
+    ...(room.inertia ? { inertia: atEquilibrium() } : {}),
     ...(room.balanced ? { carriage: { release: 0, swing: 0 } } : {}),
     revision: 0,
     stride: 0,
@@ -279,6 +281,12 @@ export class World {
           : p.spin !== undefined
       )
         throw Error('Invalid turning velocity')
+      if (
+        s.inertia
+          ? s.inertia !== true || !s.pivots || !p.inertia || !validInertia(p.inertia)
+          : p.inertia !== undefined
+      )
+        throw Error('Invalid body inertia')
       if (s.eyeHead ? s.eyeHead !== true || !validAim(p) : p.neck !== undefined)
         throw Error('Invalid head aim')
       if (s.interoception ? s.interoception !== true || !validWork(p.work) : p.work !== undefined)
@@ -1063,6 +1071,8 @@ export class World {
       : undefined
     for (const [index, p] of this.state.people.entries()) {
       const prior = p.feet ? (before?.[index] ?? { x: p.x, z: p.z, yaw: p.yaw }) : undefined
+      const velocity = p.velocity,
+        spin = p.spin
       if (p.brace) advanceBrace(p)
       if (p.head && this.state.tick >= headEnd(p.head)) delete p.head
       if (p.expression && this.state.tick >= finishFace(p.expression)) delete p.expression
@@ -1123,6 +1133,7 @@ export class World {
         p.revision++
         this.emit(p, { kind: 'finish' })
       }
+      if (p.inertia) advanceInertia(p.inertia, velocity!, p.velocity!, spin!, p.spin!)
       if (prior && stepFeet(p, prior)) {
         const foot = p.feet![p.feet!.next === 'left' ? 'right' : 'left']
         this.emit(p, { kind: 'noise', sound: 'step', at: { x: foot.x, z: foot.z, y: 0.01 } })

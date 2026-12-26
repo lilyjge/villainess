@@ -9,6 +9,19 @@ export const speed = 1.06
 export const stanceLength = 0.418
 export const tau = 2 * Math.PI
 
+// Offset of the pelvis and pitch of the chest as weight passes from
+// one foot to the next. Use the same phase for skin, pressure and ears.
+export function weightShift(phase: number, motion: number) {
+  const sway = Math.sin(phase + 0.05)
+  return {
+    sway,
+    side: 0.018 * sway * motion,
+    drop: (0.011 + 0.016 * Math.cos(phase) ** 2) * motion,
+    pitch: 0.016 * motion,
+    counter: 0.068 * motion * Math.cos(phase),
+  }
+}
+
 // Both manual input and queued walks use the same acceleration, foot placement,
 // turn rate and braking. A shared world can veto a step before it lands.
 export type Gait = Point & {
