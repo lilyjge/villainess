@@ -209,7 +209,7 @@ async function start() {
     preview = local
     replay = session
     rounds = habits
-    state = replay ? replay.at(0) : rounds!.world.state
+    state = replay ? replay.at(replay.start) : rounds!.world.state
     $('h1').textContent = document.title =
       recording?.title || local?.setting?.title || 'A day at court'
     $('[data-shot=estate]').hidden = !!state.floor
@@ -234,9 +234,14 @@ async function start() {
     $('#local').hidden = !replay
     $('#record').hidden = !!replay || !tape
     seek.hidden = !replay
+    seek.min = String(replay?.start ?? 0)
     seek.max = String(replay?.end ?? 0)
     $('#mode').textContent = replay
-      ? (recording!.usage.model === 'recorded' ? 'Rehearsal' : 'Agent replay') + ' · No calls'
+      ? (recording!.local
+          ? 'Local replay'
+          : recording!.usage.model === 'recorded'
+            ? 'Rehearsal'
+            : 'Agent replay') + ' · No calls'
       : local
         ? 'Movement preview · No calls'
         : 'Local routines · No calls'
@@ -276,7 +281,7 @@ async function start() {
     acc = 0
   }
   function toggle() {
-    if (replay && !receiving && state.tick === replay.end) jump(0)
+    if (replay && !receiving && state.tick === replay.end) jump(replay.start)
     pause(!paused)
   }
   function inspect() {

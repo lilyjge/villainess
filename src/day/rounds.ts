@@ -198,6 +198,14 @@ export class Habit {
     }
     this.destination = ''
   }
+  takingOver() {
+    // Retain recent sounds, known places and the remaining personal circuit.
+    // A greeting heard while the body is occupied must not replay on handback.
+    this.acknowledge = undefined
+    this.respond = undefined
+    this.destination = ''
+    this.activity = ''
+  }
   effect(e: Event) {
     if (e.kind === 'transfer' && 'at' in e.to) this.jobClosed = true
     if (e.kind === 'fail' && e.why !== 'blocked path') {
@@ -211,6 +219,31 @@ export class Rounds {
   world: World
   minds: Habit[]
   private trial
+  private guide?: number
+  get guided() {
+    return this.guide
+  }
+  guideSeat(seat?: number) {
+    if (seat === this.guide) return
+    const { people } = this.world.state
+    if (seat !== undefined && !people[seat]) throw Error('Unknown resident')
+    const previous = this.guide
+    if (previous !== undefined) {
+      // Finish the latest motion before resuming the routine. Locomotion
+      // already starts with a rise for a seated body.
+      this.minds[previous].takingOver()
+    }
+    this.guide = seat
+    if (seat !== undefined) {
+      this.minds[seat].takingOver()
+      const id = people[seat].id
+      this.world.cancel(id)
+    }
+  }
+  known(seat: number) {
+    const p = this.world.state.people[seat]
+    return this.trial.profiles?.get(p.id)?.destinations ?? {}
+  }
   constructor(
     residents: Routine[] = cast,
     seed = 109,
@@ -245,7 +278,9 @@ export class Rounds {
     const { people } = world.state
     const before = world.events.length
     const revisions = capture && people.map((p) => p.revision)
-    people.forEach((p, i) => minds[i].decide(world, p))
+    people.forEach((p, i) => {
+      if (i !== this.guide) minds[i].decide(world, p)
+    })
     const changed =
       !!revisions &&
       (world.events.length !== before || people.some((p, i) => p.revision !== revisions[i]))

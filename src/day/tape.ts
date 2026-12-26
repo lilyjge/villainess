@@ -106,6 +106,7 @@ type Counts = {
 export type Tape = {
   version: 1
   title?: string
+  local?: boolean
   setting?: Setting
   cast: Profile[]
   frames: State[]
@@ -134,7 +135,8 @@ export function readTape(t: Tape) {
     !Array.isArray(t.cast) ||
     !Array.isArray(t.turns) ||
     !Array.isArray(t.frames) ||
-    t.frames[0]?.tick !== 0 ||
+    (t.frames[0]?.tick !== 0 && (t.local !== true || t.usage.model !== 'recorded')) ||
+    !(t.frames[0]?.tick >= 0) ||
     t.cast.length < 1 ||
     t.cast.length > 5
   )
@@ -161,7 +163,7 @@ export function readTape(t: Tape) {
         )))
   )
     throw Error('Invalid usage report')
-  let previous = -1
+  let previous = t.frames[0].tick - 1
   for (const frame of t.frames) {
     if (
       !Number.isSafeInteger(frame.tick) ||
@@ -175,7 +177,7 @@ export function readTape(t: Tape) {
     previous = frame.tick
     new World({ state: frame, events: [] })
   }
-  let last = 0
+  let last = t.frames[0].tick
   for (const turn of t.turns) {
     if (
       !Number.isSafeInteger(turn.seat) ||
@@ -222,11 +224,15 @@ export class Replay {
     this.boundary = tape.frames[0]
     this.world = new World({ state: this.boundary, events: [] })
   }
+  get start() {
+    return this.tape.frames[0].tick
+  }
   get end() {
     return this.tape.frames.at(-1)!.tick
   }
   at(tick: number) {
-    if (!Number.isSafeInteger(tick) || tick < 0 || tick > this.end) throw Error('Outside recording')
+    if (!Number.isSafeInteger(tick) || tick < this.start || tick > this.end)
+      throw Error('Outside recording')
     const frames = this.tape.frames
     // A live reply can replace the last boundary before the next tick.
     if (

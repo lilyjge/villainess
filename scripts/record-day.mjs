@@ -31,21 +31,22 @@ const previewSeconds = cuts ? Math.ceil(Math.max(...cuts.map((c) => c.end))) : 3
 const source = readTape(
   session === 'preview' ? recordRoutines(previewSeconds) : await json(resolve(session, 'day.json')),
 )
-const { version, usage, frames } = source
+const { version, usage, frames, local } = source
 const cast = source.cast.map(({ role }) => ({ role, goal: '-', identity: '-' }))
 const turns = source.turns
   .filter((t) => t.speech && t.result.status === 'finished' && t.result.spoken !== false)
   .map(({ tick, seat, speech, result }) => ({ tick, seat, speech, result }))
-const tape = { version, cast, frames, turns, usage }
+const tape = { version, cast, frames, turns, usage, local }
+const begin = frames[0].tick / 60
 const end = frames.at(-1).tick / 60
-const views = cuts ?? [{ start: 0, end, mode: 'figure', seat: 0 }]
+const views = cuts ?? [{ start: begin, end, mode: 'figure', seat: 0 }]
 assert.ok(Array.isArray(views) && views.length, 'Expected at least one camera view')
 const timeline = []
 for (const [index, view] of views.entries()) {
   const { start, end: stop, seat, mode, from, to } = view
   assert.ok(
     [start, stop].every(Number.isFinite) &&
-      start >= 0 &&
+      start >= begin &&
       stop <= end &&
       stop > start &&
       Number.isSafeInteger(seat) &&
@@ -85,7 +86,7 @@ await visualWorker(async (page) => {
       canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh'
       document.body.append(canvas)
       const viewer = new Viewer(canvas, (await loadModel('/models/consort-day.glb')).scene)
-      viewer.arrange(replay.at(0))
+      viewer.arrange(replay.at(replay.start))
       const output = document.createElement('canvas')
       output.width = width
       output.height = height

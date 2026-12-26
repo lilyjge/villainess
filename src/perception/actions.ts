@@ -4,6 +4,7 @@ import { contactTick, type Command, type Hand, type Manipulation } from '../worl
 import type { Projections, UV } from './projection.ts'
 import { actions } from './adapter.ts'
 import type { Run } from './run.ts'
+import type { World } from '../world/world.ts'
 
 type Aim = { frame: number; uv: UV } | { offset: [number, number, number] }
 export type HandRequest = { hand: Hand } & (
@@ -24,9 +25,19 @@ export type Request =
 // Bind an actor once. No world-space hit, borrowed frame, object identifier,
 // action result or physics failure is returned to the requester.
 export function controls(run: Run, depth: Projections, id: string) {
-  const { world } = run
+  return {
+    ...motor(run.world, depth, id, run.channel(id).supplied),
+    input: () => run.input(id),
+    inspect: () => {
+      run.channel(id).inspect = true
+    },
+  }
+}
+
+// Human and model control both use this adapter. A supplied frame must
+// belong to this actor. Only the simulator decides what makes contact.
+export function motor(world: World, depth: Projections, id: string, supplied: ReadonlySet<number>) {
   const p = world.body(id)
-  const supplied = run.channel(id).supplied
   function pointAt(request: Aim) {
     if ('frame' in request)
       return supplied.has(request.frame) ? depth.at(id, request.frame, request.uv) : null
@@ -105,7 +116,6 @@ export function controls(run: Run, depth: Projections, id: string) {
     }
   }
   return {
-    input: () => run.input(id),
     // Only the local controller sees the resolved aim. Defer the relative
     // part of a gesture or displacement in a compound request.
     plan(request: Request): Move | null {
@@ -152,8 +162,5 @@ export function controls(run: Run, depth: Projections, id: string) {
     cancel: () => world.cancel(id),
     interrupt: (reason: string) => world.interrupt(id, reason),
     resume: () => world.resume(id),
-    inspect: () => {
-      run.channel(id).inspect = true
-    },
   }
 }

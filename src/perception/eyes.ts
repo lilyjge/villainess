@@ -68,6 +68,7 @@ export class Eyes {
   private pack: FullScreenQuad
   private pixels: Uint8Array
   private posed = -1
+  private presented?: { state: State; id: string; tick: number }
   private width: number
   private height: number
   constructor(model: Object3D, width = 448, height = 280) {
@@ -108,6 +109,7 @@ export class Eyes {
     )
   }
   arrange(s: State) {
+    this.presented = undefined
     this.stage.arrange(s)
     this.projections.clear()
     this.posed = -1
@@ -118,6 +120,7 @@ export class Eyes {
   read: Vision = (s, p, frame) => this.draw(s, p, frame, 1)
   detailed: Vision = (s, p, frame) => this.draw(s, p, frame, 2)
   private render(s: State, p: State['people'][number], scale: number) {
+    this.presented = undefined
     const { stage, renderer, camera, target } = this
     if (target.width !== this.width * scale) {
       const w = this.width * scale,
@@ -143,21 +146,44 @@ export class Eyes {
     this.render(s, p, scale)
     this.renderer.setRenderTarget(null)
     this.display.render(this.renderer)
+    this.presented = { state: s, id: p.id, tick: s.tick }
   }
-  private draw(s: State, p: State['people'][number], frame: number, scale: 1 | 2) {
-    this.render(s, p, scale)
+  // A local player may click the image currently on screen. Read its
+  // original depth buffer once, in a separate, short-lived projection.
+  // This never opens, extends or replaces an agent's frame lease.
+  onScreen(s: State, id: string, act: (depth: Projections, frame: number) => boolean) {
+    const shown = this.presented
+    if (!shown || shown.state !== s || shown.tick !== s.tick || shown.id !== id) return false
+    const depth = new Projections()
+    const frame = s.tick + 1
+    this.surface(depth, id, frame, s.tick)
+    try {
+      return act(depth, frame)
+    } finally {
+      depth.clear()
+    }
+  }
+  private surface(view: Projections, id: string, frame: number, tick: number) {
     const {
       renderer,
       camera,
       target: { width, height },
     } = this
-    const gl = renderer.getContext()
     renderer.setRenderTarget(this.packed)
     this.pack.render(renderer)
     const depth = new Uint8Array(width * height * 4)
     renderer.readRenderTargetPixels(this.packed, 0, 0, width, height, depth)
-    this.projections.record(p.id, frame, s.tick, camera, width, height, depth)
     renderer.setRenderTarget(null)
+    view.record(id, frame, tick, camera, width, height, depth)
+  }
+  private draw(s: State, p: State['people'][number], frame: number, scale: 1 | 2) {
+    this.render(s, p, scale)
+    const {
+      renderer,
+      target: { width, height },
+    } = this
+    const gl = renderer.getContext()
+    this.surface(this.projections, p.id, frame, s.tick)
     this.display.render(renderer)
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels)
     this.projections.colors(p.id, frame, this.pixels)

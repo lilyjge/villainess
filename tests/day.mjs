@@ -34,6 +34,7 @@ for (const file of [
   'face',
   'detail',
   'first',
+  'practice',
   'light',
   'materials',
   'camera',
