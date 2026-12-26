@@ -1,4 +1,7 @@
 import type { Tape } from './tape.ts'
+import estimates from './estimates.json' with { type: 'json' }
+
+export const { imageCheck, decision } = estimates
 
 // Approximate planning range, not a bound. See docs/day.md for the earlier
 // receipt distribution, two image probes and the new text-size adjustment.
@@ -10,8 +13,8 @@ export function forecast(people: number, seconds: number, gap: number, cap: numb
   return {
     turns,
     calls,
-    lowK: Math.floor(0.25 * checks + 3.1 * billed),
-    highK: Math.ceil(0.27 * checks + 5.1 * billed),
+    lowK: Math.floor((imageCheck.low * checks + decision.low * billed) / 1000),
+    highK: Math.ceil((imageCheck.high * checks + decision.high * billed) / 1000),
     storage: Math.ceil((people * seconds * 1.3) / 10) * 10,
     limited: turns > 0 && cap < turns + 2,
   }

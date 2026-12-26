@@ -1,4 +1,4 @@
-import { forecast } from './usage.ts'
+import { forecast, imageCheck, decision } from './usage.ts'
 import { routineCount, type Draft } from './setup.ts'
 import type { State } from '../world/types.ts'
 import { vocalOnsets, type Tape, type Turn } from './tape.ts'
@@ -89,7 +89,7 @@ export function connect(
         ' Token use can fall outside this estimate.' +
         (limited ? ' The cap allows fewer calls than the potential decisions.' : '') +
         (requested >= 10
-          ? ' Each request reserves 5,100 tokens, or 270 for an image check. Usage reports replace estimates. A response can exceed the target. Rehearsals simulate this at no cost.'
+          ? ` Each request reserves ${decision.high.toLocaleString('en-US')} tokens, or ${imageCheck.high} for an image check. Usage reports replace estimates. A response can exceed the target. Rehearsals simulate this at no cost.`
           : '')
       : 'Use positive whole numbers.'
   }

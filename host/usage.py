@@ -15,8 +15,11 @@ SEAT = re.compile(r"seat-([0-9]+)-call-([0-9]+)")
 
 # Upper ends of the planning ranges, not service limits. Charges for calls
 # without usage (including concurrent attempts) stay as estimated holds.
-CHECK_TOKENS = 270
-TURN_TOKENS = 5100
+_estimates = json.loads(
+    (Path(__file__).resolve().parents[1] / "src/day/estimates.json").read_bytes()
+)
+CHECK_TOKENS = _estimates["imageCheck"]["high"]
+TURN_TOKENS = _estimates["decision"]["high"]
 TOKEN_STOP = "Token target reached"
 
 

@@ -1,0 +1,4 @@
+{
+  "imageCheck": { "low": 249, "high": 270 },
+  "decision": { "low": 3200, "high": 5400 }
+}

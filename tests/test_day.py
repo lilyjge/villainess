@@ -327,20 +327,20 @@ class Court(unittest.IsolatedAsyncioTestCase):
     def test_soft_token_target_includes_probes_and_overlapping_receipts(self):
         store = DayStore(self.out)
         with closing(store.db):
-            store.target = 13000
+            store.target = 14000
             check = store.reserve(("image-check", 0, "probe"), "mock", "a", 1, 8)
             self.assertEqual(budget_used(store.db), 270)
             store.finish(check, 30, "ok", None, {"total_tokens": 240}, {}, {})
             key = ("day", 1, "seat-0-call-0")
             a = store.reserve(key, "mock", "b", 1, 8)
             b = store.reserve(("day", 1, "seat-1-call-0"), "mock", "c", 1, 8)
-            self.assertEqual(budget_used(store.db), 10440)
+            self.assertEqual(budget_used(store.db), 11040)
             store.finish(a, 300, "invalid reply", None, {"total_tokens": 2000}, None, None)
-            self.assertEqual(budget_used(store.db), 7340)
+            self.assertEqual(budget_used(store.db), 7640)
             again = store.reserve(key, "mock", "d", 1, 8)
             stats = breakdown(store.receipts(), store.target)
             self.assertEqual(
-                (stats["tokens"], stats["reservedTokens"], stats["retries"]), (2240, 10200, 1)
+                (stats["tokens"], stats["reservedTokens"], stats["retries"]), (2240, 10800, 1)
             )
             with self.assertRaisesRegex(RuntimeError, "Token target reached"):
                 store.reserve(("day", 1, "seat-2-call-0"), "mock", "e", 1, 8)
@@ -357,15 +357,15 @@ class Court(unittest.IsolatedAsyncioTestCase):
     def test_missing_reports_keep_holds_and_actual_usage_can_exceed_estimates(self):
         store = DayStore(self.out)
         with closing(store.db):
-            store.target = 10200
+            store.target = 10800
             first = store.reserve(("day", 1, "a"), "mock", "a", 1, 4)
             store.finish(first, 300, "invalid reply", None, None, None, None)
             second = store.reserve(("day", 1, "a"), "mock", "b", 1, 4)
             store.finish(second, 310, "ok", None, {"total_tokens": 6123}, {}, {})
-            self.assertEqual(budget_used(store.db), 11223)
+            self.assertEqual(budget_used(store.db), 11523)
             stats = breakdown(store.receipts(), store.target)
             self.assertEqual(stats["tokens"], 6123)
-            self.assertEqual(stats["reservedTokens"], 5100)
+            self.assertEqual(stats["reservedTokens"], 5400)
             with self.assertRaisesRegex(RuntimeError, "Token target reached"):
                 store.reserve(("day", 2, "a"), "mock", "c", 1, 4)
         for target in (False, 10000.0, 9000, -1):
