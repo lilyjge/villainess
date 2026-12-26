@@ -279,6 +279,12 @@ Exclude privileged queries about concealed objects, exact hidden locations, othe
 
 ## 8. Multiple autonomous characters
 
+**Ready for review on `codex/milestone-8`.** Two or three people use the [milestone 6 turn](host/mind.py) independently. The [host clock](host/shared.py) and [world runner](src/agent/shared.ts) advance once through overlapping calls. Each person has their own attention, camera, history, evidence references and notebook. The [study and review guide](docs/milestone-8.md) separates what reached a person from their interpretation, response and physical result.
+
+**Check offline.** Run `npm run social`, `npm run social -- --replay`, `npm run bundle` and `npm run test:social`. Open `test-results/social/controls/review.html`. Start at **Together**, where two one-second decisions both finish at tick 60. All 21 recorded controls matched a fresh run. With the saved live directory, use `npm run social -- --replay --out test-results/social/live` and `npm run test:social -- test-results/social/live`.
+
+**Findings and limits.** The visitor read both visible points and crossed one gate. The guests started their own greetings before receiving a view of a bow. The live recipient declined a gift and the giver withdrew. In the willing exchange the hands missed, while two recorded objects changed hands exactly once. The clerk distinguished a promise from a retelling and received neither through a closed acoustic path. The 144-attempt budget covered 13 complete live encounters and the opening of the last one. The false account was tested with recorded speech and an unchanged witness replay. Whether the steward would choose to mislead remains open. Review before merging or beginning milestone 9.
+
 How do independent minds interact when they share a world but have different evidence? Milestone 8 can use the milestone 6 interface regardless of which experiments succeed in milestone 7. Give each character a private history, notebook and attention schedule. Keep the shared world moving while their decisions overlap.
 
 Start with two simultaneous requests using different private evidence. Repeat the two-gate and bow trials with an autonomous partner. For the bow, score visible motion, interpretation and response separately. [Mind the Motions](https://arxiv.org/abs/2511.15887) reports both missed cues and overinterpretation. Allow uncertainty when several motives fit.

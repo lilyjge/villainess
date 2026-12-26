@@ -63,7 +63,7 @@ class Session:
                 recording TEXT, step INTEGER, job TEXT, query TEXT, refs TEXT,
                 PRIMARY KEY (recording,step,job))""")
 
-    def read(self, tool, turn, now, refresh, key, recording):
+    def read(self, tool, turn, now, refresh, key, recording, *, ranked=None):
         if tool.get("search_memory", {}).get("mode") != "similar":
             turn.read(tool, now, refresh)
             return
@@ -80,46 +80,37 @@ class Session:
                 raise ValueError("Missing recorded similarity query")
             turn.read(tool, now, ranked=json.loads(saved["refs"]))
         else:
-            turn.read(tool, now)
+            turn.read(tool, now, ranked=ranked)
             refs = [e["ref"] for e in turn.reads[-1]["results"]]
             db.execute(
                 "INSERT OR IGNORE INTO rankings VALUES (?,?,?,?,?)", (*where, digest, compact(refs))
             )
 
-    async def decide(self, clock, turn, key, recording):
-        packet = turn.packet()
+    def prior(self, key):
         db = self.store.db
         prior = db.execute(
             "SELECT * FROM rounds WHERE trial=? AND step=? AND job=?", key
         ).fetchone()
         if self.playback and not prior:
             raise ValueError("Missing elapsed time")
-
-        async def ask():
-            try:
-                result = await self.model.ask(key, packet, INSTRUCTIONS, Choice)
-                return result["choice"]
-            except Unfinished:
-                return None
-
-        start = clock.now
-        if prior:
-            choice = None if prior["unfinished"] else await ask()
-            ms = prior["ms"]
-        elif self.script:
-            ms = self.script.prepare(key, packet)
-            choice = await ask()
-        else:
-            if db.execute(
+        if (
+            not prior
+            and db.execute(
                 "SELECT 1 FROM decisions WHERE trial=? AND step=? AND job=?", key
-            ).fetchone():
-                raise ValueError(
-                    "Interrupted while saving wait. Keep the receipt and use a fresh run."
-                )
-            choice, timing = await running(
-                self.send, clock.dispatch, clock.speed, ask, offset=clock.elapsed
-            )
-            ms = timing["ms"]
+            ).fetchone()
+        ):
+            raise ValueError("Interrupted while saving wait. Keep the receipt and use a fresh run.")
+        return prior
+
+    async def ask(self, key, packet):
+        try:
+            result = await self.model.ask(key, packet, INSTRUCTIONS, Choice)
+            return result["choice"]
+        except Unfinished:
+            return None
+
+    def audit(self, key, packet, choice, prior):
+        db = self.store.db
         digest = fingerprint(
             attempt_request(self.store, key, self.model.name, packet, INSTRUCTIONS, Choice)
         )
@@ -132,6 +123,28 @@ class Session:
                 trial TEXT, step INTEGER, job TEXT, packet TEXT,
                 PRIMARY KEY (trial,step,job))""")
             db.execute("INSERT OR IGNORE INTO unanswered VALUES (?,?,?,?)", (*key, compact(packet)))
+        return digest
+
+    async def decide(self, clock, turn, key, recording):
+        packet = turn.packet()
+        prior = self.prior(key)
+        start = clock.now
+        if prior:
+            choice = None if prior["unfinished"] else await self.ask(key, packet)
+            ms = prior["ms"]
+        elif self.script:
+            ms = self.script.prepare(key, packet)
+            choice = await self.ask(key, packet)
+        else:
+            choice, timing = await running(
+                self.send,
+                clock.dispatch,
+                clock.speed,
+                lambda: self.ask(key, packet),
+                offset=clock.elapsed,
+            )
+            ms = timing["ms"]
+        digest = self.audit(key, packet, choice, prior)
         clock.advance(clock.ms + ms)
         turn.life.sample(self.send("drain"))
         answered = clock.now
@@ -148,7 +161,7 @@ class Session:
             clock.advance(clock.ms + tool_ms)
             turn.life.sample(self.send("drain"))
         if not prior:
-            db.execute(
+            self.store.db.execute(
                 "INSERT INTO rounds VALUES (?,?,?,?,?,?,?)",
                 (*key, digest, ms, tool_ms, int(choice is None)),
             )
@@ -175,12 +188,7 @@ class Session:
             if not choice or "finish" in choice:
                 break
         final = choice and choice["finish"]
-        motion = (
-            None
-            if not final
-            else {k: final[k] for k in ("action", "speech", "reconsiderAfterSeconds")}
-        )
-        following = self.send("finishTurn", serial=serial, answer=motion, last=last)
+        following = self.send("finishTurn", serial=serial, answer=motion(final), last=last)
         if following["resolved"] != clock.now or following["start"] != turn.opening["tick"]:
             raise ValueError("World and character clocks diverged")
         if following["result"]["status"] == "finished":
@@ -192,6 +200,10 @@ class Session:
             "calls": calls,
             "result": following["result"],
         }
+
+
+def motion(final):
+    return final and {k: final[k] for k in ("action", "speech", "reconsiderAfterSeconds")}
 
 
 def signature(db):

@@ -7,9 +7,38 @@ await visualWorker(async (page) => {
   await page.evaluate(async () => {
     const { openExperiment } = await import('/src/agent/experiment.ts')
     const { openContinuous } = await import('/src/agent/continuous.ts')
+    const { openShared } = await import('/src/agent/shared.ts')
+    const { social } = await import('/src/content/social.ts')
     const { loadArchive } = await import('/src/review.ts')
     let trial
-    window.exchange = ({ op, scene, mode, detail, answer, schedule, serial, ticks, last }) => {
+    window.exchange = ({
+      op,
+      scene,
+      mode,
+      detail,
+      answer,
+      schedule,
+      serial,
+      ticks,
+      last,
+      route,
+      until,
+    }) => {
+      if (op === 'startShared') {
+        if (trial) throw Error('Unfinished trial')
+        trial = openShared(eyes, social(scene), schedule)
+        return trial.advance(0)
+      }
+      if (trial?.observe) {
+        if (op === 'advanceShared') return trial.advance(until)
+        if (op === 'observeShared') return trial.observe(route)
+        if (op === 'finishSharedTurn') return trial.finishTurn(route, answer)
+        if (op !== 'endShared') throw Error('Expected a shared trial operation')
+        const result = trial.finish()
+        result.archive = loadArchive(JSON.stringify(result.archive))
+        trial = undefined
+        return result
+      }
       if (op === 'start') {
         if (trial?.respond && trial.input()) throw Error('Unresolved decision')
         trial = schedule

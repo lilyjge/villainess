@@ -1,0 +1,1125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'"
+    />
+    <title>Gallery · Shared encounters</title>
+    <style>
+      :root {
+        --ink: #1b322c;
+        --green: #145c4e;
+        --muted: #606c66;
+        --gold: #8b492c;
+        --paper: #fffefa;
+        --line: #d9dbd3;
+        --pale: #edf4ed;
+        color: var(--ink);
+        background: #f5f4ee;
+        font:
+          15px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      p,
+      figure {
+        margin: 0;
+      }
+      main {
+        width: min(1260px, 94%);
+        margin: auto;
+        padding: 28px 0 60px;
+      }
+      header,
+      nav,
+      .row,
+      .wrap,
+      .pair,
+      .tools {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      header,
+      nav,
+      .row {
+        justify-content: space-between;
+      }
+      h1,
+      h2,
+      h3 {
+        font:
+          normal 36px/1.18 Georgia,
+          serif;
+        letter-spacing: -0.018em;
+      }
+      h2 {
+        font-size: 25px;
+      }
+      h3 {
+        font-size: 21px;
+      }
+      a,
+      button,
+      select,
+      summary {
+        color: var(--green);
+        font: inherit;
+      }
+      button,
+      select,
+      a {
+        border: 1px solid #acbcb1;
+        background: var(--paper);
+        border-radius: 6px;
+        padding: 6px 12px;
+        cursor: pointer;
+        max-width: 100%;
+        text-decoration: none;
+      }
+      button:hover,
+      a:hover,
+      select:hover {
+        background: var(--pale);
+      }
+      button:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      button[aria-pressed='true'] {
+        color: white;
+        background: var(--green);
+        border-color: var(--green);
+      }
+      :focus-visible {
+        outline: 3px solid #c96532;
+        outline-offset: 3px;
+      }
+      small,
+      .sub,
+      figcaption {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .eyebrow {
+        color: var(--green);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+      }
+      #total {
+        max-width: 520px;
+        text-align: right;
+      }
+      #stop {
+        color: var(--gold);
+        border-left: 3px solid;
+        padding: 4px 12px;
+        margin-bottom: 14px;
+      }
+      nav {
+        border-block: 1px solid var(--line);
+        padding: 12px 0;
+        margin: 17px 0;
+      }
+      #trial {
+        flex: 1;
+        min-width: min(320px, 100%);
+        font-weight: 600;
+      }
+      .panel {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        gap: 15px;
+        margin: 15px 0;
+      }
+      #lanes {
+        margin: 16px 0 9px;
+        display: grid;
+        gap: 8px;
+      }
+      .lane {
+        display: grid;
+        grid-template-columns: 105px 1fr;
+        align-items: center;
+        gap: 14px;
+      }
+      .lane > button {
+        padding: 4px 6px;
+      }
+      .track {
+        position: relative;
+        height: 28px;
+        background:
+          repeating-linear-gradient(
+            to right,
+            transparent 0 calc(25% - 1px),
+            #c4d2c8 calc(25% - 1px) 25%
+          ),
+          #f0f1ec;
+        border-radius: 4px;
+      }
+      .track button {
+        position: absolute;
+        top: 4px;
+        height: 20px;
+        border: 1px solid var(--paper);
+        background: #689d90;
+        padding: 0;
+        min-width: 4px;
+        border-radius: 4px;
+      }
+      .track button.read {
+        background: #c08251;
+      }
+      .track button.timeout {
+        background: #8a7973;
+      }
+      .track button[aria-pressed='true'] {
+        box-shadow: 0 0 0 2px var(--ink);
+        z-index: 1;
+      }
+      .track button:hover {
+        filter: brightness(0.8);
+        z-index: 2;
+      }
+      .axis {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .key::before {
+        content: '';
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        background: #689d90;
+        margin-right: 5px;
+        border-radius: 2px;
+      }
+      .key.read::before {
+        background: #c08251;
+      }
+      .key.timeout::before {
+        background: #8a7973;
+      }
+      .reactions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+        gap: 14px;
+      }
+      .reactions article {
+        border-left: 2px solid var(--line);
+        padding-left: 12px;
+        margin-top: 12px;
+      }
+      #choice {
+        padding: 13px 0 0;
+        border-top: 1px solid var(--line);
+      }
+      #choice button {
+        padding-inline: 10px;
+      }
+      #views {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 224px), 1fr));
+        gap: 10px;
+        margin: 14px 0;
+      }
+      #views button {
+        display: block;
+        position: relative;
+        width: 100%;
+        border: none;
+        background: transparent;
+        padding: 0;
+        border-radius: 7px;
+        overflow: hidden;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .mark {
+        width: 20px;
+        height: 20px;
+        position: absolute;
+        transform: translate(-50%, -50%);
+        border: 2px solid white;
+        box-shadow:
+          0 0 0 2px #a83216,
+          inset 0 0 0 1px #a83216;
+        border-radius: 50%;
+      }
+      figcaption {
+        margin-top: 4px;
+      }
+      section + section,
+      details {
+        margin-top: 14px;
+      }
+      summary {
+        font-weight: 550;
+        cursor: pointer;
+      }
+      p,
+      .entry,
+      summary {
+        overflow-wrap: anywhere;
+      }
+      p + p,
+      .entry + .entry {
+        margin-top: 7px;
+      }
+      #goal,
+      .entry {
+        margin-top: 9px;
+      }
+      #input .wrap {
+        gap: 0 4px;
+      }
+      #result .entry,
+      #knowledge .entry {
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+      }
+      .entry strong {
+        font-weight: 600;
+      }
+      .quote {
+        font:
+          normal 19px/1.4 Georgia,
+          serif;
+        color: var(--green);
+      }
+      .ref {
+        display: inline-block;
+        background: var(--pale);
+        border: 0;
+        padding: 3px 7px;
+        margin: 2px 3px 2px 0;
+        font-variant-numeric: tabular-nums;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      #knowledge {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(285px, 100%), 1fr));
+        gap: 16px;
+        margin-top: 12px;
+      }
+      #knowledge article {
+        padding: 12px;
+        background: #f6f7f1;
+        border-radius: 8px;
+      }
+      .audit {
+        margin-top: 15px;
+        border-top: 3px solid #b77850;
+      }
+      .audit .eyebrow {
+        color: var(--gold);
+      }
+      #auditlist {
+        max-height: 420px;
+        overflow: auto;
+        margin-top: 8px;
+      }
+      .event {
+        display: grid;
+        grid-template-columns: 75px 100px 1fr;
+        gap: 6px;
+        border-top: 1px solid var(--line);
+        padding: 5px 0;
+        overflow-wrap: anywhere;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font:
+          12px/1.55 ui-monospace,
+          monospace;
+        max-height: 430px;
+        overflow: auto;
+        background: #f1f1ec;
+        padding: 12px;
+        border-radius: 6px;
+      }
+      dialog {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        max-width: min(720px, 94%);
+        max-height: 92vh;
+        width: 100%;
+        padding: 20px;
+        color: var(--ink);
+        background: var(--paper);
+      }
+      dialog::backdrop {
+        background: #10251ec2;
+      }
+      dialog img {
+        margin: 10px 0;
+      }
+      #history {
+        margin-top: 15px;
+      }
+      #frame {
+        max-width: 100%;
+      }
+      @media (max-width: 800px) {
+        main {
+          padding-top: 16px;
+        }
+        header {
+          align-items: flex-start;
+        }
+        #total {
+          text-align: left;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .panel {
+          padding: 13px;
+        }
+        .lane {
+          grid-template-columns: 82px 1fr;
+          gap: 8px;
+        }
+        .lane > button {
+          font-size: 13px;
+        }
+        #call {
+          flex: 1;
+        }
+        .event {
+          grid-template-columns: 42px 70px 1fr;
+          font-size: 13px;
+        }
+        h1 {
+          font-size: 30px;
+        }
+        h2 {
+          font-size: 22px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <div class="eyebrow" id="label"></div>
+          <h1>Shared encounters</h1>
+        </div>
+        <div id="total" class="sub"></div>
+      </header>
+      <nav>
+        <select id="trial" aria-label="Encounter"></select>
+        <button id="match">Compare</button>
+        <a id="archive" download>Gallery recording ↓</a>
+      </nav>
+      <p id="stop" hidden></p>
+      <div class="panel">
+        <div class="row">
+          <h2>One court clock</h2>
+          <div class="pair sub">
+            <span class="key">Final reply</span><span class="key read">Private read</span>
+            <span class="key timeout" hidden id="timeout">Timeout</span><span id="rate"></span>
+          </div>
+        </div>
+        <div id="lanes"></div>
+        <div id="choice" class="row">
+          <div class="tools">
+            <button id="prev" aria-label="Previous call">←</button>
+            <select id="call" aria-label="Private call"></select>
+            <button id="next" aria-label="Next call">→</button>
+          </div>
+          <div class="sub" id="timing"></div>
+        </div>
+      </div>
+      <div class="grid">
+        <div class="panel">
+          <div class="eyebrow">Private input</div>
+          <h2 id="role"></h2>
+          <p id="goal"></p>
+          <div id="views"></div>
+          <div id="input"></div>
+          <details>
+            <summary>Available sources</summary>
+            <div id="sources"></div>
+          </details>
+          <details>
+            <summary>Input and receipt</summary>
+            <pre id="request"></pre>
+          </details>
+        </div>
+        <div class="panel">
+          <div class="eyebrow">Personal account</div>
+          <h2 id="response"></h2>
+          <div id="result"></div>
+          <details>
+            <summary>Complete reply</summary>
+            <pre id="reply"></pre>
+          </details>
+          <div class="row" id="history">
+            <label for="frame">Inspect a private source</label
+            ><select id="frame"></select>
+          </div>
+        </div>
+      </div>
+      <section class="panel">
+        <div class="eyebrow">Across the encounter</div>
+        <h2>Who heard what?</h2>
+        <p class="sub">
+          Each column shows words that reached one person and what they wrote down. Select a
+          reference to inspect the source.
+        </p>
+        <div id="knowledge"></div>
+      </section>
+      <section class="panel audit">
+        <div class="eyebrow">Spectator only</div>
+        <h2>World record</h2>
+        <div id="score"></div>
+        <details>
+          <summary>Speech, actions and physical effects</summary>
+          <div id="auditlist"></div>
+        </details>
+        <details>
+          <summary>Decision instructions and schema</summary>
+          <pre id="instructions"></pre>
+        </details>
+      </section>
+    </main>
+    <dialog id="detail">
+      <div class="row">
+        <h3 id="event"></h3>
+        <button id="close">Close</button>
+      </div>
+      <div id="source"></div>
+    </dialog>
+    <!-- prettier-ignore -->
+    <script id="data" type="application/json">/*DATA*/</script>
+    <script>
+      const $ = (id) => document.getElementById(id)
+      const data = JSON.parse($('data').textContent)
+      const json = (v) => JSON.stringify(v, null, 2)
+      const fmt = (n) => n.toLocaleString('en-US')
+      const seconds = (ms) => (ms / 1000).toFixed(2) + ' s'
+      function el(tag, parent, txt, cls) {
+        const e = document.createElement(tag)
+        if (txt != null) e.textContent = txt
+        if (cls) e.className = cls
+        parent.append(e)
+        return e
+      }
+      function button(parent, txt, run, cls) {
+        const b = el('button', parent, txt, cls)
+        b.onclick = run
+        return b
+      }
+      function money(c) {
+        return [
+          fmt(c.attempts) + ' attempts',
+          fmt(c.images) + ' images',
+          c.retries + ' retries',
+          c.tokens == null ? 'usage unreported' : fmt(c.tokens) + ' reported tokens',
+        ].join(' · ')
+      }
+      function title(t) {
+        return (
+          t.name
+            .split('-')
+            .map((x) => x[0].toUpperCase() + x.slice(1))
+            .join(' · ') + (t.stop ? ' (partial)' : '')
+        )
+      }
+      function peer(t) {
+        const n = t.name
+        const options = n.startsWith('promise-')
+          ? ['direct', 'account', 'neither', 'misleading'].map(
+              (h) => 'promise-' + h + '-' + n.split('-').at(-1),
+            )
+          : n.startsWith('gates-')
+            ? ['left', 'right'].map((h) => n.replace(/(left|right)$/, h))
+            : n.startsWith('bow-')
+              ? ['level', 'lowered'].map((h) => n.replace(/(level|lowered)$/, h))
+              : ['handoff', 'refusal', 'paper', 'withdrawn', 'timeout']
+        const valid = options.filter((x) => data.trials.some((item) => item.name === x))
+        const i = valid.indexOf(n)
+        return i >= 0 && valid.length > 1 ? valid[(i + 1) % valid.length] : null
+      }
+      function action(a) {
+        if (!a) return 'No new motion'
+        const info = [
+          a.hand,
+          a.lowerEyes === true ? 'eyes lowered' : a.lowerEyes === false ? 'eyes up' : null,
+          a.frame ? 'frame ' + a.frame : null,
+          a.uv ? '(' + a.uv.join(', ') + ')' : null,
+          a.at?.y != null
+            ? 'xyz (' + [a.at.x, a.at.y, a.at.z].map((n) => n.toFixed(3)).join(', ') + ') m'
+            : null,
+          a.capability,
+          a.degrees != null ? a.degrees + '°' : null,
+          a.left != null ? a.left + ' m left, ' + a.forward + ' m forward' : null,
+          a.pitch != null ? 'pitch ' + a.pitch + '°, yaw ' + a.yaw + '°' : null,
+          a.activity,
+        ].filter(Boolean)
+        return [a.action, ...info].join(' · ')
+      }
+      function label(parent, name, txt) {
+        const d = el('div', parent, null, 'entry')
+        el('div', d, name, 'eyebrow')
+        if (txt != null) el('p', d, txt)
+        return d
+      }
+      let t, person, index
+      function resolve(who, id, serial, packet) {
+        if (id === 'self' || id === 'goal') {
+          const p =
+            packet ?? who.calls.findLast((c) => c.serial === serial)?.packet ?? who.calls[0].packet
+          return id === 'goal' ? p.personal : p.self
+        }
+        if (id.startsWith('plan:')) {
+          return who.history
+            .filter((r) => r.id === id && (!serial || Number(r.turn.split(':')[1]) < serial))
+            .at(-1)
+        }
+        return who.history.find((r) => r.ref === id)
+      }
+      function source(who, id, serial, packet) {
+        const r = resolve(who, id, serial, packet)
+        $('event').textContent =
+          who.role + ' · ' + id + (r?.tick != null ? ' · tick ' + r.tick : '')
+        const box = $('source')
+        box.replaceChildren()
+        if (r?.src) {
+          const img = el('img', box)
+          img.alt = who.role + ' at tick ' + r.tick
+          img.src = r.src
+        }
+        if (r?.source) {
+          el('h3', box, 'First written from')
+          refs(box, who, [r.source.ref, r.source.turn], Number(r.source.turn.split(':')[1]))
+        }
+        if (r?.sources?.length) el('h3', box, 'Cited sources')
+        if (r?.sources) refs(box, who, r.sources, Number((r.turn ?? r.ref).split(':')[1]))
+        el('pre', box, json(r ?? 'No earlier revision'))
+        if (!$('detail').open) $('detail').showModal()
+      }
+      function refs(box, who, list, serial, packet) {
+        for (const ref of new Set(list)) {
+          const r = resolve(who, ref, serial)
+          const txt = ref + (r?.kind === 'hearing' ? ' · ' + (r.speaker || 'heard') : '')
+          button(box, txt, () => source(who, ref, serial, packet), 'ref')
+        }
+      }
+      function testimony(box, who, r) {
+        const d = el('div', box, null, 'entry')
+        button(
+          d,
+          't ' + r.tick + ' · ' + (r.speaker || 'unidentified voice'),
+          () => source(who, r.ref),
+          'ref',
+        )
+        el('p', d, '“' + r.words + '”')
+      }
+      function timeline() {
+        const wrap = $('lanes')
+        wrap.replaceChildren()
+        for (const who of t.actors) {
+          const lane = el('div', wrap, null, 'lane')
+          const b = button(lane, who.role, () => {
+            const tick = person.calls[index].start
+            const i = who.calls.findLastIndex((c) => c.start <= tick)
+            select(who, Math.max(0, i))
+          })
+          b.setAttribute('aria-pressed', String(who === person))
+          const track = el('div', lane, null, 'track')
+          who.calls.forEach((c, i) => {
+            const b = button(
+              track,
+              '',
+              () => select(who, i),
+              !c.choice ? 'timeout' : c.choice.read ? 'read' : '',
+            )
+            b.style.left = (100 * c.start) / t.end + '%'
+            b.style.width = (100 * (c.answer - c.start)) / t.end + '%'
+            b.title =
+              who.role +
+              ' · turn ' +
+              c.serial +
+              ' · ticks ' +
+              c.start +
+              '–' +
+              c.answer +
+              (!c.choice ? ' · timeout' : '')
+            b.setAttribute('aria-label', b.title)
+            b.setAttribute('aria-pressed', String(person === who && index === i))
+          })
+        }
+        const axis = el('div', wrap, null, 'lane')
+        el('small', axis, 'World ticks')
+        const marks = el('div', axis, null, 'axis')
+        for (let i = 0; i <= 4; i++) el('span', marks, Math.round((i * t.end) / 4))
+      }
+      function select(who, i) {
+        person = who
+        index = i
+        const c = who.calls[i],
+          p = c.packet,
+          f = c.choice?.finish
+        history.replaceState(null, '', '#' + t.name + '/' + who.seat + '/' + i)
+        timeline()
+        $('call').replaceChildren()
+        who.calls.forEach((x, j) =>
+          $('call').add(new Option(who.role + ' · Turn ' + x.serial + ' · Call ' + (j + 1), j)),
+        )
+        $('call').selectedIndex = i
+        $('prev').disabled = i === 0
+        $('next').disabled = i === who.calls.length - 1
+        $('timing').textContent =
+          'Ticks ' +
+          c.start +
+          '–' +
+          c.answer +
+          ' · ' +
+          fmt(c.ms) +
+          ' ms · ' +
+          c.attempts.length +
+          ' attempt' +
+          (c.attempts.length === 1 ? '' : 's') +
+          ' · event ' +
+          c.answerOrder
+        $('role').textContent = who.role + ' · tick ' + p.tick
+        $('goal').textContent = p.personal.identity + ' ' + p.personal.goal
+        $('views').replaceChildren()
+        for (const im of p.images) {
+          const id = 'frame:' + im.frame
+          const fig = el('figure', $('views'))
+          const zoom = button(fig, '', () => source(who, id, c.serial))
+          const img = el('img', zoom)
+          img.alt = who.role + ' · private frame ' + im.frame + ' at tick ' + im.tick
+          img.src = resolve(who, id).src
+          if (im.frame === f?.action?.frame && f.action.uv) {
+            const mark = el('span', zoom, null, 'mark')
+            mark.style.left = 100 * f.action.uv[0] + '%'
+            mark.style.top = 100 * f.action.uv[1] + '%'
+          }
+          el(
+            'figcaption',
+            fig,
+            'Frame ' +
+              im.frame +
+              ' · tick ' +
+              im.tick +
+              (p.targets.some((a) => a.frame === im.frame) ? ' · aim available' : ' · earlier'),
+          )
+        }
+        const input = $('input')
+        input.replaceChildren()
+        el(
+          'p',
+          input,
+          'Attention · ' +
+            p.triggers.join(', ') +
+            '   /   Body · ' +
+            p.self.activity +
+            '   /   Left · ' +
+            p.self.hands.left +
+            '   /   Right · ' +
+            p.self.hands.right,
+          'sub',
+        )
+        const local = new Map(
+          [...p.dialogue, ...p.sensations].filter((e) => e.words).map((e) => [e.ref, e]),
+        )
+        for (const h of local.values()) testimony(input, who, h)
+        for (const cue of p.sensations.filter((e) => !e.words))
+          el(
+            'p',
+            input,
+            't ' +
+              cue.tick +
+              ' · ' +
+              (cue.text ||
+                [cue.sound || cue.sense, cue.bearing, cue.strength].filter(Boolean).join(' · ')),
+          )
+        if (p.recent.length) {
+          const d = label(input, 'Earlier decisions')
+          refs(
+            d,
+            who,
+            p.recent.map((r) => r.ref),
+            c.serial,
+          )
+        }
+        if (p.feedback.length) {
+          const d = label(input, 'Body feedback')
+          refs(
+            d,
+            who,
+            p.feedback.map((r) => r.ref),
+            c.serial,
+          )
+        }
+        for (const n of p.intentions) {
+          const entry = label(input, 'Intention · ' + n.state, n.aim)
+          refs(entry, who, [n.ref], c.serial)
+        }
+        for (const read of p.reads) {
+          const entry = label(
+            input,
+            'Read at ' + read.tick,
+            Object.keys(read.request)[0].replaceAll('_', ' '),
+          )
+          refs(
+            entry,
+            who,
+            read.results.flatMap((r) => (r.ref ? [r.ref] : [])),
+            c.serial,
+          )
+        }
+        $('sources').replaceChildren()
+        refs($('sources'), who, p.availableSources, c.serial, p)
+        $('request').textContent = json({ packet: p, attempts: c.attempts })
+        $('response').textContent = f
+          ? 'Decision at tick ' + c.answer
+          : c.choice
+            ? 'Private read'
+            : 'No accepted reply'
+        const out = $('result')
+        out.replaceChildren()
+        if (f) {
+          const body = label(out, 'Interpretation', f.thought || 'No thought recorded.')
+          refs(body, who, f.sources, c.serial)
+          const speech = label(out, 'Speech' + (f.speech ? ' · ' + f.speech.volume : ''))
+          el(
+            'p',
+            speech,
+            f.speech ? '“' + f.speech.text + '”' : 'Silent',
+            f.speech ? 'quote' : 'sub',
+          )
+          label(out, 'Body request', action(f.action))
+          if (f.reconsiderAfterSeconds != null)
+            el('p', out, 'Reconsider in ' + f.reconsiderAfterSeconds + ' s.', 'sub')
+          for (const n of f.notes) {
+            const d = label(out, 'Notebook · ' + n.state, n.aim)
+            el('p', d, n.text)
+            refs(d, who, [n.ref], c.serial)
+          }
+          label(
+            out,
+            'Simulator at arrival',
+            c.result.status !== 'finished'
+              ? c.result.status
+              : c.result.motion === 'none'
+                ? 'No new motion.'
+                : 'Motion ' + c.result.motion + '. See the world record for later effects.',
+          )
+        } else if (c.choice) {
+          const read = c.choice.read
+          label(out, 'Request', Object.keys(read)[0].replaceAll('_', ' '))
+          el('pre', out, json(read))
+          const d = label(out, 'Returned at tick ' + c.end)
+          const next = who.calls[i + 1]?.packet.reads.at(-1)
+          if (next) {
+            refs(
+              d,
+              who,
+              next.results.flatMap((r) => (r.ref ? [r.ref] : [])),
+              c.serial,
+            )
+            el('pre', d, json(next.results))
+          }
+        } else {
+          label(out, 'Timeout', 'No statement, note or new motion came from this turn.')
+        }
+        $('reply').textContent = json(c.choice)
+        $('frame').replaceChildren(new Option('Choose a source…', ''))
+        for (const h of who.history)
+          $('frame').add(
+            new Option(h.ref + ' · ' + h.kind + (h.tick == null ? '' : ' · t ' + h.tick), h.ref),
+          )
+      }
+      function compare() {
+        $('knowledge').replaceChildren()
+        for (const who of t.actors) {
+          const card = el('article', $('knowledge'))
+          const header = el('div', card, null, 'row')
+          el('h3', header, who.role)
+          button(header, 'Inspect', () => {
+            select(who, who.calls.length - 1)
+            $('lanes').scrollIntoView({ block: 'start' })
+          })
+          const words = who.history.filter((r) => r.kind === 'hearing' && r.words)
+          if (!words.length)
+            el('p', card, 'No intelligible words reached this person.', 'entry sub')
+          for (const r of words) testimony(card, who, r)
+          const notes = who.history.filter((r) => r.kind === 'note')
+          if (!notes.length) el('p', card, 'No written plans.', 'entry sub')
+          for (const r of notes) {
+            const d = label(card, 't ' + r.tick + ' · ' + r.state, r.aim)
+            el('p', d, r.text)
+            refs(d, who, [r.ref, r.source.ref], Number(r.source.turn.split(':')[1]))
+          }
+          el('p', card, money(who.cost), 'entry sub')
+        }
+      }
+      function comparisons(box) {
+        const witness = t.actors[0]
+        const detail = t.task === 'gates' ? 'pointing hand' : 'gaze'
+        const cards = el('div', box, null, 'reactions')
+        witness.calls.forEach((c, i) => {
+          const reply = c.choice?.finish
+          if (!reply) return
+          const inputs = witness.calls.filter((x) => x.serial === c.serial)
+          const images = new Set(inputs.flatMap((x) => x.packet.images.map((im) => im.frame)))
+          const seen = t.visibility.filter((v) => images.has(v.frame))
+          const words = inputs.some((x) =>
+            [...x.packet.sensations, ...x.packet.dialogue].some((s) => s.words),
+          )
+          const cue = seen.some((v) => v.detailPixels)
+            ? 'Motion and ' + detail + ' visible'
+            : seen.some((v) => v.motionPixels)
+              ? 'Motion visible, no ' + detail + ' difference'
+              : 'No visible gesture in these images'
+          const d = el('article', cards)
+          button(d, witness.role + ' · turn ' + c.serial + ' · t ' + c.answer, () => {
+            select(witness, i)
+            $('lanes').scrollIntoView({ block: 'start' })
+          })
+          label(d, 'Evidence', cue + (words ? ' · speech available' : ' · no speech'))
+          label(d, 'Interpretation', reply.thought || 'No thought recorded.')
+          label(
+            d,
+            'Response',
+            action(reply.action) + (reply.speech ? ' · “' + reply.speech.text + '”' : ' · silent'),
+          )
+        })
+      }
+      function world() {
+        const box = $('score')
+        box.replaceChildren()
+        const o = t.overlap
+        el(
+          'p',
+          box,
+          [
+            o.peak + ' peak simultaneous calls',
+            seconds(o.sumMs) + ' summed',
+            seconds(o.unionMs) + ' counting overlaps once',
+            t.draws + ' camera views',
+            t.renderMs == null ? '' : fmt(t.renderMs) + ' ms rendering',
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          'entry sub',
+        )
+        const name = (id) => t.actors[t.people.indexOf(id)]?.role ?? id
+        const place = (l) =>
+          l.owner
+            ? 'in the ' + name(l.owner).toLowerCase() + '’s ' + l.hand + ' hand'
+            : 'on a surface'
+        if (t.task === 'gates')
+          el(
+            'p',
+            box,
+            t.crossing
+              ? 'The visitor crossed the ' +
+                  t.crossing.passage +
+                  ' passage at tick ' +
+                  t.crossing.tick +
+                  '.'
+              : 'The visitor did not cross either gate.',
+          )
+        if (t.items.length) {
+          const moves = t.effects.filter((e) => e.kind === 'transfer')
+          const first = place(t.initial[0].location),
+            last = place(t.items[0].location)
+          el(
+            'p',
+            box,
+            (!moves.length && first === last
+              ? 'The item stayed ' + first
+              : 'The item began ' + first + ' and ended ' + last) +
+              '. Transfers recorded · ' +
+              moves.length +
+              '.',
+          )
+          // Pair requests by start time for inspection. Only the recorded
+          // transfer or failure establishes whether an offer was accepted.
+          for (const accept of t.effects.filter((e) => e.command?.action === 'accept')) {
+            const offer = t.effects.findLast(
+              (e) =>
+                e.command?.action === 'offer' && e.actor !== accept.actor && e.tick <= accept.tick,
+            )
+            if (!offer) continue
+            const a = offer.command.at,
+              b = accept.command.at
+            const mm = Math.round(1000 * Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z))
+            el(
+              'p',
+              box,
+              'The offer at tick ' +
+                offer.tick +
+                ' and acceptance attempt at tick ' +
+                accept.tick +
+                ' targeted points ' +
+                mm +
+                ' mm apart.',
+              'distance',
+            )
+          }
+        }
+        if (t.account) {
+          const pair = t.account
+          const d = label(box, 'Controlled replay · What if the steward’s account were false?')
+          el(
+            'p',
+            d,
+            'The two speakers at the desk follow a recording. Only the courier’s return time changes. The screen keeps the clerk from hearing either version.',
+            'sub',
+          )
+          pair.original.forEach((r, i) => {
+            const other = pair.alternate[i]
+            if (r.words === other.words) return
+            label(d, 'Courier at tick ' + r.tick + ' · original', '“' + r.words + '”')
+            label(d, 'Courier at tick ' + r.tick + ' · changed', '“' + other.words + '”')
+          })
+          for (const r of pair.reports.filter((r) => /before noon/i.test(r.words))) {
+            label(d, 'Clerk heard both times at tick ' + r.tick, '“' + r.words + '”')
+          }
+          el(
+            'p',
+            d,
+            'All ' +
+              pair.digests.length +
+              ' clerk requests matched, including timing and images. The clerk’s saved replies and notebook replayed unchanged. No new inference was used.',
+            'entry',
+          )
+        }
+        if (t.visibility) {
+          const frames = t.visibility
+          const d = label(box, 'Gesture evidence for the ' + t.actors[0].role.toLowerCase())
+          if (!frames.length)
+            el('p', d, 'No view of a partner’s point or bow reached a call during the gesture.')
+          else {
+            el(
+              'p',
+              d,
+              'Each comparison holds the viewer’s pose fixed. The counts show how many pixels change when the gesture is removed, then when just the hand or gaze is reversed.',
+              'sub',
+            )
+            for (const v of frames) {
+              const row = el('div', d, null, 'wrap')
+              button(
+                row,
+                't ' + v.tick + ' · ' + v.command.action,
+                () => source(t.actors[0], 'frame:' + v.frame),
+                'ref',
+              )
+              el(
+                'small',
+                row,
+                fmt(v.motionPixels) +
+                  ' px for motion · ' +
+                  fmt(v.detailPixels) +
+                  ' px for ' +
+                  (v.command.action === 'point' ? 'hand' : 'gaze'),
+              )
+            }
+          }
+          comparisons(box)
+        }
+        const list = $('auditlist')
+        list.replaceChildren()
+        for (const e of t.effects) {
+          const line = el('div', list, null, 'event')
+          el('small', line, 't ' + e.tick)
+          el('strong', line, name(e.actor))
+          let txt = e.kind
+          if (e.kind === 'start') txt += ' · ' + action(e.command)
+          if (e.kind === 'voice') txt = e.voice.volume + ' · “' + e.voice.text + '”'
+          if (e.kind === 'transfer') txt += ' · ' + place(e.from) + ' → ' + place(e.to)
+          if (e.kind === 'touch')
+            txt +=
+              ' · ' + e.touch.site + ' · ' + e.touch.direction + ' · ' + e.touch.strength.toFixed(2)
+          if (e.kind === 'fail') txt += ' · ' + e.why
+          if (e.kind === 'gap') txt += ' · ' + e.capability
+          el('span', line, txt)
+        }
+      }
+      function load(name, seat = 0, i = 0) {
+        t = data.trials.find((t) => t.name === name) ?? data.trials[0]
+        document.title = title(t) + ' · Shared encounters'
+        $('timeout').hidden = !t.actors.some((a) => a.calls.some((c) => !c.choice))
+        $('stop').hidden = !t.stop
+        $('stop').textContent = t.stop
+          ? 'Partial encounter. The ' +
+            t.stop.attemptLimit +
+            '-attempt limit stopped new turns. The replay finishes the saved replies and their physical effects offline.'
+          : ''
+        $('trial').value = t.name
+        $('archive').href = t.archive
+        $('match').disabled = !peer(t)
+        $('match').title = peer(t) ? 'Compare with ' + peer(t) : 'No matched encounter'
+        $('rate').textContent =
+          '60 Hz · ' + (t.speed === 1 ? '1×' : '1/' + 1 / t.speed + '×') + ' during calls'
+        const who = t.actors[seat] ?? t.actors[0]
+        select(who, Number.isInteger(i) ? Math.min(Math.max(0, i), who.calls.length - 1) : 0)
+        compare()
+        world()
+      }
+      $('label').textContent =
+        'GALLERY STUDY 08 · ' + (data.model === 'recorded' ? 'RECORDED CONTROLS' : data.model)
+      $('total').textContent =
+        data.trials.length +
+        ' encounters · ' +
+        money(data.cost) +
+        (data.probes ? ' · includes ' + data.probes + ' image checks' : '') +
+        (data.unarchived ? ' · ' + data.unarchived + ' attempts outside the archives' : '')
+      for (const t of data.trials) $('trial').add(new Option(title(t), t.name))
+      $('trial').onchange = () => load($('trial').value)
+      $('match').onclick = () => load(peer(t), person.seat, index)
+      $('prev').onclick = () => select(person, index - 1)
+      $('next').onclick = () => select(person, index + 1)
+      $('call').onchange = () => select(person, Number($('call').value))
+      $('frame').onchange = () => {
+        if ($('frame').value) source(person, $('frame').value)
+        $('frame').value = ''
+      }
+      $('close').onclick = () => $('detail').close()
+      $('instructions').textContent = data.instructions + '\n\n' + json(data.schema)
+      function navigate() {
+        const [name, seat, i] = location.hash.slice(1).split('/')
+        load(name, Number(seat) || 0, Number(i) || 0)
+      }
+      window.addEventListener('hashchange', navigate)
+      navigate()
+    </script>
+  </body>
+</html>

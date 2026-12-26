@@ -25,22 +25,26 @@ class Stationary(Script):
         return finish(delay=4), 5000
 
 
-async def offsets(send):
-    # The first four turns are identical whichever cutoff we score. Count
-    # attachments separately. A retained image may be supplied several times.
-    rows = []
+async def watches(send, *, legacy, turns=5, decision_ticks=None):
+    """Replay the same stationary watches under an explicit reminder policy."""
     for control in sweep():
         if control.policy != "local" or control.choices != 5:
             continue
         scene = control.scene
         name, setup = case(
-            scene["activity"], scene, 5, speed=control.speed, horizon=control.horizon
+            scene["activity"], scene, turns, speed=control.speed, horizon=control.horizon
         )
+        if legacy:
+            # The published four- and five-turn comparison predates persistent
+            # reminders. Use the same version switch as the archived controls.
+            setup.pop("version")
+        if decision_ticks is not None:
+            setup["decisionTicks"] = decision_ticks
         with TemporaryDirectory() as tmp:
             store = Store(Path(tmp))
             with closing(store.db):
                 script = Stationary()
-                model = Model(store, 5, script)
+                model = Model(store, turns, script)
                 model.name = "recorded"
                 trial = await play(Session(model, send, script=script), name, setup)
                 tape = json.loads((store.directory / "archives" / f"{name}.json").read_text())
@@ -51,26 +55,35 @@ async def offsets(send):
                     for s in trial["steps"]
                     for c in s["calls"]
                 ]
-                assert len(calls) == 5
                 life = Life(
                     store.directory / "private" / f"{name}.sqlite3", "seat:0", 1, BACKGROUND
                 )
                 with closing(life.db):
                     assert len(life.recent(1440, "sight", 200)) == 145
                     heard = {e["tick"] for e in life.recent(1440, "hearing", 200) if e.get("words")}
-                for n in (4, 5):
-                    score = cues(tape, trial["steps"][:n], calls[:n])
-                    assert heard == {s["tick"] for s in score["signals"] if s["kind"] == "speech"}
-                    rows.append(
-                        {
-                            "activity": name,
-                            "offset": scene["cueDelay"],
-                            "turns": n,
-                            "images": sum(len(c["packet"]["images"]) for c in calls[:n]),
-                            **score,
-                        }
-                    )
+        yield name, scene["cueDelay"], trial["steps"], calls, tape, heard
         print(f"Checked {name} +{scene['cueDelay']} ticks", flush=True)
+
+
+async def offsets(send):
+    # The first four turns are identical whichever cutoff we score. Count
+    # attachments separately. A retained image may be supplied several times.
+    rows = []
+    print("Original milestone 6 reminder policy", flush=True)
+    async for name, offset, steps, calls, tape, heard in watches(send, legacy=True):
+        assert len(calls) == 5
+        for n in (4, 5):
+            score = cues(tape, steps[:n], calls[:n])
+            assert heard == {s["tick"] for s in score["signals"] if s["kind"] == "speech"}
+            rows.append(
+                {
+                    "activity": name,
+                    "offset": offset,
+                    "turns": n,
+                    "images": sum(len(c["packet"]["images"]) for c in calls[:n]),
+                    **score,
+                }
+            )
     for n in (4, 5):
         group = [r for r in rows if r["turns"] == n]
         signals = [s for r in group for s in r["signals"]]

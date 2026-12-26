@@ -1,0 +1,173 @@
+import type { Trial } from '../content/recordings.ts'
+import type { Eyes } from '../perception/eyes.ts'
+import { begin } from '../review.ts'
+import { hz, type State } from '../world/types.ts'
+import { clockStep, collect, type PrivateSample } from './continuous.ts'
+import { activityRef } from './pending.ts'
+import { Scheduler, type Dispatch } from './scheduler.ts'
+
+export type Window = { turns: number[]; decisionTicks: number; horizon?: number }
+type Route = { seat: number; serial: number; decision: number }
+type Arrival = Route & Dispatch & { activity: string | null; kind: 'open' | 'view' }
+type Answer = Parameters<Scheduler['finish']>[1]
+
+// A host may keep several requests in flight. It drives one absolute tick,
+// stopping at every earlier dispatch or exposure, even on a long replay jump.
+// Only the packet and the actor's activity belong in a reasoning turn.
+export function openShared(
+  eyes: Pick<Eyes, 'arrange' | 'read' | 'projections'>,
+  trial: Trial,
+  { turns, decisionTicks, horizon = 0 }: Window,
+) {
+  if (
+    turns.length !== trial.setup.people.length ||
+    ![decisionTicks, ...turns].every((n) => Number.isSafeInteger(n) && n > 0) ||
+    !Number.isSafeInteger(horizon) ||
+    horizon < 0
+  )
+    throw Error('Invalid shared study window')
+  const samples: PrivateSample[][] = turns.map(() => [])
+  // A later private search can attach a frame that never triggered attention.
+  // Keep its pose available for independent visibility checks after the trial.
+  const poses: State[] = []
+  let renderMs = 0
+  const run = begin(
+    trial,
+    (s, p, n) => {
+      if (poses.at(-1)?.tick !== s.tick) poses.push(structuredClone(s))
+      const start = performance.now()
+      const view = eyes.read(s, p, n)
+      renderMs += performance.now() - start
+      return view
+    },
+    (s) => eyes.arrange(s),
+    (seat, sample) => collect(samples[seat], sample),
+  )
+  const { world } = run
+  const tick = () => world.state.tick
+  const actors = world.state.people.map((body, seat) => ({
+    body,
+    seat,
+    channel: run.channel(body.id),
+    scheduler: new Scheduler(run, eyes.projections, body.id, {
+      policy: 'deliberate',
+      images: 2 * turns[seat],
+    }),
+    route: null as Route | null,
+    exposure: Infinity,
+    closed: false,
+    settled: false,
+  }))
+  const schedules = actors.map((a) => a.scheduler)
+  type Actor = (typeof actors)[number]
+  let sequence = 0
+  let settled = false
+  let lastReply = 0
+
+  function open(a: Actor): Arrival {
+    const opening = tick() === 0 ? run.input(a.body.id)! : undefined
+    const { serial, packet } = a.scheduler.request(opening)
+    a.route = { seat: a.seat, serial, decision: ++sequence }
+    return { ...a.route, kind: 'open', packet, activity: activityRef(a.body.active) }
+  }
+
+  // Seat-local serials and frame numbers can coincide. Check the unique
+  // dispatch too, before touching a pending slot or its leased projection.
+  function pending({ seat, serial, decision }: Route) {
+    const a = actors[seat]
+    if (
+      !a?.route ||
+      a.route.seat !== seat ||
+      a.route.serial !== serial ||
+      a.route.decision !== decision ||
+      a.exposure !== Infinity
+    )
+      throw Error('No matching pending decision')
+    return a
+  }
+
+  function observe(route: Route) {
+    const a = pending(route)
+    a.exposure = tick() + a.channel.sensors.untilNextView(tick())
+    return a.exposure
+  }
+
+  function finishTurn(route: Route, answer: Answer) {
+    const a = pending(route)
+    const result = a.scheduler.finish(route.serial, answer)
+    a.route = null
+    a.closed = route.serial >= turns[a.seat] || result.status === 'expired'
+    lastReply = tick()
+    return { tick: lastReply, result }
+  }
+
+  const arrivals = actors.map(open)
+  function advance(until: number) {
+    if (!Number.isSafeInteger(until) || until < tick()) throw Error('Expected an absolute tick')
+    while (!settled && !arrivals.length && tick() < until) {
+      const next = tick() + 1
+      // A study limit closes new turns only. Await every pending reply,
+      // finish physical work and capture a final ordinary view for each body.
+      const settling =
+        next >= horizon &&
+        actors.every(
+          (a) =>
+            !a.route &&
+            (a.closed || next >= decisionTicks) &&
+            !a.body.active &&
+            !a.body.queue.length,
+        )
+      if (
+        next > Math.max(horizon, decisionTicks, lastReply) + 40 * hz &&
+        !actors.some((a) => a.route)
+      )
+        throw Error('Physical work exceeded study window')
+      for (const a of actors) {
+        if (
+          next === a.exposure ||
+          (settling && !a.settled && a.channel.sensors.untilNextView(tick()) === 1)
+        )
+          a.channel.inspect = true
+      }
+      clockStep(run, schedules)
+      for (const a of actors) {
+        if (settling && a.channel.sight?.tick === tick()) a.settled = true
+        if (tick() === a.exposure) {
+          const route = a.route!
+          a.exposure = Infinity
+          arrivals.push({
+            ...route,
+            kind: 'view',
+            packet: a.scheduler.refresh(route.serial),
+            activity: activityRef(a.body.active),
+          })
+        } else if (!a.closed && tick() < decisionTicks && a.scheduler.ready) arrivals.push(open(a))
+      }
+      settled = actors.every((a) => a.settled)
+    }
+    return {
+      tick: tick(),
+      arrivals: arrivals.splice(0),
+      samples: samples.map((s) => s.splice(0)),
+      done: settled,
+    }
+  }
+
+  function finish() {
+    if (!settled) throw Error('Unfinished shared trial')
+    const archive = run.archive()
+    const selected = new Set(archive.moments.map((m) => m.state.tick))
+    for (const state of poses)
+      if (!selected.has(state.tick)) archive.moments.push({ state, witnesses: [] })
+    archive.moments.sort((a, b) => a.state.tick - b.state.tick)
+    return {
+      archive,
+      counts: {
+        draws: run.counts.draws,
+        actors: schedules.map((s) => ({ attention: s.watch.counts, reasoning: s.counts })),
+      },
+      renderMs,
+    }
+  }
+  return { advance, observe, finishTurn, finish }
+}

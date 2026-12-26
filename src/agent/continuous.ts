@@ -1,5 +1,6 @@
-import { picture } from '../perception/attention.ts'
+import { picture, type Sample } from '../perception/attention.ts'
 import type { Observation, Sight, Image } from '../perception/evidence.ts'
+import type { Run } from '../perception/run.ts'
 import { activityRef } from './pending.ts'
 import { distance } from '../core/plan.ts'
 import type { Scene } from '../content/experiments.ts'
@@ -10,10 +11,30 @@ import { quietTicks, Scheduler, type Dispatch, type Response, type Schedule } fr
 
 export type Settings = Schedule & { horizon?: number; decisionTicks?: number }
 
+export type PrivateSample = Exclude<Observation, Sight> | (Image & { sense: 'sight' })
+
+export function collect(samples: PrivateSample[], sample: Sample) {
+  for (const o of sample.observations)
+    samples.push(o.sense === 'sight' ? { sense: o.sense, ...picture(o) } : o)
+}
+
+// A decision never owns the clock. All observers sample the same world step.
+export function clockStep(
+  run: Run,
+  schedules: Scheduler[],
+  before?: (world: Run['world']) => void,
+) {
+  const signal = run.signals.length
+  before?.(run.world)
+  for (const scheduler of schedules) scheduler.beforeStep()
+  run.step()
+  for (const scheduler of schedules) scheduler.afterStep(signal)
+}
+
 // The same path handles a sequence of live clock pulses or one recorded
 // elapsed time. The worker sees the study window, never a provider or inference speed.
 export function openContinuous(eyes: Eyes, scene: Scene, schedule: Settings, detail = false) {
-  const samples: (Exclude<Observation, Sight> | (Image & { sense: 'sight' }))[] = []
+  const samples: PrivateSample[] = []
   const { trial, run, id, actor, rehearsal, inspectDetail, renderTime } = prepare(
     eyes,
     scene,
@@ -21,9 +42,7 @@ export function openContinuous(eyes: Eyes, scene: Scene, schedule: Settings, det
     true,
     schedule.policy === 'deliberate'
       ? (seat, sample) => {
-          if (seat !== 0) return
-          for (const o of sample.observations)
-            samples.push(o.sense === 'sight' ? { sense: o.sense, ...picture(o) } : o)
+          if (seat === 0) collect(samples, sample)
         }
       : undefined,
   )
@@ -39,11 +58,7 @@ export function openContinuous(eyes: Eyes, scene: Scene, schedule: Settings, det
   if (!Number.isSafeInteger(horizon) || horizon < 0) throw Error('Invalid observation horizon')
 
   function step() {
-    const signal = run.signals.length
-    rehearsal?.beforeStep(world)
-    scheduler.beforeStep()
-    run.step()
-    scheduler.afterStep(signal)
+    clockStep(run, [scheduler], rehearsal?.beforeStep)
   }
 
   function matching(serial: number) {
