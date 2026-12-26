@@ -60,11 +60,14 @@ export class Viewer {
   }
   arrange(s: State, wide?: Trial['view']) {
     this.stage.arrange(s)
-    this.lens.bounds = s.floor ?? hall.bounds
+    this.lens.bounds = s.floor ?? s.courtBounds ?? hall.bounds
     this.posed = undefined
     this.wide = wide
     // Frame any group about its actual starting bounds, not a fixed mark.
-    const bounds = [...s.people, ...s.tables]
+    const bounds = [
+      ...s.people,
+      ...s.tables.filter((t) => !s.courtBounds || t.z >= hall.bounds.far),
+    ]
     const x = bounds.map((p) => p.x),
       z = bounds.map((p) => p.z)
     this.focus.set((Math.min(...x) + Math.max(...x)) / 2, 0, (Math.min(...z) + Math.max(...z)) / 2)

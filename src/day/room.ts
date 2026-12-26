@@ -3,6 +3,8 @@ import { gallery, outerCourt } from '../content/storage.ts'
 import type { Trial } from '../content/recordings.ts'
 import type { Panel, Room } from '../world/types.ts'
 import cast from './court.json' with { type: 'json' }
+import { hall } from '../core/plan.ts'
+import { depth as hallDepth, type Pavilion } from '../content/pavilion.ts'
 
 export { cast }
 export type Resident = (typeof cast)[number]
@@ -28,6 +30,12 @@ const stations = [
   mark(0.6, -4.65, 0.14),
   mark(1.67, -8.96, 0),
 ]
+export const north: Pavilion = { x: 0, z: -16.12, bays: 5, facing: 'south' }
+export const palacePlaces: Record<string, Mark> = {
+  ...places,
+  'North hall': mark(0, north.z - 2.46, 0),
+  'North hall desk': { ...mark(2.63, north.z - 3.48, pi), pitch: 0.78 },
+}
 const fabrics = [0xffffff, 0xa3f6bc, 0xffa2b1, 0xffdc8c, 0xd0a3ff]
 export function wing() {
   const panels: Panel[] = []
@@ -58,7 +66,12 @@ export function wing() {
   }
   return panels
 }
-export function court(residents: Person[] = cast, decorate = true, responsive = true): Trial {
+export function court(
+  residents: Person[] = cast,
+  decorate = true,
+  responsive = true,
+  northHall = false,
+): Trial {
   if (!residents.length || residents.length > stations.length)
     throw Error('Choose one to five residents')
   const table = (x: number, z: number) => ({
@@ -100,11 +113,16 @@ export function court(residents: Person[] = cast, decorate = true, responsive = 
         })
     }
   }
+  if (northHall) {
+    room.courtBounds = { ...hall.bounds, far: north.z - hallDepth }
+    for (const side of [-1, 1]) room.tables.push(table(2.75 * side, north.z - 4.02))
+  }
   return populate(
     {
       title: 'A day at court',
       room,
-      places,
+      places: northHall ? palacePlaces : places,
+      ...(northHall ? { pavilions: [north] } : {}),
       stations: stations.map((_, i) => ({
         id: 'resident-' + i,
         ...stations[i],
@@ -126,6 +144,7 @@ type DayScene = {
   voiceMemory?: boolean
   passing?: boolean
   timedOffers?: boolean
+  northHall?: boolean
 }
 export function dayScene({
   setting,
@@ -136,10 +155,11 @@ export function dayScene({
   voiceMemory,
   passing,
   timedOffers,
+  northHall,
 }: DayScene) {
   const cast = profiles(residents)
   if (setting && !setting.room?.floor) throw Error('A custom setting needs explicit floor bounds')
-  const trial = setting ? populate(setting, cast) : court(cast, !!decorate, !!responsive)
+  const trial = setting ? populate(setting, cast) : court(cast, !!decorate, !!responsive, northHall)
   if (pacedSpeech) trial.setup.pacedSpeech = true
   if (voiceMemory) trial.setup.voiceMemory = true
   if (passing) trial.setup.passing = true

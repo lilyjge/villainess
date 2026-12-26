@@ -179,6 +179,13 @@ export class World {
     }
     if (
       !Number.isFinite(s.coldPerSecond ?? 0) ||
+      (s.courtBounds && s.floor) ||
+      (s.canopies !== undefined &&
+        (!Array.isArray(s.canopies) ||
+          s.canopies.length > 12 ||
+          s.canopies.some(
+            (c) => !c || !validPoint(c) || !Number.isFinite(c.yaw) || ![3, 5, 7].includes(c.bays),
+          ))) ||
       s.panels.some(
         (p) =>
           !Number.isFinite(p.loss) ||

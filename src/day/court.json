@@ -37,7 +37,7 @@
     "role": "Senior attendant",
     "identity": "I receive guests and help junior attendants settle in.",
     "goal": "Make sure visitors approaching the moon gate can find their way. I prefer the shade near the gallery.",
-    "rounds": ["Moon gate", "North walk", "Plum tree", "Courtyard", "Gallery"],
+    "rounds": ["North hall", "Moon gate", "North walk", "Plum tree", "Courtyard", "Gallery"],
     "words": ["Mind the threshold.", "The gallery is cool this morning."]
   }
 ]

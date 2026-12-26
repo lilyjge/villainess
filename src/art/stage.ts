@@ -7,6 +7,7 @@ import { obstructs } from '../world/geometry.ts'
 import { Architecture } from './set.ts'
 import { shade } from './paint.ts'
 import { chest, panel, portable, table } from './props.ts'
+import { pavilion, roofBox } from './estate.ts'
 
 // Each scene owns its layers, animated skeletons and fixtures. The spectator
 // can cut away the roof in its own scene, even during a sensor capture.
@@ -21,6 +22,8 @@ export class Stage extends Architecture {
   private screens: Group[] = []
   private panels: Panel[] = []
   private loads: Group[] = []
+  private covers: { cover: Group; box: ReturnType<typeof roofBox> }[] = []
+  private roofModules = new Map<number, Group>()
   constructor(model: Object3D, spectator = false) {
     super(spectator)
     this.model = model
@@ -28,7 +31,21 @@ export class Stage extends Architecture {
     this.scene.add(this.furniture)
   }
   arrange(s: State) {
-    this.furnish(!!s.westRooms, s.floor)
+    this.furnish(!!s.westRooms, s.floor, s.courtBounds)
+    for (const { cover } of this.covers) {
+      cover.traverse((o) => {
+        if (o instanceof InstancedMesh) o.dispose()
+      })
+      this.scene.remove(cover)
+    }
+    this.covers = (s.canopies ?? []).map(({ x, z, bays, yaw }) => {
+      if (!this.roofModules.has(bays)) this.roofModules.set(bays, pavilion(bays, true, true))
+      const cover = this.roofModules.get(bays)!.clone()
+      cover.position.set(x, 0, z)
+      cover.rotation.y = yaw
+      this.scene.add(cover)
+      return { cover, box: roofBox(x, z, bays, yaw) }
+    })
     this.furniture.traverse((o) => {
       if (o instanceof InstancedMesh) o.dispose()
     })
@@ -80,6 +97,11 @@ export class Stage extends Architecture {
   override tick(t: number, eye: Vector3, focus: XYZ, head?: Vector3) {
     if (!this.spectator) return
     super.tick(t, eye, focus, head)
+    for (const { cover, box } of this.covers)
+      this.cut(
+        cover,
+        !this.exterior && (obstructs(eye, focus, box) || (!!head && obstructs(eye, head, box))),
+      )
     this.panels.forEach((p, i) => {
       const nearHead =
         head && obstructs(eye, head, { ...p, width: p.width + 0.23, depth: p.depth + 0.23 })

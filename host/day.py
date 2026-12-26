@@ -150,7 +150,7 @@ def setup(args):
             raise ValueError("Expected a setting")
         scene["setting"] = layout
     else:
-        scene.update(decorate=True, responsive=True)
+        scene.update(decorate=True, responsive=True, northHall=True)
     if "setting" in scene or any("knownPlaces" in p or "familiar" in p for p in cast):
         check = subprocess.run(
             ["node", "scripts/check-setting.mjs"],
@@ -174,6 +174,7 @@ def setup(args):
             "openingOnly": True,
             "approach": True,
             "coordinated": True,
+            "movingScreens": True,
             "slide": True,
             "pointing": True,
             "turns": [args.turns] * len(cast),
@@ -322,6 +323,11 @@ async def play(args, publish=None, stopped=None, compare_opening=None):
             if config["scene"].get("timedOffers"):
                 session.reply = ExchangeChoice
                 session.instructions += HANDOVERS
+            if config["schedule"].get("movingScreens"):
+                session.instructions += """
+Open and close can move a sliding panel. Aim at a reachable patch of its face.
+Your hand must follow the stroke. After a partial movement, look and aim again.
+"""
             if config["schedule"].get("coordinated"):
                 session.instructions += """
 A deliberate look during walking, waiting, a gesture or hand motion lets that action

@@ -3,6 +3,7 @@
 import type { Point } from '../core/plan.ts'
 import type { Room, Spawn } from '../world/types.ts'
 import { navigationFor } from '../world/geometry.ts'
+import { furnishHalls, type Pavilion } from './pavilion.ts'
 import type { Trial } from './recordings.ts'
 
 export type Mark = Point & { yaw: number; pitch?: number }
@@ -11,6 +12,7 @@ export type Setting = {
   room: Room
   stations: Spawn[]
   places: Record<string, Mark>
+  pavilions?: Pavilion[]
 }
 export type Person = {
   role: string
@@ -65,7 +67,10 @@ export function populate(setting: Setting, residents: Person[]): Trial {
   const people = structuredClone(stations.slice(0, residents.length))
   const voices = people.map((p) => p.voice).filter(Boolean)
   if (new Set(voices).size !== voices.length) throw Error('Duplicate voice')
-  const nav = navigationFor(room)
+  if (room.floor && (room.canopies || room.courtBounds))
+    throw Error('Use pavilions on a custom floor')
+  const furnished = setting.pavilions ? furnishHalls(room, setting.pavilions) : room
+  const nav = navigationFor(furnished)
   for (const [name, mark] of Object.entries(places))
     if (
       !name.trim() ||
@@ -74,7 +79,7 @@ export function populate(setting: Setting, residents: Person[]): Trial {
       !nav.walkable(mark)
     )
       throw Error('Invalid stopping point: ' + name)
-  const setup = structuredClone({ ...room, people })
+  const setup = structuredClone({ ...furnished, people })
   const profiles = new Map(
     people.map((p, i) => {
       const person = residents[i]

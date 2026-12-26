@@ -10,6 +10,7 @@ import {
 import { hall } from '../core/plan.ts'
 import { Batch, gilt, inks, solid } from './paint.ts'
 import { doorWall } from './gallery.ts'
+import { depth as hallDepth } from '../content/pavilion.ts'
 
 // Four sweeping hips. At each height a smaller rectangle joins the long ridge.
 // The same surface supplies tile runs and the raised ribs at the corners.
@@ -102,19 +103,44 @@ function tiledRoof(length: number, depth: number, rise: number, detailed = true)
   return group
 }
 
-function pavilion(bays: number, detailed: boolean) {
+const eaves = { side: 1.2, depth: 7.5, offset: 2.57 }
+export function roofBox(x: number, z: number, bays: number, yaw: number) {
+  const dx = Math.sin(yaw),
+    dz = Math.cos(yaw)
+  const span = bays * hall.bay + 2 * eaves.side
+  return {
+    x: x - eaves.offset * dx,
+    y: 2.84,
+    z: z - eaves.offset * dz,
+    width: Math.abs(dx) > 0.5 ? eaves.depth : span,
+    height: 3.5,
+    depth: Math.abs(dx) > 0.5 ? span : eaves.depth,
+  }
+}
+
+export function pavilion(bays: number, detailed: boolean, enterable = false) {
   const width = bays * hall.bay
   const house = new Group()
   const b = new Batch('Brackets and lintels')
-  b.box(0, 1.67, -2.6, width, 3.34, 5.12, inks.red)
+  if (!enterable) b.box(0, 1.67, -2.6, width, 3.34, hallDepth, inks.red)
+  else {
+    b.box(0, 3.14, 0, width, 0.46, 0.23, inks.red)
+    b.box(0, 2.93, 0, width, 0.052, 0.27, inks.dark)
+    b.box(0, 2.95, 0, width, 0.026, 0.29, inks.gold, gilt)
+    for (let i = 0; i <= bays * 4; i++)
+      b.box((i / 4 - bays / 2) * hall.bay, 3.22, -hallDepth / 2, 0.093, 0.12, hallDepth, inks.red)
+    for (let i = 1; i < 5; i++) b.box(0, 3.16, (-i * hallDepth) / 5, width, 0.096, 0.14, inks.post)
+  }
   b.box(0, 3.45, -2.6, width + 0.55, 0.39, 5.88, inks.dark)
   b.box(0, 3.61, 0.42, width + 0.74, 0.24, 0.3, 0x275554)
   for (const h of [3.48, 3.73]) b.box(0, h, 0.58, width + 0.74, 0.03, 0.035, inks.gold, gilt)
   for (let i = 0; i <= bays; i++) {
     const x = -width / 2 + i * hall.bay
-    b.cyl(x, 1.66, 0.49, 0.145, 3.32, inks.post)
-    b.cyl(x, 0.11, 0.49, 0.222, 0.22, inks.stone, solid)
-    b.cyl(x, 3.02, 0.49, 0.166, 0.085, inks.bronze, gilt)
+    if (!enterable) {
+      b.cyl(x, 1.66, 0.49, 0.145, 3.32, inks.post)
+      b.cyl(x, 0.11, 0.49, 0.222, 0.22, inks.stone, solid)
+      b.cyl(x, 3.02, 0.49, 0.166, 0.085, inks.bronze, gilt)
+    }
     for (let j = 0; j < 3; j++) {
       b.box(
         x,
@@ -138,9 +164,10 @@ function pavilion(bays: number, detailed: boolean) {
         )
     }
   }
-  const cover = tiledRoof(width + 2.4, 7.5, 2.09, detailed)
-  cover.position.set(0, 3.85, -2.57)
-  house.add(b.finish(), cover, doorWall(width, bays, detailed))
+  const cover = tiledRoof(width + 2 * eaves.side, eaves.depth, 2.09, detailed)
+  cover.position.set(0, 3.85, -eaves.offset)
+  house.add(b.finish(), cover)
+  if (!enterable) house.add(doorWall(width, bays, detailed))
   return house
 }
 export function estate() {

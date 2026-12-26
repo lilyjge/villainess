@@ -21,7 +21,7 @@ export class Architecture {
   exterior = false
   private grounds?: ReturnType<typeof estate>
   private custom = false
-  protected furnish(rooms: boolean, floor?: Rect) {
+  protected furnish(rooms: boolean, floor?: Rect, extension?: Rect) {
     this.custom = !!floor
     for (const part of [
       this.arch,
@@ -38,14 +38,30 @@ export class Architecture {
     // Reuse the paving at its native texel density, centred on the actual
     // walkable footprint. The light keeps its direction when the origin moves.
     const x = floor ? (floor.left + floor.right) / 2 : 0
-    const z = floor ? (floor.near + floor.far) / 2 : -4
+    const z = floor
+      ? (floor.near + floor.far) / 2
+      : extension
+        ? (extension.near + extension.far) / 2
+        : -4
     const width = floor ? floor.right - floor.left : 28
-    const depth = floor ? floor.near - floor.far : 28
+    const depth = floor
+      ? floor.near - floor.far
+      : extension
+        ? extension.near - extension.far + 4
+        : 28
     this.floor.position.set(x, 0, z)
     this.floor.scale.set(width / 28, 1, depth / 28)
     this.floor.material.map!.repeat.set((6 * width) / 28, (6 * depth) / 28)
     this.key.position.set(x + 9.5, 6.67, z - 3.75)
     this.key.target.position.set(x, 0, z)
+    const span = extension ? 14.8 : 11
+    Object.assign(this.key.shadow.camera, {
+      left: -span,
+      right: span,
+      top: extension ? 9 : 7,
+      bottom: extension ? -9 : -7,
+    })
+    this.key.shadow.camera.updateProjectionMatrix()
     if (this.scene.fog instanceof FogExp2) this.scene.fog.density = 0.022
     if (rooms && !this.grounds) {
       this.grounds = estate()
@@ -53,9 +69,11 @@ export class Architecture {
       this.scene.add(roof, west, north, wings, outer)
     }
     this.doors.wall.visible = !rooms && !floor
+    this.outside.hall.visible = !floor && !extension
     if (this.grounds) {
       const { roof, west, north, wings, outer } = this.grounds
       for (const part of [roof, west, north, wings, outer]) part.visible = rooms
+      north.visible = rooms && !extension
       this.grounds.outer.visible = false
     }
   }

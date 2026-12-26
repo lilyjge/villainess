@@ -1,5 +1,5 @@
 import qing from './qing.json' with { type: 'json' }
-import { cast, dayScene, places } from './room.ts'
+import { cast, dayScene, palacePlaces as places } from './room.ts'
 import { profiles, type Person, type Setting } from '../content/setting.ts'
 import { World } from '../world/world.ts'
 
@@ -126,7 +126,7 @@ export function configuration(): Draft {
     )
   }
   const data = { residents, setting }
-  new World(dayScene({ ...data, decorate: true, responsive: true }).setup)
+  new World(dayScene({ ...data, decorate: true, responsive: true, northHall: true }).setup)
   return data
 }
 el('save').onclick = () => {

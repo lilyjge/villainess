@@ -77,6 +77,15 @@ export function panel(p: Panel, align = false): Group {
   }
   const { width: w, height: h, depth: d } = p,
     b = new Batch('Partition')
+  if (p.finish === 'column') {
+    const diameter = Math.min(w, d)
+    b.cyl(0, h / 2, 0, 0.3625 * diameter, h, inks.post)
+    b.cyl(0, 0.11, 0, 0.5 * diameter, 0.22, inks.stone, solid)
+    b.cyl(0, h - 0.3, 0, 0.415 * diameter, 0.085, inks.bronze, gilt)
+    const post = b.finish()
+    post.position.set(p.x, p.y, p.z)
+    return post
+  }
   const border = Math.min(w, h) * 0.044
   b.box(0, h / 2, 0, w, h, d, p.finish === 'plaster' ? 0xeee0ca : inks.red, solid)
   for (const j of [-1, 1]) {

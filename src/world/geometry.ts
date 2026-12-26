@@ -48,7 +48,7 @@ export function navigationFor(room: Room) {
   const walls = Object.values(architecture).filter(
     (r) => !room.westRooms || r !== architecture.rooms,
   )
-  return navigation([...walls, ...obstacles])
+  return navigation([...walls, ...obstacles], clearance, room.courtBounds)
 }
 
 export function blocksStep(s: State, actor: Body, to: Point) {

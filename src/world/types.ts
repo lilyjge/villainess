@@ -29,7 +29,7 @@ export type Item = Size & {
 export type Chest = Box & { rim: number; angle: number } // hinge on the -Z edge
 export type Panel = Box & {
   loss: number
-  finish?: 'silk' | 'lattice' | 'plaster'
+  finish?: 'silk' | 'lattice' | 'plaster' | 'column'
   // A panel on a rail stays solid at its current centre. The earlier
   // pocket door leaves the room when opened.
   open?: boolean
@@ -39,6 +39,8 @@ export type Room = {
   // An explicit floor uses only the supplied partitions and furniture.
   // Omission retains the measured gallery used by existing recordings.
   floor?: Rect
+  courtBounds?: Rect
+  canopies?: (Point & { bays: number; yaw: number })[]
   // When the west wing is furnished, its partitions replace the solid block.
   westRooms?: boolean
   responsive?: boolean

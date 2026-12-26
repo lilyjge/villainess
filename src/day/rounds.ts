@@ -176,7 +176,7 @@ export class Rounds {
   world: World
   minds: Habit[]
   private trial
-  constructor(residents: Routine[] = cast, seed = 109, setting?: Setting) {
+  constructor(residents: Routine[] = cast, seed = 109, setting?: Setting, northHall = true) {
     this.trial = dayScene({
       residents,
       setting,
@@ -186,6 +186,7 @@ export class Rounds {
       voiceMemory: true,
       passing: true,
       timedOffers: true,
+      northHall,
     })
     this.world = new World(this.trial.setup)
     this.minds = residents.map(

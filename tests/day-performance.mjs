@@ -25,7 +25,9 @@ await visualWorker(async (page, { browser }) => {
     const ext = gl.getExtension('WEBGL_debug_renderer_info')
     const raf = () => new Promise((resolve) => requestAnimationFrame(resolve))
     window.testCourt = async ({ count, observe, view, ms }) => {
-      const room = court().setup
+      const room = court(undefined, true, true, true).setup
+      room.passing = true
+      room.pacedSpeech = true
       const cast = room.people
       room.people = Array.from({ length: count }, (_, i) => ({
         ...cast[i % 5],

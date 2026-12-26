@@ -73,3 +73,22 @@ A panel can travel parallel to its broad face. Supply the scalar centre position
 The older `open` flag models a pocket door that retracts entirely. Omit it for a rail. Leave space along the track for the full thickness of the leaf. The rail does not bypass a wall. Open and close use the same first-person aiming rules as a lid. The actor must be able to reach the selected patch throughout the movement. The hand, barrier, step clearance and sound path follow the stroke. A partially moved screen stays where the last successful step put it. An attempted walk can still be blocked. A person must decide to operate the panel.
 
 `node tests/day-door.mjs` opens a screen in the workroom, looks at its new position and closes it from a second private view. The revealed load differs in colour at tick 180. Without opening the panel, all six requests match. Ten sampled hand positions stay within 2 mm of the moving patch. `node --test tests/doors.test.ts` also covers both axes, competing hands, obstructions, sound, interruption and restoration.
+
+### Placing enterable halls
+
+Use a top-level `pavilions` array in a setting with an explicit floor. Each point is the middle of a threshold. Here two buildings face across an open space on a floor extending from 10 to 30 in X and −30 to −10 in Z.
+
+```json
+[
+  {"x":20, "z":-22, "bays":7, "facing":"south"},
+  {"x":20, "z":-16, "bays":3, "facing":"north", "closed":true}
+]
+```
+
+The [module](../src/content/pavilion.ts) uses 3, 5 or 7 bays of 2.75 m. Facing is south (+Z), east (+X), north (−Z) or west (−X). The back wall is 5.12 m behind the threshold. Allow 1.2 m on each side for eaves. Leave the approach clear of furniture. The building creates physical partitions, two moving leaves and posts with conservative square collision bounds. The roof, lintel and brackets are visual. Default doors stand open. If both are closed, a resident must operate at least one before crossing. Walking toward a named place never opens a door.
+
+Add furnishings, personal places and stations separately. The editor supports up to 12 modules in one layout. Check clearance and routes yourself when combining modules, since overlapping buildings can seal off an otherwise valid place. The built-in five-bay north hall appears in new sessions, while earlier recordings keep their original view. The other distant roofs around the perimeter are scenery.
+
+- Run `node --test tests/pavilion.test.ts` to check the 42 directed routes touching the two new stops, as well as opening, hearing, closing and crossing on a rotated floor.
+- Run `node tests/day-hall.mjs` for the observer and private views at the threshold. Select the fifth resident in the opening routines and press **2** to follow the same route.
+- Run `node tests/day-walks.mjs 10 109 --hall` for 20 paired five-minute local previews. On this layout, anticipating nearby walkers reduced abandoned walks from 381 to 114. The closest recorded separation was 0.65 m. These runs use the preview routines.
