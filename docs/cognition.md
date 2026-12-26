@@ -251,6 +251,12 @@ The local host accepts `{"retrace":1,"action":"walk"}` only if personal frame 1 
 
 Run `.venv/bin/python -B -m tests.retrace_replay`. In a workroom with no named stops, a recorded controller walks two legs, inspects its first view and chooses whether to return based on a patch of colour. Speech and call times are fixed. Moving the visible patch changes the response. Behind a screen the complete private inputs and times match. Run `node --test tests/path-memory.test.ts` for closed passages, an interrupted walk and two distinct observers reusing the same frame number.
 
+## Reaching with the whole body
+
+Studies of [postural preparation](https://pubmed.ncbi.nlm.nih.gov/9512378/) and [coordination in whole-body reaching](https://pubmed.ncbi.nlm.nih.gov/17064903/) motivated moving the legs, pelvis and trunk together before a low hand contact. The pose uses measured joint spacings and a fitted movement curve. It does not estimate muscle activity. Shoulder position changes the distance a hand can cover. The head carries the camera down. A listener's body report can include stooping and the [effort signal](#feeling-physical-effort) reflects the bend.
+
+In a [floor experiment](../tests/low_replay.py) a recorded controller selected a hand and two points from the current image. With speech fixed, swapping the colours of two blocks reversed the chosen hand. The controller picked up the green block at tick 139 and put it between the two positions at tick 274. With an opaque panel in place, the complete decision packets matched at ticks 0, 60 and 120, and neither recording had a contact. The [geometry check](../tests/day-bend.mjs) sampled 2,700 poses and 13,286 leg vertices against the two sides of the outer garment. Floor and bench penetration stayed below 1 mm in these samples.
+
 ## Feeling physical effort
 
 An ordinary decision can weigh a private bodily signal against a goal. The distinction between a physical change, sensing it and acting on it comes from the [interoception roadmap](https://pmc.ncbi.nlm.nih.gov/articles/PMC6054486/). Studies on [force and perceived effort in reaching](https://pubmed.ncbi.nlm.nih.gov/28586347/) and [physical fatigue and choice](https://pubmed.ncbi.nlm.nih.gov/32788604/) motivated separate costs for supporting a load, extending an arm and walking. [Results on choice are mixed](https://pubmed.ncbi.nlm.nih.gov/39730065/). The simulator leaves it to each resident to decide whether to keep going. The rates, thresholds and pace adjustment are design parameters. They have no clinical interpretation.

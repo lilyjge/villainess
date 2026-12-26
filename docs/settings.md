@@ -125,6 +125,16 @@ A local routine can also request a rest at one of its named stops. For example, 
 
 The `rest` point selects the support for a preview. It never gives the hosted agent a hidden target. No sitting occurs if the physical check fails. The next walk rises first. Run `node tests/day-seated.mjs` and `node tests/day-drape.mjs` for first-person and cloth checks at both limits.
 
+### Reaching down
+
+In a new day the floor can support an item. Set the base of its `location.at` at `y: 0` within the floor bounds. Leave room for feet, walls, furniture and other loads. The same item can be slid, retrieved, set on a bench or put back down. It can now obstruct a step. Its position never enters another person's map of familiar places. A path around a new obstruction may take another decision.
+
+Try the [two samples](../tests/fixtures/low.json) with the [two residents](../tests/fixtures/workers.json). Take the visitor's role. Pick up a sample, aim **Set down** at the bare paving between the samples, then pick it up again. Use **Move… → Bench** to try the same placement on a low support. The visitor can look down far enough to see between the sleeves. The same reach, placement and slide commands work in a model session.
+
+The world option `lowReach` enables this for other layouts. [Body lowering](../src/world/bend.ts) uses the actor's aim and the offset of the held object. It checks clearance while moving. Hand contact still depends on what occupies that point when the hand arrives. A seated person must rise to use the deep reach. Rigid boxes, sampled clearance at the head and hip, and corrective garment shapes approximate contact. Tight spaces, twisted poses and unusual loads may still cause clipping.
+
+Run `node --test tests/bend.test.ts`, `node tests/day-bend.mjs` and `.venv/bin/python -B -m tests.low_replay`. The first tests contact, blocking and interruption. The second checks actual joint and clothing positions. The third tests a choice from a person's private image with a visible or hidden change of colour.
+
 ### Composing existing movements
 
 In a new situated session, a resident can ask to perform short movements together. This example turns 45 degrees, steps forward in the new direction and looks down. All units and limits match the individual actions.

@@ -266,6 +266,7 @@ export class Rounds {
       balanced: true,
       planted: true,
       interoception: true,
+      lowReach: true,
       northHall,
       bench,
     })

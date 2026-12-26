@@ -157,6 +157,7 @@ type DayScene = {
   balanced?: boolean
   planted?: boolean
   interoception?: boolean
+  lowReach?: boolean
   northHall?: boolean
   bench?: boolean
 }
@@ -174,6 +175,7 @@ export function dayScene({
   balanced,
   planted,
   interoception,
+  lowReach,
   northHall,
   bench,
 }: DayScene) {
@@ -191,5 +193,6 @@ export function dayScene({
   if (balanced) trial.setup.balanced = true
   if (planted) trial.setup.planted = true
   if (interoception) trial.setup.interoception = true
+  if (lowReach) trial.setup.lowReach = true
   return trial
 }

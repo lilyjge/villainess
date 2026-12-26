@@ -1,0 +1,43 @@
+{
+  "title": "Floor and workbench",
+  "room": {
+    "floor": { "left": -4, "right": 4, "far": -3, "near": 4 },
+    "responsive": true,
+    "tables": [{ "x": -1.4, "y": 0, "z": 0.72, "width": 1.28, "height": 0.45, "depth": 0.52 }],
+    "cases": [],
+    "panels": [],
+    "items": [
+      {
+        "id": "a1",
+        "label": "sample",
+        "location": { "at": { "x": -0.18, "y": 0, "z": 0.45 } },
+        "width": 0.09,
+        "height": 0.065,
+        "depth": 0.09,
+        "grip": 0.048,
+        "kg": 0.12,
+        "color": 3454782
+      },
+      {
+        "id": "a2",
+        "label": "sample",
+        "location": { "at": { "x": 0.18, "y": 0, "z": 0.45 } },
+        "width": 0.09,
+        "height": 0.065,
+        "depth": 0.09,
+        "grip": 0.048,
+        "kg": 0.12,
+        "color": 13849406
+      }
+    ]
+  },
+  "stations": [
+    { "id": "a", "x": 0, "z": 0, "yaw": 0, "gaze": { "yaw": 0, "pitch": 1.245 }, "voice": "one" },
+    { "id": "b", "x": 1.45, "z": -0.84, "yaw": -1.146, "voice": "two", "fabric": 10745532 }
+  ],
+  "places": {
+    "Back": { "x": 2, "z": -1.5, "yaw": -1.22 },
+    "Bench": { "x": -1.4, "z": 0, "yaw": 0, "pitch": 1.12 },
+    "Front": { "x": 0, "z": 0, "yaw": 0, "pitch": 1.245 }
+  }
+}

@@ -198,6 +198,7 @@ def setup(args):
         "balanced": True,
         "planted": True,
         "interoception": True,
+        "lowReach": True,
     }
     if getattr(args, "setting", None):
         layout = json.loads(args.setting.read_text())

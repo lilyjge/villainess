@@ -152,7 +152,7 @@ layoutFile.onchange = async () => {
     const layout: Setting = JSON.parse(await file.text())
     if (!layout?.room?.floor) throw Error('Choose a layout with a floor plan.')
     const residents = profiles(cast.slice(0, layout.stations.length))
-    new World(dayScene({ setting: layout, residents }).setup)
+    new World(dayScene({ setting: layout, residents, lowReach: true }).setup)
     use(draft, layout)
   } catch (e) {
     alert(e instanceof Error ? e.message : 'Could not read this layout.')
@@ -200,7 +200,14 @@ export function configuration(): Draft {
   }
   const data = { residents, setting }
   new World(
-    dayScene({ ...data, decorate: true, responsive: true, northHall: true, bench: true }).setup,
+    dayScene({
+      ...data,
+      decorate: true,
+      responsive: true,
+      northHall: true,
+      bench: true,
+      lowReach: true,
+    }).setup,
   )
   return data
 }
