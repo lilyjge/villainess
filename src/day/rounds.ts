@@ -2,6 +2,8 @@ import { distance } from '../core/plan.ts'
 import { hear } from '../perception/sensors.ts'
 import type { Sound } from '../perception/evidence.ts'
 import type { Body, Command, Event } from '../world/types.ts'
+import { ListeningPause } from '../agent/response.ts'
+import type { Eyes } from '../perception/eyes.ts'
 import { Visits } from '../agent/visits.ts'
 import { feltWork } from '../world/effort.ts'
 import { held } from '../world/geometry.ts'
@@ -36,10 +38,12 @@ export class Habit {
   private person: Pick<Routine, 'words' | 'rounds' | 'delivery'>
   private places: NonNullable<Profile['destinations']>
   readonly listening = new Listening()
+  readonly response: ListeningPause
   readonly visits: Visits
   choice?: ReturnType<Visits['choose']>
   constructor(person: Routine, seed: number, profile: Profile) {
     this.seed = seed
+    this.response = new ListeningPause(seed)
     this.visits = new Visits(profile, seed)
     this.places = profile.destinations ?? {}
     const known = (name: string) => Object.hasOwn(this.places, name)
@@ -56,13 +60,17 @@ export class Habit {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
     return this.seed / 4294967296
   }
-  listen(sound: Sound) {
+  listen(sound: Sound, visual = false) {
     if (sound.words) {
       this.heard.push(sound)
       if (this.heard.length > 8) this.heard.shift()
+      // Sighted listeners handle a nearby voice in ListeningPause.
+      // Voices from behind may still prompt a turn to look.
+      if (visual && sound.bearing !== 'behind') return
       // A local listener can respond in the middle of a long walk.
       // No semantic agreement or change of goal follows from the motion.
       if (
+        !visual &&
         sound.bearing === 'ahead' &&
         sound.strength !== 'faint' &&
         sound.tick - this.lastSignal > 480 &&
@@ -75,7 +83,7 @@ export class Habit {
     if (sound.words || (!this.respond && sound.sound === 'step' && this.random() < 0.17))
       this.respond = sound
   }
-  decide(world: World, p: Body) {
+  decide(world: World, p: Body, visual = false) {
     const { tick } = world.state
     const issue = (...actions: Command[]) => world.enqueue(p.id, ...actions)
     const carrying = held(world.state, p, 'right')
@@ -102,7 +110,7 @@ export class Habit {
         Math.abs(yaw) > 1.4 ? { action: 'turn', yaw: p.yaw + yaw } : look(yaw * 0.77),
         wait(28),
       )
-      if (voice.words && this.random() < 0.65) {
+      if (!visual && voice.words && this.random() < 0.65) {
         this.lastSpoke = tick
         world.express(p.id, { smile: 0.45, lift: 0.05, knit: 0, widen: 0, holdSeconds: 1.36 })
         issue({ action: 'bow', lowerEyes: this.random() < 0.7 })
@@ -203,6 +211,7 @@ export class Habit {
     // A greeting heard while the body is occupied must not replay on handback.
     this.acknowledge = undefined
     this.respond = undefined
+    this.response.clear()
     this.choice = undefined
     this.destination = ''
     this.activity = ''
@@ -221,6 +230,7 @@ export class Rounds {
   world: World
   minds: Habit[]
   private trial
+  private sensors?: Pick<Eyes, 'listen'>
   private guide?: number
   get guided() {
     return this.guide
@@ -276,19 +286,40 @@ export class Rounds {
         new Habit(r, seed + 113 * i, this.trial.profiles!.get(this.world.state.people[i].id)!),
     )
   }
+  // Attach before the initial snapshot. A command-only recording has no
+  // optical feedback and can still be played by stepping the World alone.
+  observe(eyes: Pick<Eyes, 'arrange' | 'projections' | 'listen'>) {
+    const s = this.world.state
+    if (s.tick || this.sensors) throw Error('Attach listeners before starting the day')
+    if (!s.responsive) return
+    s.socialGaze = 'motion'
+    eyes.arrange(s)
+    eyes.projections.enableSpeechMotion(s.people.map((p) => p.id))
+    this.sensors = eyes
+  }
   step(capture?: (changed: boolean) => void) {
     const { world, minds } = this
     const { people } = world.state
     const before = world.events.length
+    let attended = false
     const revisions = capture && people.map((p) => p.revision)
     people.forEach((p, i) => {
       if (world.state.tick % 10 === 0)
         minds[i].visits.sample(world.state.tick, p, p.active?.command.action === 'walk')
-      if (i !== this.guide) minds[i].decide(world, p)
+      if (i === this.guide) return
+      const mind = minds[i]
+      if (this.sensors) {
+        if (mind.response.step(world, p, (sector) => this.sensors!.listen(world.state, p, sector)))
+          attended = true
+        if (mind.response.active) return
+      }
+      mind.decide(world, p, !!this.sensors)
     })
     const changed =
       !!revisions &&
-      (world.events.length !== before || people.some((p, i) => p.revision !== revisions[i]))
+      (attended ||
+        world.events.length !== before ||
+        people.some((p, i) => p.revision !== revisions[i]))
     world.step()
     capture?.(changed)
     people.forEach((p, i) => {
@@ -300,12 +331,14 @@ export class Rounds {
         if (p.id === e.actor) mind.effect(e)
         else {
           const sound = hear(world.state, p, e, profile?.familiar)
-          if (sound && e.kind === 'word') mind.listening.receive(e.actor, sound, sounds)
-          else if (sound) sounds.push(sound)
+          if (sound && e.kind === 'word') {
+            if (this.sensors && i !== this.guide) mind.response.hear(p, sound)
+            mind.listening.receive(e.actor, sound, sounds)
+          } else if (sound) sounds.push(sound)
         }
       }
       mind.listening.advance(world.state, sounds)
-      for (const sound of sounds) mind.listen(sound)
+      for (const sound of sounds) mind.listen(sound, !!this.sensors)
     })
     // The local preview can run indefinitely. Keep only recent onsets for captions.
     if (world.state.tick % 600 === 0) {

@@ -76,7 +76,7 @@ export class Practice {
     const s = this.run.world.state
     const load = (h: Hand) => (held(s, p, h) ? 'holding' : 'free')
     const act = p.active?.command.action ?? p.queue[0]?.action
-    const posture = p.support ? 'seated' : 'standing'
+    const posture = p.bend ? 'stooping' : p.support ? 'seated' : 'standing'
     return [
       s.tick < this.until ? this.message : (act ?? posture),
       'L ' + load('left'),

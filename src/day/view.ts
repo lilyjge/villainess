@@ -114,6 +114,7 @@ async function start() {
   let trackFace = false,
     first = false,
     lastView = -1
+  let localEyes: Eyes | undefined
   let listening: Listener
   let practice: Practice | undefined
   const control = direct(
@@ -239,6 +240,7 @@ async function start() {
     preview = local
     replay = session
     rounds = habits
+    if (habits && habits.minds.length > 1) habits.observe((localEyes ??= new Eyes(scene)))
     practice = habits ? new Practice(habits) : undefined
     $('#guide').hidden = !practice
     $('#saveLocal').hidden = true
@@ -699,10 +701,11 @@ async function start() {
       $('#exposure').textContent = 'Current view · ' + clock(now)
       $('#current').textContent = 'Local routine'
       const mind = rounds!.minds[seat]
-      $('#activity').textContent =
-        mind.choice &&
-        mind.destination === mind.choice.place &&
-        body.active?.command.action === 'walk'
+      $('#activity').textContent = mind.response.active
+        ? 'Listening nearby'
+        : mind.choice &&
+            mind.destination === mind.choice.place &&
+            body.active?.command.action === 'walk'
           ? route(mind.choice.reason, mind.choice.place)
           : mind.activity || 'At rest'
       rememberStops(mind.visits.recent(now))

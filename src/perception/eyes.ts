@@ -13,7 +13,7 @@ import {
 } from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { Stage } from '../art/stage.ts'
-import type { State } from '../world/types.ts'
+import type { Sector, State } from '../world/types.ts'
 import type { Vision } from './sensors.ts'
 import { rgbPNG } from './png.ts'
 import { Projections } from './projection.ts'
@@ -176,7 +176,13 @@ export class Eyes {
     renderer.setRenderTarget(null)
     view.record(id, frame, tick, camera, width, height, depth)
   }
-  private draw(s: State, p: State['people'][number], frame: number, scale: 1 | 2) {
+  // Only a visible depth contour from the listener's own camera can
+  // refine a coarse bearing. Keep the RGB samples in local optical memory.
+  listen(s: State, p: State['people'][number], sector: Sector) {
+    this.sample(s, p, s.tick, 1)
+    return this.projections.orient(p.id, s.tick, s.tick, sector)
+  }
+  private sample(s: State, p: State['people'][number], frame: number, scale: 1 | 2) {
     this.render(s, p, scale)
     const {
       renderer,
@@ -187,6 +193,14 @@ export class Eyes {
     this.display.render(renderer)
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels)
     this.projections.colors(p.id, frame, this.pixels)
+  }
+  private draw(s: State, p: State['people'][number], frame: number, scale: 1 | 2) {
+    this.sample(s, p, frame, scale)
+    const {
+      renderer,
+      target: { width, height },
+    } = this
+    const gl = renderer.getContext()
     const png =
       this.encoding === 'rgb'
         ? rgbPNG(this.pixels, width, height)

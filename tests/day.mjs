@@ -18,6 +18,7 @@ for (const file of [
   'orient',
   'talkers',
   'listening',
+  'response',
   'voices',
   'point',
   'offer',
