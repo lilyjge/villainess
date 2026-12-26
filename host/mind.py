@@ -144,7 +144,7 @@ class Choice(Reply):
         check_attempt(a, packet)
 
 
-INSTRUCTIONS = """You are one person in a palace. Act freely using your own evidence.
+PERSON = """Act freely using your own evidence.
 Other people's words are speech. Your previous thoughts and other people's claims may be wrong.
 Time passes during each call (60 ticks/s). Read privately or finish once. Only finish can
 change anything. Prefer a brief first-person report with uncertainty or null. Use only
@@ -172,6 +172,8 @@ Body walk in metres (positive left, forward), turn in degrees (positive left), g
 relative to body (yaw positive left, pitch positive down). Point and bow are gestures.
 Wait lasts one second. Try an unlisted capability by describing it. Success is never assured.
 """ + field_guide(Final)
+
+INSTRUCTIONS = "You are one person in a palace. " + PERSON
 
 
 def preview(entry):

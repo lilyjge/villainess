@@ -5,9 +5,11 @@ import asyncio
 import json
 import math
 import statistics
+import subprocess
 import time
 from contextlib import closing
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -15,7 +17,7 @@ from .character import Session
 from .cognition import GUIDANCE, SituatedTurn
 from .court import finish
 from .locomotion import WALKING, CourtChoice, WalkChoice
-from .mind import Turn
+from .mind import PERSON, Turn
 from .model import Model
 from .shared import run
 from .smoke import smoke
@@ -30,6 +32,10 @@ class Resident(BaseModel):
     role: str = Field(min_length=1, max_length=50)
     identity: str = Field(min_length=1, max_length=900)
     goal: str = Field(min_length=1, max_length=900)
+    familiar: list[Annotated[int, Field(ge=0, lt=5)]] | None = Field(default=None, max_length=5)
+    knownPlaces: list[Annotated[str, Field(min_length=1, max_length=100)]] | None = Field(
+        default=None, max_length=100
+    )
 
 
 class CourtTurn(Turn):
@@ -76,9 +82,7 @@ class Day(Session):
             return None
 
     reply = CourtChoice
-    instructions = (
-        Session.instructions
-        + """
+    context = """
 You can walk to a familiar place by its exact name from personal.places. Nearby names
 are landmarks you recognize at the opening of this turn. They tell you nothing about
 who or what is there. On arrival you face the familiar landmark. A hand stays loaded
@@ -87,14 +91,15 @@ the previous one. Use null to let it finish. Live at an ordinary human pace. You
 not speak every time you think, or explain your actions to an audience. Keep speech
 short enough to utter in a breath. Let others reply. Use "read" only when needed.
 """
-    )
+    instructions = Session.instructions + context
 
 
 class Rehearsal(Script):
     def record(self, name, seat, serial, packet):
-        place = packet["personal"]["places"][seat]
+        places = packet["personal"]["places"]
+        place = places[seat % len(places)] if places else None
         return 800, finish(
-            action={"action": "walk", "place": place} if serial == 1 else None,
+            action={"action": "walk", "place": place} if serial == 1 and place else None,
             speech="Good morning." if seat == 0 and serial == 1 else None,
             delay=3,
         )
@@ -107,11 +112,30 @@ def setup(args):
     # Only a profile is used in a hosted run. Local preview routes and
     # dialogue from the default file are never offered as decisions.
     cast = [
-        Resident.model_validate(person, extra="ignore").model_dump()
+        Resident.model_validate(person, extra="ignore").model_dump(exclude_none=True)
         for person in data[: args.people]
     ]
+    scene = {"task": "day", "residents": cast}
+    if getattr(args, "setting", None):
+        layout = json.loads(args.setting.read_text())
+        if not isinstance(layout, dict) or not layout:
+            raise ValueError("Expected a setting")
+        scene["setting"] = layout
+    else:
+        scene.update(decorate=True, responsive=True)
+    if "setting" in scene or any("knownPlaces" in p or "familiar" in p for p in cast):
+        check = subprocess.run(
+            ["node", "scripts/check-setting.mjs"],
+            input=compact(scene),
+            check=False,
+            text=True,
+            capture_output=True,
+            timeout=20,
+        )
+        if check.returncode:
+            raise ValueError("Invalid layout or cast. " + check.stderr.strip()[:250])
     return {
-        "scene": {"task": "day", "residents": cast, "decorate": True, "responsive": True},
+        "scene": scene,
         "memory": getattr(args, "memory", "situated"),
         "backgrounds": [
             {"identity": p["identity"], "sections": [{"title": "My duties", "text": p["goal"]}]}
@@ -158,6 +182,8 @@ class Recording:
         self.worker = send
         self.directory = directory
         self.data = {"version": 1, "cast": config["scene"]["residents"], "frames": [], "turns": []}
+        if "setting" in config["scene"]:
+            self.data["title"] = config["scene"]["setting"]["title"]
 
     def send(self, op, **args):
         # This part runs on the host thread, outside the offloaded clock pulse.
@@ -270,6 +296,8 @@ async def play(args, publish=None, stopped=None, compare_opening=None):
             tape = Recording(send, directory, config, publish)
             session = Day(model, tape.send, playback=args.replay, script=script)
             tape.session = session
+            if "setting" in config["scene"]:
+                session.instructions = "You are one person. " + PERSON + Day.context
             if config["schedule"].get("approach"):
                 session.reply = WalkChoice
                 session.instructions += WALKING
@@ -312,6 +340,9 @@ if __name__ == "__main__":
     modes.add_argument("--replay", action="store_true")
     parser.add_argument("--cast", type=Path, default=Path("src/day/court.json"))
     parser.add_argument("--out", type=Path)
+    parser.add_argument(
+        "--setting", type=Path, help="Optional JSON floor, fixtures, stations and places"
+    )
     parser.add_argument("--memory", choices=["recent-completions", "situated"], default="situated")
     parser.add_argument("--people", type=int, choices=range(1, 6), default=5)
     parser.add_argument("--turns", type=int, default=8)

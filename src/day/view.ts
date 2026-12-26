@@ -147,12 +147,13 @@ async function start() {
     current: Turn | undefined
   let trackFace = false
   function shot(mode: Shot | 'estate', snap = false) {
+    if (state.floor && mode === 'estate') return
     trackFace = mode === 'portrait'
     const exterior = mode === 'estate'
     viewer.exterior(exterior)
     lens.maxHeight = exterior ? 23 : 14
     viewer.frame(mode === 'estate' ? 'gallery' : mode, state, seat)
-    if (mode === 'gallery') lens.direct(4.06, 0.083, 0.116, 1.32, 0.53, 0.68)
+    if (mode === 'gallery' && !state.floor) lens.direct(4.06, 0.083, 0.116, 1.32, 0.53, 0.68)
     if (mode === 'estate') lens.direct(15.5, 0.93, 0.69, 1.1, 1.9, -2.1)
     if (mode === 'figure') lens.direct(3.05, state.people[seat].yaw - 0.63, 0.16)
     shots.forEach((b) => pressed(b, b.dataset.shot === mode))
@@ -178,6 +179,9 @@ async function start() {
     replay = recording ? new Replay(recording) : undefined
     rounds = replay ? undefined : new Rounds()
     state = replay ? replay.at(0) : rounds!.world.state
+    $('h1').textContent = document.title = recording?.title || 'A day at court'
+    $('[data-shot=estate]').hidden = !!state.floor
+    $('[data-shot=gallery] span').textContent = state.floor ? 'Room' : 'Court'
     residents = recording?.cast ?? cast
     closeLog()
     filter.value = ''

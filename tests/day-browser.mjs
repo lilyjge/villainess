@@ -5,6 +5,9 @@ import { pathToFileURL } from 'node:url'
 import { mkdir } from 'node:fs/promises'
 import { cast, court } from '../src/day/room.ts'
 import { World } from '../src/world/world.ts'
+import { populate } from '../src/content/setting.ts'
+import room from './fixtures/workroom.json' with { type: 'json' }
+import workers from './fixtures/workers.json' with { type: 'json' }
 const dir = 'test-results/day/views'
 await mkdir(dir, { recursive: true })
 const browser = await chromium.launch({
@@ -132,6 +135,31 @@ try {
   await click('#people button:first-child')
   await page.waitForTimeout(80)
   assert.equal(await page.locator('#focus').innerText(), '')
+  const workshop = new World(populate(room, workers).setup)
+  const setup = structuredClone(workshop.state)
+  workshop.advance(60)
+  await page.setInputFiles('#file', {
+    name: 'day.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 1,
+        title: room.title,
+        cast: workers,
+        frames: [setup, workshop.state],
+        turns: [],
+        usage: { model: 'recorded' },
+      }),
+    ),
+  })
+  await page.waitForFunction((t) => document.title === t, room.title, { timeout: 6000 })
+  await click('#close')
+  await page.keyboard.press('4')
+  assert.equal(await page.locator('[data-shot=estate]').isVisible(), false)
+  await shot('workroom')
+  await click('#local')
+  assert.equal(await page.locator('[data-shot=estate]').isVisible(), true)
+  assert.equal(await page.title(), 'A day at court')
   if (process.argv[2]) {
     await ready(process.argv[2])
     const seek = (t) =>

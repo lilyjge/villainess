@@ -11,6 +11,7 @@ export type Save = { state: State; events: Event[] }
 
 const validPoint = (p: { x: number; z: number }) =>
   !!p && Number.isFinite(p.x) && Number.isFinite(p.z)
+const rgb = (value: number) => Number.isInteger(value) && value >= 0 && value <= 0xffffff
 function validate(cmd: Command) {
   if (!cmd || typeof cmd !== 'object') return false
   if ('ticks' in cmd && (!Number.isSafeInteger(cmd.ticks) || cmd.ticks <= 0)) return false
@@ -102,6 +103,10 @@ export class World {
     const ids = new Set<string>()
     for (const p of s.people) {
       if (
+        typeof p.id !== 'string' ||
+        !p.id.trim() ||
+        typeof p.voice !== 'string' ||
+        !rgb(p.fabric) ||
         ![p.reach, p.span, p.lift].every((x) => Number.isFinite(x) && x > 0) ||
         ![p.gaze.pitch, p.gaze.yaw].every(Number.isFinite)
       )
@@ -112,7 +117,12 @@ export class World {
     }
     if (
       !Number.isFinite(s.coldPerSecond ?? 0) ||
-      s.panels.some((p) => !Number.isFinite(p.loss) || p.loss < 0)
+      s.panels.some(
+        (p) =>
+          !Number.isFinite(p.loss) ||
+          p.loss < 0 ||
+          (p.open !== undefined && typeof p.open !== 'boolean'),
+      )
     )
       throw new Error('Invalid room properties')
     for (const b of [...s.tables, ...s.cases, ...s.panels])
@@ -135,6 +145,13 @@ export class World {
       const l = item.location,
         b = resting(item)
       if (
+        typeof item.id !== 'string' ||
+        !item.id.trim() ||
+        typeof item.label !== 'string' ||
+        !rgb(item.color) ||
+        (item.anchor && (!validPoint(item.anchor) || !Number.isFinite(item.anchor.y))) ||
+        Object.hasOwn(l, 'owner') === Object.hasOwn(l, 'at') ||
+        ('owner' in l && !['left', 'right'].includes(l.hand)) ||
         ids.has(item.id) ||
         !Number.isFinite(item.kg) ||
         !Number.isFinite(item.grip) ||
@@ -284,10 +301,14 @@ export class World {
           direction: 'against',
           strength: 0.48,
         })
-      // On contact in a furnished wing, try stepping clear on our right.
+      // On contact, try stepping clear on our right in the day layouts.
       // Only the next footfall is tested against other bodies. A closed door
       // or a genuinely occupied destination can still stop a walk.
-      if (++a.blocked === 14 && this.state.westRooms && a.command.action === 'walk') {
+      if (
+        ++a.blocked === 14 &&
+        (this.state.westRooms || this.state.floor) &&
+        a.command.action === 'walk'
+      ) {
         const goal = a.command.to
         const { facing } = a.command
         if (facing !== undefined && distance(p, goal) < 0.94) {

@@ -73,8 +73,14 @@ export function crosses(a: Point, b: Point, r: Rect): boolean {
 
 // Build once for a measured floor plan. Moving bodies and sliding panels are
 // tested along each step by the simulation, independently of this static map.
-export function navigation(obstacles: Rect[], radius = clearance) {
-  const limits = extend(hall.bounds, -radius)
+export function navigation(obstacles: Rect[], radius = clearance, bounds: Rect = hall.bounds) {
+  const limits = extend(bounds, -radius)
+  if (
+    !Object.values(limits).every(Number.isFinite) ||
+    limits.right <= limits.left ||
+    limits.near <= limits.far
+  )
+    throw Error('Invalid floor bounds')
   const solids = obstacles.map((r) => extend(r, radius))
   function walkable(p: Point): boolean {
     return inside(p, limits) && !solids.some((r) => inside(p, r))

@@ -1,21 +1,7 @@
 import type { State, Voice } from '../world/types.ts'
 import { World } from '../world/world.ts'
-import type { Resident } from './room.ts'
-
-export type Profile = Pick<Resident, 'role' | 'identity' | 'goal'>
-
-export function profiles(data: Profile[]): Profile[] {
-  if (!Array.isArray(data) || data.length < 1 || data.length > 5)
-    throw Error('Expected one to five residents.')
-  return data.map(({ role, identity, goal }) => {
-    if (
-      [role, identity, goal].some((s) => typeof s !== 'string' || !s.trim() || s.length > 900) ||
-      role.length > 50
-    )
-      throw Error('Expected a short role, background and goal.')
-    return { role, identity, goal }
-  })
-}
+import { profiles, type Person as Profile } from '../content/setting.ts'
+export { profiles, type Profile }
 
 type Reminder = {
   tick: number
@@ -51,6 +37,7 @@ export type Turn = {
 }
 export type Tape = {
   version: 1
+  title?: string
   cast: Profile[]
   frames: State[]
   turns: Turn[]
@@ -89,7 +76,8 @@ export function readTape(t: Tape) {
       frame.tick <= previous ||
       frame.tick - previous > 120 ||
       frame.people.length !== t.cast.length ||
-      !frame.westRooms
+      (!frame.westRooms && !frame.floor) ||
+      JSON.stringify(frame.floor) !== JSON.stringify(t.frames[0].floor)
     )
       throw Error('Inconsistent court recording')
     previous = frame.tick

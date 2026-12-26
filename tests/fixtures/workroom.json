@@ -1,0 +1,42 @@
+{
+  "title": "Workroom test",
+  "room": {
+    "floor": { "left": 9, "right": 17, "near": -7, "far": -15 },
+    "responsive": true,
+    "tables": [{ "x": 13, "y": 0, "z": -10.3, "width": 1.2, "depth": 0.4, "height": 1.015 }],
+    "cases": [],
+    "panels": [
+      { "x": 11, "y": 0, "z": -11, "width": 0.1, "depth": 4, "height": 2.5, "loss": 32 },
+      { "x": 14, "y": 0, "z": -14.8, "width": 6, "depth": 0.1, "height": 2.5, "loss": 32 }
+    ],
+    "items": [
+      {
+        "id": "sample",
+        "label": "sample block",
+        "width": 0.1,
+        "depth": 0.07,
+        "height": 0.09,
+        "color": 2140519,
+        "kg": 0.18,
+        "grip": 0.055,
+        "location": { "at": { "x": 13, "y": 1.015, "z": -10.18 } }
+      }
+    ]
+  },
+  "stations": [
+    {
+      "id": "a",
+      "x": 13,
+      "z": -9.2,
+      "yaw": 3.141592653589793,
+      "gaze": { "yaw": 0, "pitch": 0.45 },
+      "voice": "one"
+    },
+    { "id": "b", "x": 15, "z": -12.2, "yaw": 0, "voice": "two", "fabric": 10745532 }
+  ],
+  "places": {
+    "Back": { "x": 15, "z": -13, "yaw": 0 },
+    "Bench": { "x": 12.877, "z": -9.76, "yaw": 3.141592653589793, "pitch": 0.78 },
+    "Storage": { "x": 10, "z": -11, "yaw": 0 }
+  }
+}

@@ -1,0 +1,15 @@
+[
+  {
+    "role": "Visitor",
+    "identity": "This is my first visit.",
+    "goal": "Look around.",
+    "familiar": [],
+    "knownPlaces": ["Back", "Bench"]
+  },
+  {
+    "role": "Worker",
+    "identity": "I work here.",
+    "goal": "Check the samples.",
+    "familiar": [0]
+  }
+]

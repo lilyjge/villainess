@@ -1,0 +1,32 @@
+# Run a different place
+
+The palace is one set of starting data. [A small workroom](../tests/fixtures/workroom.json) uses the same people, clocks, sensory contracts, physical actions and replay in a room beyond the gallery's bounds. It is a geometry fixture built from the existing meshes. Run this from the project root with a fresh output folder.
+
+```sh
+npm run day -- --setting tests/fixtures/workroom.json --cast tests/fixtures/workers.json \
+  --out test-results/day/workshop --seconds 16 --turns 3
+npm run day -- --out test-results/day/workshop --replay
+node tests/day-replay.mjs test-results/day/workshop
+```
+
+Open `day.json` from the viewer. These commands use recorded decisions and make no provider calls. The rehearsal walks to available personal landmarks. It does not interpret the text of a goal. Replaying reads the original configuration from the session. The host runs the same layout and world checks before it can start any hosted requests.
+
+## Author a setting
+
+Use [Setting](../src/content/setting.ts) with a title, room, starting stations and places. A supplied room has a rectangular floor, tables, cases, panels and items. Use empty arrays for absent fixtures. The default scene uses the [measured palace](../src/day/room.ts) when the flag is omitted.
+
+- Positions are metres. Y is up, the near edge has larger Z than the far edge and a yaw of zero faces +Z. Yaw and pitch in the file are radians. Positive yaw turns left, positive pitch looks down. The personal decision interface uses degrees for relative angles.
+- The floor is a walkable rectangle with a margin for a body. Its edge limits walking. Add physical panels to block sight, hands or sound. Set the bottom height, width, depth, height and sound loss on each panel. Omit `open` for a fixed wall. A closed sliding panel can interrupt a route. A floor alone creates no acoustic barrier.
+- [Physical types](../src/world/types.ts) describe each envelope. Furniture and a resting item's location use the horizontal centre of the base. Place loads on a support or assign exactly one owner and hand. Give loads size, mass in kg, grip span and an integer RGB colour. An optional finish changes the appearance. The physics has no item-name dispatch.
+- Each station supplies a unique body ID, pose and optional voice, clothing tint and reach, span and lifting limits. A place marks a standing point with a final facing and optional head pitch. The viewer centres the wide shot and bounds panning using the supplied floor. The current renderer reuses the existing paving, fixtures and character mesh.
+- Pair stations with [profiles](../tests/fixtures/workers.json) in array order. Each has a role, personal background and private goal. `familiar` lists zero-based seats whose voices this person recognizes. `knownPlaces` lists the place names they can request. Omission retains the older all-known setup. An empty list means none. Recognition is directional and can fail at a distance. Nobody receives the coordinates, roster, setting title or another person's background through this interface.
+- The day launcher uses one to five people. A setting may have more unused stations. An unknown place, duplicate voice, blocked station or invalid room fails before model checks. Small, single-level, axis-aligned rooms are the tested range. The current navigation graph and the camera ranges are sized for these rooms.
+
+## Extend a capability
+
+1. Define the body-level request and measurable preconditions. Express the target as a direction, personal landmark or point on a supplied image. Keep identifiers and authoritative coordinates inside the simulator.
+2. Resolve the action against the world at contact, including intervening changes. Emit physical changes once and expose only their perceivable consequences. Keep completed effects on interruption. A missing rule is a developer gap, independent of the resident's own interpretation.
+3. Pose the same body at the same ticks for the spectator and private cameras. Only the spectator may remove occluding architecture. Keep stored frames and goals private.
+4. Test a second object or different room, a miss, an obstruction and a save on each side of contact. Vary a visible cue with the words fixed. Repeat behind a screen and with a moving spectator. Compare complete requests including timing and targets.
+
+Run `node --test tests/setting.test.ts`, `node tests/day-perception.mjs` and `.venv/bin/python -B -m unittest tests.test_day`. The workroom test shifts a block on the bench. The short utterance stays intelligible on both sides of the screen. The covered change produces identical packets at ticks 0 and 60. The uncovered change alters the pictures alone.

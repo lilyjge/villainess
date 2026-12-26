@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { angle, clamp, ease, hall, mix } from './core/plan.ts'
-import type { Point } from './core/plan.ts'
+import type { Point, Rect } from './core/plan.ts'
 
 export type Shot = 'portrait' | 'figure' | 'gallery'
 const frames = {
@@ -32,6 +32,7 @@ export class Lens {
   private drag = 0
   private clickedAt = 0
   maxHeight = 9.4
+  bounds: Rect = hall.bounds
   spin = false
   get heading() {
     return this.yaw
@@ -121,7 +122,7 @@ export class Lens {
     this.anchor ??= { x: this.focus.x - this.offset.x, z: this.focus.z - this.offset.z }
     const u = this.height / this.canvas.clientHeight
     const depth = dy / Math.max(0.3, Math.sin(this.tilt))
-    const { bounds } = hall,
+    const { bounds } = this,
       c = Math.cos(this.yaw),
       s = Math.sin(this.yaw)
     this.pan.x = clamp(

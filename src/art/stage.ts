@@ -28,14 +28,14 @@ export class Stage extends Architecture {
     this.scene.add(this.furniture)
   }
   arrange(s: State) {
-    this.furnish(!!s.westRooms)
+    this.furnish(!!s.westRooms, s.floor)
     this.furniture.traverse((o) => {
       if (o instanceof InstancedMesh) o.dispose()
     })
     this.furniture.clear()
     const cases = s.cases.map(chest)
     this.lids = cases.map((c) => c.lid)
-    this.screens = s.panels.map((p) => panel(p, s.westRooms))
+    this.screens = s.panels.map((p) => panel(p, !!(s.floor || s.westRooms)))
     this.panels = s.panels
     this.loads = s.items.map(portable)
     for (const group of [
@@ -57,7 +57,7 @@ export class Stage extends Architecture {
       r.group.visible = i < s.people.length
       if (r.group.visible) {
         for (const piece of r.pieces)
-          piece.castShadow = this.spectator && (i === 0 || !!s.westRooms)
+          piece.castShadow = this.spectator && (i === 0 || !!s.westRooms || !!s.floor)
         r.dye(s.people[i].fabric)
         this.rigs.set(s.people[i].id, r)
       }
@@ -68,7 +68,7 @@ export class Stage extends Architecture {
     s.cases.forEach((c, i) => (this.lids[i].rotation.x = -c.angle))
     s.panels.forEach((panel, i) => (this.screens[i].visible = !panel.open))
     s.items.forEach((item, i) => this.loads[i].position.copy(itemBase(item, this.rigs)))
-    this.petals.tick(s.tick / hz)
+    if (!s.floor) this.petals.tick(s.tick / hz)
   }
   eyes(camera: PerspectiveCamera, p: Body) {
     lookFromEyes(camera, this.rigs.get(p.id)!, p, this.lower.get(p.id)!)

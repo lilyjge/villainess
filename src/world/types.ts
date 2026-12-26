@@ -1,4 +1,4 @@
-import type { Point } from '../core/plan.ts'
+import type { Point, Rect } from '../core/plan.ts'
 import { contact, durations, hz, type Gait } from '../core/gait.ts'
 
 // All deadlines, including contacts and sensor samples, are integer ticks.
@@ -29,6 +29,9 @@ export type Panel = Box & {
   open?: boolean
 }
 export type Room = {
+  // An explicit floor uses only the supplied partitions and furniture.
+  // Omission retains the measured gallery used by existing recordings.
+  floor?: Rect
   // When the west wing is furnished, its partitions replace the solid block.
   westRooms?: boolean
   responsive?: boolean

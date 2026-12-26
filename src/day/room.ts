@@ -1,12 +1,12 @@
-import type { Point } from '../core/plan.ts'
+import { populate, profiles, type Mark, type Person, type Setting } from '../content/setting.ts'
 import { gallery, outerCourt } from '../content/storage.ts'
 import type { Trial } from '../content/recordings.ts'
-import type { Panel, Setup } from '../world/types.ts'
+import type { Panel, Room } from '../world/types.ts'
 import cast from './court.json' with { type: 'json' }
 
 export { cast }
 export type Resident = (typeof cast)[number]
-export type Mark = Point & { yaw: number; pitch?: number }
+export type { Mark }
 const mark = (x: number, z: number, yaw = 0): Mark => ({ x, z, yaw })
 const pi = Math.PI
 export const places: Record<string, Mark> = {
@@ -58,7 +58,7 @@ export function wing() {
   }
   return panels
 }
-export function court(residents: Resident[] = cast, decorate = true, responsive = true): Trial {
+export function court(residents: Person[] = cast, decorate = true, responsive = true): Trial {
   if (!residents.length || residents.length > stations.length)
     throw Error('Choose one to five residents')
   const table = (x: number, z: number) => ({
@@ -69,16 +69,9 @@ export function court(residents: Resident[] = cast, decorate = true, responsive 
     height: 1.015,
     depth: 0.4,
   })
-  const setup: Setup = {
+  const room: Room = {
     westRooms: true,
     ...(responsive ? { responsive: true } : {}),
-    people: residents.map((_, i) => ({
-      id: 'resident-' + i,
-      ...stations[i],
-      voice: 'tone-' + i,
-      fabric: fabrics[i],
-      gaze: { yaw: 0, pitch: i === 1 ? 0.8 : 0.06 },
-    })),
     tables: [table(1.28, 3.42), table(-4.75, 1.9), table(-4.67, -3.85)],
     cases: [],
     panels: wing(),
@@ -95,7 +88,7 @@ export function court(residents: Resident[] = cast, decorate = true, responsive 
     // screen they occupy floor space and block sight in both renderers.
     for (const z of [-2.05, 3.45]) {
       for (const offset of [-1.4, 0, 1.4])
-        setup.panels.push({
+        room.panels.push({
           x: -6.15,
           y: 0,
           z: z + offset,
@@ -107,20 +100,32 @@ export function court(residents: Resident[] = cast, decorate = true, responsive 
         })
     }
   }
-  const familiar = new Map(setup.people.map((p, i) => [p.voice!, residents[i].role]))
-  const profiles = new Map(
-    setup.people.map((p, i) => [
-      p.id,
-      {
-        context: {
-          goal: residents[i].goal,
-          places: Object.keys(places),
-          memories: [],
-        },
-        familiar,
-        destinations: places,
-      },
-    ]),
+  return populate(
+    {
+      title: 'A day at court',
+      room,
+      places,
+      stations: stations.map((_, i) => ({
+        id: 'resident-' + i,
+        ...stations[i],
+        voice: 'tone-' + i,
+        fabric: fabrics[i],
+        gaze: { yaw: 0, pitch: i === 1 ? 0.8 : 0.06 },
+      })),
+    },
+    residents,
   )
-  return { title: 'A day at court', setup, profiles }
+}
+
+type DayScene = {
+  setting?: Setting
+  residents: Person[]
+  decorate?: boolean
+  responsive?: boolean
+}
+export function dayScene({ setting, residents, decorate, responsive }: DayScene) {
+  const cast = profiles(residents)
+  if (!setting) return court(cast, !!decorate, !!responsive)
+  if (!setting.room?.floor) throw Error('A custom setting needs explicit floor bounds')
+  return populate(setting, cast)
 }

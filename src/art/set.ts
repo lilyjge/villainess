@@ -1,7 +1,7 @@
 import { estate } from './estate.ts'
 import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, Scene, Vector3 } from 'three'
 import { hall } from '../core/plan.ts'
-import type { Point } from '../core/plan.ts'
+import type { Point, Rect } from '../core/plan.ts'
 import { stoneFloor } from './floor.ts'
 import { doors, railing, roof } from './gallery.ts'
 import { moonGate, border } from './courtyard.ts'
@@ -20,12 +20,38 @@ export class Architecture {
   private key = new DirectionalLight(0xffe3b9, 4.28)
   exterior = false
   private grounds?: ReturnType<typeof estate>
-  protected furnish(rooms: boolean) {
+  private custom = false
+  protected furnish(rooms: boolean, floor?: Rect) {
+    this.custom = !!floor
+    for (const part of [
+      this.arch,
+      this.ceiling,
+      this.rail,
+      this.doors.rear,
+      this.trees.side,
+      this.trees.grove,
+      this.trees.path,
+      this.petals.mesh,
+      ...Object.values(this.outside),
+    ])
+      part.visible = !floor
+    // Reuse the paving at its native texel density, centred on the actual
+    // walkable footprint. The light keeps its direction when the origin moves.
+    const x = floor ? (floor.left + floor.right) / 2 : 0
+    const z = floor ? (floor.near + floor.far) / 2 : -4
+    const width = floor ? floor.right - floor.left : 28
+    const depth = floor ? floor.near - floor.far : 28
+    this.floor.position.set(x, 0, z)
+    this.floor.scale.set(width / 28, 1, depth / 28)
+    this.floor.material.map!.repeat.set((6 * width) / 28, (6 * depth) / 28)
+    this.key.position.set(x + 9.5, 6.67, z - 3.75)
+    this.key.target.position.set(x, 0, z)
+    if (this.scene.fog instanceof FogExp2) this.scene.fog.density = 0.022
     if (rooms && !this.grounds) {
       this.grounds = estate()
       this.scene.add(...Object.values(this.grounds))
     }
-    this.doors.wall.visible = !rooms
+    this.doors.wall.visible = !rooms && !floor
     if (this.grounds) {
       for (const part of Object.values(this.grounds)) part.visible = rooms
       this.grounds.outer.visible = false
@@ -86,6 +112,7 @@ export class Architecture {
     group.traverse((o) => o.layers.set(hidden ? 1 : 0))
   }
   tick(t: number, eye: Vector3, focus: Point & { y: number }) {
+    if (this.custom) return
     this.petals.tick(t)
     if (this.grounds) {
       this.grounds.outer.visible = this.exterior

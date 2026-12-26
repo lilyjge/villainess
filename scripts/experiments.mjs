@@ -10,7 +10,7 @@ await visualWorker(async (page) => {
     const { openShared } = await import('/src/agent/shared.ts')
     const { social } = await import('/src/content/social.ts')
     const { loadArchive } = await import('/src/review.ts')
-    const { court } = await import('/src/day/room.ts')
+    const { dayScene } = await import('/src/day/room.ts')
     const { loadModel } = await import('/src/motion/rig.ts')
     const { Eyes } = await import('/src/perception/eyes.ts')
     let trial, dayEyes, watching
@@ -38,11 +38,7 @@ await visualWorker(async (page) => {
         if (watching) {
           return (async () => {
             dayEyes ??= new Eyes((await loadModel('/models/consort-day.glb')).scene)
-            trial = openShared(
-              dayEyes,
-              court(scene.residents, !!scene.decorate, !!scene.responsive),
-              schedule,
-            )
+            trial = openShared(dayEyes, dayScene(scene), schedule)
             return show(trial.advance(0))
           })()
         }

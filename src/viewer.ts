@@ -12,6 +12,7 @@ import { DepthOfField } from './art/depth.ts'
 import { Stage } from './art/stage.ts'
 import { Lens, type Shot } from './view.ts'
 import type { Trial } from './content/recordings.ts'
+import { hall } from './core/plan.ts'
 import { hz, type State } from './world/types.ts'
 
 // This camera can orbit, cut away walls or revisit a moment while every eye
@@ -59,6 +60,7 @@ export class Viewer {
   }
   arrange(s: State, wide?: Trial['view']) {
     this.stage.arrange(s)
+    this.lens.bounds = s.floor ?? hall.bounds
     this.posed = undefined
     this.wide = wide
     // Frame any group about its actual starting bounds, not a fixed mark.
@@ -66,6 +68,19 @@ export class Viewer {
     const x = bounds.map((p) => p.x),
       z = bounds.map((p) => p.z)
     this.focus.set((Math.min(...x) + Math.max(...x)) / 2, 0, (Math.min(...z) + Math.max(...z)) / 2)
+    if (s.floor && !wide) {
+      const { left, right, near, far } = s.floor
+      this.focus.set((left + right) / 2, 0, (near + far) / 2)
+      this.wide = {
+        height: Math.max(
+          3,
+          (right - left) / Math.max(0.7, this.lens.camera.aspect),
+          (near - far) * 0.7 + 1.2,
+        ),
+        yaw: 0.05,
+        tilt: 0.66,
+      }
+    }
     this.refresh()
   }
   frame(mode: Shot, s: State, seat: number) {

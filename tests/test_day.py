@@ -52,6 +52,27 @@ class Court(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 setup(self.args)
 
+    async def test_other_setting_and_invalid_layout_before_model_checks(self):
+        self.args.cast = Path("tests/fixtures/workers.json")
+        self.args.setting = Path("tests/fixtures/workroom.json")
+        config = setup(self.args)
+        self.assertNotIn("decorate", config["scene"])
+        self.assertEqual(config["scene"]["residents"][0]["familiar"], [])
+        self.assertEqual(config["scene"]["setting"]["room"]["floor"]["left"], 9)
+        self.args.live = True
+        broken = config["scene"]["setting"]
+        broken["room"]["floor"]["right"] = 8
+        self.args.setting = self.out / "invalid.json"
+        self.args.setting.write_text(json.dumps(broken))
+        with (
+            patch("host.day.smoke", new_callable=AsyncMock) as smoke,
+            patch("host.day.worker") as worker,
+        ):
+            with self.assertRaisesRegex(ValueError, "Invalid floor"):
+                await play(self.args)
+            smoke.assert_not_awaited()
+            worker.assert_not_called()
+
     def test_navigation(self):
         reply = CourtChoice.model_validate(
             {
