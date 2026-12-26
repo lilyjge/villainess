@@ -141,6 +141,16 @@ The [recorder](../scripts/record-day.mjs) uses the local browser and FFmpeg to r
 
 Run `node tests/day-life.mjs --seconds 300 --qing --out test-results/day/walk` to record a five-minute preview through the same private cameras as the interactive page. Pick a fresh directory. Drop `--qing` for the opening routines. Change `--seed 109` to vary the walk. This check is offline. The saved `day.json` contains local movements and speech, including physical checkpoints for seeking. Use the recorder above with that directory to frame a clip.
 
+For **Company**, a 33.7 second silent cut of a five-minute Qing walk, use the [companion camera list](../scripts/company-shots.json). The opening 19.6 seconds follow the simulation clock continuously. The later cuts jump to a passing greeting and a return to the tree. From the interactive recording select **近身宫女** and press **F** to view the approach through her eyes. The camera list follows this seed and the local routine decisions at `5f3b4ee`.
+
+```sh
+node tests/day-life.mjs --seconds 300 --seed 109 --qing --out test-results/day/twice
+npm run day:record -- test-results/day/twice scripts/company-shots.json Company
+npm run day:build -- test-results/day/twice/day.json test-results/day/Company.html
+```
+
+With this seed the five local residents covered 532 metres. Their private cameras sampled 4,088 views. The attendant kept pace during two stretches totalling 13.25 seconds. The manager and messenger each noticed one resemblance to an earlier encounter. Two approaches failed. All 487 sampled replay states matched. There were no spoken lines or subscription calls.
+
 For the 41.5 s **Morning** cut and a five-minute interactive companion, run the commands below. The [camera list](../scripts/routines-shots.json) assumes the opening English cast with working eyes and seed 109 at `40ca286`. Reuse the recorded file to keep the same actions on other hardware. The last seconds show the attendant stopping to listen at the garden rail. Seek to 02∶34 in the interactive replay or select the line in **L** to watch from another angle.
 
 ```sh
