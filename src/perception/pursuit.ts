@@ -202,12 +202,18 @@ function match(t: Feature, f: Field, walking: boolean, fine = false) {
   const gate = 0.09 + 0.025 * elapsed
   // Where the predicted point is already behind a nearer surface,
   // do not follow a distant lookalike past that occluder.
-  if (fine) {
+  if (fine || walking) {
     const x = Math.round(u),
       y = Math.round(v)
-    if (!inside(x, y) || range(f, x + w * y) < pixel.w - 0.045) return
+    if (!inside(x, y) || range(f, x + w * y) < pixel.w - (fine ? 0.045 : gate)) return
   }
   const first = fine ? t.template.samples.find((v) => v.dx === 0 && v.dy === 0) : undefined
+  // On approach, a small area of the first view can now fill most
+  // of the search window. Folds and visible surfaces change. Compare
+  // more strongly with the last confirmed sample, retaining the first
+  // as an anchor. Neither the search radius nor the depth gate expands.
+  const scale = t.template.d / pixel.w
+  const close = walking ? Math.max(0, Math.min(1, (scale - 1.75) / 1.5)) : 0
   let best = 28,
     bx = -1,
     by = -1
@@ -224,10 +230,11 @@ function match(t: Feature, f: Field, walking: boolean, fine = false) {
           3
         : 0
       if (colour > 28) continue
-      const a = difference(f, x, y, t.template, t.template.d / pixel.w)
-      if (a > 38) continue
+      const a = difference(f, x, y, t.template, scale)
+      if (a > 38 + close * 11) continue
       const b = difference(f, x, y, t.last, t.last.d / pixel.w)
-      let score = 0.6 * a + 0.4 * b + (5 * ds) / radius + (6 * dr) / gate
+      let score =
+        (0.6 - close * 0.3) * a + (0.4 + close * 0.3) * b + (5 * ds) / radius + (6 * dr) / gate
       if (score >= best) continue
       const at = point(f, x, y)
       // When pacing movement on foot, prefer similar heights. Otherwise
