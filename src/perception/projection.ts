@@ -6,6 +6,8 @@ import { gestureSamples } from './gesture.ts'
 import { Glimpses } from './glimpse.ts'
 import { field, Pursuit } from './pursuit.ts'
 import { hz } from '../core/gait.ts'
+import { spaceToStand } from './stance.ts'
+import type { Point } from '../core/plan.ts'
 import type { XYZ } from '../world/types.ts'
 import type { Sight } from './evidence.ts'
 import { depthAt, flow, type Surface } from './flow.ts'
@@ -15,6 +17,11 @@ export type UV = [number, number]
 // The only map from picture coordinates to metres stays on the simulator
 // side. It records no object identity. A later lookup cannot follow a prop.
 export class Projections {
+  visibleClearance = false
+  stance(actor: string, frame: number, p: Point, point: Point, gap: number) {
+    const view = this.visibleClearance && this.records.get(actor)?.get(frame)
+    return view ? spaceToStand(view, p, point, gap) : { gap }
+  }
   private records = new Map<string, Map<number, Surface>>()
   private followers = new Map<string, Pursuit>()
   tracker(actor: string) {
@@ -104,6 +111,7 @@ export class Projections {
     width: number,
     height: number,
     depth: Uint8Array,
+    sample?: Surface['sample'],
   ) {
     const records = this.records.get(actor) ?? new Map<number, Surface>()
     for (const [key, v] of records)
@@ -115,6 +123,7 @@ export class Projections {
       near: camera.near,
       far: camera.far,
       depth,
+      sample,
       inverse: new Matrix4().multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse),
     })
     this.records.set(actor, records)
@@ -133,10 +142,16 @@ export class Projections {
       y = h - 1 - Math.min(h - 1, Math.floor(uv[1] * h))
     const z = depthAt(view, x, y)
     if (z <= 0) return null
-    const p = new Vector3((2 * x + 1) / w - 1, (2 * y + 1) / h - 1, 2 * z - 1).applyMatrix4(inverse)
+    const ray = this.visibleClearance ? view.sample : undefined
+    const p = new Vector3(
+      (2 * x + 2 * (ray?.x ?? 0.5)) / w - 1,
+      (2 * y + 2 * (ray?.y ?? 0.5)) / h - 1,
+      2 * z - 1,
+    ).applyMatrix4(inverse)
     return { x: p.x, y: p.y, z: p.z }
   }
   clear() {
+    this.visibleClearance = false
     this.leases.clear()
     this.followers.clear()
     this.records.clear()

@@ -244,6 +244,7 @@ def setup(args):
             "detailOnRequest": True,
             "rgbPNG": True,
             "approach": True,
+            "visibleClearance": True,
             "coordinated": True,
             "movingScreens": True,
             "portableSupports": True,

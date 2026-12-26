@@ -13,6 +13,7 @@ function verify(file, ...args) {
 for (const file of [
   'perception',
   'approach',
+  'stance',
   'gaze',
   'glances',
   'watch',

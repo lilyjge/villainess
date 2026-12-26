@@ -17,6 +17,7 @@ import type { Search } from './orient.ts'
 import type { State } from '../world/types.ts'
 import type { Vision } from './sensors.ts'
 import { rgbPNG } from './png.ts'
+import { depthSample } from './calibration.ts'
 import { Projections } from './projection.ts'
 
 function pass(name: string, texture: unknown, operation: string) {
@@ -67,6 +68,7 @@ export class Eyes {
   private packed: WebGLRenderTarget
   private display: FullScreenQuad
   private pack: FullScreenQuad
+  private readonly sampleAt?: { x: number; y: number }
   private pixels: Uint8Array
   private posed = -1
   private presented?: { state: State; id: string; tick: number }
@@ -108,6 +110,7 @@ export class Eyes {
       depth,
       'gl_FragColor=packDepthToRGBA(texture2D(distanceMap,vUv).x);',
     )
+    this.sampleAt = depthSample(renderer, this.target, this.packed, this.pack)
   }
   arrange(s: State) {
     this.presented = undefined
@@ -156,6 +159,7 @@ export class Eyes {
     const shown = this.presented
     if (!shown || shown.state !== s || shown.tick !== s.tick || shown.id !== id) return false
     const depth = new Projections()
+    depth.visibleClearance = true
     const frame = s.tick + 1
     this.surface(depth, id, frame, s.tick)
     try {
@@ -175,7 +179,7 @@ export class Eyes {
     const depth = new Uint8Array(width * height * 4)
     renderer.readRenderTargetPixels(this.packed, 0, 0, width, height, depth)
     renderer.setRenderTarget(null)
-    view.record(id, frame, tick, camera, width, height, depth)
+    view.record(id, frame, tick, camera, width, height, depth, this.sampleAt)
   }
   // Only a visible depth contour from the listener's own camera can
   // refine a coarse bearing. Keep the RGB samples in local optical memory.

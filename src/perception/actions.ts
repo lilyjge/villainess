@@ -50,6 +50,10 @@ export function motor(world: World, depth: Projections, id: string, supplied: Re
       return null
     return inFront(p, ...request.offset)
   }
+  const stance = (
+    request: Extract<Request, { action: 'approach' }>,
+    point: { x: number; z: number },
+  ) => depth.stance(id, request.frame, p, point, request.shortOf)
   function resolve(request: Request): Command | null {
     if (!request || typeof request.action !== 'string' || !request.action.trim()) return null
     if (
@@ -65,7 +69,10 @@ export function motor(world: World, depth: Projections, id: string, supplied: Re
       const point = pointAt(request)
       if (!point) return null
       const { x, z } = point
-      if (request.action === 'approach') return approach(p, point, request.shortOf)
+      if (request.action === 'approach') {
+        const { gap, facing } = stance(request, point)
+        return approach(p, point, gap, facing)
+      }
       if (request.action === 'sit') return { action: 'sit', at: point }
       if (request.action === 'walk') return { action: 'walk', to: { x, z } }
       if (request.action === 'look') return { action: 'look', gaze: bearingTo(p, point) }
@@ -124,7 +131,7 @@ export function motor(world: World, depth: Projections, id: string, supplied: Re
         if (!point) return null
         if (request.action === 'look') return { action: 'look', toward: point }
         if (request.action === 'approach')
-          return { action: 'walk', toward: point, gap: request.shortOf }
+          return { action: 'walk', toward: point, ...stance(request, point) }
         if (request.action === 'slide')
           return { action: 'slide', at: point, hand: request.hand, shift: request.shift }
       }

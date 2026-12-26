@@ -8,12 +8,13 @@ export type Surface = {
   width: number
   height: number
   depth: Uint8Array
+  sample?: { x: number; y: number }
   inverse: Matrix4
   near: number
   far: number
 }
 
-export function depthAt(view: Surface, x: number, y: number) {
+export function depthAt(view: Pick<Surface, 'width' | 'depth'>, x: number, y: number) {
   const { width, depth } = view
   const i = (y * width + x) * 4
   // Inverse of Three's packDepthToRGBA.

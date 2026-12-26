@@ -7,7 +7,7 @@ import type { Active, Body, Command, Hand, XYZ } from './types.ts'
 export type Move =
   | Command
   | { action: 'walk'; offset: [number, number, number] }
-  | { action: 'walk'; toward: XYZ; gap: number }
+  | { action: 'walk'; toward: XYZ; gap: number; facing?: number }
   | { action: 'turn'; by: number }
   | { action: 'look'; toward: XYZ }
   | { action: 'slide'; hand: Hand; at: XYZ; shift: [number, number] }
@@ -20,9 +20,18 @@ export function orderOf(p: Pick<Body, 'active' | 'queue'>) {
   return p.active?.order ?? (next && 'order' in next ? next.order : undefined)
 }
 
-export function approach(p: Body, point: XYZ, gap: number): Command | null {
+export function approach(p: Body, point: XYZ, gap: number, facing?: number): Command | null {
   const r = distance(p, point)
   if (!Number.isFinite(gap) || gap < 0.4 || gap > 3 || r < 0.01) return null
+  if (facing !== undefined && r > gap) {
+    if (!Number.isFinite(facing)) return null
+    return {
+      action: 'walk',
+      to: { x: point.x - Math.sin(facing) * gap, z: point.z - Math.cos(facing) * gap },
+      facing,
+      pitch: Math.atan2(1.596 - point.y, gap),
+    }
+  }
   const scale = Math.max(0, 1 - gap / r)
   return {
     action: 'walk',
@@ -35,7 +44,7 @@ export function prepare(p: Body, act: Move): Command | null {
   if ('by' in act) return { action: 'turn', yaw: p.yaw + act.by }
   if ('toward' in act && act.action === 'look')
     return { action: 'look', gaze: bearingTo(p, act.toward) }
-  if ('gap' in act) return approach(p, act.toward, act.gap)
+  if ('gap' in act) return approach(p, act.toward, act.gap, act.facing)
   if ('offset' in act) {
     if (!Array.isArray(act.offset) || act.offset.length !== 3 || !act.offset.every(Number.isFinite))
       return null

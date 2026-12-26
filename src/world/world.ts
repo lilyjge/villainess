@@ -386,7 +386,8 @@ export class World {
           !Number.isFinite(step.toward.y) ||
           !Number.isFinite(step.gap) ||
           step.gap < 0.4 ||
-          step.gap > 3
+          step.gap > 3 ||
+          (step.facing !== undefined && !Number.isFinite(step.facing))
         )
           return false
       } else {

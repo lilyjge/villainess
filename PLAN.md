@@ -307,6 +307,8 @@ Start with two simultaneous requests using different private evidence. Repeat th
 
 **Movement.** The [locomotion checks](docs/cognition.md#walking-in-company) cover shared doorways, yielding, stance, footstep timing, shoe and hem clearance, and unproductive detours. In new sessions, [physical effort](docs/cognition.md#feeling-physical-effort) changes breathing and comfortable pace. A resident can feel each arm tire independently and decide how to respond. A [low reach](docs/settings.md#reaching-down) shifts the hips and camera, clears the sleeves and lets a person move a load between a low support and the floor. Run `.venv/bin/python -B -m tests.low_replay` for the visible and screened controls. Replay preserves the original gait of earlier recordings. Use `node tests/day-footing.mjs 300` on the current rig and `node tests/day-walks.mjs 35 140 --bench` on the extended floor.
 
+A [step toward an object](docs/cognition.md#making-room-to-reach) uses only the resident’s own picture to leave room beside a surface. Run `node tests/day-stance.mjs` to check the approach, hand contact and a new obstruction after the picture was taken.
+
 A [passing glance](docs/cognition.md#looking-at-someone-on-the-way-past) can follow two private sightings. Run `node tests/day-glances.mjs` to check a moving or seated person, an explicit look and a hidden control.
 
 **Carrying.** A person can carry, set down and offer a [loaded surface](docs/settings.md#movable-supports) using the same contact rules on different objects. A recipient can choose an exposed piece. Run `node --test tests/cargo.test.ts` and `node tests/day-cargo.mjs`. Stacks stay level through turns. Toppling and spills remain open.

@@ -43,7 +43,7 @@ class Control(Script):
                 self.seen.append(packet["tick"])
                 if len(self.seen) == 1:
                     action = {
-                        "shortOf": 0.62,
+                        "shortOf": 0.52,
                         "frame": latest["frame"],
                         "uv": center(latest),
                         "action": "approach",

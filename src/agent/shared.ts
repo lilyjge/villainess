@@ -20,6 +20,7 @@ export type Window = {
   openingOnly?: boolean
   detailOnRequest?: boolean
   approach?: boolean
+  visibleClearance?: boolean
   coordinated?: boolean
   slide?: boolean
   writing?: boolean
@@ -57,6 +58,7 @@ export function openShared(
     openingOnly = false,
     detailOnRequest = false,
     approach = false,
+    visibleClearance = false,
     coordinated = false,
     slide = false,
     writing = false,
@@ -105,6 +107,7 @@ export function openShared(
     },
     (s) => {
       eyes.arrange(s)
+      eyes.projections.visibleClearance = visibleClearance
       if (appearanceMemory) eyes.projections.enableAppearances(s.people.map((p) => p.id))
       if (tracking) eyes.projections.enableTracking(s.people.map((p) => p.id))
       if (s.socialGaze === 'motion') eyes.projections.enableSpeechMotion(s.people.map((p) => p.id))
