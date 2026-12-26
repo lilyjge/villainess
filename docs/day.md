@@ -23,8 +23,11 @@ A subscription run sends first-person images, local speech, background, goals, r
 | Click a figure or role, or use left/right | Select a resident. Try the fifth figure in the opening routines to enter the north hall. |
 | Drag, scroll, Shift-drag | Orbit, zoom, pan. **H** hides the controls. |
 | Space, **R**, timeline | Play or pause, restart, seek a recording. Live sessions buffer until the next update. |
+| **F** or **5** | See through the selected resident’s eyes. Captions show only audible speech. Left and right switch people, **F** returns to follow. |
 | **I** | Inspect the selected person's evidence. A recording shows the dated decision view. A local routine shows a new first-person render. |
 | **L** | In a recording, search spoken words, roles and object contacts. Select a line for **Within earshot**, then a listener to follow them. Select an object contact to check a claimed success. |
+
+The **First person** view renders every displayed pose through the same head socket and lens as the resident’s camera. It retains the whole 16∶10 picture, including on narrow screens. The continuous view is a spectator reconstruction. **Inspect** shows the actual decision picture at its original time. To compare two people on the Qing recording, pause around 00:04 and use the arrows. The consort can recognize the voice, the maid hears words from ahead and the supervisor gets no line. New sessions can deliver only parts of a line. Faint and overlapping sounds may be unintelligible.
 
 Private images and role details are for the viewer. No other resident gets the inspector, spectator camera, ledger or omniscient timeline. The **Within earshot** panel [reconstructs the sound](../src/day/audience.ts) at each listener as a line was spoken. It can show missing words, a faint voice, competing voices or silence. The result describes sensory access. A resident may misunderstand, forget or ignore the words. Older sessions delivered a whole line on its first tick. Use `node tests/day-audience.mjs DIRECTORY` to compare these estimates with the saved sensory signals. The camera may cut away a wall or tree while every private camera still sees the intact obstruction. Speech appears as timed captions. Hearing and voice familiarity are simulated. There is no recorded voice track.
 

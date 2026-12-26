@@ -32,6 +32,10 @@ main,
   height: 100%;
   touch-action: none;
 }
+#sight {
+  object-fit: contain;
+  background: #151112;
+}
 main {
   pointer-events: none;
   background: linear-gradient(#25181764, transparent 17%, transparent 72%, #1b101661);
@@ -237,7 +241,8 @@ output {
   text-align: center;
   width: min(650px, 85vw);
 }
-#voices button {
+#voices button,
+#voices .heard {
   justify-self: center;
   display: block;
   height: auto;
@@ -393,7 +398,7 @@ code {
   overflow-wrap: anywhere;
   color: var(--gold);
 }
-@media (max-width: 900px) {
+@media (max-width: 1020px) {
   button span {
     display: none;
   }
@@ -464,7 +469,8 @@ code {
     width: min(310px, 88vw);
     max-height: calc(100% - 236px);
   }
-  #voices button {
+  #voices button,
+  #voices .heard {
     font-size: 15px;
   }
   #voices {
@@ -535,6 +541,20 @@ button:disabled {
   }
   #dock button {
     padding: 0 4px;
+  }
+}
+@media (max-width: 370px) {
+  #dock .rule {
+    display: none;
+  }
+  #dock button {
+    padding: 0 3px;
+  }
+  #dock {
+    padding: 4px;
+  }
+  #dock svg {
+    width: 16px;
   }
 }
 @media (min-width: 760px) {

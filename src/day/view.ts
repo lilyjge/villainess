@@ -6,6 +6,7 @@ import { connect } from './live.ts'
 import { library } from './library.ts'
 import { entries, speakingTime, type Line } from './journal.ts'
 import { audience } from './audience.ts'
+import { Listener } from './listener.ts'
 import {
   createIcons,
   Flower2,
@@ -23,7 +24,8 @@ import {
   Landmark,
   PersonStanding,
   ScanFace,
-  Eye,
+  ScanEye,
+  NotebookText,
   Download,
   MessagesSquare,
 } from 'lucide'
@@ -56,7 +58,8 @@ const icons = () =>
       Landmark,
       PersonStanding,
       ScanFace,
-      Eye,
+      ScanEye,
+      NotebookText,
       Download,
       MessagesSquare,
     },
@@ -95,12 +98,51 @@ async function start() {
     redraw = true
   let captions = '',
     current: Turn | undefined
-  let trackFace = false
+  const spectatorHint = $('#hint').textContent!
+  let trackFace = false,
+    first = false,
+    lastView = -1
+  let listening: Listener
+  function personalCamera() {
+    if (!eyes) {
+      eyes = new Eyes(scene)
+      const canvas = eyes.renderer.domElement
+      canvas.id = 'sight'
+      canvas.hidden = true
+      canvas.setAttribute('aria-label', 'First-person camera')
+      $('#garden').after(canvas)
+      eyes.arrange(state)
+    }
+    return eyes
+  }
+  function firstPerson(on: boolean) {
+    if (on === first) return
+    first = on
+    if (on) {
+      setAuto(false)
+      trackFace = false
+      if (innerWidth <= 640) {
+        if (!panel.hidden) inspect()
+        closeLog()
+      }
+      shots.forEach((b) => pressed(b, false))
+      personalCamera()
+    }
+    if (eyes) eyes.renderer.domElement.hidden = !on
+    pressed($('#first'), on)
+    $('#hint').textContent = on
+      ? 'Only audible lines · Arrow keys to change residents · F to leave first person'
+      : spectatorHint
+    inspection = lastView = -1
+    captions = ''
+    redraw = true
+  }
   const auto = new ActionCamera()
   let automatic = false
   function setAuto(on: boolean) {
     automatic = on
     auto.reset()
+    if (on) firstPerson(false)
     pressed($('#auto'), on)
     if (on) {
       trackFace = false
@@ -120,6 +162,7 @@ async function start() {
   }
   function shot(mode: Shot | 'estate', snap = false) {
     if (state.floor && mode === 'estate') return
+    firstPerson(false)
     setAuto(false)
     trackFace = mode === 'portrait'
     const exterior = mode === 'estate'
@@ -146,7 +189,10 @@ async function start() {
     Array.from($('#people').children).forEach((b, k) => pressed(b as HTMLElement, i === k))
     $('#role').textContent = residents[i].role
     $('#goal').textContent = residents[i].goal
-    if (follow) shot(lens.shot === 'portrait' ? 'portrait' : 'figure', true)
+    if (innerWidth <= 640)
+      $('#people').children[i]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    lastView = -1
+    if (follow && !first) shot(lens.shot === 'portrait' ? 'portrait' : 'figure', true)
   }
   let preview: Draft | undefined
   function load(recording?: Tape, local?: Draft) {
@@ -186,6 +232,8 @@ async function start() {
         ? 'Movement preview · No calls'
         : 'Local routines · No calls'
     viewer.arrange(state)
+    listening = new Listener(residents, state, recording)
+    eyes?.arrange(state)
     choose(0, false)
     shot('gallery', true)
     if (recording?.usage.model && recording.usage.model !== 'recorded') setAuto(true)
@@ -266,7 +314,7 @@ async function start() {
           b.append(words)
         }
         b.onclick = () => {
-          jump(row.at)
+          jump(row.at + (first && !state.pacedSpeech ? 1 : 0))
           choose(row.seat)
           pause(true)
           closeLog()
@@ -330,6 +378,23 @@ async function start() {
   }
   function messages() {
     const now = state.tick
+    if (first) {
+      const heard = listening.at(now, seat)
+      const label = JSON.stringify(heard)
+      if (captions === label) return
+      captions = label
+      $('#voices').replaceChildren(
+        ...heard.map((line) => {
+          const span = document.createElement('div'),
+            name = document.createElement('strong')
+          span.className = 'heard'
+          name.textContent = line.label
+          span.append(name, line.text)
+          return span
+        }),
+      )
+      return
+    }
     const lines: { seat: number; tick: number; text: string }[] = []
     if (replay) {
       for (const t of replay.tape.turns)
@@ -523,10 +588,8 @@ async function start() {
       if (!notes.childElementCount) notes.textContent = 'No entries yet.'
     } else {
       focus.replaceChildren()
-      if (!eyes) eyes = new Eyes(scene)
-      if (changed) eyes.arrange(state)
-      eye.hidden = false
-      eye.src = eyes.read(state, body, now + 1)!.png
+      eye.hidden = first
+      if (!first) eye.src = personalCamera().read(state, body, now + 1)!.png
       $('#exposure').textContent = 'Current view · ' + clock(now)
       $('#current').textContent = 'Local routine'
       const mind = rounds!.minds[seat]
@@ -546,14 +609,23 @@ async function start() {
   $('#hide').onclick = $('#restore').onclick = hide
   $('#play').onclick = toggle
   const restart = () => {
-    const resume = automatic
+    const resume = automatic,
+      watching = first,
+      selected = seat
     load(replay?.tape, preview)
-    if (automatic !== resume) {
+    if (watching) {
+      choose(selected, false)
+      firstPerson(true)
+    } else if (automatic !== resume) {
       if (resume) setAuto(true)
       else shot('gallery', true)
     }
   }
   $('#restart').onclick = restart
+  $('#first').onclick = () => {
+    if (first) shot('figure', true)
+    else firstPerson(true)
+  }
   $('#auto').onclick = () => {
     if (automatic) shot('figure')
     else setAuto(true)
@@ -593,6 +665,7 @@ async function start() {
     if (e.key === 'Escape') {
       if (!journal.hidden) closeLog()
       else if (!panel.hidden) inspect()
+      else if (first) shot('figure', true)
       return
     }
     if (e.target === filter) return
@@ -600,6 +673,7 @@ async function start() {
       e.preventDefault()
       toggle()
     } else if (e.key === 'h') hide()
+    else if (e.key === 'f' || e.key === '5') $('#first').click()
     else if (e.key === 'i') inspect()
     else if (e.key === 'l' && replay) $('#log').click()
     else if (e.key === 'a') $('#auto').click()
@@ -632,14 +706,28 @@ async function start() {
       if (replay) {
         state = replay.at(Math.min(state.tick + n, replay.end))
         if (!receiving && state.tick === replay.end) pause(true)
-      } else for (let i = 0; i < n; i++) rounds!.step()
+      } else
+        for (let i = 0; i < n; i++) {
+          rounds!.step()
+          listening.observe(state, rounds!.world.events)
+        }
     }
     if (automatic) dispatch()
     if (trackFace) {
       const p = state.people[seat]
       lens.track(p.yaw + p.gaze.yaw * 0.76 - 0.48)
     }
-    viewer.draw(state, seat, dt, redraw)
+    if (first) {
+      if (redraw || lastView !== state.tick) {
+        const pixels = Math.min(innerWidth, innerHeight * 1.6) * devicePixelRatio
+        personalCamera().present(
+          state,
+          state.people[seat],
+          pixels > 1440 ? 4 : pixels > 920 ? 3 : 2,
+        )
+        lastView = state.tick
+      }
+    } else viewer.draw(state, seat, dt, redraw)
     redraw = false
     $('#clock').textContent = clock(state.tick)
     if (replay) seek.value = String(state.tick)

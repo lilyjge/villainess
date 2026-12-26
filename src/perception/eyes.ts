@@ -117,7 +117,7 @@ export class Eyes {
   // occluders. Record depth at the actual resolution of the supplied image.
   read: Vision = (s, p, frame) => this.draw(s, p, frame, 1)
   detailed: Vision = (s, p, frame) => this.draw(s, p, frame, 2)
-  private draw(s: State, p: State['people'][number], frame: number, scale: 1 | 2) {
+  private render(s: State, p: State['people'][number], scale: number) {
     const { stage, renderer, camera, target } = this
     if (target.width !== this.width * scale) {
       const w = this.width * scale,
@@ -127,7 +127,6 @@ export class Eyes {
       renderer.setSize(w, h, false)
       this.pixels = new Uint8Array(w * h * 4)
     }
-    const { width, height } = target
     const gl = renderer.getContext()
     if (gl.isContextLost()) throw new Error('First-person WebGL context lost')
     if (this.posed !== s.tick) {
@@ -137,6 +136,22 @@ export class Eyes {
     stage.eyes(camera, p)
     renderer.setRenderTarget(target)
     renderer.render(stage.scene, camera)
+  }
+  // A continuous spectator view from the same eye socket and optics.
+  // Avoid reading back pixels, storing frames or creating aim leases.
+  present(s: State, p: State['people'][number], scale: 2 | 3 | 4) {
+    this.render(s, p, scale)
+    this.renderer.setRenderTarget(null)
+    this.display.render(this.renderer)
+  }
+  private draw(s: State, p: State['people'][number], frame: number, scale: 1 | 2) {
+    this.render(s, p, scale)
+    const {
+      renderer,
+      camera,
+      target: { width, height },
+    } = this
+    const gl = renderer.getContext()
     renderer.setRenderTarget(this.packed)
     this.pack.render(renderer)
     const depth = new Uint8Array(width * height * 4)

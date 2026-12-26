@@ -15,20 +15,58 @@ export type Receipt = {
   blocked: number
 }
 
-export function audience(tape: Tape, line: Line): Receipt[] | undefined {
-  if (line.kind === 'contact') return
+// Read each unit against the pose at its actual sound tick. Streaming
+// viewers can request the prefix which has already been simulated.
+export function delivered(
+  tape: Tape,
+  line: Line,
+  sound: (s: State, e: Event) => void,
+  partial = false,
+) {
+  if (line.kind === 'contact') return false
   const frames = tape.frames
   const index = frames.findLastIndex((s) => s.tick <= line.tick)
-  if (index < 0) return
+  if (index < 0) return false
   let cursor = index
   let w = new World({ state: frames[index], events: [] })
   w.advance(line.tick - w.state.tick)
   const initial = w.state
   const speaker = initial.people[line.seat]
-  if (!speaker) return
+  if (!speaker) return false
   const actor = speaker.id
   const stop = initial.pacedSpeech ? speaker.speechUntil : line.tick + 1
-  if (!stop || stop <= line.tick || stop > frames.at(-1)!.tick) return
+  const end = frames.at(-1)!.tick
+  if (!stop || stop <= line.tick || end <= line.tick || (!partial && stop > end)) return false
+  // Legacy speakers emitted a single onset on the command boundary.
+  // Their listeners sampled it on the next physical step.
+  if (!initial.pacedSpeech) {
+    const e: Event = {
+      tick: line.tick,
+      actor,
+      kind: 'voice',
+      voice: { volume: line.kind, text: line.words },
+      at: torso(speaker, 1.53),
+    }
+    w.step()
+    sound(w.state, e)
+  } else {
+    if (!speaker.utterance) return false
+    while (w.state.tick < Math.min(stop, end)) {
+      if (frames[cursor + 1]?.tick === w.state.tick)
+        w = new World({ state: frames[++cursor], events: [] })
+      const before = w.events.length
+      w.step()
+      for (let i = before; i < w.events.length; i++) {
+        const e = w.events[i]
+        if (e.actor === actor && e.kind === 'word') sound(w.state, e)
+      }
+    }
+  }
+  return stop <= end
+}
+
+export function audience(tape: Tape, line: Line): Receipt[] | undefined {
+  if (line.kind === 'contact') return
   const results = tape.cast
     .map((_, i) => ({
       seat: i,
@@ -49,31 +87,7 @@ export function audience(tape: Tape, line: Line): Receipt[] | undefined {
       }
     }
   }
-  // Legacy speakers emitted a single onset on the command boundary.
-  // Their listeners sampled it on the next physical step.
-  if (!initial.pacedSpeech) {
-    const e: Event = {
-      tick: line.tick,
-      actor,
-      kind: 'voice',
-      voice: { volume: line.kind, text: line.words },
-      at: torso(speaker, 1.53),
-    }
-    w.step()
-    sound(w.state, e)
-  } else {
-    if (!speaker.utterance) return
-    while (w.state.tick < stop) {
-      if (frames[cursor + 1]?.tick === w.state.tick)
-        w = new World({ state: frames[++cursor], events: [] })
-      const before = w.events.length
-      w.step()
-      for (let i = before; i < w.events.length; i++) {
-        const e = w.events[i]
-        if (e.actor === actor && e.kind === 'word') sound(w.state, e)
-      }
-    }
-  }
+  if (!delivered(tape, line, sound)) return
   return results.map(({ seat, at, words, heard, blocked }) => {
     const text = words
       .map((t, i) => t ?? (i === 0 || words[i - 1] != null ? ' … ' : ''))

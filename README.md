@@ -2,7 +2,7 @@
 
 ## Watch the court
 
-Open **[Court.command](Court.command)** on this Mac or run `npm run day:launch`. The palace starts with five people moving through the galleries, two west rooms, the court and the north hall. Press **A** to follow the action, **3** for a portrait or **4** to look over the roofs. Select a person and press **I** to see their view. The launch and movement preview use no subscription calls.
+Open **[Court.command](Court.command)** on this Mac or run `npm run day:launch`. The palace starts with five people moving through the galleries, two west rooms, the court and the north hall. Press **A** to follow the action, **3** for a portrait or **4** to look over the roofs. Press **F** to see through a resident’s eyes with their own audible captions. Switch with the arrow keys. Use **I** for evidence and private notes. The launch and movement preview use no subscription calls.
 
 - For the editable Chinese setup, choose **Setup → 清宫 · Qing court**. Adjust roles, background, private goals, familiar voices and known places. **Preview movement** and **Record rehearsal** use local routines. Only **Start with subscription** asks models to interpret goals. This sends each person’s views, speech, goals and selected history to the model service through the local Pi wrapper. Check the estimate and call cap first.
 - To watch a saved day without calls, choose **Recordings → Agents** in the local launcher. For an exported file, choose **Open a file** or use the folder button in the standalone viewer. Press **L** for dialogue and object contacts. To build the standalone movement viewer, run `npm run day:build` and open `dist/Court.html`.

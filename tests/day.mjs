@@ -27,6 +27,7 @@ for (const file of [
   'seated',
   'face',
   'detail',
+  'first',
   'light',
   'camera',
   'browser',
