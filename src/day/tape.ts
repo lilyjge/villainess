@@ -17,6 +17,19 @@ export function profiles(data: Profile[]): Profile[] {
   })
 }
 
+type Reminder = {
+  tick: number
+  reason: 'cue' | 'recent' | 'maintained'
+} & (
+  | { kind: 'hearing'; words: string; speaker?: string }
+  | {
+      kind: 'note'
+      aim: string
+      state: string
+      text: string
+      origin?: { kind: string; tick?: number; speaker?: string } | null
+    }
+)
 export type Turn = {
   seat: number
   tick: number
@@ -26,6 +39,13 @@ export type Turn = {
   thought?: string
   dialogue?: { tick: number; words?: string; speaker?: string }[]
   notes?: { aim: string; text: string; state: string }[]
+  focus?: Reminder[]
+  prediction?: {
+    hand: 'left' | 'right'
+    expected: 'empty' | 'loaded'
+    felt: 'empty' | 'loaded'
+    comparison: 'consistent' | 'pending' | 'unexpected'
+  } | null
   image?: { png: string; tick: number }
   result: { status: string; motion?: string; spoken?: boolean }
 }
@@ -85,6 +105,17 @@ export function readTape(t: Tape) {
       turn.tick < last ||
       (turn.speech && typeof turn.speech.text !== 'string') ||
       (turn.notes && !Array.isArray(turn.notes)) ||
+      (turn.focus &&
+        (!Array.isArray(turn.focus) ||
+          turn.focus.some(
+            (e) =>
+              !e ||
+              !Number.isSafeInteger(e.tick) ||
+              e.tick > (turn.opened ?? turn.tick) ||
+              (e.kind === 'hearing'
+                ? typeof e.words !== 'string'
+                : e.kind !== 'note' || typeof e.aim !== 'string'),
+          ))) ||
       (turn.image && !turn.image.png.startsWith('data:image/png;base64,'))
     )
       throw Error('Invalid turn')

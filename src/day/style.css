@@ -281,12 +281,12 @@ h3 {
 p {
   overflow-wrap: anywhere;
 }
-#notes p + p {
+:is(#notes, #focus) p + p {
   margin-top: 9px;
   border-top: 1px solid var(--line);
   padding-top: 8px;
 }
-#notes small {
+:is(#notes, #focus) small {
   margin-right: 8px;
 }
 #restore {

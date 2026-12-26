@@ -347,12 +347,18 @@ async function start() {
         .map((i) => i.label)
         .join(', ') || 'Empty hands'
     const notes = $('#notes')
-    const line = (time: number, text: string) => {
+    const focus = $('#focus')
+    const heading = (section: HTMLElement, text: string) => {
+      const h = document.createElement('h3')
+      h.textContent = text
+      section.append(h)
+    }
+    const line = (time: number, text: string, section = notes) => {
       const p = document.createElement('p'),
         s = document.createElement('small')
       s.textContent = clock(time)
       p.append(s, text)
-      notes.append(p)
+      section.append(p)
     }
     if (turns) {
       if (!changed) return
@@ -360,22 +366,61 @@ async function start() {
       if (turn?.image) eye.src = turn.image.png
       $('#exposure').textContent = turn?.image
         ? 'Decision image · ' + clock(turn.image.tick)
-        : 'Awaiting first decision'
+        : turn
+          ? 'No saved view for this turn'
+          : 'Awaiting first decision'
       $('#current').textContent = 'Last decision'
       $('#activity').textContent = turn?.thought || turn?.action?.action || 'No report'
+      focus.replaceChildren()
+      const prediction = turn?.prediction
+      if (prediction) {
+        heading(focus, 'Hand feedback at decision')
+        const feedback = document.createElement('p')
+        feedback.textContent = [
+          prediction.hand + ' hand',
+          'expected ' + prediction.expected,
+          'felt ' + prediction.felt,
+          prediction.comparison,
+        ].join(' · ')
+        focus.append(feedback)
+      }
+      if (turn?.focus?.length) {
+        heading(focus, 'Recalled at ' + clock(turn.opened ?? turn.tick))
+        for (const entry of turn.focus) {
+          if (entry.kind === 'hearing') {
+            line(
+              entry.tick,
+              'Earlier words · ' + (entry.speaker ?? 'A voice') + ' · ' + entry.words,
+              focus,
+            )
+          } else {
+            const source = entry.origin
+            const origin =
+              source &&
+              [source.speaker || source.kind, source.tick != null ? clock(source.tick) : '']
+                .join(' ')
+                .trim()
+            line(
+              entry.tick,
+              [entry.state, entry.aim, entry.text, origin].filter(Boolean).join(' · '),
+              focus,
+            )
+          }
+        }
+      }
+      const dialogue = turn?.dialogue?.filter((d) => d.words)
+      if (dialogue?.length) {
+        heading(focus, 'Recently heard')
+        for (const d of dialogue) line(d.tick, (d.speaker ?? 'A voice') + ' · ' + d.words, focus)
+      }
       $('#earlier').textContent = 'Personal notes'
       notes.replaceChildren()
       for (const t of turns.slice().reverse())
-        for (const n of t.notes ?? []) line(t.tick, n.aim + ' · ' + n.text)
+        for (const n of t.notes ?? [])
+          line(t.tick, [n.state, n.aim, n.text].filter(Boolean).join(' · '))
       if (!notes.childElementCount) notes.textContent = 'No entries yet.'
-      if (turn?.dialogue?.length) {
-        const head = document.createElement('h3')
-        head.textContent = 'Recently heard'
-        notes.append(head)
-        for (const d of turn.dialogue)
-          if (d.words) line(d.tick, (d.speaker ?? 'A voice') + ' · ' + d.words)
-      }
     } else {
+      focus.replaceChildren()
       if (!eyes) eyes = new Eyes(scene)
       if (changed) eyes.arrange(state)
       eye.hidden = false

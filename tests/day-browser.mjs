@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { mkdir } from 'node:fs/promises'
+import { cast, court } from '../src/day/room.ts'
+import { World } from '../src/world/world.ts'
 const dir = 'test-results/day/views'
 await mkdir(dir, { recursive: true })
 const browser = await chromium.launch({
@@ -60,6 +62,76 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('phone')
   await page.setViewportSize({ width: 1440, height: 900 })
+  // Synthetic saved evidence exercises date, speaker, ownership and seat
+  // boundaries without changing or adding to anyone's actual recording.
+  const world = new World(court(cast.slice(0, 2)).setup)
+  const first = structuredClone(world.state)
+  world.advance(100)
+  const recording = {
+    version: 1,
+    cast: cast.slice(0, 2),
+    frames: [first, world.state],
+    usage: { model: 'recorded' },
+    turns: [
+      {
+        seat: 0,
+        tick: 70,
+        opened: 60,
+        result: { status: 'finished' },
+        focus: [
+          {
+            kind: 'hearing',
+            speaker: 'Visitor',
+            words: 'The kiln has cooled.',
+            tick: 6,
+            reason: 'cue',
+          },
+          {
+            kind: 'note',
+            state: 'paused',
+            aim: 'Sort tools',
+            text: '',
+            tick: 36,
+            origin: { kind: 'goal' },
+            reason: 'maintained',
+          },
+        ],
+        prediction: { hand: 'right', expected: 'loaded', felt: 'empty', comparison: 'unexpected' },
+        dialogue: [{ tick: 54, words: 'Is the kiln cool?' }],
+      },
+    ],
+  }
+  await page.setInputFiles('#file', {
+    name: 'day.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(recording)),
+  })
+  await page.waitForFunction(
+    () => document.querySelector('#focus').textContent.includes('kiln'),
+    null,
+    { timeout: 6000 },
+  )
+  const focus = await page.locator('#focus').innerText()
+  for (const text of [
+    'Visitor',
+    'Sort tools',
+    'paused',
+    'unexpected',
+    'felt empty',
+    'Is the kiln cool?',
+  ])
+    assert.ok(focus.includes(text), text)
+  assert.equal(await page.locator('#hands').innerText(), 'Empty hands')
+  await shot('focus')
+  await click('#people button:nth-child(2)')
+  await page.waitForFunction(() => !document.querySelector('#focus').textContent)
+  await page.locator('#seek').evaluate((el) => {
+    el.value = 69
+    el.dispatchEvent(new Event('input'))
+  })
+  await click('#people button:first-child')
+  await page.waitForTimeout(80)
+  assert.equal(await page.locator('#focus').innerText(), '')
   if (process.argv[2]) {
     await ready(process.argv[2])
     const seek = (t) =>
