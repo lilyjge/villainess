@@ -40,6 +40,7 @@ for (const file of [
   'greeting',
   'encounters',
   'remarks',
+  'courtesy',
   'silent-look',
   'offer',
   'correction',

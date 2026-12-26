@@ -17,6 +17,38 @@ export type Setting = {
   pavilions?: Pavilion[]
   doorways?: NamedDoorway[]
 }
+export type LocalSpeech = { greet?: string[]; acknowledge?: string[] }
+export function localLines(speech: LocalSpeech): LocalSpeech | undefined {
+  const result: LocalSpeech = {}
+  const invalid = () => Error('Enter up to six different lines of 48 characters each per occasion.')
+  if (
+    !speech ||
+    typeof speech !== 'object' ||
+    Array.isArray(speech) ||
+    Object.keys(speech).some((k) => k !== 'greet' && k !== 'acknowledge')
+  )
+    throw invalid()
+  for (const key of ['greet', 'acknowledge'] as const) {
+    const lines = speech[key]
+    if (lines === undefined) continue
+    if (
+      !Array.isArray(lines) ||
+      lines.length > 6 ||
+      lines.some(
+        (line) =>
+          typeof line !== 'string' ||
+          !line.trim() ||
+          [...line.trim()].length > 48 ||
+          /\p{Cc}/u.test(line),
+      )
+    )
+      throw invalid()
+    const trimmed = lines.map((line) => line.trim())
+    if (new Set(trimmed).size !== lines.length) throw invalid()
+    if (lines.length) result[key] = trimmed
+  }
+  if (result.greet || result.acknowledge) return result
+}
 export type Person = {
   role: string
   identity: string
@@ -30,6 +62,7 @@ export type Person = {
   fabric?: number
   routine?: boolean
   joinWalks?: boolean
+  localSpeech?: LocalSpeech
 }
 
 function uniqueList<T>(a: T[], valid: (value: T) => boolean) {
@@ -48,6 +81,10 @@ export function profiles(data: Person[], capacity = 5): Person[] {
       throw Error('Expected a short role, background and goal.')
     const result: Person = { role, identity, goal }
     const { callWords, stays } = profile
+    if (profile.localSpeech !== undefined) {
+      const speech = localLines(profile.localSpeech)
+      if (speech) result.localSpeech = speech
+    }
     if (profile.joinWalks != null) {
       if (typeof profile.joinWalks !== 'boolean') throw Error('Expected a walking preference.')
       result.joinWalks = profile.joinWalks

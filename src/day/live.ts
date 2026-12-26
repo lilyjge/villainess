@@ -201,6 +201,8 @@ export function connect(
         ...(target.value ? { targetTokens: target.valueAsNumber * 1000 } : {}),
         compact: compact.checked,
         ...draft,
+        // Optional preview lines are private to the local viewer.
+        residents: draft.residents.map(({ localSpeech, ...person }) => person),
       })
       launched = id = session.id
       after = 0

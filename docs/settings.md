@@ -12,6 +12,10 @@ For local activity add a list such as `"stays": [{"place":"Back","seconds":20,"a
 
 Enable `"joinWalks": true` for a local preview resident willing to walk with someone they see heading the same way. In a custom room, enable `responsive` and give them familiar destinations. The optional preference is ignored without a camera.
 
+Under **Local conversation**, each text box accepts up to six lines of 48 characters each. The corresponding optional cast field is `"localSpeech": {"greet": [], "acknowledge": []}`. The [local policy](../src/agent/courtesy.ts) requires a fresh view when the person signals a greeting, or a visible speaker, heard words, a nod and a gap. It leaves 18 seconds after speaking and two minutes before using the same line again. No other person gets the lists. Cast exports and local recordings keep them, so treat those files as private.
+
+Check `node tests/day-courtesy.mjs` in the workroom. The two residents exchange a greeting in either direction without a reply loop. A thin screen lets the listener hear a guided speaker while preventing a visual acknowledgement. The check compares the observer’s pictures, sensory targets, motor states and timing on both sides, then seeks through both bodies at every tick.
+
 The palace is one set of starting data. [A small workroom](../tests/fixtures/workroom.json) uses the same people, clocks, sensory contracts, physical actions and replay in a room beyond the gallery's bounds. It is a geometry fixture built from the existing meshes. Run this from the project root with a fresh output folder.
 
 ```sh

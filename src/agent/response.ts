@@ -39,6 +39,10 @@ export class ListeningPause {
   get active() {
     return !!this.exchange
   }
+  acknowledged(tick: number) {
+    const e = this.exchange
+    return e?.nodded && e.seen === tick && !!this.turn && tick - this.turn.sector.heard >= 21
+  }
   clear() {
     this.exchange = undefined
     this.turn = undefined

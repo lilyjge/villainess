@@ -89,6 +89,13 @@ try {
   assert.equal(await page.inputValue('#startAt'), 'Plum tree')
   assert.equal(await page.inputValue('#fabric'), '#e89c78')
   await page.screenshot({ path: dir + '/placement.jpg' })
+  await click('#localSpeech summary')
+  await page.fill('#greet', '早。\n早安。')
+  await page.fill('#acknowledge', '嗯。')
+  await page.selectOption('#which', '0')
+  assert.equal(await page.inputValue('#greet'), '')
+  await page.selectOption('#which', '2')
+  assert.equal(await page.inputValue('#acknowledge'), '嗯。')
   const exportCast = page.waitForEvent('download')
   await click('#save')
   const file = await exportCast
@@ -96,6 +103,8 @@ try {
   const cast = JSON.parse(await readFile(await file.path(), 'utf8'))
   assert.equal(cast[2].goal, '到廊下走走。')
   assert.equal(cast[2].routine, true)
+  assert.deepEqual(cast[2].localSpeech, { greet: ['早。', '早安。'], acknowledge: ['嗯。'] })
+  assert.equal(cast[0].localSpeech, undefined)
   assert.deepEqual(
     cast[2].stays.map((s) => s.place),
     ['Reception room', 'North hall'],
@@ -109,6 +118,10 @@ try {
   assert.equal(cast.length, 5)
   assert.equal(cast[2].startAt, 'Plum tree')
   assert.equal(cast[2].fabric, 0xe89c78)
+  await page.setInputFiles('#profileFile', await file.path())
+  await page.selectOption('#which', '2')
+  assert.equal(await page.inputValue('#greet'), '早。\n早安。')
+  await click('#localSpeech summary')
   await click('#resetFabric')
   assert.equal(await page.inputValue('#fabric'), '#ffa2b1')
   await click('#placement summary')
@@ -119,6 +132,9 @@ try {
   await page.fill('#seconds', live ? '90' : '15')
   await page.fill('#limit', live ? '145' : '11')
   if (!live) {
+    await click('#localSpeech summary')
+    await page.fill('#acknowledge', 'Local only.')
+    await click('#localSpeech summary')
     assert.match(await page.innerText('#estimate'), /11 calls, 31–53k tokens/)
     await page.fill('#target', '20')
     assert.match(await page.innerText('#estimate'), /Allow about 30k for simultaneous openings/)
@@ -154,6 +170,8 @@ try {
   const data = JSON.parse(await readFile(await recording.path(), 'utf8'))
   assert.equal(data.usage.attempts, status.usage.attempts)
   assert.equal(data.cast[0].role, '常在')
+  assert.equal(status.spec.residents[0].localSpeech, undefined)
+  assert.equal(data.cast[0].localSpeech, undefined)
   assert.deepEqual(data.cast[0].familiar, [1])
   // A page refresh reattaches to the same session, without dispatching a call.
   await page.reload()

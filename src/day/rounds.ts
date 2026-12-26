@@ -5,6 +5,7 @@ import type { Body, Command, Event, XYZ } from '../world/types.ts'
 import { Protection } from '../agent/protection.ts'
 import { Company } from '../agent/company.ts'
 import { Address } from '../agent/address.ts'
+import { Courtesy } from '../agent/courtesy.ts'
 import { Remarks } from '../agent/remarks.ts'
 import { Greeting } from '../agent/greeting.ts'
 import { Cadence } from '../agent/cadence.ts'
@@ -41,6 +42,7 @@ export class Habit {
   private stops: string[] = []
   private lastSpoke = -1800
   private remarks: Remarks
+  private courtesy?: Courtesy
   private respond?: Sound
   private acknowledge?: number
   private lastSignal = -600
@@ -67,6 +69,7 @@ export class Habit {
     this.protection = new Protection(seed)
     if (person.joinWalks) this.company = new Company(seed)
     this.remarks = new Remarks(person.words)
+    if (person.localSpeech) this.courtesy = new Courtesy(person.localSpeech, seed)
     this.address = new Address(profile.callWords, seed)
     this.response = new ListeningPause(seed, this.encounters)
     this.greeting = new Greeting(seed, this.encounters)
@@ -89,6 +92,22 @@ export class Habit {
   private random() {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
     return this.seed / 4294967296
+  }
+  // The last look came before this tick's body and sound update. Recheck
+  // the ear before speaking. The log can now capture the actual onset.
+  accompany(world: World, p: Body) {
+    if (!this.courtesy) return false
+    const { tick } = world.state
+    const occasion = this.response.acknowledged(tick - 1)
+      ? 'acknowledge'
+      : this.greeting.signed(tick - 1) && !this.response.hearing
+        ? 'greet'
+        : undefined
+    if (!occasion) return false
+    const text = this.courtesy.consider(tick, p, occasion)
+    if (!text || !world.say(p.id, { text, volume: 'normal' })) return false
+    this.lastSpoke = tick
+    return true
   }
   listen(sound: Sound, visual = false) {
     const addressed = visual && this.address.hear(sound)
@@ -307,7 +326,10 @@ export class Habit {
   }
   effect(e: Event) {
     this.visits.effect(e)
-    if (e.kind === 'voice') this.remarks.remember(e.voice.text, e.tick)
+    if (e.kind === 'voice') {
+      this.remarks.remember(e.voice.text, e.tick)
+      this.courtesy?.remember(e.voice.text, e.tick)
+    }
     if (e.kind === 'transfer' && 'at' in e.to && !e.via) this.jobClosed = true
     if (e.kind === 'fail' && e.why !== 'blocked path') {
       this.activity = 'Reconsidering'
@@ -539,7 +561,12 @@ export class Rounds {
         world.events.length !== before ||
         people.some((p, i) => p.revision !== revisions[i]))
     world.step()
-    capture?.(changed)
+    let spoke = false
+    if (sensors)
+      people.forEach((p, i) => {
+        if (i !== this.guide && minds[i].accompany(world, p)) spoke = true
+      })
+    capture?.(changed || spoke)
     people.forEach((p, i) => {
       const mind = minds[i]
       const sounds: Sound[] = []

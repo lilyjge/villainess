@@ -1,7 +1,7 @@
 import qing from './qing.json' with { type: 'json' }
 import { cast, dayScene, fabrics, palacePlaces, doorPlaces } from './room.ts'
 import { furnishDoors } from '../content/doorway.ts'
-import { profiles, type Person, type Setting } from '../content/setting.ts'
+import { profiles, localLines, type Person, type Setting } from '../content/setting.ts'
 import { editStays } from './stays.ts'
 import { World } from '../world/world.ts'
 
@@ -13,6 +13,7 @@ const fields = ['name', 'identity', 'aim'].map((id) => el<HTMLInputElement>(id))
 const count = el<HTMLInputElement>('count')
 const routine = el<HTMLInputElement>('routine')
 const calls = el<HTMLInputElement>('callWords')
+const occasions = ['greet', 'acknowledge'] as const
 const favourite = el<HTMLSelectElement>('favourite')
 const startAt = el<HTMLSelectElement>('startAt')
 const fabric = el<HTMLInputElement>('fabric')
@@ -65,6 +66,20 @@ export function edit(seat: number) {
   fields[1].value = p.identity
   fields[2].value = p.goal
   calls.value = p.callWords?.join(', ') ?? ''
+  for (const key of occasions) {
+    const field = el<HTMLTextAreaElement>(key)
+    field.value = p.localSpeech?.[key]?.join('\n') ?? ''
+    field.oninput = () => {
+      const lines = field.value
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+      const speech = (p.localSpeech ??= {})
+      if (lines.length) speech[key] = lines
+      else delete speech[key]
+      if (!Object.keys(speech).length) delete p.localSpeech
+    }
+  }
   routine.checked = p.routine === true
   el('roleEffect').hidden = !routine.checked
   const others = draft.map((person, key) => ({ text: person.role, key })).filter((c) => c.key !== i)
@@ -198,6 +213,16 @@ function validCast(size: number) {
     edit(mistake)
     el<HTMLDetailsElement>('stays').open = true
     throw Error('Use whole seconds from 1 to 3600 for local visits.')
+  }
+  for (const [seat, p] of data.entries()) {
+    if (!p.localSpeech) continue
+    try {
+      localLines(p.localSpeech)
+    } catch (e) {
+      edit(seat)
+      el<HTMLDetailsElement>('localSpeech').open = true
+      throw e
+    }
   }
   return profiles(data)
 }

@@ -33,6 +33,10 @@ export class Greeting {
   get active() {
     return !!this.meeting
   }
+  signed(tick: number) {
+    const m = this.meeting
+    return m?.signed && m.seen === tick
+  }
   clear() {
     this.meeting = undefined
     this.check = undefined
