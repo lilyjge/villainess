@@ -86,6 +86,7 @@ export type Body = Required<Spawn> &
     speechFrom?: number
     speechUntil?: number
     glance?: { start: number; from: Gaze; yaw: number }
+    fixation?: { until: number; target: XYZ | Gaze }
     revision: number
     active: Active | null
     recovery?: { tick: number; active: Active }

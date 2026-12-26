@@ -1,10 +1,30 @@
 import { clamp, distance } from '../core/plan.ts'
 import { advanceGait, durations } from '../core/gait.ts'
-import { blocksStep, held, navigationFor, resting, spaceFree, supported } from './geometry.ts'
+import {
+  bearingTo,
+  blocksStep,
+  held,
+  navigationFor,
+  resting,
+  spaceFree,
+  supported,
+} from './geometry.ts'
 import { contact, moveLid } from './contact.ts'
 import { notice, orient, speechTicks } from './acoustics.ts'
 import { contactTick, exchangeTicks, hz, releaseTicks } from './types.ts'
-import type { Body, Command, Emit, Event, Failure, Setup, State, Touch, Voice } from './types.ts'
+import type {
+  Body,
+  Command,
+  Emit,
+  Event,
+  Failure,
+  Gaze,
+  Setup,
+  State,
+  Touch,
+  Voice,
+  XYZ,
+} from './types.ts'
 
 export type Ticket = { life: number; actor: string; revision: number }
 export type Save = { state: State; events: Event[] }
@@ -233,11 +253,37 @@ export class World {
   }
   cancel(id: string, keepPaused = false) {
     const p = this.body(id)
+    delete p.fixation
     p.queue = []
     if (!keepPaused) p.paused = null
     this.release(p)
     p.revision++
     this.emit(p, { kind: 'cancel' })
+  }
+  // An intentional look can overlap a movement. The target is either a
+  // body-relative direction or the first surface seen in a private frame.
+  fixate(id: string, target: Gaze | XYZ, ticks = 75) {
+    if (!Number.isSafeInteger(ticks) || ticks <= 0) return false
+    if (
+      'yaw' in target
+        ? !validate({ action: 'look', gaze: target })
+        : !validPoint(target) || !Number.isFinite(target.y)
+    )
+      return false
+    const p = this.body(id)
+    delete p.glance
+    p.fixation = { until: this.state.tick + ticks, target: structuredClone(target) }
+    return true
+  }
+  private look(p: Body, gaze: Gaze) {
+    const yaw = clamp(gaze.yaw, -1.25, 1.25),
+      pitch = clamp(gaze.pitch, -0.85, 1.35)
+    const dx = yaw - p.gaze.yaw,
+      dy = pitch - p.gaze.pitch
+    const k = Math.min(1, 0.095 / (Math.hypot(dx, dy) || 0.095))
+    p.gaze = { yaw: p.gaze.yaw + k * dx, pitch: p.gaze.pitch + k * dy }
+    this.emit(p, { kind: 'gaze', gaze: p.gaze })
+    return k === 1
   }
   // Independent vocal and tactile onsets can coincide with a movement.
   say(id: string, voice: Voice) {
@@ -267,6 +313,7 @@ export class World {
     p.revision++
   }
   private begin(p: Body, command: Command) {
+    if (command.action === 'look') delete p.fixation
     if (p.glance && command.action !== 'wait' && command.action !== 'speak') delete p.glance
     this.emit(p, { kind: 'start', command })
     p.revision++
@@ -362,6 +409,7 @@ export class World {
           )
           return done && c.facing === undefined
         }
+        if (p.fixation) return this.travel(p, c.facing ?? p.yaw)
         const pitch = clamp(c.pitch ?? 0.07, -0.85, 1.35)
         const diff = pitch - p.gaze.pitch
         p.gaze.pitch += clamp(diff, -0.048, 0.048)
@@ -372,16 +420,8 @@ export class World {
       }
       case 'turn':
         return this.travel(p, c.yaw)
-      case 'look': {
-        const yaw = clamp(c.gaze.yaw, -1.25, 1.25),
-          pitch = clamp(c.gaze.pitch, -0.85, 1.35)
-        const dx = yaw - p.gaze.yaw,
-          dy = pitch - p.gaze.pitch
-        const k = Math.min(1, 0.095 / (Math.hypot(dx, dy) || 0.095))
-        p.gaze = { yaw: p.gaze.yaw + k * dx, pitch: p.gaze.pitch + k * dy }
-        this.emit(p, { kind: 'gaze', gaze: p.gaze })
-        return k === 1
-      }
+      case 'look':
+        return this.look(p, c.gaze)
       case 'point':
       case 'speak':
       case 'wait':
@@ -418,7 +458,7 @@ export class World {
       p.cold = clamp(p.cold + (this.state.coldPerSecond ?? 0) / hz)
       if (!p.active && p.queue.length) this.begin(p, p.queue.shift()!)
       const action = p.active?.command.action
-      if (this.state.responsive) {
+      if (this.state.responsive && !p.fixation) {
         if (action === 'walk' && !p.active!.path.length) delete p.glance
         if (p.glance) orient(p, this.state.tick)
         else if ((action === 'walk' && p.active!.path.length) || action === 'turn') {
@@ -431,6 +471,11 @@ export class World {
         p.active = null
         p.revision++
         this.emit(p, { kind: 'finish' })
+      }
+      if (p.fixation) {
+        const { target, until } = p.fixation
+        this.look(p, 'yaw' in target ? target : bearingTo(p, target))
+        if (this.state.tick >= until) delete p.fixation
       }
     }
   }

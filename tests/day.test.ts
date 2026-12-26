@@ -162,3 +162,38 @@ test('a wall and an inaudible whisper leave the gaze and hands alone', () => {
   assert.equal(b.gaze.yaw, 0)
   assert.equal(b.revision, 0)
 })
+
+test('a walk and a finite fixation share one clock and survive a restore', () => {
+  const { setup } = court(cast.slice(0, 1))
+  const w = new World(setup)
+  const plain = new World(setup)
+  const [p] = w.state.people
+  const goal = places.Courtyard
+  for (const world of [w, plain]) {
+    world.enqueue(p.id, { action: 'walk', to: goal, facing: goal.yaw })
+    world.advance(60)
+  }
+  const mark = { x: 1.1, y: 1.31, z: -3.4 }
+  w.fixate(p.id, mark)
+  w.advance(21)
+  const restored = new World(w.save())
+  const yaw = p.gaze.yaw
+  mark.z = 2
+  w.advance(33)
+  restored.advance(33)
+  plain.advance(54)
+  assert.deepEqual(restored.save(), w.save())
+  assert.ok(Math.abs(p.gaze.yaw - yaw) > 0.09)
+  assert.equal(p.fixation.target.z, -3.4)
+  for (const key of ['x', 'z', 'yaw', 'stride']) assert.equal(p[key], plain.state.people[0][key])
+  w.advance(500)
+  plain.advance(500)
+  assert.deepEqual(w.state, plain.state)
+  assert.equal(p.last, 'arrive')
+  assert.equal(p.fixation, undefined)
+  assert.equal(w.fixate(p.id, { yaw: NaN, pitch: 0 }), false)
+  assert.equal(w.fixate(p.id, { x: 0, y: Infinity, z: 1 }), false)
+  w.fixate(p.id, { yaw: 0.35, pitch: 0.15 })
+  w.cancel(p.id)
+  assert.equal(p.fixation, undefined)
+})

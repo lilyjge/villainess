@@ -18,6 +18,7 @@ export class Pending {
   private depth: Projections
   private id: string
   private serial = 0
+  private coordinated: boolean
   private current?: {
     serial: number
     ticket: Ticket
@@ -26,7 +27,8 @@ export class Pending {
     release: () => void
   }
 
-  constructor(run: Run, depth: Projections, id: string) {
+  constructor(run: Run, depth: Projections, id: string, coordinated = false) {
+    this.coordinated = coordinated
     this.run = run
     this.depth = depth
     this.id = id
@@ -111,8 +113,16 @@ export class Pending {
       // Resolve the aim before interrupting anything. A rejected surface
       // must leave ongoing work alone.
       const prior = body.active
-      const accepted = issue(run, this.depth, id, current.packet, { action: a, speech: null })
-      if (accepted && prior) world.stopCurrent(id)
+      const accepted = issue(
+        run,
+        this.depth,
+        id,
+        current.packet,
+        { action: a, speech: null },
+        this.coordinated,
+      )
+      // Issuing an independent gaze leaves the primary queue empty.
+      if (accepted && prior && body.queue.length) world.stopCurrent(id)
       return result(accepted ? 'issued' : 'rejected')
     } finally {
       this.abort()

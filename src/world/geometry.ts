@@ -1,4 +1,13 @@
-import { architecture, clearance, crosses, distance, hall, navigation, rect } from '../core/plan.ts'
+import {
+  angle,
+  architecture,
+  clearance,
+  crosses,
+  distance,
+  hall,
+  navigation,
+  rect,
+} from '../core/plan.ts'
 import type { Point } from '../core/plan.ts'
 import type { Body, Box, Chest, Hand, Item, Room, State, XYZ } from './types.ts'
 
@@ -44,6 +53,15 @@ export function inFront(body: Body, lateral: number, y: number, forward: number)
   const c = Math.cos(body.yaw),
     s = Math.sin(body.yaw)
   return { x: body.x + c * lateral + s * forward, y, z: body.z - s * lateral + c * forward }
+}
+
+// Recompute the angle to an earlier point as the observer moves. There is
+// deliberately no lookup of the person or item that occupied the point.
+export function bearingTo(p: Body, point: XYZ) {
+  return {
+    yaw: angle(Math.atan2(point.x - p.x, point.z - p.z) - p.yaw),
+    pitch: Math.atan2(1.596 - point.y, distance(p, point)),
+  }
 }
 
 export function held(room: Room, body: Body, hand: Hand) {

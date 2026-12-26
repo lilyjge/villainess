@@ -1,6 +1,6 @@
-import { angle, distance } from '../core/plan.ts'
-import { inFront } from '../world/geometry.ts'
-import type { Command, Hand, Manipulation } from '../world/types.ts'
+import { distance } from '../core/plan.ts'
+import { bearingTo, inFront } from '../world/geometry.ts'
+import { contactTick, type Command, type Hand, type Manipulation } from '../world/types.ts'
 import type { Projections, UV } from './projection.ts'
 import { actions } from './adapter.ts'
 import type { Run } from './run.ts'
@@ -18,26 +18,24 @@ export function controls(run: Run, depth: Projections, id: string) {
   const { world } = run
   const p = world.body(id)
   const supplied = run.channel(id).supplied
+  function pointAt(request: Aim) {
+    if ('frame' in request)
+      return supplied.has(request.frame) ? depth.at(id, request.frame, request.uv) : null
+    // Blind attempts use left, height above floor and forward in metres.
+    if (
+      !Array.isArray(request.offset) ||
+      request.offset.length !== 3 ||
+      !request.offset.every(Number.isFinite)
+    )
+      return null
+    return inFront(p, ...request.offset)
+  }
   function resolve(request: Request): Command | null {
     if (!request || typeof request.action !== 'string' || !request.action.trim()) return null
     if (request.action !== 'approach' && !actions.includes(request.action))
       return { action: 'unsupported', capability: request.action }
     if ('frame' in request || 'offset' in request) {
-      let point
-      if ('frame' in request) {
-        if (!supplied.has(request.frame)) return null
-        point = depth.at(id, request.frame, request.uv)
-      } else {
-        // A blind attempt uses a body-relative offset in metres, ordered
-        // left, height above floor and forward. It gets the same contact checks.
-        if (
-          !Array.isArray(request.offset) ||
-          request.offset.length !== 3 ||
-          !request.offset.every(Number.isFinite)
-        )
-          return null
-        point = inFront(p, ...request.offset)
-      }
+      const point = pointAt(request)
       if (!point) return null
       const { x, y, z } = point
       if (request.action === 'approach') {
@@ -55,14 +53,7 @@ export function controls(run: Run, depth: Projections, id: string) {
         }
       }
       if (request.action === 'walk') return { action: 'walk', to: { x, z } }
-      if (request.action === 'look')
-        return {
-          action: 'look',
-          gaze: {
-            yaw: angle(Math.atan2(x - p.x, z - p.z) - p.yaw),
-            pitch: Math.atan2(1.596 - y, distance(p, point)),
-          },
-        }
+      if (request.action === 'look') return { action: 'look', gaze: bearingTo(p, point) }
       if ('hand' in request) return { action: request.action, hand: request.hand, at: point }
       return null
     }
@@ -83,6 +74,18 @@ export function controls(run: Run, depth: Projections, id: string) {
     attempt: (...requests: Request[]) => {
       const commands = requests.map(resolve)
       return commands.every((c) => c !== null) && world.enqueue(id, ...commands)
+    },
+    // The caller has already authorized this single action. A concurrent
+    // glance must never cancel the actor's walk or duplicate a contact.
+    coordinate: (request: Request) => {
+      if (request.action === 'look' && p.active && p.active.command.action !== 'look') {
+        const target = 'gaze' in request ? request.gaze : pointAt(request)
+        return !!target && world.fixate(id, target)
+      }
+      const command = resolve(request)
+      if (!command || !world.enqueue(id, command)) return false
+      if ('at' in command) world.fixate(id, command.at, contactTick + 16)
+      return true
     },
     cancel: () => world.cancel(id),
     interrupt: (reason: string) => world.interrupt(id, reason),

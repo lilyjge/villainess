@@ -97,6 +97,7 @@ export function issue(
   id: string,
   packet: Packet,
   choice: Pick<Decision, 'action' | 'speech'>,
+  coordinated = false,
 ) {
   const { world } = run
   const body = world.body(id)
@@ -120,7 +121,7 @@ export function issue(
       return true
     }
     const request = translate(a, packet, body.yaw, choice.speech)
-    return !!request && actor.attempt(request)
+    return !!request && (coordinated ? actor.coordinate(request) : actor.attempt(request))
   }
   const accepted = attempt()
   if (choice.speech && a.action !== 'speak') world.say(id, choice.speech)

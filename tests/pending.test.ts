@@ -125,3 +125,60 @@ test('replacing a temporary activity does not erase an earlier unfinished attemp
   assert.equal(world.events.filter((e) => e.kind === 'transfer').length, 1)
   assert.deepEqual(world.state.items[0].location, { owner: a.id, hand: 'right' })
 })
+
+for (const item of [paper, stone])
+  test('deliberate gaze and speech during a reach preserve one contact with ' + item.label, () => {
+    const { run, depth, a, packet } = fixture(item)
+    const slot = new Pending(run, depth, a.id, true)
+    const send = (action, speech = null) =>
+      slot.finish(slot.begin(run.input(a.id)), { action, speech })
+    assert.equal(send(choice.action).motion, 'issued')
+    assert.equal(a.fixation.target.x, 0)
+    assert.equal(packet.tick, 0)
+    run.channel(a.id).inspect = true
+    run.advance(10)
+    const active = a.active
+    const heard = { text: 'Here.', volume: 'normal' }
+    assert.equal(send({ action: 'look', yaw: 47, pitch: 4 }, heard).motion, 'issued')
+    run.advance(40)
+    assert.equal(a.active, active)
+    assert.ok(Math.abs(a.gaze.yaw - (47 * Math.PI) / 180) < 1e-6)
+    assert.equal(a.queue.length, 0)
+    run.advance(140)
+    const events = run.world.events
+    assert.deepEqual(
+      events.filter((e) => e.kind === 'transfer').map((e) => e.tick),
+      [contactTick],
+    )
+    assert.deepEqual(
+      events.filter((e) => e.kind === 'voice').map((e) => e.voice),
+      [heard],
+    )
+    assert.equal(events.filter((e) => e.kind === 'cancel').length, 0)
+    assert.deepEqual(run.world.state.items[0].location, { owner: a.id, hand: 'right' })
+    assert.equal(a.fixation, undefined)
+  })
+test('invalid look leaves a prior hand target alone and the earlier serial policy still interrupts', () => {
+  for (const coordinated of [true, false]) {
+    const { run, depth, a, packet } = fixture()
+    const slot = new Pending(run, depth, a.id, coordinated)
+    slot.finish(slot.begin(packet), { action: choice.action, speech: null })
+    run.channel(a.id).inspect = true
+    run.advance(10)
+    const before = structuredClone(a)
+    const result = slot.finish(slot.begin(run.input(a.id)), {
+      action: { action: 'look', frame: 909, uv: [0.4, 0.5] },
+      speech: null,
+    })
+    assert.equal(result.motion, 'rejected')
+    assert.deepEqual(a, before)
+    const current = run.input(a.id)
+    slot.finish(slot.begin(current), {
+      action: { action: 'look', frame: current.targets.at(-1).frame, uv: [0.5, 0.5] },
+      speech: null,
+    })
+    if (coordinated) assert.ok(Math.abs(a.fixation.target.x - 0.17) < 1e-6)
+    run.advance(170)
+    assert.equal(run.world.events.filter((e) => e.kind === 'transfer').length, Number(coordinated))
+  }
+})

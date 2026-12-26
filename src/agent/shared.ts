@@ -13,6 +13,7 @@ export type Window = {
   horizon?: number
   openingOnly?: boolean
   approach?: boolean
+  coordinated?: boolean
 }
 type Route = { seat: number; serial: number; decision: number }
 type Arrival = Route & Dispatch & { activity: string | null; kind: 'open' | 'view' }
@@ -31,6 +32,7 @@ export function openShared(
     horizon = 0,
     openingOnly = false,
     approach = false,
+    coordinated = false,
   }: Window,
 ) {
   if (
@@ -67,6 +69,7 @@ export function openShared(
     channel: run.channel(body.id),
     scheduler: new Scheduler(run, eyes.projections, body.id, {
       policy: 'deliberate',
+      coordinated,
       images: 2 * turns[seat],
     }),
     route: null as Route | null,
@@ -180,6 +183,7 @@ export function openShared(
             !a.route &&
             (a.closed || next >= decisionTicks) &&
             !a.body.active &&
+            !a.body.fixation &&
             !a.body.queue.length,
         )
       if (

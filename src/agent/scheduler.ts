@@ -16,6 +16,7 @@ export type Response = Decision & Pace
 export type Schedule = {
   policy: 'periodic' | 'local' | 'deliberate'
   legacyCourt?: boolean
+  coordinated?: boolean
   watchStart?: boolean
   images: number
 }
@@ -50,7 +51,7 @@ export class Scheduler {
     this.run = run
     this.id = id
     this.schedule = schedule
-    this.slot = new Pending(run, depth, id)
+    this.slot = new Pending(run, depth, id, schedule.coordinated)
     this.watch = new Watch(
       start.self,
       channel.sight,

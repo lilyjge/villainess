@@ -50,7 +50,8 @@ export function speechTicks(text: string) {
 // A brief orienting reflex, with no information beyond the same bearing
 // and intelligibility available to the listener. Never seek a hidden actor.
 export function notice(s: State, p: Body, e: Event, delay: number) {
-  if (p.glance || p.recovery || (p.speechUntil ?? 0) > s.tick || p.gaze.pitch > 0.53) return
+  if (p.fixation || p.glance || p.recovery || (p.speechUntil ?? 0) > s.tick || p.gaze.pitch > 0.53)
+    return
   if (p.active && !['walk', 'wait'].includes(p.active.command.action)) return
   const sound = hear(s, p, e)
   if (!sound?.words || (sound.bearing !== 'left' && sound.bearing !== 'right')) return
