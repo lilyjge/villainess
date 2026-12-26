@@ -18,6 +18,7 @@ export class Architecture {
   private outside = border()
   private trees = garden()
   private key = new DirectionalLight(0xffe3b9, 4.28)
+  exterior = false
   private grounds?: ReturnType<typeof estate>
   protected furnish(rooms: boolean) {
     if (rooms && !this.grounds) {
@@ -83,6 +84,22 @@ export class Architecture {
   }
   tick(t: number, eye: Vector3, focus: Point & { y: number }) {
     this.petals.tick(t)
+    if (this.exterior && this.grounds) {
+      for (const group of [
+        this.ceiling,
+        this.rail,
+        this.trees.side,
+        this.arch,
+        this.doors.rear,
+        ...Object.values(this.outside),
+        this.grounds.north,
+        this.grounds.west,
+        this.grounds.roof,
+        ...this.grounds.wings.children,
+      ])
+        this.cut(group as Group, false)
+      return
+    }
     if (this.grounds?.roof.visible) {
       const above = eye.y > 2.9 || eye.x < hall.wall
       this.cut(this.grounds.roof, above)
@@ -100,7 +117,10 @@ export class Architecture {
     this.cut(this.outside.left, eye.x < -6)
     this.cut(this.outside.right, eye.x > 6)
     this.cut(this.outside.hall, eye.z < -14.5)
-    this.cut(this.trees.side, eye.x > hall.rail && eye.z > hall.end - 1 && eye.y < 6)
+    this.cut(
+      this.trees.side,
+      eye.x > hall.rail && eye.z > hall.end - 1 && eye.y < (this.grounds?.roof.visible ? 10 : 6),
+    )
     // Keep the gate in frame when looking through its actual opening.
     const k = (hall.arch.z - eye.z) / (focus.z - eye.z)
     const dx = eye.x + k * (focus.x - eye.x) - hall.arch.x

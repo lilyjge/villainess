@@ -1,0 +1,368 @@
+import './style.css'
+import {
+  createIcons,
+  Flower2,
+  Clapperboard,
+  FolderOpen,
+  SlidersHorizontal,
+  Maximize2,
+  Minimize2,
+  X,
+  Pause,
+  Play,
+  RotateCcw,
+  Columns3,
+  Landmark,
+  PersonStanding,
+  ScanFace,
+  Eye,
+  Download,
+} from 'lucide'
+import { artworkReady } from '../art/paint.ts'
+import { loadModel } from '../motion/rig.ts'
+import { Eyes } from '../perception/eyes.ts'
+import { Viewer } from '../viewer.ts'
+import type { Shot } from '../view.ts'
+import type { State } from '../world/types.ts'
+import { cast, type Resident } from './room.ts'
+import { Rounds } from './rounds.ts'
+import { Replay, type Tape, type Turn } from './tape.ts'
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.querySelector<T>(id)!
+const icons = () =>
+  createIcons({
+    icons: {
+      Flower2,
+      Clapperboard,
+      FolderOpen,
+      SlidersHorizontal,
+      Maximize2,
+      Minimize2,
+      X,
+      Pause,
+      Play,
+      RotateCcw,
+      Columns3,
+      Landmark,
+      PersonStanding,
+      ScanFace,
+      Eye,
+      Download,
+    },
+    nameAttr: 'data-icon',
+  })
+const clock = (tick: number) =>
+  [Math.floor(tick / 3600), Math.floor(tick / 60) % 60]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+const colors = ['#bad7ff', '#99e1c8', '#f29ab0', '#f1cc7a', '#c4a1e7']
+const pressed = (el: HTMLElement, value: boolean) => el.setAttribute('aria-pressed', String(value))
+const editor = $<HTMLDialogElement>('#settings')
+const which = $<HTMLSelectElement>('#which')
+const fields = ['#name', '#identity', '#aim'].map((id) => $<HTMLInputElement>(id))
+let draft = structuredClone(cast)
+function edit(i: number) {
+  which.replaceChildren(...draft.map((p, index) => new Option(p.role, String(index))))
+  which.value = String(i)
+  const p = draft[i]
+  fields[0].value = p.role
+  fields[1].value = p.identity
+  fields[2].value = p.goal
+}
+fields.forEach(
+  (field, i) =>
+    (field.oninput = () => {
+      const p = draft[which.selectedIndex]
+      p[(['role', 'identity', 'goal'] as const)[i]] = field.value
+      if (!i) which.options[which.selectedIndex].text = field.value
+    }),
+)
+which.onchange = () => edit(which.selectedIndex)
+$('#defaults').onclick = () => {
+  draft = structuredClone(cast)
+  edit(0)
+}
+$('#save').onclick = () => {
+  const invalid = draft.findIndex((p) => [p.goal, p.identity, p.role].some((s) => !s.trim()))
+  if (invalid >= 0) {
+    edit(invalid)
+    alert('Please complete all three fields.')
+    return
+  }
+  const link = document.createElement('a')
+  link.download = 'court.json'
+  link.href = URL.createObjectURL(
+    new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' }),
+  )
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+async function start() {
+  icons()
+  const [{ scene }] = await Promise.all([loadModel('/models/consort-day.glb'), artworkReady])
+  const viewer = new Viewer($('#garden'), scene)
+  const lens = viewer.lens
+  const seek = $<HTMLInputElement>('#seek'),
+    panel = $('#inspector'),
+    eye = $<HTMLImageElement>('#eye')
+  const shots = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-shot]'))
+  const embedded = $('#episode')
+  let tape: Tape | undefined = embedded ? JSON.parse(embedded.textContent!) : undefined
+  let eyes: Eyes | undefined, rounds: Rounds | undefined, replay: Replay | undefined
+  let residents: Resident[] = cast,
+    state: State,
+    seat = 0,
+    paused = false,
+    speed = 1,
+    inspection = -1
+  let last = performance.now(),
+    acc = 0,
+    redraw = true
+  let captions = '',
+    current: Turn | undefined
+  function shot(mode: Shot | 'estate', snap = false) {
+    const exterior = mode === 'estate'
+    viewer.exterior(exterior)
+    lens.maxHeight = exterior ? 23 : 14
+    viewer.frame(mode === 'estate' ? 'gallery' : mode, state, seat)
+    if (mode === 'gallery') lens.direct(4.06, 0.083, 0.116, 1.32, 0.53, 0.68)
+    if (mode === 'estate') lens.direct(14, 1.06, 0.57, 1.4, 1.85, -1.9)
+    if (mode === 'figure') lens.direct(3.05, state.people[seat].yaw - 0.63, 0.16)
+    shots.forEach((b) => pressed(b, b.dataset.shot === mode))
+    redraw = snap
+  }
+  function pause(on: boolean) {
+    paused = on
+    acc = 0
+    last = performance.now()
+    $('#play').innerHTML = on ? '<i data-icon="play"></i>' : '<i data-icon="pause"></i>'
+    icons()
+  }
+  function choose(i: number, follow = true) {
+    seat = i
+    inspection = -1
+    current = undefined
+    Array.from($('#people').children).forEach((b, k) => pressed(b as HTMLElement, i === k))
+    $('#role').textContent = residents[i].role
+    $('#goal').textContent = residents[i].goal
+    if (follow) shot(lens.shot === 'portrait' ? 'portrait' : 'figure', true)
+  }
+  function load(recording?: Tape) {
+    replay = recording ? new Replay(recording) : undefined
+    rounds = replay ? undefined : new Rounds()
+    state = replay ? replay.at(0) : rounds!.world.state
+    residents = recording?.cast ?? cast
+    $('#people').replaceChildren(
+      ...residents.map((p, i) => {
+        const b = document.createElement('button')
+        const dot = document.createElement('b')
+        dot.style.background = colors[i]
+        b.append(dot, p.role)
+        b.onclick = () => choose(i)
+        return b
+      }),
+    )
+    $('#local').hidden = !replay
+    $('#record').hidden = !!replay || !tape
+    seek.hidden = !replay
+    seek.max = String(replay?.end ?? 0)
+    $('#mode').textContent = replay
+      ? (recording!.usage.model === 'recorded' ? 'Rehearsal' : 'Agent replay') + ' · No calls'
+      : 'Local routines · No calls'
+    viewer.arrange(state)
+    choose(0, false)
+    shot('gallery', true)
+    pause(false)
+  }
+  function jump(tick: number) {
+    if (!replay) return
+    state = replay.at(tick)
+    inspection = -1
+    redraw = true
+    acc = 0
+  }
+  function toggle() {
+    if (replay && state.tick === replay.end) jump(0)
+    pause(!paused)
+  }
+  function inspect() {
+    panel.hidden = !panel.hidden
+    pressed($('#inspect'), !panel.hidden)
+    inspection = -1
+  }
+  function hide() {
+    $('main').hidden = !$('main').hidden
+    $('#restore').hidden = !$('main').hidden
+  }
+  function messages() {
+    const now = state.tick
+    const lines: { seat: number; tick: number; text: string }[] = []
+    if (replay) {
+      for (const t of replay.tape.turns)
+        if (
+          t.speech &&
+          t.tick <= now &&
+          now - t.tick < Math.min(540, Math.max(180, t.speech.text.length * 4))
+        )
+          lines.push({ seat: t.seat, tick: t.tick, text: t.speech.text })
+    } else
+      for (const e of rounds!.world.events)
+        if (e.kind === 'voice' && now - e.tick < 192)
+          lines.push({
+            seat: state.people.findIndex((p) => p.id === e.actor),
+            text: e.voice.text,
+            tick: e.tick,
+          })
+    const key = JSON.stringify(lines)
+    if (key === captions) return
+    captions = key
+    $('#voices').replaceChildren(
+      ...lines.slice(-2).map((l) => {
+        const p = document.createElement('p'),
+          b = document.createElement('strong')
+        b.textContent = residents[l.seat].role
+        b.style.color = colors[l.seat]
+        p.append(b, l.text)
+        return p
+      }),
+    )
+  }
+  function info() {
+    const now = state.tick
+    const body = state.people[seat]
+    if (panel.hidden || $('main').hidden) return
+    const turns = replay?.tape.turns.filter((t) => t.seat === seat && t.tick <= now)
+    const turn = turns?.at(-1)
+    if (inspection >= 0 && now - inspection < 15 && current === turn) return
+    const changed = inspection === -1 || current !== turn
+    current = turn
+    inspection = now
+    $('#hands').textContent =
+      state.items
+        .filter((i) => 'owner' in i.location && i.location.owner === body.id)
+        .map((i) => i.label)
+        .join(', ') || 'Empty hands'
+    const notes = $('#notes')
+    const line = (time: number, text: string) => {
+      const p = document.createElement('p'),
+        s = document.createElement('small')
+      s.textContent = clock(time)
+      p.append(s, text)
+      notes.append(p)
+    }
+    if (turns) {
+      if (!changed) return
+      eye.hidden = !turn?.image
+      if (turn?.image) eye.src = turn.image.png
+      $('#exposure').textContent = turn?.image
+        ? 'Decision image · ' + clock(turn.image.tick)
+        : 'Awaiting first decision'
+      $('#current').textContent = 'Last decision'
+      $('#activity').textContent = turn?.thought || turn?.action?.action || 'No report'
+      $('#earlier').textContent = 'Personal notes'
+      notes.replaceChildren()
+      for (const t of turns.slice().reverse())
+        for (const n of t.notes ?? []) line(t.tick, n.aim + ' · ' + n.text)
+      if (!notes.childElementCount) notes.textContent = 'No entries yet.'
+    } else {
+      if (!eyes) eyes = new Eyes(scene)
+      if (changed) eyes.arrange(state)
+      eye.hidden = false
+      eye.src = eyes.read(state, body, now + 1)!.png
+      $('#exposure').textContent = 'Current view · ' + clock(now)
+      $('#current').textContent = 'Local routine'
+      const mind = rounds!.minds[seat]
+      $('#activity').textContent = mind.activity || 'At rest'
+      $('#earlier').textContent = 'Overheard'
+      notes.replaceChildren()
+      for (const h of mind.heard.slice().reverse())
+        line(h.tick, (h.speaker ?? 'A voice') + ' · ' + h.words)
+      if (!notes.childElementCount) notes.textContent = 'No words heard yet.'
+    }
+  }
+  $('#setup').onclick = () => {
+    const u = replay?.tape.usage
+    $('#cost').textContent = u
+      ? u.attempts +
+        ' recorded requests · ' +
+        u.retries +
+        ' retries · ' +
+        u.images +
+        ' images · ' +
+        u.tokens.toLocaleString() +
+        ' reported tokens'
+      : 'No subscription calls in this mode.'
+    edit(Math.min(seat, draft.length - 1))
+    editor.showModal()
+  }
+  $('#inspect').onclick = $('#close').onclick = inspect
+  $('#hide').onclick = $('#restore').onclick = hide
+  $('#play').onclick = toggle
+  $('#restart').onclick = () => load(replay?.tape)
+  $('#local').onclick = () => load()
+  $('#record').onclick = () => load(tape)
+  $('#speed').onclick = () => {
+    speed = speed === 2 ? 0.5 : speed * 2
+    $('#speed').textContent = speed + '×'
+  }
+  shots.forEach((b) => (b.onclick = () => shot(b.dataset.shot as Shot)))
+  seek.oninput = () => {
+    pause(true)
+    jump(+seek.value)
+  }
+  const file = $<HTMLInputElement>('#file')
+  $('#open').onclick = () => file.click()
+  file.onchange = async () => {
+    const selected = file.files?.[0]
+    if (!selected) return
+    try {
+      const next = JSON.parse(await selected.text())
+      load(next)
+      tape = next
+    } catch {
+      alert('Could not open this recording. Choose day.json from a court session.')
+    }
+    file.value = ''
+  }
+  window.addEventListener('keydown', (e) => {
+    if (editor.open || e.metaKey || e.altKey || e.ctrlKey || e.repeat) return
+    if (e.code === 'Space') {
+      e.preventDefault()
+      toggle()
+    } else if (e.key === 'h') hide()
+    else if (e.key === 'i') inspect()
+    else if (e.key === 'r') load(replay?.tape)
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
+      choose((seat + (e.key === 'ArrowRight' ? 1 : -1) + residents.length) % residents.length)
+    else if (['1', '2', '3', '4'].includes(e.key)) shots[+e.key - 1].click()
+  })
+  lens.onManual = () => viewer.refresh()
+  function frame(ms: number) {
+    const dt = Math.max(0, Math.min(0.1, (ms - last) / 1000))
+    last = ms
+    if (!paused && !editor.open) {
+      acc += dt * speed * 60
+      const n = Math.floor(acc)
+      acc -= n
+      if (replay) {
+        state = replay.at(Math.min(state.tick + n, replay.end))
+        if (state.tick === replay.end) pause(true)
+      } else for (let i = 0; i < n; i++) rounds!.step()
+    }
+    viewer.draw(state, seat, dt, redraw)
+    redraw = false
+    $('#clock').textContent = clock(state.tick)
+    if (replay) seek.value = String(state.tick)
+    messages()
+    info()
+    requestAnimationFrame(frame)
+  }
+  load(tape)
+  $('#loading').hidden = true
+  $('main').hidden = false
+  requestAnimationFrame(frame)
+}
+start().catch((e) => {
+  $('#loading').textContent = 'Could not open the gallery. ' + e.message
+  console.error(e)
+})

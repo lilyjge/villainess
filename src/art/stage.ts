@@ -74,6 +74,8 @@ export class Stage extends Architecture {
   override tick(t: number, eye: Vector3, focus: XYZ) {
     if (!this.spectator) return
     super.tick(t, eye, focus)
-    this.panels.forEach((p, i) => this.cut(this.screens[i], obstructs(eye, focus, p)))
+    this.panels.forEach((p, i) =>
+      this.cut(this.screens[i], !this.exterior && obstructs(eye, focus, p)),
+    )
   }
 }

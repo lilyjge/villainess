@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>A day at court</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas id="garden" aria-label="Palace spectator camera"></canvas>
+    <div id="loading">Opening the gallery…</div>
+    <main hidden>
+      <header>
+        <div class="brand">
+          <i data-icon="flower-2"></i>
+          <div>
+            <h1>A day at court</h1>
+            <small id="mode">Local routines</small>
+          </div>
+        </div>
+        <nav class="glass">
+          <button id="record" hidden><i data-icon="clapperboard"></i><span>Recording</span></button>
+          <button id="local" hidden><i data-icon="flower-2"></i><span>Routines</span></button>
+          <button id="open" title="Open a recording"><i data-icon="folder-open"></i></button
+          ><input id="file" type="file" hidden accept=".json" />
+          <button id="setup" title="Court setup">
+            <i data-icon="sliders-horizontal"></i><span>Setup</span>
+          </button>
+          <button id="hide" title="Hide controls (H)"><i data-icon="maximize-2"></i></button>
+        </nav>
+      </header>
+      <section id="people" class="glass" aria-label="Follow a resident"></section>
+      <aside id="inspector" hidden class="glass">
+        <div class="row">
+          <h2 id="role"></h2>
+          <button id="close" title="Close"><i data-icon="x"></i></button>
+        </div>
+        <img id="eye" alt="First-person view" /><small id="exposure"></small>
+        <h3>Private goal</h3>
+        <p id="goal"></p>
+        <h3 id="current"></h3>
+        <p id="activity"></p>
+        <h3 id="earlier"></h3>
+        <div id="notes"></div>
+        <h3>Possessions</h3>
+        <p id="hands"></p>
+      </aside>
+      <footer>
+        <section id="voices" aria-live="polite"></section>
+        <section id="dock" class="glass">
+          <div class="row">
+            <button id="play" title="Play or pause (Space)"><i data-icon="pause"></i></button>
+            <button id="restart" title="Restart (R)"><i data-icon="rotate-ccw"></i></button>
+            <output id="clock">00:00</output>
+            <button id="speed" title="Playback speed">1×</button>
+            <div class="rule"></div>
+            <button data-shot="gallery" title="Court (1)">
+              <i data-icon="columns-3"></i><span>Court</span>
+            </button>
+            <button data-shot="figure" title="Follow (2)">
+              <i data-icon="person-standing"></i><span>Follow</span>
+            </button>
+            <button data-shot="portrait" title="Portrait (3)">
+              <i data-icon="scan-face"></i><span>Portrait</span>
+            </button>
+            <button data-shot="estate" title="Palace roofs (4)">
+              <i data-icon="landmark"></i><span>Palace</span>
+            </button>
+            <div class="rule"></div>
+            <button id="inspect" title="Inspect (I)">
+              <i data-icon="eye"></i><span>Inspect</span>
+            </button>
+          </div>
+          <input id="seek" hidden type="range" min="0" value="0" aria-label="Seek recording" />
+        </section>
+        <div id="hint">Drag to orbit · Scroll to zoom · Shift-drag to pan</div>
+      </footer>
+    </main>
+    <button id="restore" hidden title="Show controls (H)"><i data-icon="minimize-2"></i></button>
+    <dialog id="settings">
+      <form method="dialog">
+        <div class="row">
+          <h2>Court setup</h2>
+          <button title="Close"><i data-icon="x"></i></button>
+        </div>
+        <p id="cost"></p>
+        <p>
+          Local routines follow rounds and react to nearby sounds. A hosted run uses the private
+          goals below and costs subscription quota. Watching a recording is free.
+        </p>
+        <label>Resident<select id="which"></select></label>
+        <label>Role<input id="name" required maxlength="50" /></label>
+        <label
+          >Personal background<textarea required id="identity" maxlength="900"></textarea>
+        </label>
+        <label>Private goal<textarea required id="aim" maxlength="900"></textarea></label>
+        <p>
+          Export the cast for a new run in the project folder. Changes leave this performance
+          intact.
+        </p>
+        <code>npm run day -- --live --cast ~/Downloads/court.json --limit 80</code>
+        <div class="row">
+          <button type="button" id="defaults">Reset cast</button
+          ><button class="primary" type="button" id="save">
+            <i data-icon="download"></i>Export cast
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/day/view.ts"></script>
+  </body>
+</html>

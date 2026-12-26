@@ -31,6 +31,7 @@ export class Lens {
   private fingers = new Map<number, Pointer>()
   private drag = 0
   private clickedAt = 0
+  maxHeight = 9.4
   spin = false
   get heading() {
     return this.yaw
@@ -132,7 +133,7 @@ export class Lens {
     )
   }
   zoom(ratio: number) {
-    this.targetH = clamp(this.targetH * ratio, 0.404, 9.4)
+    this.targetH = clamp(this.targetH * ratio, 0.404, this.maxHeight)
     if (this.targetH > 3.3) this.targetEl = Math.max(this.targetEl, 0.18)
     if (this.targetH < 1.55) this.targetEl = Math.min(this.targetEl, 0.15)
     this.onManual()

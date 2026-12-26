@@ -89,6 +89,10 @@ export class Viewer {
     this.draws++
     return true
   }
+  exterior(enabled: boolean) {
+    this.stage.exterior = enabled
+    this.refresh()
+  }
   stats() {
     const { calls, triangles } = this.renderer.info.render
     return {
