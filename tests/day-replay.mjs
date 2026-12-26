@@ -15,13 +15,17 @@ for (const dir of process.argv.slice(2)) {
   // Compare all continuous pose channels to the same metric tolerance.
   // Topology, discrete state, events and physical ownership stay exact.
   let error = 0
-  function pose(actual, expected) {
+  function pose(actual, expected, field) {
     if (typeof expected === 'number') {
       assert.equal(typeof actual, 'number')
-      error = Math.max(error, Math.abs(actual - expected))
+      // The two signed endpoints of atan2 represent the same orientation.
+      // Keep every other raw difference, including out-of-range values.
+      const endpoint =
+        field === 'yaw' && Math.abs(actual) === Math.PI && Math.abs(expected) === Math.PI
+      error = Math.max(error, endpoint ? 0 : Math.abs(actual - expected))
     } else if (expected && typeof expected === 'object') {
       assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort())
-      for (const name of Object.keys(expected)) pose(actual[name], expected[name])
+      for (const name of Object.keys(expected)) pose(actual[name], expected[name], name)
     } else assert.deepEqual(actual, expected)
   }
   for (const { state } of moments) {
@@ -31,8 +35,7 @@ for (const dir of process.argv.slice(2)) {
     assert.deepEqual(actual.panels, state.panels)
     for (const [i, p] of state.people.entries()) {
       const other = actual.people[i]
-      for (const key of ['x', 'z', 'yaw', 'motion', 'stride'])
-        error = Math.max(error, Math.abs(other[key] - p[key]))
+      for (const key of ['x', 'z', 'yaw', 'motion', 'stride']) pose(other[key], p[key], key)
       pose(other.gaze, p.gaze)
       const offset = (who) =>
         who.head && inclination(who.head, actual.tick, who.gaze.pitch, who.gaze.yaw)
