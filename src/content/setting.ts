@@ -1,12 +1,12 @@
 // A layout supplies dimensions, bodies and known stopping points. Profiles
 // are separate, so the same layout can run with unrelated people and goals.
 import type { Point } from '../core/plan.ts'
-import type { Room, Spawn } from '../world/types.ts'
+import type { Room, Spawn, XYZ } from '../world/types.ts'
 import { navigationFor } from '../world/geometry.ts'
 import { furnishHalls, type Pavilion } from './pavilion.ts'
 import type { Trial } from './recordings.ts'
 
-export type Mark = Point & { yaw: number; pitch?: number }
+export type Mark = Point & { yaw: number; pitch?: number; rest?: XYZ }
 export type Setting = {
   title: string
   room: Room
@@ -76,6 +76,8 @@ export function populate(setting: Setting, residents: Person[]): Trial {
       !name.trim() ||
       !mark ||
       ![mark.yaw, mark.pitch ?? 0, mark.x, mark.z].every(Number.isFinite) ||
+      (mark.rest !== undefined &&
+        (!mark.rest || ![mark.rest.x, mark.rest.y, mark.rest.z].every(Number.isFinite))) ||
       !nav.walkable(mark)
     )
       throw Error('Invalid stopping point: ' + name)

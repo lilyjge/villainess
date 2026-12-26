@@ -18,7 +18,13 @@ function series(passing) {
     nearest = Infinity
   for (const people of [cast, qing]) {
     for (let seed = first; seed < first + count; seed++) {
-      const run = new Rounds(people, seed, undefined, process.argv.includes('--hall'))
+      const run = new Rounds(
+        people,
+        seed,
+        undefined,
+        process.argv.includes('--hall') || process.argv.includes('--bench'),
+        process.argv.includes('--bench'),
+      )
       const { world } = run
       world.state.passing = passing
       const bodies = world.state.people

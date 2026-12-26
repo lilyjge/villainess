@@ -30,6 +30,7 @@ from .locomotion import (
 from .mind import PERSON, Turn
 from .model import Model
 from .perspective import INTERPRETATION, PersonalChoice, PerspectiveTurn, recorded_basis
+from .posture import POSTURE, PostureChoice
 from .shared import run
 from .smoke import smoke
 from .social_cases import Script
@@ -160,7 +161,7 @@ def setup(args):
             raise ValueError("Expected a setting")
         scene["setting"] = layout
     else:
-        scene.update(decorate=True, responsive=True, northHall=True)
+        scene.update(decorate=True, responsive=True, northHall=True, bench=True)
     if "setting" in scene or any("knownPlaces" in p or "familiar" in p for p in cast):
         check = subprocess.run(
             ["node", "scripts/check-setting.mjs"],
@@ -188,6 +189,7 @@ def setup(args):
             "coordinated": True,
             "movingScreens": True,
             "facialMovement": True,
+            "seating": getattr(args, "memory", "situated") == "situated",
             "interpretation": getattr(args, "memory", "situated") == "situated",
             "slide": True,
             "pointing": True,
@@ -382,6 +384,9 @@ were only intended.
                         if config["schedule"].get("facialMovement"):
                             session.reply = VisibleChoice
                             session.instructions += FACIAL_MOVEMENT
+                            if config["schedule"].get("seating"):
+                                session.reply = PostureChoice
+                                session.instructions += POSTURE
                 elif config["memory"] == "recent-completions":
                     session.turn_type = CourtTurn
                 else:

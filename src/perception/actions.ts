@@ -16,8 +16,9 @@ export type Request =
   | { action: 'point'; hand: Hand; ticks: number }
   | ({ action: 'point'; hand: Hand; ticks: number } & Aim)
   | ({ action: 'walk' | 'look' } & Aim)
+  | { action: 'sit'; frame: number; uv: UV }
   | { action: 'approach'; frame: number; uv: UV; shortOf: number }
-  | Exclude<Command, Manipulation | { action: 'walk' | 'unsupported' | 'point' }>
+  | Exclude<Command, Manipulation | { action: 'sit' | 'walk' | 'unsupported' | 'point' }>
 
 // Bind an actor once. No world-space hit, borrowed frame, object identifier,
 // action result or physics failure is returned to the requester.
@@ -42,6 +43,8 @@ export function controls(run: Run, depth: Projections, id: string) {
     if (
       request.action !== 'approach' &&
       request.action !== 'slide' &&
+      request.action !== 'sit' &&
+      request.action !== 'stand' &&
       !actions.includes(request.action)
     )
       return { action: 'unsupported', capability: request.action }
@@ -63,6 +66,7 @@ export function controls(run: Run, depth: Projections, id: string) {
           pitch: Math.atan2(1.596 - y, Math.min(r, gap)),
         }
       }
+      if (request.action === 'sit') return { action: 'sit', at: point }
       if (request.action === 'walk') return { action: 'walk', to: { x, z } }
       if (request.action === 'look') return { action: 'look', gaze: bearingTo(p, point) }
       if (request.action === 'point')
@@ -91,6 +95,8 @@ export function controls(run: Run, depth: Projections, id: string) {
       case 'point':
         // The original non-targeted gesture is archived byte for byte.
         return { action: 'point', ticks: request.ticks, hand: request.hand }
+      case 'stand':
+        return { action: 'stand' }
       case 'look':
       case 'turn':
       case 'wait':
@@ -118,7 +124,8 @@ export function controls(run: Run, depth: Projections, id: string) {
       if (!command || !world.enqueue(id, command)) return false
       if (command.action === 'point' && command.toward)
         world.fixate(id, command.toward, command.ticks)
-      if ('at' in command) world.fixate(id, command.at, contactTick + 16)
+      if ('at' in command && command.action !== 'sit')
+        world.fixate(id, command.at, contactTick + 16)
       return true
     },
     cancel: () => world.cancel(id),

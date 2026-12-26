@@ -8,7 +8,7 @@ import type { World } from '../world/world.ts'
 type Pixel = { frame: number; uv: UV }
 type Act =
   | ({ action: 'approach'; shortOf: number } & Pixel)
-  | ({ action: 'look' | 'walk' } & Pixel)
+  | ({ action: 'look' | 'walk' | 'sit' } & Pixel)
   | { action: 'offer'; extend: [number, number, number]; holdSeconds: number; hand: Hand }
   | (HandRequest & Pixel)
   | { action: 'walk'; place: string }
@@ -18,7 +18,7 @@ type Act =
   | { action: 'point'; hand: Hand }
   | { action: 'point'; hand: Hand; frame: number; pointAt: UV }
   | { action: 'bow'; lowerEyes: boolean }
-  | { action: 'wait' | 'speak' | 'resume' | 'discard' | 'continue' }
+  | { action: 'stand' | 'wait' | 'speak' | 'resume' | 'discard' | 'continue' }
   | { action: 'try'; capability: string }
 
 export type Decision = {
@@ -71,6 +71,7 @@ function translate(a: Act, packet: Packet, yaw: number, speech: Voice | null): R
     if (a.action === 'point')
       return { action: 'point', hand: a.hand, frame: a.frame, uv: a.pointAt, ticks: 96 }
     const point = { frame: a.frame, uv: a.uv }
+    if (a.action === 'sit') return { action: 'sit', ...point }
     if (a.action === 'approach') return { action: a.action, ...point, shortOf: a.shortOf }
     if (a.action === 'slide') return { action: a.action, ...point, hand: a.hand, shift: a.shift }
     if (a.action === 'offer') return { action: 'offer', ...point, hand: a.hand }
@@ -96,6 +97,8 @@ function translate(a: Act, packet: Packet, yaw: number, speech: Voice | null): R
       return { action: 'point', ticks: hz, hand: a.hand }
     case 'bow':
       return { action: 'bow', lowerEyes: a.lowerEyes }
+    case 'stand':
+      return { action: 'stand' }
     case 'wait':
       return { action: 'wait', ticks: hz }
     case 'speak':

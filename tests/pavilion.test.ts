@@ -9,7 +9,7 @@ import { court, cast, palacePlaces } from '../src/day/room.ts'
 import { Rounds } from '../src/day/rounds.ts'
 
 test('both new landmarks can be reached from every other place and vice versa', () => {
-  const { setup } = court(cast.slice(0, 1), true, true, true)
+  const { setup } = court(cast.slice(0, 1), true, true, true, true)
   for (const [a, p] of Object.entries(palacePlaces))
     for (const [b, q] of Object.entries(palacePlaces)) {
       if (a === b || (!a.startsWith('North hall') && !b.startsWith('North hall'))) continue
@@ -21,6 +21,10 @@ test('both new landmarks can be reached from every other place and vice versa', 
   const day = new Rounds()
   for (let tick = 0; tick < 700; tick++) day.step()
   assert.ok(distance(day.world.state.people[4], palacePlaces['North hall']) < 0.01)
+  for (let tick = 700; tick < 875; tick++) day.step()
+  assert.equal(day.world.state.people[4].support?.height, 0.45)
+  for (let tick = 875; tick < 1300; tick++) day.step()
+  assert.equal(day.world.state.people[4].support, undefined)
   assert.equal(court().setup.canopies, undefined, 'legacy recording')
 })
 

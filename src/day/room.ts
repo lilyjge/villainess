@@ -71,6 +71,7 @@ export function court(
   decorate = true,
   responsive = true,
   northHall = false,
+  bench = false,
 ): Trial {
   if (!residents.length || residents.length > stations.length)
     throw Error('Choose one to five residents')
@@ -117,11 +118,18 @@ export function court(
     room.courtBounds = { ...hall.bounds, far: north.z - hallDepth }
     for (const side of [-1, 1]) room.tables.push(table(2.75 * side, north.z - 4.02))
   }
+  const landmarks = { ...(northHall ? palacePlaces : places) }
+  if (northHall && bench) {
+    const mark = landmarks['North hall']
+    const rest = { x: mark.x, y: 0.45, z: mark.z - 0.616 }
+    room.tables.push({ x: rest.x, z: rest.z, y: 0, width: 1.65, depth: 0.48, height: rest.y })
+    landmarks['North hall'] = { ...mark, rest }
+  }
   return populate(
     {
       title: 'A day at court',
       room,
-      places: northHall ? palacePlaces : places,
+      places: landmarks,
       ...(northHall ? { pavilions: [north] } : {}),
       stations: stations.map((_, i) => ({
         id: 'resident-' + i,
@@ -145,6 +153,7 @@ type DayScene = {
   passing?: boolean
   timedOffers?: boolean
   northHall?: boolean
+  bench?: boolean
 }
 export function dayScene({
   setting,
@@ -156,10 +165,13 @@ export function dayScene({
   passing,
   timedOffers,
   northHall,
+  bench,
 }: DayScene) {
   const cast = profiles(residents)
   if (setting && !setting.room?.floor) throw Error('A custom setting needs explicit floor bounds')
-  const trial = setting ? populate(setting, cast) : court(cast, !!decorate, !!responsive, northHall)
+  const trial = setting
+    ? populate(setting, cast)
+    : court(cast, !!decorate, !!responsive, northHall, bench)
   if (pacedSpeech) trial.setup.pacedSpeech = true
   if (voiceMemory) trial.setup.voiceMemory = true
   if (passing) trial.setup.passing = true

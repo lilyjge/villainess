@@ -49,6 +49,8 @@ await visualWorker(async (page) => {
     take('north-room', 700, 3.17, 0.42, 0.11, 0, 0.3, 0, false, true)
     take('north-portrait', 700, 0.68, -0.4, 0.04, 0, 0.03, 0)
     take('north-plan', 700, 7.4, 0.06, 0.94, 0, 0, 0)
+    take('north-seated', 855, 1.85, 0.72, 0.13, 0.07, -0.07, 0.04, false, true)
+    take('north-rising', 1063, 2.19, 1.07, 0.17, 0, 0, 0)
     return { shots, summary }
   })
   for (const [key, data] of Object.entries(shots))

@@ -155,6 +155,16 @@ export class Habit {
         },
         look(),
       )
+    } else if (target.rest && distance(p, target) < 0.08) {
+      this.activity = 'Resting at ' + this.destination.toLowerCase()
+      issue(
+        { action: 'sit', at: target.rest },
+        wait(85),
+        look(this.random() - 0.5, 0.05 + this.random() * 0.12),
+        wait(112 + Math.floor(this.random() * 148)),
+        look(),
+        { action: 'stand' },
+      )
     } else {
       this.activity = 'Pausing at ' + this.destination.toLowerCase()
       issue(
@@ -178,7 +188,13 @@ export class Rounds {
   world: World
   minds: Habit[]
   private trial
-  constructor(residents: Routine[] = cast, seed = 109, setting?: Setting, northHall = true) {
+  constructor(
+    residents: Routine[] = cast,
+    seed = 109,
+    setting?: Setting,
+    northHall = true,
+    bench = northHall,
+  ) {
     this.trial = dayScene({
       residents,
       setting,
@@ -189,6 +205,7 @@ export class Rounds {
       passing: true,
       timedOffers: true,
       northHall,
+      bench,
     })
     this.world = new World(this.trial.setup)
     this.minds = residents.map(

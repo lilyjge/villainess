@@ -1,5 +1,5 @@
 import type { World } from '../world/world.ts'
-import type { Event, State } from '../world/types.ts'
+import type { Event, State, XYZ } from '../world/types.ts'
 import { hz } from '../core/gait.ts'
 import { Sensors, type Familiar, type Vision } from './sensors.ts'
 import { Attention, type Focus, type Sample, type Selection } from './attention.ts'
@@ -8,7 +8,9 @@ import { encode } from './adapter.ts'
 
 export type Profile = {
   context: Context
-  destinations?: Readonly<Record<string, { x: number; z: number; yaw?: number; pitch?: number }>>
+  destinations?: Readonly<
+    Record<string, { x: number; z: number; yaw?: number; pitch?: number; rest?: XYZ }>
+  >
   familiar?: Familiar
   focus?: Focus
   // A fixed offset within the sampling period can spread GPU work. Never

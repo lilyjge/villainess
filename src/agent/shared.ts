@@ -1,6 +1,7 @@
 import type { Trial } from '../content/recordings.ts'
 import type { Eyes } from '../perception/eyes.ts'
 import { begin } from '../review.ts'
+import { seatTicks } from '../world/posture.ts'
 import { hz, type State } from '../world/types.ts'
 import { clockStep, collect, type PrivateSample } from './continuous.ts'
 import { activityRef } from './pending.ts'
@@ -16,6 +17,7 @@ export type Window = {
   approach?: boolean
   coordinated?: boolean
   slide?: boolean
+  seating?: boolean
 }
 type Route = { seat: number; serial: number; decision: number }
 type Arrival = Route & Dispatch & { activity: string | null; kind: 'open' | 'view' }
@@ -37,6 +39,7 @@ export function openShared(
     approach = false,
     coordinated = false,
     slide = false,
+    seating = false,
   }: Window,
 ) {
   if (
@@ -96,6 +99,7 @@ export function openShared(
   function describe(packet: Dispatch['packet']) {
     if (slide) packet.actions = [...packet.actions, 'slide']
     if (approach) packet.actions = [...packet.actions, 'approach']
+    if (seating) packet.actions = [...packet.actions, 'sit', 'stand']
     return packet
   }
 
@@ -194,6 +198,7 @@ export function openShared(
             !a.route &&
             (a.closed || next >= decisionTicks) &&
             !a.body.active &&
+            (!a.body.support || a.body.support.descent === seatTicks) &&
             !a.body.fixation &&
             !a.body.utterance &&
             !a.body.expression &&
