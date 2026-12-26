@@ -100,7 +100,7 @@ export class Stage extends Architecture {
       if (p.rail) this.screens[i].position.set(p.x, p.y, p.z)
     })
     s.items.forEach((item, i) => {
-      this.loads[i].position.copy(itemBase(item, this.rigs))
+      this.loads[i].position.copy(itemBase(item, this.rigs, s.items))
       this.surfaces[i]?.draw(item)
     })
     if (!s.floor) this.petals.tick(s.tick / hz)

@@ -4,6 +4,7 @@ import { clearance, crosses, ease, mix } from '../core/plan.ts'
 import { fitsOn, supports, loadAbove } from './loads.ts'
 import { approach, covered, touch } from './contact.ts'
 import {
+  itemVolume,
   clearVolume,
   footprint,
   onGround,
@@ -48,7 +49,7 @@ export function movePanel(s: State, body: Body, cmd: Manipulation, emit: Emit): 
     obstructsSeated(s, span) ||
     s.people.some((p) => crosses(p, p, footprint(span, clearance))) ||
     s.items.some((i) => {
-      const shape = resting(i)
+      const shape = itemVolume(s, i)
       return shape && overlaps(span, shape)
     })
   ) {

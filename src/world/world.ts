@@ -14,6 +14,7 @@ import { startWriting, unfinished, validLine, validMedium, validWriting, write }
 import { atEase, validWork, exert, comfort } from './effort.ts'
 import { feetReady, standing, stepFeet, validFeet } from './footing.ts'
 import { carryThrough, turnLead } from './carriage.ts'
+import { advanceHands, validHands } from './cargo.ts'
 import { supports } from './loads.ts'
 import { moveSlide, movePanel } from './slide.ts'
 import { headEnd, validHead, type HeadRequest } from './head.ts'
@@ -22,7 +23,7 @@ import { findSeat, seatClear, validSupport } from './seat.ts'
 import { adjust, prepareBend, recover, validBend } from './bend.ts'
 import { seatTicks, torso } from './posture.ts'
 import { aroundContact, validEncounters, anticipate, stalled } from './passing.ts'
-import { contact, indicate, moveLid } from './contact.ts'
+import { contact, indicate, moveLid, touch } from './contact.ts'
 import { prepare, remainder, type Move, type Order, type Queued } from './sequence.ts'
 import { canStart, validTiming } from './turns.ts'
 import { validEar } from './masking.ts'
@@ -277,6 +278,7 @@ export class World {
       (s.turnTaking !== undefined &&
         (typeof s.turnTaking !== 'boolean' ||
           (s.turnTaking && (!s.pacedSpeech || !s.competingSpeech)))) ||
+      (s.carryLoads !== undefined && typeof s.carryLoads !== 'boolean') ||
       (s.contactRoutes !== undefined && typeof s.contactRoutes !== 'boolean') ||
       (s.followHand !== undefined && typeof s.followHand !== 'boolean') ||
       (s.lowReach !== undefined && typeof s.lowReach !== 'boolean') ||
@@ -338,13 +340,16 @@ export class World {
         !Number.isFinite(item.grip) ||
         item.kg <= 0 ||
         item.grip <= 0 ||
-        ('owner' in l && held(s, this.body(l.owner), l.hand) !== item) ||
+        ('at' in l && 'loadOffset' in l) ||
+        ('owner' in l &&
+          l.loadOffset === undefined &&
+          held(s, this.body(l.owner), l.hand) !== item) ||
         (b && (!validPoint(b) || !Number.isFinite(b.y) || !spaceFree(s, b, item)))
       )
         throw new Error('Invalid item or location')
       ids.add(item.id)
     }
-    if (!supports(s)) throw new Error('Invalid item or location')
+    if (!supports(s) || !validHands(s)) throw new Error('Invalid item or location')
   }
   private emit: Emit = (body, change) => {
     this.events.push({ tick: this.state.tick, actor: body.id, ...structuredClone(change) })
@@ -648,6 +653,9 @@ export class World {
     const a = p.active!,
       dest = a.path[0]
     const from = { x: p.x, z: p.z }
+    const prior = p.steady
+      ? { ...from, yaw: p.yaw, stride: p.stride, motion: p.motion, turn: p.turn }
+      : undefined
     let attempt: Point | undefined
     const { blocked, arrived, footfall, diff } = advanceGait(p, 1 / hz, steer?.yaw ?? yaw, {
       dest: steer ? { x: p.x + Math.sin(steer.yaw), z: p.z + Math.cos(steer.yaw) } : dest,
@@ -662,6 +670,15 @@ export class World {
         )
       },
     })
+    if (prior) {
+      const resistance = advanceHands(this.state, p, true)
+      if (resistance) {
+        Object.assign(p, prior)
+        touch(p, resistance, this.emit, 0.6)
+        this.fail(p, 'blocked motion')
+        return false
+      }
+    }
     const to = { x: p.x, z: p.z }
     this.emit(p, { kind: 'move', to, yaw: p.yaw })
     if (blocked) {
@@ -900,7 +917,19 @@ export class World {
       }
       if (action !== 'walk' && action !== 'turn' && (action !== 'sit' || p.support))
         advanceGait(p, 1 / hz, p.yaw)
-      if (p.active && this.act(p)) {
+      const finished = p.active && this.act(p)
+      const stopped = p.steady && advanceHands(this.state, p)
+      const command = p.active?.command
+      if (
+        stopped &&
+        command &&
+        (('hand' in command && command.hand === stopped) ||
+          command.action === 'sit' ||
+          p.active?.bend)
+      ) {
+        touch(p, stopped, this.emit, 0.6)
+        this.fail(p, 'blocked motion')
+      } else if (finished && p.active) {
         p.active = null
         p.revision++
         this.emit(p, { kind: 'finish' })

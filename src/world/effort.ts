@@ -1,6 +1,6 @@
 import { angle, clamp, distance } from '../core/plan.ts'
 import { hz, speed, tau } from '../core/gait.ts'
-import { held } from './geometry.ts'
+import { handMass } from './geometry.ts'
 import { seatTicks } from './posture.ts'
 import { contactTick, type Body, type Hand, type State } from './types.ts'
 
@@ -22,7 +22,7 @@ export function validWork(w: Work | undefined) {
 // weight. Compare mass with the individual's capacity, not an object class.
 function arm(s: State, p: Body, hand: Hand) {
   const work = p.work!
-  const force = clamp((held(s, p, hand)?.kg ?? 0) / p.lift)
+  const force = clamp(handMass(s, p, hand) / p.lift)
   const a = p.active
   const command = a?.command
   const extended =

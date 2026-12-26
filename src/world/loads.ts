@@ -15,20 +15,33 @@ export function fitsOn(base: Box, load: Box) {
 }
 
 type Test = { item: Item; box: Box }
-export function supports(room: Room, proposed?: Test) {
+export function supports(room: Room, proposed?: Test | Map<Item, Box>) {
+  const boxes = new Map<Item, Box>()
+  const roots = new Set<Item>()
+  for (const item of room.items) {
+    const box =
+      (proposed instanceof Map
+        ? proposed.get(item)
+        : item === proposed?.item
+          ? proposed.box
+          : null) ?? resting(item)
+    if (!box) continue
+    boxes.set(item, box)
+    if (supported(room, box)) roots.add(item)
+    else if (!clearVolume(room, box)) return null
+  }
+  return stack(boxes, roots)
+}
+
+// The same tests apply to a pile standing on furniture and a pile moving
+// with a hand. Only the source of support under the bottom piece changes.
+export function stack(boxes: Map<Item, Box>, roots: ReadonlySet<Item>) {
   const base = new Map<Item, Item>()
   const mass = new Map<Item, number>()
-  const boxes = new Map<Item, Box>()
-  for (const item of room.items) {
-    const box = item === proposed?.item ? proposed.box : resting(item)
-    if (box) boxes.set(item, box)
-  }
+  const items = [...boxes.keys()]
   for (const [item, box] of boxes) {
-    if (supported(room, box)) continue
-    if (!clearVolume(room, box)) return null
-    const carrier = room.items.find(
-      (i) => i !== item && i.bearingKg && boxes.has(i) && fitsOn(boxes.get(i)!, box),
-    )
+    if (roots.has(item)) continue
+    const carrier = items.find((i) => i !== item && i.bearingKg && fitsOn(boxes.get(i)!, box))
     if (!carrier) return null
     base.set(item, carrier)
   }

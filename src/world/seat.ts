@@ -9,7 +9,7 @@ import {
   contains,
   obstructs,
   overlaps,
-  resting,
+  itemVolume,
   seatedVolume,
   throughWall,
   top,
@@ -59,7 +59,7 @@ export function seatClear(s: State, p: Body, height: number): Failure | null {
   if (!clearVolume(s, volume)) return 'obstruction'
   if (
     s.items.some((i) => {
-      const b = resting(i)
+      const b = itemVolume(s, i)
       return b && overlaps(b, volume)
     })
   )

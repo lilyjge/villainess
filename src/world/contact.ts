@@ -1,9 +1,12 @@
-import { supports, topsAt, underPressure, loadAbove } from './loads.ts'
+import { assembly, freeHand, holdLevel, mass, sameGrip, type Pieces } from './cargo.ts'
+import { stack, supports, topsAt, underPressure, loadAbove } from './loads.ts'
 import { aimGrip } from './bend.ts'
-import { torso } from './posture.ts'
+import { torso, shoulderAt } from './posture.ts'
 import { clearance, crosses, distance } from '../core/plan.ts'
 import {
   atGrip,
+  itemVolume,
+  handMass,
   clearVolume,
   contains,
   footprint,
@@ -59,24 +62,44 @@ function anchor(body: Body, item: Item, at: XYZ, b: Box) {
   } else item.anchor = { x: at.x - b.x, y: at.y - b.y, z: at.z - b.z }
 }
 
-function transfer(body: Body, item: Item, to: Location, emit: Emit) {
+// Transfer exactly one grip. The supported pieces travel with it and
+// keep individual locations in the evidence ledger, without extra grasps.
+function transfer(body: Body, item: Item, to: Location, emit: Emit, pieces?: Pieces) {
   const from = item.location
   item.location = to
   emit(body, { kind: 'transfer', item: item.id, from, to })
+  if (pieces && pieces.size > 1) {
+    const root = pieces.get(item)!
+    if ('owner' in to) holdLevel(body, to.hand, root, item)
+    for (const [piece, b] of pieces) {
+      if (piece === item) continue
+      const prior = piece.location
+      const next: Location =
+        'at' in to
+          ? { at: { x: b.x, y: b.y, z: b.z } }
+          : { ...to, loadOffset: { x: b.x - root.x, y: b.y - root.y, z: b.z - root.z } }
+      piece.location = next
+      emit(body, { kind: 'transfer', item: piece.id, from: prior, to: next, via: item.id })
+    }
+  }
   if ('owner' in to) {
     body.last = 'grasp'
-    touch(body, to.hand, emit, Math.min(1, 0.35 + item.kg / body.lift), true)
+    touch(
+      body,
+      to.hand,
+      emit,
+      Math.min(1, 0.35 + (pieces ? mass(pieces) : item.kg) / body.lift),
+      true,
+    )
   } else {
     body.last = 'release'
-    if ('owner' in from) touch(body, from.hand, emit, 0)
+    if ('owner' in from) {
+      freeHand(body, from.hand)
+      touch(body, from.hand, emit, 0)
+    }
   }
 }
 
-function shoulderAt(p: Body, hand: Hand) {
-  const at = torso(p, p.bend ? 1.37 : 1.35),
-    side = hand === 'left' ? 0.123 : -0.123
-  return { x: at.x + Math.cos(p.yaw) * side, y: at.y, z: at.z - Math.sin(p.yaw) * side }
-}
 export function approach(
   s: State,
   body: Body,
@@ -136,7 +159,7 @@ export function indicate(s: State, body: Body, hand: Hand, toward: XYZ): Failure
     if ([...s.tables, ...s.cases].some((b) => obstructs(shoulder, at, b))) continue
     if (
       s.items.some((i) => {
-        const b = resting(i)
+        const b = itemVolume(s, i)
         return b && obstructs(shoulder, at, b)
       })
     )
@@ -178,7 +201,13 @@ function operate(s: State, body: Body, cmd: Manipulation, emit: Emit): Failure |
     if (door.open === open) return null
     if (
       !open &&
-      (obstructsSeated(s, door) || s.people.some((p) => crosses(p, p, footprint(door, clearance))))
+      (obstructsSeated(s, door) ||
+        (s.carryLoads &&
+          s.items.some((i) => {
+            const b = itemVolume(s, i)
+            return b && overlaps(door, b)
+          })) ||
+        s.people.some((p) => crosses(p, p, footprint(door, clearance))))
     )
       return 'obstruction'
     door.open = open
@@ -205,7 +234,7 @@ export function moveLid(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
   let limit = 0
   if (!open)
     for (const item of s.items) {
-      const b = resting(item)
+      const b = itemVolume(s, item)
       if (b) limit = Math.max(limit, stopAngle(c, b))
     }
   c.angle = open ? Math.min(goal, c.angle + step) : Math.max(limit, c.angle - step)
@@ -223,25 +252,39 @@ export function moveLid(s: State, body: Body, cmd: Manipulation, emit: Emit): Fa
   return null
 }
 
-function canGrip(body: Body, item: Item) {
-  return item.grip <= body.span && item.kg <= body.lift
+function canGrip(body: Body, item: Item, kg = item.kg) {
+  return item.grip <= body.span && kg <= body.lift + 1e-9
 }
 
-function clearOffer(s: State, giver: Body, item: Item, b: Box) {
-  if (b.y < 0 || !clearVolume(s, b) || !spaceFree(s, b, item)) return false
-  for (const p of s.people) {
-    if (overlaps(b, { x: p.x, z: p.z, y: 0, width: 0.32, height: 1.68, depth: 0.28 })) return false
-    const c = p.active?.command
-    if (
-      p === giver ||
-      c?.action !== 'offer' ||
-      !p.active?.committed ||
-      p.active.released !== undefined
-    )
-      continue
-    const other = held(s, p, c.hand)
-    if (other && overlaps(b, atGrip(other, c.at))) return false
+function clearOffer(s: State, giver: Body, pieces: Pieces) {
+  const group = new Set(pieces.keys())
+  for (const [item, b] of pieces) {
+    if (b.y < 0 || !clearVolume(s, b) || !spaceFree(s, b, item, group)) return false
+    for (const p of s.people) {
+      if (overlaps(b, { x: p.x, z: p.z, y: 0, width: 0.32, height: 1.68, depth: 0.28 }))
+        return false
+      const c = p.active?.command
+      if (
+        p === giver ||
+        c?.action !== 'offer' ||
+        !p.active?.committed ||
+        p.active.released !== undefined
+      )
+        continue
+      const other = held(s, p, c.hand)
+      if (other)
+        for (const box of assembly(s, other, atGrip(other, c.at)).values())
+          if (overlaps(b, box)) return false
+    }
   }
+  return true
+}
+
+function accessible(body: Body, hand: Hand, at: XYZ, target: Item, all: Pieces) {
+  if (all.size <= 1) return true
+  const shoulder = shoulderAt(body, hand)
+  for (const [other, b] of all)
+    if (other !== target && (contains(b, at, tolerance) || obstructs(shoulder, at, b))) return false
   return true
 }
 
@@ -261,7 +304,9 @@ export function contact(
   const failure = approach(
     s,
     body,
-    body.bend && action === 'place' ? { hand, at: aimGrip(s, body, cmd) } : cmd,
+    (body.bend || body.steady?.[hand]) && action === 'place'
+      ? { hand, at: aimGrip(s, body, cmd) }
+      : cmd,
   )
   if (failure) {
     if (failure === 'blocked motion') touch(body, hand, emit, 0.45)
@@ -269,7 +314,12 @@ export function contact(
   }
   if (action === 'open' || action === 'close') return operate(s, body, cmd, emit)
   if (action === 'offer') {
-    if (cmd.holdTicks !== undefined && load && !clearOffer(s, body, load, atGrip(load, at))) {
+    if (
+      !sameGrip(body, hand, at) ||
+      (cmd.holdTicks !== undefined &&
+        load &&
+        !clearOffer(s, body, assembly(s, load, atGrip(load, at))))
+    ) {
       touch(body, hand, emit, 0.45)
       return 'blocked motion'
     }
@@ -285,30 +335,56 @@ export function contact(
         approach(s, giver, offer)
       )
         continue
-      const item = held(s, giver, offer.hand)
-      if (!item) continue
-      const box = atGrip(item, offer.at)
+      const offered = held(s, giver, offer.hand)
+      if (!offered || !sameGrip(giver, offer.hand, offer.at)) continue
+      const assemblyBox = atGrip(offered, offer.at)
+      const all = assembly(s, offered, assemblyBox)
+      let item = offered,
+        box = assemblyBox
+      let pieces = all
       if (offer.holdTicks !== undefined) {
         const age = s.tick - giver.active.start
-        if (
-          age <= contactTick ||
-          age >= contactTick + offer.holdTicks ||
-          !contains(box, at, tolerance)
-        )
-          continue
-        if (!clearOffer(s, giver, item, box)) return 'blocked motion'
+        if (age <= contactTick || age >= contactTick + offer.holdTicks) continue
+        // One can take the offered surface or lift an accessible piece
+        // from it. Nothing moves on a refusal or a miss.
+        const hit = [...all].find(([, b]) => contains(b, at, tolerance))
+        if (!hit) continue
+        ;[item, box] = hit
+        if (item !== offered) {
+          const tree = stack(all, new Set([offered]))
+          if (!tree) return 'obstruction'
+          pieces = new Map([...loadAbove(tree, item)].map((child) => [child, all.get(child)!]))
+        }
+        if (!accessible(body, hand, at, item, all)) {
+          touch(body, hand, emit, 0.48)
+          return 'obstruction'
+        }
+        if (!clearOffer(s, giver, all)) return 'blocked motion'
       } else if (Math.hypot(distance(offer.at, at), offer.at.y - at.y) > 0.055) continue
-      if (!canGrip(body, item)) return 'grip'
+      if (!canGrip(body, item, mass(pieces))) return 'grip'
       if (offer.holdTicks !== undefined) {
         // Preserve the base as the object changes hands. Each person may
         // take a different part of the same object.
         anchor(body, item, at, box)
-        if (shaft(item)) giver.active.shaft = item.width
-        giver.active.released = s.tick
+        if (shaft(item) && item === offered) giver.active.shaft = item.width
+        if (item === offered) giver.active.released = s.tick
       }
-      transfer(body, item, { owner: body.id, hand }, emit)
-      touch(giver, offer.hand, emit, 0)
-      giver.last = 'release'
+      transfer(body, item, { owner: body.id, hand }, emit, pieces)
+      if (item === offered) {
+        freeHand(giver, offer.hand)
+        touch(giver, offer.hand, emit, 0)
+        giver.last = 'release'
+      } else {
+        if (all.size - pieces.size === 1) freeHand(giver, offer.hand)
+        touch(
+          giver,
+          offer.hand,
+          emit,
+          Math.min(1, 0.35 + handMass(s, giver, offer.hand) / giver.lift),
+          true,
+        )
+        giver.last = 'contact'
+      }
       giver.revision++
       return null
     }
@@ -325,13 +401,18 @@ export function contact(
     if (s.lowReach) planes.push(0)
     const base = { ...at, y: planes.find((y) => Math.abs(at.y - y) <= tolerance) ?? at.y }
     const b = { ...load, ...base }
-    if (covered(s, base, b.depth, b.height) || !spaceFree(s, b, load)) return 'blocked motion'
-    const tree = supports(s, { item: load, box: b })
+    if (!sameGrip(body, hand, aimGrip(s, body, cmd))) return 'blocked motion'
+    const pieces = assembly(s, load, b)
+    const members = new Set(pieces.keys())
+    for (const [item, box] of pieces)
+      if (covered(s, box, box.depth, box.height) || !spaceFree(s, box, item, members))
+        return 'blocked motion'
+    const tree = supports(s, pieces)
     if (!tree) return 'no support'
     if (underPressure(s, tree, load)) return 'obstruction'
     if (shaft(load)) body.active!.shaft = load.width
     body.active!.grip = load.anchor ?? { x: 0, y: load.height, z: 0 }
-    transfer(body, load, { at: base }, emit)
+    transfer(body, load, { at: base }, emit, pieces)
     emit(body, { kind: 'noise', sound: 'knock', at: base })
     return null
   }
@@ -358,7 +439,7 @@ export function contact(
   if (
     !tree ||
     underPressure(s, tree, item) ||
-    (cmd.action !== 'slide' && loadAbove(tree, item).size > 1)
+    (!s.carryLoads && cmd.action !== 'slide' && loadAbove(tree, item).size > 1)
   ) {
     touch(body, hand, emit, 0.58)
     return 'obstruction'
@@ -373,11 +454,18 @@ export function contact(
     body.active!.slide = { item: item.id, origin: { x: b.x, y: b.y, z: b.z }, progress: 0 }
     return null
   }
-  if (!canGrip(body, item)) {
+  const pieces: Pieces = new Map(
+    [...loadAbove(tree, item)].map((other) => [other, resting(other)!]),
+  )
+  if (!accessible(body, hand, at, item, pieces)) {
+    touch(body, hand, emit, 0.48)
+    return 'obstruction'
+  }
+  if (!canGrip(body, item, mass(pieces))) {
     touch(body, hand, emit, 0.38)
     return 'grip'
   }
   anchor(body, item, at, b)
-  transfer(body, item, { owner: body.id, hand }, emit)
+  transfer(body, item, { owner: body.id, hand }, emit, pieces)
   return null
 }

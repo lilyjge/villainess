@@ -57,6 +57,16 @@ export function entries(tape: Tape) {
       if (e.kind !== 'transfer' && !((e.kind === 'shift' || e.kind === 'mark') && e.first)) continue
       const item = a.items.find((p) => p.id === e.item)!
       const seat = a.people.findIndex((p) => p.id === e.actor)
+      if (e.kind === 'transfer' && e.via) {
+        const root = a.items.find((i) => i.id === e.via)!
+        list.push({
+          seat,
+          tick: e.tick,
+          kind: 'contact',
+          words: item.label + ' · moved with ' + root.label,
+        })
+        continue
+      }
       const verb =
         e.kind === 'mark'
           ? 'Wrote'

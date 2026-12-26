@@ -99,7 +99,7 @@ export class Practice {
       const e = events[i]
       if (e.actor !== p.id) continue
       if (e.kind === 'fail') this.report(e.why)
-      else if (e.kind === 'transfer')
+      else if (e.kind === 'transfer' && !e.via)
         this.report('at' in e.to ? 'set down' : e.to.owner === p.id ? 'picked up' : 'released')
       else if (e.kind === 'door') this.report(e.open ? 'opened' : 'closed')
       else if (e.kind === 'mark' && e.first) this.report('writing')

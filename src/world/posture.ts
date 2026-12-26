@@ -2,6 +2,7 @@
 // timed transfer drives the rig and the position of the head and shoulders.
 import { ease } from '../core/plan.ts'
 import type { Point } from '../core/plan.ts'
+import type { Body, Hand } from './types.ts'
 
 export const seatTicks = 90
 export const seatBack = 0.54
@@ -35,6 +36,12 @@ export function crouch(weight: number) {
     chest: 1.09 * weight + 0.464 * lead,
     neck: 0.57 * weight + 0.174 * lead,
   }
+}
+
+export function shoulderAt(p: Body, hand: Hand) {
+  const at = torso(p, p.bend ? 1.37 : 1.35),
+    side = hand === 'left' ? 0.123 : -0.123
+  return { x: at.x + Math.cos(p.yaw) * side, y: at.y, z: at.z - Math.sin(p.yaw) * side }
 }
 
 export function torso(p: Point & { yaw: number; support?: Support; bend?: number }, y: number) {

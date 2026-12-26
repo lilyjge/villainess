@@ -2,7 +2,7 @@ import { Listening } from './listening.ts'
 import { orderOf } from '../world/sequence.ts'
 import { seatTicks } from '../world/posture.ts'
 import { feltWork } from '../world/effort.ts'
-import { held } from '../world/geometry.ts'
+import { handMass } from '../world/geometry.ts'
 import { contactTick } from '../world/types.ts'
 import type { Body, Command, Event, Hand, State } from '../world/types.ts'
 import { hear, type Familiar } from '../world/acoustics.ts'
@@ -21,8 +21,8 @@ function activity(c?: Pick<Command, 'action'>): Self['activity'] {
 function proprioception(s: State, p: Body): Self {
   const exertion = feltWork(p.work)
   const load = (hand: Hand) => {
-    const item = held(s, p, hand)
-    return !item ? 'empty' : item.kg > p.lift * 0.5 ? 'heavy load' : 'light load'
+    const kg = handMass(s, p, hand)
+    return !kg ? 'empty' : kg > p.lift * 0.5 ? 'heavy load' : 'light load'
   }
   const a = p.active,
     c = a?.command,

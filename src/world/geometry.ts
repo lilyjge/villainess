@@ -81,6 +81,16 @@ export function obstacleAtStep(s: State, actor: Point, to: Point) {
 }
 export function blocksStep(s: State, actor: Body, to: Point) {
   if (obstacleAtStep(s, actor, to)) return true
+  if (
+    s.carryLoads &&
+    s.items.some((i) => {
+      const l = i.location
+      if (!('owner' in l) || l.owner === actor.id || l.loadOffset) return false
+      const b = carriedBox(s, i)
+      return b && b.y < 1.68 && crosses(actor, to, footprint(b, 0.16))
+    })
+  )
+    return true
   // Sweep the leg of this tick against each occupied disc. Earlier moves have
   // already committed in stable seat order. Never tunnel through a waiting body.
   const crowded = (other: Point) => segmentDistance(actor, to, other) < clearance * 2
@@ -131,8 +141,43 @@ export function bearingTo(p: Body, point: XYZ) {
 
 export function held(room: Room, body: Body, hand: Hand) {
   return room.items.find(
-    ({ location: l }) => 'owner' in l && l.owner === body.id && l.hand === hand,
+    ({ location: l }) =>
+      'owner' in l && l.owner === body.id && l.hand === hand && l.loadOffset === undefined,
   )
+}
+
+// Furniture contacts and hand contacts share the same boxes. A loose
+// prop with no simulated grip trajectory still follows the rig.
+export function itemVolume(room: Room, item: Item) {
+  return (
+    resting(item) ?? (room.carryLoads && 'people' in room ? carriedBox(room as State, item) : null)
+  )
+}
+export function carriedBox(s: State, item: Item): Box | null {
+  const l = item.location
+  if (!('owner' in l)) return null
+  const p = s.people.find((person) => person.id === l.owner)
+  const at = p?.steady?.[l.hand]
+  if (!p || !at) return null
+  const root = l.loadOffset ? held(s, p, l.hand) : item
+  if (!root) return null
+  const b = atGrip(root, at)
+  return l.loadOffset ? offsetBox(item, b, l.loadOffset) : b
+}
+export function offsetBox(item: Item, base: XYZ, offset: XYZ): Box {
+  const { width, depth, height } = item
+  return { width, depth, height, x: base.x + offset.x, y: base.y + offset.y, z: base.z + offset.z }
+}
+export function handMass(s: State, body: Body, hand: Hand) {
+  const root = held(s, body, hand)
+  if (!root) return 0
+  if (!body.steady?.[hand]) return root.kg
+  let mass = root.kg
+  for (const item of s.items) {
+    const l = item.location
+    if ('owner' in l && l.owner === body.id && l.hand === hand && l.loadOffset) mass += item.kg
+  }
+  return mass
 }
 
 export function resting(item: Item): Box | null {
@@ -302,7 +347,7 @@ export function spaceFree(room: Room, b: Box, except: Item, moving?: ReadonlySet
     ) &&
     !obstructsSeated(room, b) &&
     !room.items.some((i) => {
-      const other = resting(i)
+      const other = itemVolume(room, i)
       return i !== except && !moving?.has(i) && other && overlaps(b, other)
     })
   )

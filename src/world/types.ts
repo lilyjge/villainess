@@ -25,7 +25,9 @@ export type XYZ = Point & { y: number }
 export type Size = { width: number; depth: number; height: number }
 export type Box = XYZ & Size // horizontal centre, y at the bottom
 export type Hand = 'left' | 'right'
-export type Location = { at: XYZ } | { owner: string; hand: Hand }
+// Only the bottom item is gripped. The other pieces keep their own
+// identity at fixed offsets from its base while the hand keeps it level.
+export type Location = { at: XYZ } | { owner: string; hand: Hand; loadOffset?: XYZ }
 export type Item = Size & {
   id: string
   label: string
@@ -72,6 +74,7 @@ export type Room = {
   lowReach?: boolean
   followHand?: boolean
   contactRoutes?: boolean
+  carryLoads?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -191,6 +194,7 @@ export type Body = Required<Spawn> &
       hand?: Hand
       motion?: { tick: number; velocity: XYZ }
     }
+    steady?: Partial<Record<Hand, XYZ>> // achieved grip on a loaded surface
     revision: number
     active: Active | null
     bend?: number // current depth shared by sensors, contacts and rig
@@ -229,7 +233,7 @@ export type Change =
   | { kind: 'gaze'; gaze: Gaze }
   | { kind: 'expression'; face: Expression }
   | { kind: 'gesture'; head: HeadRequest }
-  | { kind: 'transfer'; item: string; from: Location; to: Location }
+  | { kind: 'transfer'; item: string; from: Location; to: Location; via?: string }
   | { kind: 'shift'; item: string; from: { at: XYZ }; to: { at: XYZ }; first: boolean }
   | { kind: 'mark'; item: string; glyph: Glyph; first: boolean }
   | { kind: 'lid'; angle: number; at: XYZ }

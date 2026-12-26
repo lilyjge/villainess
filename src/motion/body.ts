@@ -132,6 +132,15 @@ export function poseBody(rig: Rig, s: State, p: Body) {
       shaft: width && closing > 0 ? { diameter: width, weight: closing } : undefined,
     }
   }
+  // Resolve the sim's last achieved grip even when a higher layer
+  // blocked a motion, an action was cancelled or time was scrubbed.
+  if (p.steady)
+    for (const hand of hands) {
+      const at = p.steady[hand]
+      if (!at) continue
+      const target = v(at.x - p.x, at.y, at.z - p.z).applyAxisAngle(up, -p.yaw)
+      arms[suffix(hand)] = { target, weight: 1, pinch: 1, point: false }
+    }
   // A short onset, changing syllable rhythm and a closed mouth at the end.
   // These curves are evaluated from the original tick even after a seek.
   const ageSeconds = (s.tick - (p.speechFrom ?? s.tick)) / hz
@@ -195,9 +204,18 @@ export function poseBody(rig: Rig, s: State, p: Body) {
   return { lower, head }
 }
 
-export function itemBase(item: Item, rigs: Map<string, Rig>) {
+export function itemBase(item: Item, rigs: Map<string, Rig>, items?: Item[]): ReturnType<typeof v> {
   const l = item.location
   if ('at' in l) return v(l.at.x, l.at.y, l.at.z)
+  if (l.loadOffset) {
+    const root = items?.find(
+      ({ location: b }) =>
+        'owner' in b && b.owner === l.owner && b.hand === l.hand && !b.loadOffset,
+    )
+    if (!root) throw Error('Missing held support')
+    const d = l.loadOffset
+    return itemBase(root, rigs, items).add(v(d.x, d.y, d.z))
+  }
   const grip = anchor(item)
   return rigs
     .get(l.owner)!
