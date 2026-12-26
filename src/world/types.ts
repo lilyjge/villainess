@@ -40,6 +40,7 @@ export type Room = {
   westRooms?: boolean
   responsive?: boolean
   pacedSpeech?: boolean
+  voiceMemory?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]

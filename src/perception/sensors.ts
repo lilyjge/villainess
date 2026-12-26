@@ -73,7 +73,7 @@ export class Sensors {
       if (sound && e.kind === 'word') this.listening.receive(e.actor, sound, phrases)
       else if (sound) observations.push(sound)
     }
-    this.listening.advance(s.tick, phrases)
+    this.listening.advance(s, phrases)
     observations.push(...phrases)
     const body = proprioception(s, p)
     const signature = JSON.stringify({ ...body, tick: 0 })

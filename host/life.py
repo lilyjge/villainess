@@ -23,7 +23,7 @@ def words(value):
 FIELDS = {
     "sight": {"frame", "width", "height", "png"},
     "body": {"activity", "hands", "last", "paused", "speaking"},
-    "hearing": {"sound", "bearing", "strength", "words", "speaker"},
+    "hearing": {"sound", "bearing", "strength", "words", "speaker", "similarVoiceAt"},
     "touch": {"site", "direction", "strength"},
     "cold": {"strength"},
 }

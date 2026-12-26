@@ -6,13 +6,14 @@ import json
 import subprocess
 import time
 from contextlib import closing
+from functools import partial
 from pathlib import Path
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .character import Session
-from .cognition import GUIDANCE, SituatedTurn
+from .cognition import GUIDANCE, VOICES, Attention, SituatedTurn
 from .court import finish
 from .locomotion import (
     POINTING,
@@ -133,7 +134,7 @@ def setup(args):
         Resident.model_validate(person, extra="ignore").model_dump(exclude_none=True)
         for person in data[: args.people]
     ]
-    scene = {"task": "day", "residents": cast, "pacedSpeech": True}
+    scene = {"task": "day", "residents": cast, "pacedSpeech": True, "voiceMemory": True}
     if getattr(args, "setting", None):
         layout = json.loads(args.setting.read_text())
         if not isinstance(layout, dict) or not layout:
@@ -322,9 +323,12 @@ If self.speaking, your own earlier line is in progress. You can move or listen a
 continues. Another line cannot start until you finish speaking. Words marked unspoken
 were only intended.
 """
+            voices = config["scene"].get("voiceMemory", False)
+            if voices:
+                session.instructions += VOICES
             if config.get("memory"):
                 if config["memory"] == "situated":
-                    session.turn_type = SituatedTurn
+                    session.turn_type = partial(SituatedTurn, policy=Attention(partners=voices))
                     session.instructions += GUIDANCE
                 elif config["memory"] == "recent-completions":
                     session.turn_type = CourtTurn

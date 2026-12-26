@@ -25,6 +25,7 @@ class Attention:
     testimony: int = 2
     images: int = 2
     reads: int = 2
+    partners: bool = True
 
     def __post_init__(self):
         if (
@@ -105,12 +106,56 @@ def related(terms, cue, frequency):
     return 2 * weight(common) >= 0.32 * (weight(terms) + weight(cue))
 
 
-def recollect(life, now, personal, utterances, policy):
+def returning_voice(voices, utterances, notes, policy, after):
+    """At most one interrupted intention with an actual local spoken origin.
+
+    A familiar voice can cue a previous conversation after a break. For an
+    unfamiliar voice, only the *specific* earlier sound that seemed similar
+    can cue a note. Do not transitively link voices or infer who heard me.
+    """
+    if not policy.partners:
+        return None
+    for cue in reversed(utterances):
+        tick = cue["tick"]
+        if tick <= after:
+            continue
+        speaker = cue.get("speaker")
+        if speaker:
+            prior = [v for v in voices if v["tick"] < tick and v.get("speaker") == speaker]
+            if not prior or tick - prior[-1]["tick"] <= policy.conversation:
+                continue
+        elif (at := cue.get("similarVoiceAt")) is not None:
+            prior = [v for v in voices if v["tick"] == at]
+            if (
+                len(prior) != 1
+                or prior[0].get("speaker")
+                or tick - at <= policy.conversation
+                or any(v["strength"] != "loud" for v in (prior[0], cue))
+            ):
+                continue
+        else:
+            continue
+        refs = {v["ref"] for v in prior}
+        pending = (
+            note
+            for note in notes
+            if note["source"]["ref"] in refs
+            and note["state"] in ("active", "standing", "paused")
+            and note["tick"] < tick
+        )
+        chosen = max(pending, key=lambda n: n["tick"], default=None)
+        if chosen:
+            return chosen["ref"]
+    return None
+
+
+def recollect(life, now, personal, utterances, policy, after=-1):
     # Work with the latest revision of each note. Closed and declined
     # intentions may be remembered but cannot become pending work again.
     plans = life.recent(now, "note", policy.candidates)
     by_id = {n["id"]: n for n in plans}
     voices = life.spoken(now, policy.candidates, now - policy.horizon)
+    reminder = returning_voice(voices, utterances, by_id.values(), policy, after)
     goals = features(personal.get("goal", ""))
     signals = [features(line.get("words", "")) for line in utterances]
     cues = set().union(*signals)
@@ -142,6 +187,8 @@ def recollect(life, now, personal, utterances, policy):
         if not maintained and not overlap and (state != "complete" or age > policy.conversation):
             continue
         score = {"active": 4, "standing": 2.5, "paused": 2}.get(state, 0)
+        if entry["ref"] == reminder:
+            score += 3.5
         score += 1.8 * retention + min(1, relevance) + min(5, 3.5 * overlap)
         if state in ("declined", "abandoned", "complete"):
             score -= 1.2
@@ -163,9 +210,12 @@ def recollect(life, now, personal, utterances, policy):
                 text=n["text"][:180],
                 origin=source(life, n["source"]["ref"], now),
             )
-        record["reason"] = (
-            "cue" if overlap else "recent" if n.get("state") == "complete" else "maintained"
-        )
+        if n["ref"] == reminder:
+            record["reason"] = "voice"
+        else:
+            record["reason"] = (
+                "cue" if overlap else "recent" if n.get("state") == "complete" else "maintained"
+            )
         selected.append(record)
         if len(selected) == policy.slots:
             break
@@ -186,7 +236,7 @@ class SituatedTurn(Turn):
         previous = self.context["recent"]
         start = previous[-1]["opened"] if previous else now - policy.conversation
         new_words = [v for v in dialogue if v["tick"] >= start]
-        recall = recollect(life, now, self.context["personal"], new_words, policy)
+        recall = recollect(life, now, self.context["personal"], new_words, policy, start)
         self.context["dialogue"] = dialogue
         self.context["intentions"] = [e for e in recall if e["kind"] == "note"]
         self.context["recalled"] = [e for e in recall if e["kind"] == "hearing"]
@@ -229,4 +279,10 @@ testimony, even if repeated. Your own last requests are not proof of the outcome
 Hand predictions compare the expected load to what you feel now, never its identity.
 Use what you actually sense to continue, revise or leave an intention. Note important
 unfinished business, keeping the same plan id when it changes.
+"""
+
+VOICES = """
+similarVoiceAt means a voice resembles one you heard at that earlier tick. A voice
+may remind you of your own unfinished plan. This cannot establish anyone's identity,
+what they know, whether they heard you or whether they are speaking to you.
 """

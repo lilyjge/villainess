@@ -123,11 +123,20 @@ type DayScene = {
   decorate?: boolean
   responsive?: boolean
   pacedSpeech?: boolean
+  voiceMemory?: boolean
 }
-export function dayScene({ setting, residents, decorate, responsive, pacedSpeech }: DayScene) {
+export function dayScene({
+  setting,
+  residents,
+  decorate,
+  responsive,
+  pacedSpeech,
+  voiceMemory,
+}: DayScene) {
   const cast = profiles(residents)
   if (setting && !setting.room?.floor) throw Error('A custom setting needs explicit floor bounds')
   const trial = setting ? populate(setting, cast) : court(cast, !!decorate, !!responsive)
   if (pacedSpeech) trial.setup.pacedSpeech = true
+  if (voiceMemory) trial.setup.voiceMemory = true
   return trial
 }

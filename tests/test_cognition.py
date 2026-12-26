@@ -112,6 +112,65 @@ class Cognition(unittest.TestCase):
         self.assertEqual({i["frame"] for i in packet["images"]}, {1, 2})
         self.assertEqual(packet["targets"], [{"frame": 2}])
 
+    def conversation(self, speaker=None, state="paused", ambiguous=False):
+        life = self.observer()
+        initial = voice(50, "Mend the rope when you have time.", speaker) | {"strength": "loud"}
+        life.sample([initial])
+        if ambiguous:
+            life.sample([voice(50, "Try the other door.")])
+        ref = life.cite_hearing([initial])[0]["ref"]
+        note = NOTE | {"ref": ref, "aim": "Repair cord", "state": state}
+        life.remember(1, 60, 80, FINAL | {"notes": [note], "sources": [ref]})
+        for n in range(2, 6):
+            other = NOTE | {"ref": "goal", "aim": f"Check equipment {n}"}
+            life.remember(n, n * 900, n * 900 + 20, FINAL | {"notes": [other]})
+        return life
+
+    def test_a_returning_familiar_voice_can_cue_one_unfinished_note(self):
+        for speaker in ("Neighbour", "邻居"):
+            for known in (speaker, "Another", None):
+                life = self.conversation(speaker)
+                life.sample([voice(5800, "Good afternoon.", known)])
+                packet = self.make(life).packet()
+                plans = [n for n in packet["intentions"] if n["reason"] == "voice"]
+                self.assertFalse(packet["recalled"])
+                self.assertEqual(bool(plans), speaker == known)
+                if plans:
+                    self.assertEqual(len(plans), 1)
+                    self.assertEqual(plans[0]["origin"]["speaker"], speaker)
+                    self.assertEqual(plans[0]["origin"]["tick"], 50)
+                    self.assertEqual(plans[0]["state"], "paused")
+                    self.assertEqual(plans[0]["aim"], "Repair cord")
+                    self.assertIn(plans[0]["origin"]["ref"], packet["availableSources"])
+                    self.assertNotIn("Mend the rope", compact(packet))
+                life.remember(8, 5800, 5810, FINAL | {"notes": []})
+                life.sample([voice(5983, "Good evening.", known)])
+                self.assertNotIn("Repair cord", compact(self.make(life).packet()))
+
+    def test_only_an_unambiguous_loud_sample_can_link_an_unidentified_voice(self):
+        for at, strength, ambiguous, expected in (
+            (50, "loud", False, True),
+            (50, "loud", True, False),
+            (50, "clear", False, False),
+            (51, "loud", False, False),
+            (5983, "loud", False, False),
+        ):
+            life = self.conversation(ambiguous=ambiguous)
+            cue = voice(5983, "Good evening.") | {"strength": strength, "similarVoiceAt": at}
+            life.sample([cue])
+            p = self.make(life).packet()
+            self.assertEqual(p["dialogue"][-1]["similarVoiceAt"], at)
+            self.assertNotIn("speaker", compact(p))
+            self.assertEqual("Repair cord" in compact(p), expected)
+            self.assertEqual(p["targets"], [{"frame": 2}])
+            self.assertEqual(len(p["intentions"]), 4)
+
+    def test_return_cannot_reopen_a_declined_or_completed_plan(self):
+        for state in ("declined", "complete", "abandoned"):
+            life = self.conversation("Worker", state=state)
+            life.sample([voice(5800, "Good morning.", "Worker")])
+            self.assertNotIn("Repair cord", compact(self.make(life).packet()))
+
     def test_overlap_in_one_short_word_cannot_resurface_testimony(self):
         for a, b in [
             ("Did you leave the station?", "I closed the book."),

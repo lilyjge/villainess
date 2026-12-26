@@ -179,6 +179,7 @@ export class Rounds {
       decorate: true,
       responsive: true,
       pacedSpeech: true,
+      voiceMemory: true,
     })
     this.world = new World(this.trial.setup)
     this.minds = residents.map(
@@ -205,7 +206,7 @@ export class Rounds {
           else if (sound) sounds.push(sound)
         }
       }
-      mind.listening.advance(world.state.tick, sounds)
+      mind.listening.advance(world.state, sounds)
       for (const sound of sounds) mind.listen(sound)
     })
     // The local preview can run indefinitely. Keep only recent onsets for captions.

@@ -23,6 +23,8 @@ export type Sound = {
   strength: 'faint' | 'clear' | 'loud'
   words?: string
   speaker?: string
+  // A dated resemblance to an earlier sound in this listener's history.
+  similarVoiceAt?: number
 }
 export type Feeling = { sense: 'touch'; tick: number } & Touch
 export type Cold = { sense: 'cold'; tick: number; strength: number }

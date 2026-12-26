@@ -5,7 +5,7 @@ export { profiles, type Profile }
 
 type Reminder = {
   tick: number
-  reason: 'cue' | 'recent' | 'maintained'
+  reason: 'cue' | 'recent' | 'maintained' | 'voice'
 } & (
   | { kind: 'hearing'; words: string; speaker?: string }
   | {
@@ -23,7 +23,7 @@ export type Turn = {
   speech?: Voice
   action?: { action: string; place?: string }
   thought?: string
-  dialogue?: { tick: number; words?: string; speaker?: string }[]
+  dialogue?: { tick: number; words?: string; speaker?: string; similarVoiceAt?: number }[]
   notes?: { aim: string; text: string; state: string }[]
   focus?: Reminder[]
   prediction?: {

@@ -340,6 +340,13 @@ async function start() {
       p.append(s, text)
       section.append(p)
     }
+    const describe = (d: { speaker?: string; similarVoiceAt?: number; words?: string }) =>
+      (d.speaker ??
+        (d.similarVoiceAt == null
+          ? 'A voice'
+          : 'Sounds like the voice at ' + clock(d.similarVoiceAt))) +
+      ' · ' +
+      d.words
     if (turns) {
       if (!changed) return
       eye.hidden = !turn?.image
@@ -382,7 +389,15 @@ async function start() {
                 .trim()
             line(
               entry.tick,
-              [entry.state, entry.aim, entry.text, origin].filter(Boolean).join(' · '),
+              [
+                entry.state,
+                entry.aim,
+                entry.text,
+                origin,
+                entry.reason === 'voice' && 'Reminded by a voice',
+              ]
+                .filter(Boolean)
+                .join(' · '),
               focus,
             )
           }
@@ -391,7 +406,7 @@ async function start() {
       const dialogue = turn?.dialogue?.filter((d) => d.words)
       if (dialogue?.length) {
         heading(focus, 'Recently heard')
-        for (const d of dialogue) line(d.tick, (d.speaker ?? 'A voice') + ' · ' + d.words, focus)
+        for (const d of dialogue) line(d.tick, describe(d), focus)
       }
       $('#earlier').textContent = 'Personal notes'
       notes.replaceChildren()
@@ -411,8 +426,7 @@ async function start() {
       $('#activity').textContent = mind.activity || 'At rest'
       $('#earlier').textContent = 'Overheard'
       notes.replaceChildren()
-      for (const h of mind.heard.slice().reverse())
-        line(h.tick, (h.speaker ?? 'A voice') + ' · ' + h.words)
+      for (const h of mind.heard.slice().reverse()) line(h.tick, describe(h))
       if (!notes.childElementCount) notes.textContent = 'No words heard yet.'
     }
   }

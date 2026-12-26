@@ -111,3 +111,44 @@ test('speech follows the moving mouth across a save, with no duplicate starts', 
   assert.notEqual(emitted[0].at.z, emitted[2].at.z)
   assert.equal(world.events.filter((e) => e.kind === 'voice').length, 1)
 })
+
+test('a resemblance belongs to the listening ear and expires without giving a name', () => {
+  const people = structuredClone(room.stations)
+  people.push({ ...people[1], id: 'c', voice: 'three', x: 14 })
+  const w = new World({ ...room.room, people, pacedSpeech: true, voiceMemory: true })
+  const vision = () => ({ width: 1, height: 1, png: 'x', luma: [0] })
+  const a = new Sensors(vision)
+  const b = new Sensors(vision)
+  const known = new Sensors(vision, new Map([['two', 'Familiar friend']]))
+  const sample = (
+    tick: number,
+    listener: Sensors,
+    sources = ['b'],
+    volume: Voice['volume'] = 'call',
+  ) => {
+    w.state.tick = tick
+    const events = sources.map((actor) => ({
+      actor,
+      tick,
+      kind: 'word' as const,
+      voice: { volume, text: 'Hullo!' },
+      at: { x: 13, y: 1.55, z: -12 },
+    }))
+    return listener
+      .sample(w.state, w.body('a'), events)
+      .filter((e): e is Sound => e.sense === 'hearing')
+  }
+  for (const ear of [a, b, known]) {
+    sample(10, ear)
+    sample(100, ear, ear === b ? ['b', 'c'] : ['b'])
+  }
+  assert.equal(sample(350, a, ['b'], 'normal')[0].similarVoiceAt, undefined)
+  const clue = sample(600, a)[0]
+  assert.equal(clue.similarVoiceAt, 100)
+  assert.equal(clue.speaker, undefined)
+  assert.equal(sample(600, b)[0].similarVoiceAt, undefined)
+  assert.equal(sample(600, known)[0].speaker, 'Familiar friend')
+  assert.equal(sample(610, known)[0].similarVoiceAt, undefined)
+  assert.equal(sample(622, a)[0].similarVoiceAt, undefined)
+  assert.equal(sample(19000, a)[0].similarVoiceAt, undefined)
+})
