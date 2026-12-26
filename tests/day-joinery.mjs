@@ -66,6 +66,27 @@ await visualWorker(async (page) => {
         count++
       }
     }
+    // Check actual folded leaf edges, including scaled instances. A clump
+    // behind the gate wall used to sprout through the plaster.
+    const { shoot, blossom } = await import('/src/art/growth.ts')
+    const { hall } = await import('/src/core/plan.ts')
+    const stalks = { sprays: 0, through: 0 }
+    const xform = viewer.stage.scene.matrixWorld.clone(),
+      point = v(0, 0, 0)
+    viewer.stage.scene.updateMatrixWorld(true)
+    viewer.stage.scene.traverse((mesh) => {
+      if (!mesh.isInstancedMesh || ![shoot, blossom].includes(mesh.geometry)) return
+      const attr = mesh.geometry.getAttribute('position')
+      for (let k = 0; k < mesh.count; k++) {
+        mesh.getMatrixAt(k, xform)
+        xform.premultiply(mesh.matrixWorld)
+        stalks.sprays++
+        for (let i = 0; i < attr.count; i++) {
+          point.fromBufferAttribute(attr, i).applyMatrix4(xform)
+          if (point.y < 3.04 && Math.abs(point.z - hall.arch.z) < 0.146) stalks.through++
+        }
+      }
+    })
     const frames = {},
       motion = {}
     const gl = viewer.renderer.getContext()
@@ -101,7 +122,20 @@ await visualWorker(async (page) => {
         )
       render()
       frames[name] = canvas.toDataURL('image/jpeg', 0.96)
-      if (!['approach', 'gallery', 'inset', 'chamber', 'pillar', 'rail'].includes(name)) return
+      if (
+        ![
+          'approach',
+          'gallery',
+          'inset',
+          'chamber',
+          'pillar',
+          'rail',
+          'plum',
+          'gate',
+          'lawn',
+        ].includes(name)
+      )
+        return
       const start = brightness()
       function move(x, y) {
         camera.setViewOffset(w, h, x, y, w, h)
@@ -145,23 +179,29 @@ await visualWorker(async (page) => {
     shot('fromRoom', [-4.55, 1.5, 4.34], [-1.95, 1.56, 3.39], 51)
     shot('pillar', [1.58, 0.46, 0.89], [2.54, 0.31, 0.51], 48)
     shot('rail', [0.53, 1.51, 4.16], [2.19, 0.93, -0.45], 52)
+    shot('lawn', [1.18, 1.36, -0.61], [4.48, 1.73, 0.04], 52)
+    shot('plum', [-2.12, 1.56, -6.66], [-4.5, 1.3, -7.68], 56)
+    shot('gate', [1.22, 1.54, -6.53], [1.59, 1.46, -10.84], 54)
+    shot('return', [0.38, 1.31, -8.92], [0.14, 1.77, 5.3], 48)
     const same = sample(earlier) === prior && sample(s) === current
     return {
       frames,
       motion,
       deviation,
       count,
+      stalks,
       same,
       different: prior !== current,
       intact: JSON.stringify(copy) === JSON.stringify(s),
     }
   })
-  const { frames, deviation, count, same, different, intact, motion } = result
-  console.log({ deviation, count, same, different, intact, motion })
+  const { frames, deviation, count, same, different, intact, motion, stalks } = result
+  console.log({ deviation, count, same, different, intact, motion, stalks })
   for (const [name, data] of Object.entries(frames))
     await writeFile(directory + '/join-' + name + '.jpg', Buffer.from(data.split(',')[1], 'base64'))
+  assert(stalks.sprays > 1000 && stalks.through === 0)
   assert(same && different && intact)
-  assert.equal(Object.keys(motion).length, 6)
+  assert.equal(Object.keys(motion).length, 9)
   for (const m of Object.values(motion)) {
     assert.ok(m.restored)
     assert.ok(m.mean < 0.55 && m.flashes < 0.001)
