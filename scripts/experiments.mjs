@@ -38,7 +38,11 @@ await visualWorker(async (page) => {
         if (watching) {
           return (async () => {
             dayEyes ??= new Eyes((await loadModel('/models/consort-day.glb')).scene)
-            trial = openShared(dayEyes, court(scene.residents, !!scene.decorate), schedule)
+            trial = openShared(
+              dayEyes,
+              court(scene.residents, !!scene.decorate, !!scene.responsive),
+              schedule,
+            )
             return show(trial.advance(0))
           })()
         }

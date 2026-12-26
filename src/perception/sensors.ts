@@ -1,49 +1,14 @@
-import { angle, distance } from '../core/plan.ts'
-import { held, obstructs, throughWall } from '../world/geometry.ts'
+import { held } from '../world/geometry.ts'
 import type { Body, Command, Event, Hand, State } from '../world/types.ts'
-import type { Observation, Self, Sight, Sound } from './evidence.ts'
+import { hear, type Familiar } from '../world/acoustics.ts'
+import type { Observation, Self, Sight } from './evidence.ts'
+export { hear, type Familiar } from '../world/acoustics.ts'
 
 export type Vision = (
   s: State,
   p: Body,
   frame: number,
 ) => Pick<Sight, 'width' | 'height' | 'png' | 'luma'> | null
-export type Familiar = ReadonlyMap<string, string>
-const levels = { call: 74, normal: 59, whisper: 37, step: 36, knock: 46, slide: 50 }
-
-export function hear(s: State, p: Body, e: Event, familiar?: Familiar): Sound | null {
-  if ((e.kind !== 'noise' && e.kind !== 'voice') || p.id === e.actor) return null
-  const ear = { x: p.x, y: 1.55, z: p.z }
-  const r = Math.hypot(distance(ear, e.at), ear.y - e.at.y)
-  let loss = 20 * Math.log10(Math.max(1, r))
-  if (throughWall(ear, e.at, s)) loss += 31
-  for (const panel of s.panels) if (!panel.open && obstructs(ear, e.at, panel)) loss += panel.loss
-  const level = levels[e.kind === 'voice' ? e.voice.volume : e.sound] - loss
-  if (level < 20) return null
-  const a = angle(Math.atan2(e.at.x - p.x, e.at.z - p.z) - p.yaw - p.gaze.yaw)
-  const sound: Sound = {
-    tick: e.tick,
-    sense: 'hearing',
-    sound: e.kind === 'voice' ? 'voice' : e.sound,
-    bearing:
-      Math.abs(a) < Math.PI / 4
-        ? 'ahead'
-        : Math.abs(a) > (3 * Math.PI) / 4
-          ? 'behind'
-          : a > 0
-            ? 'left'
-            : 'right',
-    strength: level < 34 ? 'faint' : level < 53 ? 'clear' : 'loud',
-  }
-  if (e.kind === 'voice') {
-    if (level >= 34) sound.words = e.voice.text
-    const timbre = s.people.find((b) => b.id === e.actor)?.voice
-    const name = timbre && familiar?.get(timbre)
-    if (name && level >= 45) sound.speaker = name
-  }
-  return sound
-}
-
 function activity(c?: Command): Self['activity'] {
   return !c || c.action === 'unsupported' ? 'idle' : c.action
 }

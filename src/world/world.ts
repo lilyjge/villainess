@@ -2,6 +2,7 @@ import { clamp, distance } from '../core/plan.ts'
 import { advanceGait, durations } from '../core/gait.ts'
 import { blocksStep, held, navigationFor, resting, spaceFree, supported } from './geometry.ts'
 import { contact, moveLid } from './contact.ts'
+import { notice, orient, speechTicks } from './acoustics.ts'
 import { contactTick, exchangeTicks, hz, releaseTicks } from './types.ts'
 import type { Body, Command, Emit, Event, Failure, Setup, State, Touch, Voice } from './types.ts'
 
@@ -225,9 +226,18 @@ export class World {
   say(id: string, voice: Voice) {
     if (!validVoice(voice)) return false
     const p = this.body(id)
-    if (this.state.westRooms)
+    if (this.state.responsive) {
+      p.speechFrom = this.state.tick
+      p.speechUntil = this.state.tick + speechTicks(voice.text)
+    } else if (this.state.westRooms)
       p.speechUntil = this.state.tick + Math.min(360, Math.max(60, voice.text.length * 4))
     this.emit(p, { kind: 'voice', voice, at: { x: p.x, y: 1.53, z: p.z } })
+    if (this.state.responsive) {
+      const event = this.events.at(-1)!
+      this.state.people.forEach((other, i) =>
+        notice(this.state, other, event, 13 + ((i * 5 + this.state.tick) % 11)),
+      )
+    }
     return true
   }
   stimulate(id: string, touch: Touch) {
@@ -240,6 +250,7 @@ export class World {
     p.revision++
   }
   private begin(p: Body, command: Command) {
+    if (p.glance && command.action !== 'wait' && command.action !== 'speak') delete p.glance
     this.emit(p, { kind: 'start', command })
     p.revision++
     if (command.action === 'unsupported') {
@@ -386,6 +397,14 @@ export class World {
       p.cold = clamp(p.cold + (this.state.coldPerSecond ?? 0) / hz)
       if (!p.active && p.queue.length) this.begin(p, p.queue.shift()!)
       const action = p.active?.command.action
+      if (this.state.responsive) {
+        if (action === 'walk' && !p.active!.path.length) delete p.glance
+        if (p.glance) orient(p, this.state.tick)
+        else if ((action === 'walk' && p.active!.path.length) || action === 'turn') {
+          p.gaze.yaw -= clamp(p.gaze.yaw, -0.046, 0.046)
+          p.gaze.pitch += clamp(0.065 - p.gaze.pitch, -0.027, 0.027)
+        }
+      }
       if (action !== 'walk' && action !== 'turn') advanceGait(p, 1 / hz, p.yaw)
       if (p.active && this.act(p)) {
         p.active = null

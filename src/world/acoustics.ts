@@ -1,0 +1,74 @@
+import { angle, clamp, distance } from '../core/plan.ts'
+import { obstructs, throughWall } from './geometry.ts'
+import type { Body, Event, State } from './types.ts'
+import type { Sound } from '../perception/evidence.ts'
+
+export type Familiar = ReadonlyMap<string, string>
+const levels = { call: 74, normal: 59, whisper: 37, step: 36, knock: 46, slide: 50 }
+
+export function hear(s: State, p: Body, e: Event, familiar?: Familiar): Sound | null {
+  if ((e.kind !== 'noise' && e.kind !== 'voice') || p.id === e.actor) return null
+  const ear = { x: p.x, y: 1.55, z: p.z }
+  const r = Math.hypot(distance(ear, e.at), ear.y - e.at.y)
+  let loss = 20 * Math.log10(Math.max(1, r))
+  if (throughWall(ear, e.at, s)) loss += 31
+  for (const panel of s.panels) if (!panel.open && obstructs(ear, e.at, panel)) loss += panel.loss
+  const level = levels[e.kind === 'voice' ? e.voice.volume : e.sound] - loss
+  if (level < 20) return null
+  const a = angle(Math.atan2(e.at.x - p.x, e.at.z - p.z) - p.yaw - p.gaze.yaw)
+  const sound: Sound = {
+    tick: e.tick,
+    sense: 'hearing',
+    sound: e.kind === 'voice' ? 'voice' : e.sound,
+    bearing:
+      Math.abs(a) < Math.PI / 4
+        ? 'ahead'
+        : Math.abs(a) > (3 * Math.PI) / 4
+          ? 'behind'
+          : a > 0
+            ? 'left'
+            : 'right',
+    strength: level < 34 ? 'faint' : level < 53 ? 'clear' : 'loud',
+  }
+  if (e.kind === 'voice') {
+    if (level >= 34) sound.words = e.voice.text
+    const timbre = s.people.find((b) => b.id === e.actor)?.voice
+    const name = timbre && familiar?.get(timbre)
+    if (name && level >= 45) sound.speaker = name
+  }
+  return sound
+}
+
+// Motion timing only. The words remain a single local hearing event.
+export function speechTicks(text: string) {
+  let ticks = 0
+  for (const c of text)
+    ticks += /\p{Script=Han}/u.test(c) ? 12 : /[，。、！？,.!?]/u.test(c) ? 8 : 4
+  return Math.min(480, Math.max(43, ticks))
+}
+
+// A brief orienting reflex, with no information beyond the same bearing
+// and intelligibility available to the listener. Never seek a hidden actor.
+export function notice(s: State, p: Body, e: Event, delay: number) {
+  if (p.glance || p.recovery || (p.speechUntil ?? 0) > s.tick || p.gaze.pitch > 0.53) return
+  if (p.active && !['walk', 'wait'].includes(p.active.command.action)) return
+  const sound = hear(s, p, e)
+  if (!sound?.words || (sound.bearing !== 'left' && sound.bearing !== 'right')) return
+  const offset =
+    (sound.bearing === 'left' ? 1 : -1) * (p.active?.command.action === 'walk' ? 0.53 : 0.94)
+  const from = { ...p.gaze }
+  p.glance = { start: s.tick + delay, from, yaw: clamp(from.yaw + offset, -1.12, 1.12) }
+}
+
+export function orient(p: Body, tick: number) {
+  if (!p.glance) return
+  const { start, from, yaw } = p.glance
+  const age = tick - start
+  if (age < 0) return
+  const to = age < 76 ? { yaw, pitch: 0.04 } : from
+  const dx = to.yaw - p.gaze.yaw,
+    dy = to.pitch - p.gaze.pitch
+  const k = Math.min(1, (age < 76 ? 0.068 : 0.043) / (Math.hypot(dx, dy) || 0.01))
+  p.gaze = { yaw: p.gaze.yaw + dx * k, pitch: p.gaze.pitch + dy * k }
+  if (k === 1 && age >= 76) delete p.glance
+}

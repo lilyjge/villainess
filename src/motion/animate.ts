@@ -25,7 +25,7 @@ export type Motion = Gait & {
   headTurn(t: number, p: Pose): { drift: number; rest: number; aside: number; yaw: number }
   gripTarget?: { x: number; y: number; z: number }
   arms?: Partial<Record<'_L' | '_R', Arm>>
-  gaze?: { pitch: number; lower: number; speaking: boolean }
+  gaze?: { pitch: number; lower: number; speaking: boolean; articulation?: number }
 }
 
 // One time base feeds all pose channels. A saved motion can be revisited by
@@ -127,7 +127,10 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   r.expression('Smile', 0.09 + 0.32 * p.bow)
   r.expression('Worry', 0.47 * p.glance)
   r.expression('Surprise', 0.41 * p.eyes)
-  r.expression('MouthOpen', a.gaze?.speaking ? 0.32 + 0.2 * Math.sin(21 * t) : 0.16 * p.eyes)
+  r.expression(
+    'MouthOpen',
+    a.gaze?.articulation ?? (a.gaze?.speaking ? 0.32 + 0.2 * Math.sin(21 * t) : 0.16 * p.eyes),
+  )
   return r.world('Grip_R', r.grip)
 }
 

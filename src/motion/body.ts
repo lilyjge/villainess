@@ -71,6 +71,15 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     lean = Math.max(lean, reach * clamp((goal.z - 0.29) * 6))
     arms[key] = { target, weight: item ? 1 : reach, pinch: item ? 1 : 0, point: false }
   }
+  // A short onset, changing syllable rhythm and a closed mouth at the end.
+  // These curves are evaluated from the original tick even after a seek.
+  const ageSeconds = (s.tick - (p.speechFrom ?? s.tick)) / hz
+  const tailSeconds = ((p.speechUntil ?? s.tick) - s.tick) / hz
+  const envelope = s.responsive ? ease(ageSeconds * 8) * ease(tailSeconds * 8) : 0
+  const syllable = 0.5 - 0.5 * Math.cos(ageSeconds * 28 + 1.64 * Math.sin(ageSeconds * 6.3))
+  const accent = 0.61 + 0.39 * Math.sin(ageSeconds * 7.8)
+  const articulation = s.responsive ? envelope * (0.05 + 0.61 * syllable * accent) : undefined
+  const nod = 0.033 * envelope * Math.sin(ageSeconds * 6.5)
   const motion: Motion = {
     x: p.x,
     z: p.z,
@@ -82,9 +91,10 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     carrying,
     arms,
     gaze: {
-      pitch: p.gaze.pitch * 0.76,
+      pitch: p.gaze.pitch * 0.76 + nod,
       lower,
       speaking: c?.action === 'speak' || (p.speechUntil ?? 0) > s.tick,
+      articulation,
     },
     pose: () => ({
       bow,
@@ -96,7 +106,14 @@ export function poseBody(rig: Rig, s: State, p: Body) {
       lift: 0,
       withdraw: 0,
     }),
-    headTurn: () => ({ yaw: p.gaze.yaw, drift: 0, rest: 0, aside: 0 }),
+    headTurn: (t) => ({
+      yaw: p.gaze.yaw,
+      drift: s.responsive
+        ? (1 - p.motion) * (1 - lean) * (0.49 * Math.sin(0.91 * t) + 0.21 * Math.sin(1.53 * t))
+        : 0,
+      rest: 0,
+      aside: 0,
+    }),
   }
   animate(rig, motion, s.westRooms ? s.people.indexOf(p) * 1.831 : 0)
   return { lower }

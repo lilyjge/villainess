@@ -134,7 +134,7 @@ def setup(args):
         for person in data[: args.people]
     ]
     return {
-        "scene": {"task": "day", "residents": cast, "decorate": True},
+        "scene": {"task": "day", "residents": cast, "decorate": True, "responsive": True},
         "memory": "recent-completions",
         "backgrounds": [
             {"identity": p["identity"], "sections": [{"title": "My duties", "text": p["goal"]}]}

@@ -58,7 +58,7 @@ export function wing() {
   }
   return panels
 }
-export function court(residents: Resident[] = cast, decorate = true): Trial {
+export function court(residents: Resident[] = cast, decorate = true, responsive = true): Trial {
   if (!residents.length || residents.length > stations.length)
     throw Error('Choose one to five residents')
   const table = (x: number, z: number) => ({
@@ -71,6 +71,7 @@ export function court(residents: Resident[] = cast, decorate = true): Trial {
   })
   const setup: Setup = {
     westRooms: true,
+    ...(responsive ? { responsive: true } : {}),
     people: residents.map((_, i) => ({
       id: 'resident-' + i,
       ...stations[i],

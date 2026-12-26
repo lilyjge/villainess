@@ -122,3 +122,43 @@ test('a later dispatch at the same tick updates a streaming spectator once', asy
   assert.throws(() => profiles([]))
   assert.throws(() => profiles([{ ...cast[0], goal: '  ' }]))
 })
+
+test('a hearing reflex uses an audible bearing, yields to a deliberate look and survives a seek', () => {
+  for (const side of [-1, 1]) {
+    const w = new World(court(cast.slice(0, 2)).setup)
+    const [a, b] = w.state.people
+    Object.assign(a, { x: side * 1.38, z: 0 })
+    Object.assign(b, { x: 0, z: 0, yaw: 0, gaze: { yaw: 0, pitch: 0.04 } })
+    w.say(a.id, { text: '劳驾，能请教您一件事么？', volume: 'normal' })
+    w.advance(10)
+    assert.equal(b.gaze.yaw, 0)
+    const copy = new World(w.save())
+    w.advance(35)
+    assert.ok(b.gaze.yaw * side > 0.8)
+    assert.ok(w.body(a.id).speechUntil! > 100)
+    w.advance(90)
+    copy.advance(125)
+    assert.deepEqual(copy.state, w.state)
+    assert.equal(b.gaze.yaw, 0)
+    w.say(a.id, { text: 'Are you there?', volume: 'normal' })
+    w.enqueue(b.id, { action: 'look', gaze: { yaw: -side * 0.48, pitch: 0.26 } })
+    w.advance(40)
+    assert.equal(b.gaze.yaw, -side * 0.48)
+    assert.equal(b.glance, undefined)
+  }
+})
+
+test('a wall and an inaudible whisper leave the gaze and hands alone', () => {
+  const w = new World(court(cast.slice(0, 2)).setup)
+  const [a, b] = w.state.people
+  Object.assign(b, { x: -1, z: -0.5, yaw: 0, gaze: { yaw: 0, pitch: 0.06 } })
+  Object.assign(a, { x: -4, z: -0.5 })
+  w.say(a.id, { text: 'Good morning.', volume: 'normal' })
+  assert.equal(b.glance, undefined)
+  Object.assign(a, { x: 1.87, z: -0.5 })
+  w.say(a.id, { text: 'Good morning.', volume: 'whisper' })
+  w.advance(60)
+  assert.equal(b.glance, undefined)
+  assert.equal(b.gaze.yaw, 0)
+  assert.equal(b.revision, 0)
+})
