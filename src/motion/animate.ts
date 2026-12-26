@@ -38,6 +38,7 @@ export type Motion = Gait & {
   carrying: boolean
   swing?: number
   feet?: Footing
+  kick?: { side: '_L' | '_R'; x: number; z: number; lift: number; shift: number }
   work?: Work
   pose(): Pose
   headTurn(t: number, p: Pose): { drift: number; rest: number; aside: number; yaw: number }
@@ -79,8 +80,10 @@ export function animate(r: Rig, a: Motion, offset = 0) {
   const counter = 0.068 * walk * Math.cos(phase)
   const feet =
     a.feet && !a.sitting ? { _L: limb(a, a.feet, 'left'), _R: limb(a, a.feet, 'right') } : undefined
+  if (feet && a.kick)
+    Object.assign(feet[a.kick.side], { x: a.kick.x, z: a.kick.z, lift: a.kick.lift })
   const hipRotation = rotation(flexion.hip + 0.054 * p.bow, -counter + 0.015 * drift, -hipX * 0.78)
-  let lateral = hipX,
+  let lateral = hipX + (a.kick ? (a.kick.side === '_L' ? -1 : 1) * 0.054 * a.kick.shift : 0),
     fore = -0.044 * p.bow,
     sink = 0
   if (feet) {
@@ -201,15 +204,23 @@ export function animate(r: Rig, a: Motion, offset = 0) {
       foot ? foot.yaw : sign * 0.014 * walk,
       0,
     )
+    const leg = a.kick?.side === suffix ? a.kick : undefined
+    const swingHem = leg ? clamp(leg.z + 0.023, 0, 0.36) : 0
     r.rotate(
       'Hem' + suffix,
-      -0.78 * advance * walk + 0.014 * Math.sin(t * 1.9 + sign) + 0.018 * p.bow,
+      -0.78 * advance * walk + 0.014 * Math.sin(t * 1.9 + sign) + 0.018 * p.bow - 0.94 * swingHem,
       0.077 * turn,
       -0.025 * sway * walk + 0.009 * turn,
     )
     // The two weighted halves of the train rise as the planted foot reaches
     // its furthest point, keeping the cream lining above the paving.
-    r.liftHem('Hem' + suffix, sink + walk * (0.005 + 0.023 * (advance / 0.209) ** 2))
+    r.liftHem(
+      'Hem' + suffix,
+      sink +
+        walk * (0.005 + 0.023 * (advance / 0.209) ** 2) +
+        0.24 * swingHem +
+        0.35 * (leg?.lift ?? 0),
+    )
     r.orient('Clavicle' + suffix, chest)
     const armStride = a.swing === undefined ? walk * sign * Math.cos(phase) : a.swing * sign
     arms(r, a, p, suffix, breath, armStride, turn, chest)

@@ -1,5 +1,5 @@
 import type { Glyph, Lettering, Writing } from './writing.ts'
-import type { Correction } from '../core/motor.ts'
+import type { Correction, Stroke } from '../core/motor.ts'
 import type { Work } from './effort.ts'
 import type { Footing } from './footing.ts'
 import type { Carriage } from './carriage.ts'
@@ -126,7 +126,11 @@ export type Manipulation =
       hand: Hand
       at: XYZ
     }
+export type StrokeCommand =
+  | { action: 'release'; side: Hand; power: number }
+  | { action: 'strike'; side: Hand; limb: 'hand' | 'foot'; power: number; toward: XYZ }
 export type Command =
+  | StrokeCommand
   | Manipulation
   | { action: 'sit'; at: XYZ }
   | { action: 'stand' }
@@ -154,6 +158,7 @@ export type Active = {
   start: number
   committed: boolean
   path: Point[]
+  stroke?: Stroke
   bend?: number // requested lowering for this hand motion
   incline?: true // shallow forward reach on planted feet
   seat?: SeatPlan

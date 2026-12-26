@@ -3,12 +3,13 @@
 import R from '@dimforge/rapier3d-compat'
 import { hall } from '../core/plan.ts'
 import { desiredGrip } from './cargo.ts'
-import { atGrip, carriedBox, resting } from './geometry.ts'
+import { atGrip, carriedBox, resting, top } from './geometry.ts'
 import { center, extent, rotate, upright } from './orientation.ts'
 import { solids } from './solids.ts'
 import {
   hz,
   type Event,
+  type Body,
   type Item,
   type Momentum,
   type Rotation,
@@ -82,10 +83,23 @@ export function impulse(item: Item, j: XYZ, where?: XYZ) {
   if (!('at' in l) || !finite(j) || (where !== undefined && !finite(where))) return false
   const mass = item.kg
   const m = item.momentum ?? { velocity: zero(), angular: zero(), quiet: 0 }
-  const q = item.rotation ?? upright
   const c = center(item, l.at)
   const p = where ?? c,
     arm = { x: p.x - c.x, y: p.y - c.y, z: p.z - c.z }
+  const dw = spin(item, arm, j)
+  const v = m.velocity,
+    a = m.angular
+  const velocity = { x: v.x + j.x / mass, y: v.y + j.y / mass, z: v.z + j.z / mass }
+  const angular = { x: a.x + dw.x, y: a.y + dw.y, z: a.z + dw.z }
+  if (!finite(velocity) || !finite(angular) || speed(velocity) > 100 || speed(angular) > 1e4)
+    return false
+  item.momentum = { ...m, velocity, angular, quiet: 0 }
+  return true
+}
+
+function spin(item: Item, arm: XYZ, j: XYZ) {
+  const q = item.rotation ?? upright,
+    mass = item.kg
   const torque = rotate(
     q,
     { x: arm.y * j.z - arm.z * j.y, y: arm.z * j.x - arm.x * j.z, z: arm.x * j.y - arm.y * j.x },
@@ -96,19 +110,78 @@ export function impulse(item: Item, j: XYZ, where?: XYZ) {
     d = item.depth ** 2,
     r = w / 4
   const cylinder = item.shape === 'cylinder'
-  const dw = rotate(q, {
+  return rotate(q, {
     x: (12 * torque.x) / (mass * (h + (cylinder ? 3 * r : d))),
     y: (12 * torque.y) / (mass * (cylinder ? 6 * r : w + d)),
     z: (12 * torque.z) / (mass * (h + (cylinder ? 3 * r : w))),
   })
-  const v = m.velocity,
-    a = m.angular
-  const velocity = { x: v.x + j.x / mass, y: v.y + j.y / mass, z: v.z + j.z / mass }
-  const angular = { x: a.x + dw.x, y: a.y + dw.y, z: a.z + dw.z }
-  if (!finite(velocity) || !finite(angular) || speed(velocity) > 100 || speed(angular) > 1e4)
-    return false
-  item.momentum = { ...m, velocity, angular, quiet: 0 }
-  return true
+}
+
+const dot = (a: XYZ, b: XYZ) => a.x * b.x + a.y * b.y + a.z * b.z
+const times = (a: XYZ, k: number) => ({ x: a.x * k, y: a.y * k, z: a.z * k })
+const minus = (a: XYZ, b: XYZ) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })
+const cross = (a: XYZ, b: XYZ) => ({
+  x: a.y * b.z - a.z * b.y,
+  y: a.z * b.x - a.x * b.z,
+  z: a.x * b.y - a.y * b.x,
+})
+
+// A short driven contact transfers momentum along the surface normal.
+// The effective inverse mass includes the lever arm at the point of
+// impact. Glancing blows spend some of the motion turning the object.
+export function collide(item: Item, point: XYZ, normal: XYZ, velocity: XYZ, kg: number) {
+  if (
+    !('at' in item.location) ||
+    !finite(point) ||
+    !finite(normal) ||
+    !finite(velocity) ||
+    !Number.isFinite(kg) ||
+    kg <= 0 ||
+    speed(normal) < 1e-7
+  )
+    return 0
+  const n = times(normal, 1 / speed(normal))
+  const arm = minus(point, center(item, item.location.at))
+  const m = item.momentum
+  const relative = minus(minus(velocity, m?.velocity ?? zero()), cross(m?.angular ?? zero(), arm))
+  const closing = dot(relative, n)
+  if (closing <= 0) return 0
+  const inverse = 1 / kg + 1 / item.kg + dot(cross(spin(item, arm, n), arm), n)
+  const magnitude = (closing * (1 + (item.restitution ?? 0.16))) / inverse
+  return impulse(item, times(n, magnitude), point) ? magnitude : 0
+}
+
+// Sweep a pad over the distance it travelled this tick, against the
+// same measured geometry and bodies used for flight. No destination id.
+export function sweepContact(
+  s: State,
+  actor: Body,
+  from: XYZ,
+  to: XYZ,
+  radius: number,
+  kg: number,
+) {
+  const w = new R.World(zero())
+  try {
+    room(s, w, actor)
+    const loose = insert(s, w)
+    w.updateSceneQueries()
+    const delta = minus(to, from)
+    const hit = w.castShape(from, upright, delta, new R.Ball(radius), 1, false)
+    if (!hit) return
+    // For a world cast Rapier reports the struck collider first. Its
+    // witness and outward normal are already in world coordinates.
+    const point = xyz(hit.witness1),
+      n = times(hit.normal1, -1)
+    const item = loose.find((part) => part.collider.handle === hit.collider.handle)?.i
+    const velocity = times(delta, hz)
+    const magnitude = item
+      ? collide(item, point, n, velocity, kg)
+      : kg * Math.max(0, dot(velocity, n))
+    return { time: hit.toi, point, item, magnitude }
+  } finally {
+    w.free()
+  }
 }
 
 function shape(i: Item) {
@@ -125,7 +198,7 @@ function shape(i: Item) {
     .setRestitutionCombineRule(R.CoefficientCombineRule.Max)
 }
 
-function room(s: State, w: R.World) {
+function room(s: State, w: R.World, except?: Body) {
   solids(s, (b, q) => {
     const box = R.ColliderDesc.cuboid(b.width / 2, b.height / 2, b.depth / 2)
       .setFriction(1)
@@ -134,6 +207,7 @@ function room(s: State, w: R.World) {
     w.createCollider(box)
   })
   for (const p of s.people) {
+    if (p === except) continue
     const height = p.support ? 1.24 : 1.7 - 0.72 * (p.bend ?? 0)
     w.createCollider(
       R.ColliderDesc.capsule(height / 2 - 0.16, 0.16).setTranslation(p.x, height / 2, p.z),
@@ -293,8 +367,21 @@ function integrate(s: State, events: Event[], body: Free) {
     m.velocity = zero()
   }
   i.momentum = m
-  const y = p.y - extent(i).height / 2
-  i.location = { at: { x: p.x, y: asleep(m) && Math.abs(y) < 0.0004 ? 0 : y, z: p.z } }
+  let y = p.y - extent(i).height / 2
+  if (asleep(m)) {
+    // Restore the analytic contact plane after the small compression
+    // allowed by the solver. A controlled slide can start here later.
+    if (Math.abs(y) < 0.0004) y = 0
+    for (const t of s.tables) {
+      if (
+        Math.abs(top(t) - y) < 0.0004 &&
+        Math.abs(t.x - p.x) <= t.width / 2 &&
+        Math.abs(t.z - p.z) <= t.depth / 2
+      )
+        y = top(t)
+    }
+  }
+  i.location = { at: { x: p.x, y, z: p.z } }
   if (hit && peak > Math.max(0.001, i.kg * 0.17) && s.tick - (m.sounded ?? -100) > 4) {
     m.sounded = s.tick
     // One shared impact can accelerate both bodies. Keep the individual
@@ -303,7 +390,8 @@ function integrate(s: State, events: Event[], body: Free) {
       (e) =>
         e.tick === s.tick &&
         e.kind === 'noise' &&
-        !e.actor &&
+        e.sound === 'knock' &&
+        e.level !== undefined &&
         Math.hypot(e.at.x - hit.x, e.at.y - hit.y, e.at.z - hit.z) < 0.08,
     )
     events.push({ kind: 'impact', actor: '', tick: s.tick, item: i.id, at: hit, impulse: peak })

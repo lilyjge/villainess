@@ -18,6 +18,7 @@ import { atRest, followGaze, validAim } from './eye-head.ts'
 import { carryThrough, turnLead } from './carriage.ts'
 import { adjustReach, validCorrection } from './correction.ts'
 import { advanceRigid, validRigid, validRest } from './rigid.ts'
+import { drive, driving, validDrive, validStroke } from './stroke.ts'
 import { validChange } from './change.ts'
 import { advanceHands, validHands } from './cargo.ts'
 import { supports } from './loads.ts'
@@ -76,6 +77,9 @@ function validate(cmd: Command) {
   )
     return false
   switch (cmd.action) {
+    case 'release':
+    case 'strike':
+      return validDrive(cmd)
     case 'switch':
       return !!cmd.hand
     case 'stand':
@@ -249,6 +253,7 @@ export class World {
         throw Error('Invalid footing')
       if (!validCorrection(p.active, s.tick) || p.recovery?.active.correction !== undefined)
         throw Error('Invalid reach correction')
+      if (!validStroke(s, p)) throw Error('Invalid stroke')
       if (!validBend(s, p)) throw Error('Invalid low reach')
       if (!validGlance(p, s)) throw Error('Invalid glance')
       const tracking = p.fixation?.motion
@@ -402,7 +407,8 @@ export class World {
     )
   }
   enqueue(id: string, ...steps: Command[]) {
-    if (!steps.length || !steps.every(validate)) return false
+    if (!steps.length || !steps.every(validate) || (!this.state.dynamics && steps.some(driving)))
+      return false
     const p = this.body(id)
     for (const step of structuredClone(steps)) {
       if (step.action === 'offer' && this.state.timedOffers) step.holdTicks ??= 8 * hz
@@ -429,7 +435,7 @@ export class World {
           return false
       } else {
         const check = prepare(p, step)
-        if (!check || !validate(check)) return false
+        if (!check || !validate(check) || (!this.state.dynamics && driving(check))) return false
       }
     }
     const serial = ++p.revision
@@ -441,7 +447,10 @@ export class World {
   }
   private release(p: Body) {
     if (p.active) delete p.active.correction
-    if (p.active && ('hand' in p.active.command || p.active.command.action === 'bow'))
+    if (
+      p.active &&
+      (p.active.stroke || 'hand' in p.active.command || p.active.command.action === 'bow')
+    )
       p.recovery = { tick: this.state.tick, active: p.active, ...(p.bend ? { bend: p.bend } : {}) }
     p.active = null
   }
@@ -900,6 +909,15 @@ export class World {
         return age >= durations.bow * hz
       case 'unsupported':
         return true
+      case 'release':
+      case 'strike': {
+        const result = drive(this.state, p, c, this.emit)
+        if (typeof result === 'string') {
+          this.fail(p, result)
+          return false
+        }
+        return result
+      }
       case 'write': {
         const failure = write(this.state, p, c, this.emit)
         if (failure) {
@@ -979,7 +997,13 @@ export class World {
         !p.active &&
         !p.recovery?.bend &&
         p.queue.length &&
-        !(p.recovery && (p.recovery.active.change || p.queue[0].action === 'switch')) &&
+        !(
+          p.recovery &&
+          (p.recovery.active.stroke ||
+            driving(p.queue[0]) ||
+            p.recovery.active.change ||
+            p.queue[0].action === 'switch')
+        ) &&
         !(p.utterance && p.queue[0].action === 'speak')
       )
         this.next(p, p.queue.shift()!)
@@ -1002,6 +1026,7 @@ export class World {
         stopped &&
         command &&
         (command.action === 'switch' ||
+          (command.action === 'release' && command.side === stopped) ||
           ('hand' in command && command.hand === stopped) ||
           command.action === 'sit' ||
           p.active?.bend)

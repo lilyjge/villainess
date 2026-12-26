@@ -1,8 +1,10 @@
 import { Quaternion, type PerspectiveCamera } from 'three'
+import { sampleStroke } from '../core/motor.ts'
+import { toe } from '../world/stroke.ts'
 import { durations, hz } from '../core/gait.ts'
 import { clamp, ease } from '../core/plan.ts'
 import { carryOffset, together } from '../world/change.ts'
-import { footPhase } from '../world/footing.ts'
+import { footPhase, standing } from '../world/footing.ts'
 import { recoveryTime, liftTicks, waistAim } from '../world/bend.ts'
 import { posture, crouch } from '../world/posture.ts'
 import { inclination, type Inclination } from '../world/head.ts'
@@ -71,6 +73,23 @@ export function poseBody(rig: Rig, s: State, p: Body) {
   const tabletop = !!(s.leanReach && c && waistAim(p, c))
   const bending = p.bend ? crouch(p.bend, a?.incline) : undefined
   const arms: Motion['arms'] = {}
+  const stroke = a?.stroke
+  const sw = stroke && sampleStroke(stroke, recovery?.tick ?? s.tick)
+  const driveAt =
+    stroke && v(stroke.at.x - p.x, stroke.at.y, stroke.at.z - p.z).applyAxisAngle(up, -p.yaw)
+  let kick: Motion['kick']
+  if (sw && driveAt && c?.action === 'strike' && c.limb === 'foot') {
+    const balance = fade * (1 - sw.back)
+    const side = c.side === 'left' ? 1 : -1
+    kick = {
+      side: suffix(c.side),
+      x: 0.049 * side + balance * (driveAt.x - 0.049 * side),
+      z: -0.023 + balance * (driveAt.z - toe.ahead),
+      lift:
+        Math.max(0, driveAt.y - toe.height) * balance + 0.056 * Math.sin(Math.PI * sw.back) * fade,
+      shift: sw.weight * fade,
+    }
+  }
   let carrying = false,
     lean = 0
   for (const hand of hands) {
@@ -97,6 +116,22 @@ export function poseBody(rig: Rig, s: State, p: Body) {
         point: false,
         shaft: diameter ? { diameter, weight: 1 } : undefined,
       }
+    if (
+      sw &&
+      driveAt &&
+      (c?.action === 'release' || (c?.action === 'strike' && c.limb === 'hand')) &&
+      c.side === hand
+    ) {
+      const leaving = c.action === 'release'
+      arms[key] = {
+        target: driveAt,
+        weight: leaving ? fade * (1 - sw.back) : sw.weight * fade,
+        point: false,
+        pinch: item ? 1 : 0,
+        cradle: leaving,
+      }
+      continue
+    }
     if (c?.action === 'switch') {
       const point = a?.change?.[hand]
       if (point && !item) {
@@ -208,7 +243,8 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     yaw: p.yaw,
     motion: p.motion,
     swing: p.carriage?.swing,
-    feet: p.feet,
+    feet: p.feet ?? (kick ? standing(p) : undefined),
+    kick,
     work: p.work,
     stride: p.feet ? footPhase(p.feet) : p.stride,
     turn: p.turn,

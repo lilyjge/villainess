@@ -1,7 +1,7 @@
 // Motion toward a point, in metres and simulation ticks. The actuator
 // supplies limits and its contact clock. This layer cannot see objects,
 // decide what the movement means or apply the result of a contact.
-import { mix, type Point } from './plan.ts'
+import { clamp, ease, mix, type Point } from './plan.ts'
 
 type XYZ = Point & { y: number }
 export type Drive = {
@@ -31,6 +31,28 @@ export function travel(from: XYZ, to: XYZ, phase: number, lift = 0) {
     y: mix(from.y, to.y, phase) + lift,
     z: mix(from.z, to.z, phase),
   }
+}
+
+// Prepare, drive through the aim, then ease away. The same clock and
+// position samples drive the contact sweep, release velocity and pose.
+export type Stroke = {
+  start: number
+  prepare: number
+  drive: number
+  recover: number
+  from: XYZ
+  ready: XYZ
+  end: XYZ
+  at: XYZ
+  stopped?: number
+}
+export function sampleStroke(m: Stroke, tick: number) {
+  const t = tick - m.start
+  const u = clamp((t - m.prepare) / m.drive)
+  const at =
+    t < m.prepare ? travel(m.from, m.ready, ease(t / m.prepare)) : travel(m.ready, m.end, ease(u))
+  const back = ease((tick - (m.stopped ?? m.start + m.prepare + m.drive)) / m.recover)
+  return { at, u, back, weight: ease(t / Math.max(1, m.prepare)) * (1 - back) }
 }
 
 export function validTarget(a: MotionTarget, origin: XYZ, tick: number, drive: Drive) {

@@ -136,6 +136,10 @@ export function desiredGrip(s: State, p: Body, hand: Hand, root: Item): XYZ {
         y: 1.22 - 1.019 * bend - (sit?.drop ?? 0),
         z: p.z + cs * forward - sn * across,
       }
+  if (a?.stroke && command?.action === 'release' && command.side === hand) {
+    const blend = p.recovery ? ease((s.tick - p.recovery.tick) / recoveryTime(p)) : 0
+    return travel(a.stroke.at, rest, blend)
+  }
   if (!a || !command || !('hand' in command)) return rest
   const tick = p.recovery?.tick ?? s.tick
   const fade = p.recovery ? 1 - ease((s.tick - tick) / recoveryTime(p)) : 1
@@ -244,7 +248,10 @@ export function advanceHands(s: State, p: Body, checkOnly = false): Hand | undef
     // A lone article normally follows the rig. Return to that attachment
     // when it is back at the same resting grip, never through a barrier.
     const active = p.recovery?.active ?? p.active
-    if (!active?.change || (!p.recovery && s.tick - active.start >= exchangeTicks))
+    if (
+      (!active?.change || (!p.recovery && s.tick - active.start >= exchangeTicks)) &&
+      !active?.stroke
+    )
       for (const hand of hands) {
         if (!next[hand] || !sameGrip(p, hand, carryPose(p, hand))) continue
         if (!hasLoad(s, p, hand)) freeHand(p, hand)

@@ -12,9 +12,17 @@ An incoming impulse can dislodge a previously placed object. Quiet bodies sleep 
 
 The event record includes the affected item, position and an estimate of net collision impulse over a substep. Local hearing gets an attenuated knock with approximate strength and direction. It gets no identifier or force value. A screen can mask the sound. The camera uses the same orientation as the solid. A hit test at an empty corner of a rotated bounding box misses.
 
+## Driving a movement
+
+A release opens either hand. Power zero drops the load. A greater input drives the hand forward and upwards before the fingers open. The mass relative to lifting capacity and accumulated arm effort reduce the excursion. Each piece of a stack leaves the actual grip with the preceding velocity and can then move independently.
+
+A strike aims at a remembered spatial point. Both a hand and a foot use the [same timed movement](../src/core/motor.ts), [swept contact and impulse law](../src/world/rigid.ts). [The limb profile](../src/world/stroke.ts) supplies a reachable region, pad size, timing and effective contact mass. Stance and fatigue constrain the movement. The first physical surface wins, including an intervening screen or the desk under a moved object. The initial relative velocity includes any spin at the hit point. Normal impulse accounts for the torque arm and restitution. A separating contact adds no energy. Each actuator commits once and withdraws. An interruption preserves any momentum already transferred. The approximation models a brief normal contact, without sustained rubbing or a reaction that can unbalance the striker.
+
 ## Reproduce
 
 Run `node --test tests/rigid.test.ts` for falling, sliding, sideways impacts, changes of support, rotation, audible evidence, clearance and checkpoint tests. A one-metre fall crosses the ground within one tick of the analytical prediction. With 1 m/s starting speed on a level floor and friction coefficients 0.1, 0.3, 0.6 and 0.9, the stopping distances are within 9 mm of the sliding-friction calculation. Run `node tests/day-dynamics.mjs` to compare two objects over 241 ticks in Node and Chromium, check both camera transforms and restore a view taken before impact.
+
+Run `node --test tests/stroke.test.ts` for grip timing, whole-stack release, heavier loads, cancellation, a moved target, obstruction and strikes from all four limbs. `node tests/day-stroke.mjs` poses the exported skin at 1,908 ticks including 12 contacts and six releases. It checks planted feet, fingertip and ankle positions, the shoe surface, garment clearance and motion continuity.
 
 ## Limits
 

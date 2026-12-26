@@ -68,7 +68,7 @@ function anchor(body: Body, item: Item, at: XYZ, b: Box) {
 
 // Transfer exactly one grip. The supported pieces travel with it and
 // keep individual locations in the evidence ledger, without extra grasps.
-function transfer(body: Body, item: Item, to: Location, emit: Emit, pieces?: Pieces) {
+export function transfer(body: Body, item: Item, to: Location, emit: Emit, pieces?: Pieces) {
   const from = item.location
   delete item.momentum
   item.location = to
