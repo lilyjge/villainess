@@ -24,6 +24,9 @@ export type Archive = {
 }
 
 class Channel {
+  // Eligibility is local to the witness and independent of how many PNGs
+  // the spectator retains. Depth and pending requests bound actual use.
+  readonly supplied = new Set<number>()
   readonly destinations?: Profile['destinations']
   sensors: Sensors
   attention: Pick<Attention, 'update'> = new Attention()
@@ -119,6 +122,7 @@ export class Run {
       const selected = c.attention.update(sample)
       c.inspect = false
       if (!selected) continue
+      for (const image of selected.images) c.supplied.add(image.frame)
       c.latest = { seat, selected, personal: structuredClone(c.context) }
       witnesses.push(c.latest)
       this.counts.images += selected.images.length

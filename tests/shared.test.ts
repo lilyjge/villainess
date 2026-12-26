@@ -21,6 +21,7 @@ function fixture({
   turns = [1, 1],
   decisionTicks = 400,
   phase = 0,
+  openingOnly = false,
   item = stone,
   offset = 0,
 } = {}) {
@@ -54,12 +55,32 @@ function fixture({
       },
     },
     { title: 'Desk', setup, profiles },
-    { turns, decisionTicks },
+    { turns, decisionTicks, openingOnly },
   )
   const start = trial.advance(0)
   const [a, b] = start.arrivals
   return { trial, start, a, b, projections }
 }
+
+test('archiving only the opening keeps later private aims valid across a long delay', () => {
+  for (const openingOnly of [false, true]) {
+    const { trial, a, b } = fixture({ openingOnly })
+    trial.finishTurn(b, silent)
+    assert.equal(trial.observe(a), 10)
+    const [view] = trial.advance(40).arrivals
+    const frame = view.packet.targets.at(-1)!.frame
+    assert.ok(frame > 1)
+    trial.advance(230)
+    assert.equal(
+      trial.finishTurn(view, { ...reach, action: { ...reach.action, frame } }).result.motion,
+      'issued',
+    )
+    assert.ok(trial.advance(600).done)
+    const { archive } = trial.finish()
+    assert.equal(archive.effects.filter((e) => e.kind === 'transfer').length, 1)
+    if (openingOnly) assert.ok(archive.moments.slice(1).every((m) => !m.witnesses.length))
+  }
+})
 
 test('opening packets stay local even with identical serials, frames and arrival ticks', () => {
   const { trial, start, a, b } = fixture({ offset: 0.15 })

@@ -16,7 +16,7 @@ export type Request =
 export function controls(run: Run, depth: Projections, id: string) {
   const { world } = run
   const p = world.body(id)
-  const seat = world.state.people.indexOf(p)
+  const supplied = run.channel(id).supplied
   function resolve(request: Request): Command | null {
     if (!request || typeof request.action !== 'string' || !request.action.trim()) return null
     if (!actions.includes(request.action))
@@ -24,12 +24,7 @@ export function controls(run: Run, depth: Projections, id: string) {
     if ('frame' in request || 'offset' in request) {
       let point
       if ('frame' in request) {
-        const supplied = run.moments.some((m) =>
-          m.witnesses.some(
-            (w) => w.seat === seat && w.selected.images.some((i) => i.frame === request.frame),
-          ),
-        )
-        if (!supplied) return null
+        if (!supplied.has(request.frame)) return null
         point = depth.at(id, request.frame, request.uv)
       } else {
         // A blind attempt uses a body-relative offset in metres, ordered
