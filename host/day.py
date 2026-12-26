@@ -189,6 +189,7 @@ def setup(args):
             "coordinated": True,
             "movingScreens": True,
             "facialMovement": True,
+            "sceneMemory": getattr(args, "memory", "situated") == "situated",
             "seating": getattr(args, "memory", "situated") == "situated",
             "interpretation": getattr(args, "memory", "situated") == "situated",
             "slide": True,
@@ -273,6 +274,19 @@ class Recording:
             turn["focus"] = record["input"]["intentions"] + record["input"]["recalled"]
             turn["prediction"] = record["input"].get("handPrediction")
             turn["focus"].extend(record["input"].get("beliefs", []))
+            for entry in turn["focus"]:
+                if entry["kind"] == "sight":
+                    image = next(
+                        (
+                            im
+                            for im in record["input"]["images"]
+                            if entry["ref"] == f"frame:{im['frame']}"
+                            and im["tick"] == entry["tick"]
+                        ),
+                        None,
+                    )
+                    if image:
+                        entry["picture"] = image["png"]
             if finish.get("belief"):
                 turn["belief"] = finish["belief"] | {
                     "ref": f"belief:{serial}",
@@ -377,9 +391,15 @@ were only intended.
                     session.instructions += GUIDANCE
                     if config["schedule"].get("interpretation"):
                         session.reply = PersonalChoice
+                        scenes = config["schedule"].get("sceneMemory", False)
                         session.turn_type = partial(
-                            PerspectiveTurn, policy=Attention(partners=voices, beliefs=2)
+                            PerspectiveTurn,
+                            policy=Attention(partners=voices, beliefs=2, scenes=scenes),
                         )
+                        if scenes:
+                            from .scenes import FAMILIARITY
+
+                            session.instructions += FAMILIARITY
                         session.instructions += INTERPRETATION
                         if config["schedule"].get("facialMovement"):
                             session.reply = VisibleChoice

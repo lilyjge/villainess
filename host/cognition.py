@@ -27,6 +27,7 @@ class Attention:
     images: int = 2
     reads: int = 2
     partners: bool = True
+    scenes: bool = False
 
     def __post_init__(self):
         if (
@@ -158,6 +159,23 @@ def recollect(life, now, personal, utterances, policy, after=-1):
     by_id = {n["id"]: n for n in plans}
     voices = life.spoken(now, policy.candidates, now - policy.horizon)
     reminder = returning_voice(voices, utterances, by_id.values(), policy, after)
+    picture = None
+    if policy.scenes:
+        from .scenes import Views
+
+        picture = life.indexes.setdefault(Views, Views()).recall(life, now)
+    # The remembered view competes for the same slots as other cues.
+    # Only an intelligible phrase from the listener's own surroundings
+    # can accompany it. Do not infer who spoke or who else heard.
+    nearby = [
+        v
+        for v in voices
+        if picture
+        and v.get("words")
+        and now - v["tick"] > policy.conversation
+        and abs(v["tick"] - picture["tick"]) <= 2 * 60
+    ]
+    phrase = min(nearby, key=lambda v: abs(v["tick"] - picture["tick"]), default=None)
     goals = features(personal.get("goal", ""))
     signals = [features(line.get("words", "")) for line in utterances]
     cues = set().union(*signals)
@@ -184,13 +202,19 @@ def recollect(life, now, personal, utterances, policy, after=-1):
         for key in terms:
             frequency[key] = frequency.get(key, 0) + 1
     ranked = []
+    if picture:
+        ranked.append((5.1, picture["tick"], picture["ref"], picture, 0))
     for entry, terms in candidates:
         age = now - entry["tick"]
         retention = 2 ** (-age / policy.half_life)
         overlap = math.fsum(1 / math.sqrt(frequency[k]) for k in sorted(cues & terms))
         relevance = math.fsum(1 / math.sqrt(frequency[k]) for k in sorted(goals & terms))
         state = entry.get("state")
-        if entry["kind"] == "hearing" and not any(related(terms, q, frequency) for q in signals):
+        if (
+            entry["kind"] == "hearing"
+            and entry is not phrase
+            and not any(related(terms, q, frequency) for q in signals)
+        ):
             continue
         maintained = state in ("active", "standing", "paused")
         # An impression can persist briefly. Later it needs a fresh cue.
@@ -204,6 +228,7 @@ def recollect(life, now, personal, utterances, policy, after=-1):
         # Testimony needs a present cue, or it stays in the archive.
         if (
             not impression
+            and entry is not phrase
             and not maintained
             and not overlap
             and (state != "complete" or age > policy.conversation)
@@ -213,6 +238,12 @@ def recollect(life, now, personal, utterances, policy, after=-1):
         if entry["ref"] == reminder:
             score += 3.5
         score += 1.8 * retention + min(1, relevance) + min(5, 3.5 * overlap)
+        if entry is phrase:
+            # A reminder by proximity alone cannot displace its own visual cue.
+            score = max(
+                score if any(related(terms, q, frequency) for q in signals) else 0,
+                min(4.9, score + 2.9),
+            )
         if state in ("declined", "abandoned", "complete"):
             score -= 1.2
         ranked.append((score, entry["tick"], entry["ref"], entry, overlap))
@@ -220,7 +251,9 @@ def recollect(life, now, personal, utterances, policy, after=-1):
     used = set()
     beliefs = 0
     for _, _, _, n, overlap in sorted(ranked, reverse=True):
-        if n["kind"] == "belief":
+        if n is picture:
+            record = dict(picture)
+        elif n["kind"] == "belief":
             if beliefs >= policy.beliefs:
                 continue
             beliefs += 1
@@ -242,7 +275,9 @@ def recollect(life, now, personal, utterances, policy, after=-1):
                 text=n["text"][:180],
                 origin=source(life, n["source"]["ref"], now),
             )
-        if n["ref"] == reminder:
+        if n is picture or (n is phrase and any(s["kind"] == "sight" for s in selected)):
+            record["reason"] = "view"
+        elif n["ref"] == reminder:
             record["reason"] = "voice"
         else:
             record["reason"] = (
@@ -275,7 +310,7 @@ class SituatedTurn(Turn):
         recall = recollect(life, now, self.context["personal"], new_words, policy, start)
         self.context["dialogue"] = dialogue
         self.context["intentions"] = [e for e in recall if e["kind"] == "note"]
-        self.context["recalled"] = [e for e in recall if e["kind"] == "hearing"]
+        self.context["recalled"] = [e for e in recall if e["kind"] in ("hearing", "sight")]
         if policy.beliefs:
             self.context["beliefs"] = [e for e in recall if e["kind"] == "belief"]
         self.context["feedback"] = self.context["feedback"][-3:]

@@ -4,3 +4,6 @@ httpx==0.28.1
 openai==2.38.0
 pydantic==2.13.4
 uvicorn==0.46.0
+# Low-resolution comparison of private camera frames.
+numpy==2.4.6
+pillow==12.2.0

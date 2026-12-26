@@ -129,6 +129,13 @@ try {
         },
         focus: [
           {
+            kind: 'sight',
+            ref: 'frame:1',
+            reason: 'view',
+            tick: 0,
+            picture: await page.locator('#eye').getAttribute('src'),
+          },
+          {
             kind: 'belief',
             ref: 'belief:1',
             about: 'another person',
@@ -176,6 +183,7 @@ try {
     'Visitor',
     'Sort tools',
     'Impression · likely',
+    'Inspected an earlier, similar view',
     'The visitor knows.',
     'paused',
     'unexpected',
@@ -185,6 +193,7 @@ try {
     assert.ok(focus.includes(text), text)
   assert.equal(await page.locator('#hands').innerText(), 'Empty hands')
   assert.match(await page.locator('#notes').innerText(), /possible.*may be checking/)
+  await page.locator('#focus img').evaluate((image) => image.decode())
   await shot('focus')
   await click('#people button:nth-child(2)')
   await page.waitForFunction(() => !document.querySelector('#focus').textContent)

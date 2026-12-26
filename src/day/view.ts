@@ -388,10 +388,25 @@ async function start() {
       if (turn?.focus?.length) {
         heading(focus, 'Recalled at ' + clock(turn.opened ?? turn.tick))
         for (const entry of turn.focus) {
-          if (entry.kind === 'hearing') {
+          if (entry.kind === 'sight') {
             line(
               entry.tick,
-              'Earlier words · ' + (entry.speaker ?? 'A voice') + ' · ' + entry.words,
+              entry.picture ? 'Inspected an earlier, similar view' : 'Reminded of a similar view',
+              focus,
+            )
+            if (entry.picture) {
+              const old = document.createElement('img')
+              old.alt = 'Earlier first-person view from ' + clock(entry.tick)
+              old.src = entry.picture
+              focus.append(old)
+            }
+          } else if (entry.kind === 'hearing') {
+            line(
+              entry.tick,
+              (entry.reason === 'view' ? 'Words recalled with the view · ' : 'Earlier words · ') +
+                (entry.speaker ?? 'A voice') +
+                ' · ' +
+                entry.words,
               focus,
             )
           } else if (entry.kind === 'belief') {

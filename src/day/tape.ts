@@ -24,9 +24,10 @@ const isBelief = (b: Belief, now: number) =>
 
 type Reminder = {
   tick: number
-  reason: 'cue' | 'recent' | 'maintained' | 'voice'
+  reason: 'cue' | 'recent' | 'maintained' | 'voice' | 'view'
 } & (
   | ({ kind: 'belief' } & Belief)
+  | { kind: 'sight'; ref: string; picture?: string }
   | { kind: 'hearing'; words: string; speaker?: string }
   | {
       kind: 'note'
@@ -154,9 +155,16 @@ export function readTape(t: Tape) {
               e.tick > (turn.opened ?? turn.tick) ||
               (e.kind === 'hearing'
                 ? typeof e.words !== 'string'
-                : e.kind === 'belief'
-                  ? !isBelief(e, e.tick)
-                  : e.kind !== 'note' || typeof e.aim !== 'string'),
+                : e.kind === 'sight'
+                  ? typeof e.ref !== 'string' ||
+                    !/^frame:[1-9][0-9]*$/.test(e.ref) ||
+                    e.reason !== 'view' ||
+                    (e.picture != null &&
+                      (typeof e.picture !== 'string' ||
+                        !e.picture.startsWith('data:image/png;base64,')))
+                  : e.kind === 'belief'
+                    ? !isBelief(e, e.tick)
+                    : e.kind !== 'note' || typeof e.aim !== 'string'),
           ))) ||
       (turn.image && !turn.image.png.startsWith('data:image/png;base64,'))
     )

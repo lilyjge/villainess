@@ -31,6 +31,7 @@ FIELDS = {
 
 class Life:
     def __init__(self, path, owner, life, background):
+        self.indexes = {}  # reconstructible private lookup caches, never shared across lives
         self.db = db = sqlite3.connect(path)
         db.row_factory = sqlite3.Row
         db.executescript("""
