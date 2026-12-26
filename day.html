@@ -73,6 +73,9 @@
             <output id="clock">00:00</output>
             <button id="speed" title="Playback speed">1×</button>
             <div class="rule"></div>
+            <button id="auto" aria-pressed="false" title="Follow speech and movement (A)">
+              <i data-icon="video"></i><span>Auto</span>
+            </button>
             <button data-shot="gallery" title="Court (1)">
               <i data-icon="columns-3"></i><span>Court</span>
             </button>
@@ -92,7 +95,9 @@
           </div>
           <input id="seek" hidden type="range" min="0" value="0" aria-label="Seek recording" />
         </section>
-        <div id="hint">Select a person · Drag to orbit · Scroll to zoom · Shift-drag to pan</div>
+        <div id="hint">
+          Auto follows the action · Drag to orbit · Scroll to zoom · Shift-drag to pan
+        </div>
       </footer>
     </main>
     <button id="restore" hidden title="Show controls (H)"><i data-icon="minimize-2"></i></button>

@@ -102,7 +102,7 @@ export class Viewer {
       wide = lens.shot === 'gallery'
     const head = wide ? undefined : stage.rigs.get(p.id)!.world('Head', new Vector3())
     lens.tick(dt, wide ? this.focus : p, immediate, head)
-    stage.tick(s.tick / hz, lens.camera.position, lens.focus)
+    stage.tick(s.tick / hz, lens.camera.position, lens.focus, lens.detached ? undefined : head)
     this.depth.render(
       this.renderer,
       stage.scene,

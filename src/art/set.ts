@@ -1,6 +1,6 @@
 import { estate } from './estate.ts'
 import { Color, DirectionalLight, FogExp2, Group, HemisphereLight, Scene, Vector3 } from 'three'
-import { hall } from '../core/plan.ts'
+import { crosses, hall } from '../core/plan.ts'
 import type { Point, Rect } from '../core/plan.ts'
 import { stoneFloor } from './floor.ts'
 import { doors, railing, roof } from './gallery.ts'
@@ -16,7 +16,7 @@ export class Architecture {
   private doors = doors()
   private rail = railing()
   private outside = border()
-  private trees = garden()
+  private trees: ReturnType<typeof garden>
   private key = new DirectionalLight(0xffe3b9, 4.28)
   exterior = false
   private grounds?: ReturnType<typeof estate>
@@ -49,15 +49,18 @@ export class Architecture {
     if (this.scene.fog instanceof FogExp2) this.scene.fog.density = 0.022
     if (rooms && !this.grounds) {
       this.grounds = estate()
-      this.scene.add(...Object.values(this.grounds))
+      const { roof, west, north, wings, outer } = this.grounds
+      this.scene.add(roof, west, north, wings, outer)
     }
     this.doors.wall.visible = !rooms && !floor
     if (this.grounds) {
-      for (const part of Object.values(this.grounds)) part.visible = rooms
+      const { roof, west, north, wings, outer } = this.grounds
+      for (const part of [roof, west, north, wings, outer]) part.visible = rooms
       this.grounds.outer.visible = false
     }
   }
-  constructor() {
+  constructor(spectator = false) {
+    this.trees = garden(spectator)
     this.scene.background = new Color(0xffeccf)
     this.scene.fog = new FogExp2(0xffdfbb, 0.022)
     const hemi = new HemisphereLight(0xdcdfff, 0xffc5b1, 1.06)
@@ -111,9 +114,26 @@ export class Architecture {
     group.userData.cut = hidden
     group.traverse((o) => o.layers.set(hidden ? 1 : 0))
   }
-  tick(t: number, eye: Vector3, focus: Point & { y: number }) {
+  tick(t: number, eye: Vector3, focus: Point & { y: number }, head?: Vector3) {
     if (this.custom) return
     this.petals.tick(t)
+    for (const { x, z, group } of this.trees.foreground) {
+      let cut = false
+      if (head && !this.exterior) {
+        const dx = eye.x - head.x,
+          dz = eye.z - head.z
+        const along = ((x - head.x) * dx + (z - head.z) * dz) / (dx * dx + dz * dz || 1)
+        const k = Math.max(0, Math.min(1, along))
+        const radius = group.userData.cut ? 2.04 : 1.85
+        // Allow an overhang past the trunk, including branches beside
+        // the head. Leave the rest of the garden in the shot.
+        cut =
+          along * Math.hypot(dx, dz) > -0.76 &&
+          head.y + (eye.y - head.y) * k < 4 &&
+          Math.hypot(x - head.x - dx * k, z - head.z - dz * k) < radius
+      }
+      this.cut(group, cut)
+    }
     if (this.grounds) {
       this.grounds.outer.visible = this.exterior
       this.grounds.roof.position.y = this.exterior ? 4.22 : 3.76
@@ -138,7 +158,10 @@ export class Architecture {
     if (this.grounds?.roof.visible) {
       const above = eye.y > 2.9 || eye.x < hall.wall
       this.cut(this.grounds.roof, above)
-      this.cut(this.grounds.west, above)
+      this.cut(
+        this.grounds.west,
+        above || this.grounds.jambs.some((b) => crosses(eye, head ?? focus, b)),
+      )
       this.cut(this.grounds.north, eye.z < -14.5)
       this.grounds.wings.children.forEach((wing, i) =>
         this.cut(wing as Group, i === 0 ? eye.x < -7 : i === 1 ? eye.x > 7 : eye.z < -20),

@@ -22,7 +22,7 @@ export class Stage extends Architecture {
   private panels: Panel[] = []
   private loads: Group[] = []
   constructor(model: Object3D, spectator = false) {
-    super()
+    super(spectator)
     this.model = model
     this.spectator = spectator
     this.scene.add(this.furniture)
@@ -73,11 +73,13 @@ export class Stage extends Architecture {
   eyes(camera: PerspectiveCamera, p: Body) {
     lookFromEyes(camera, this.rigs.get(p.id)!, p, this.lower.get(p.id)!)
   }
-  override tick(t: number, eye: Vector3, focus: XYZ) {
+  override tick(t: number, eye: Vector3, focus: XYZ, head?: Vector3) {
     if (!this.spectator) return
-    super.tick(t, eye, focus)
-    this.panels.forEach((p, i) =>
-      this.cut(this.screens[i], !this.exterior && obstructs(eye, focus, p)),
-    )
+    super.tick(t, eye, focus, head)
+    this.panels.forEach((p, i) => {
+      const nearHead =
+        head && obstructs(eye, head, { ...p, width: p.width + 0.23, depth: p.depth + 0.23 })
+      this.cut(this.screens[i], !this.exterior && (!!nearHead || obstructs(eye, focus, p)))
+    })
   }
 }

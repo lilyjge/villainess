@@ -147,13 +147,24 @@ export function estate() {
   const roof = tiledRoof(12.65, 10.35, 2.36)
   roof.rotation.y = Math.PI / 2
   roof.position.set(-1.78, 3.76, 0.7)
+  const jambs = []
   const lining = new Batch('West chambers')
   for (const z of [-2.05, 3.45]) {
     lining.box(-4.52, 3.49, z, 3.8, 0.17, 5.5, inks.dark)
     for (let i = -4; i <= 4; i++)
       lining.box(-4.52, 3.36, z + i * 0.606, 3.8, 0.106, 0.089, inks.red)
     for (const s of [-1, 1]) {
-      lining.box(-2.65, 1.69, z + s * 0.85, 0.235, 3.38, 0.1, inks.post)
+      const x = -2.65,
+        at = z + s * 0.85,
+        w = 0.235,
+        d = 0.1
+      jambs.push({
+        left: x - w / 2 - 0.12,
+        right: x + w / 2 + 0.12,
+        near: at + d / 2 + 0.12,
+        far: at - d / 2 - 0.12,
+      })
+      lining.box(x, 1.69, at, w, 3.38, d, inks.post)
       lining.box(-2.65, 2.68, z + s * 0.85, 0.25, 0.047, 0.128, inks.gold, gilt)
     }
     lining.box(-2.65, 3.13, z, 0.262, 0.58, 5.48, inks.dark)
@@ -195,5 +206,5 @@ export function estate() {
   }
   outer.add(ground.finish(false))
   outer.visible = false
-  return { roof, west, north, wings, outer }
+  return { roof, west, north, wings, outer, jambs }
 }

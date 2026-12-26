@@ -89,6 +89,18 @@ try {
   await click('#people button:nth-child(2)')
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('phone')
+  const dockFits = () =>
+    page.locator('#dock').evaluate((el) => {
+      const bounds = el.getBoundingClientRect()
+      return bounds.x >= 0 && bounds.right <= window.innerWidth && el.scrollWidth <= el.clientWidth
+    })
+  assert.ok(await dockFits(), 'dock exceeds viewport')
+  await page.keyboard.press('a')
+  assert.equal(await page.getAttribute('#auto', 'aria-pressed'), 'true')
+  await page.keyboard.press('r')
+  assert.equal(await page.getAttribute('#auto', 'aria-pressed'), 'true')
+  await click('[data-shot=portrait]')
+  assert.equal(await page.getAttribute('#auto', 'aria-pressed'), 'false')
   await page.setViewportSize({ width: 1440, height: 900 })
   // Synthetic saved evidence exercises date, speaker, ownership and seat
   // boundaries without changing or adding to anyone's actual recording.
@@ -194,6 +206,20 @@ try {
       }, t)
     await click('#people button:nth-child(2)')
     await click('#inspect')
+    await click('#auto')
+    await seek(266)
+    await page.waitForFunction(
+      () =>
+        document.querySelector('#people button:nth-child(2)').getAttribute('aria-pressed') ===
+        'true',
+    )
+    await shot('automatic')
+    await page.mouse.move(655, 400)
+    await page.mouse.wheel(0, 48)
+    await page.waitForFunction(
+      () => document.querySelector('#auto').getAttribute('aria-pressed') === 'false',
+    )
+    await click('[data-shot=figure]')
     await seek(1100)
     await shot('replay')
     const carrying = await page.locator('#hands').innerText()

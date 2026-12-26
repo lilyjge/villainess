@@ -162,7 +162,7 @@ function crag(b: Batch, x: number, z: number, k: number) {
   b.add(gem, mineral, 0x938b86, x - 0.41 * k, 0.31 * k, z, 0.24 * k, 0.36 * k, 0.32 * k, 1.56, 0.26)
   b.shadow(x, z, k * 1.85, k * 1.38, 0.42)
 }
-export function garden() {
+export function garden(split = false) {
   const rand = random(88181)
   let trees = new Batch('Plum boughs and scholar stones')
   let canopy = new Batch('Spring in the court')
@@ -243,12 +243,26 @@ export function garden() {
   for (let i = 0; i < 33; i++)
     bush(3.39 + rand() * 2.19, rand() * 11 - 5, 0.72 + rand() * 0.44, 0.21 + rand() * 0.58)
   const side = finish()
-  tree(-4.8, -7.2, 2.21, true)
-  tree(-1.3, -13.17, 2.4)
-  tree(5.21, -13.09, 2.18)
-  tree(-0.97, -10.05, 2.04)
+  // Keep the private scene batched exactly as it was. Only a spectator
+  // needs to cut away individual foreground trees.
+  const foreground: { x: number; z: number; group: Group }[] = []
+  const separate = (x: number, z: number) => {
+    if (split) foreground.push({ x, z, group: finish() })
+  }
+  const groveTrees: [number, number, number, boolean?][] = [
+    [-4.8, -7.2, 2.21, true],
+    [-1.3, -13.17, 2.4],
+    [5.21, -13.09, 2.18],
+    [-0.97, -10.05, 2.04],
+  ]
+  for (const [x, z, h, pink] of groveTrees) {
+    tree(x, z, h, pink)
+    separate(x - 0.28, z + 0.16)
+  }
   limb(new Vector3(-1.16, 1.12, -9.98), new Vector3(-0.45, 1.64, -9.83), 0.081, 2, false)
+  separate(-0.88, -9.86)
   limb(new Vector3(4.9, 1.3, -13), new Vector3(4.05, 1.56, -12.98), 0.079, 2, false)
+  separate(4.42, -12.94)
   crag(trees, -4.34, -6, 1.03)
   crag(trees, 5, -8.2, 1.28)
   crag(trees, -1.52, -10.07, 0.91)
@@ -270,6 +284,7 @@ export function garden() {
     }
   }
   const grove = finish()
+  for (const t of foreground) grove.add(t.group)
   // Petals that have settled on the paving have a curled, two-sided profile.
   for (let i = 0; i < 175; i++) {
     const x = rand() * 5.24 - 2.6,
@@ -290,7 +305,7 @@ export function garden() {
       -1.57,
     )
   }
-  return { side, grove, path: canopy.finish(false) }
+  return { side, grove, foreground, path: canopy.finish(false) }
 }
 
 export class Petals {

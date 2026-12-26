@@ -1,5 +1,6 @@
 import './style.css'
 import { use, edit, configuration, type Draft } from './setup.ts'
+import { ActionCamera } from './camera.ts'
 import { receipts } from './usage.ts'
 import { connect } from './live.ts'
 import { entries, speakingTime } from './journal.ts'
@@ -7,6 +8,7 @@ import {
   createIcons,
   Flower2,
   Clapperboard,
+  Video,
   FolderOpen,
   SlidersHorizontal,
   Maximize2,
@@ -39,6 +41,7 @@ const icons = () =>
     icons: {
       Flower2,
       Clapperboard,
+      Video,
       FolderOpen,
       SlidersHorizontal,
       Maximize2,
@@ -91,8 +94,31 @@ async function start() {
   let captions = '',
     current: Turn | undefined
   let trackFace = false
+  const auto = new ActionCamera()
+  let automatic = false
+  function setAuto(on: boolean) {
+    automatic = on
+    auto.reset()
+    pressed($('#auto'), on)
+    if (on) {
+      trackFace = false
+      viewer.exterior(false)
+      lens.maxHeight = 14
+      shots.forEach((b) => pressed(b, false))
+    }
+  }
+  function dispatch() {
+    const aim = auto.follow(state, seat, lens.camera.aspect < 0.88)
+    if (aim.seat !== seat) choose(aim.seat, false)
+    if (aim.cut) {
+      viewer.frame('figure', state, seat)
+      redraw = true
+    }
+    lens.direct(aim.height, aim.yaw, aim.tilt, aim.x, aim.y, aim.z)
+  }
   function shot(mode: Shot | 'estate', snap = false) {
     if (state.floor && mode === 'estate') return
+    setAuto(false)
     trackFace = mode === 'portrait'
     const exterior = mode === 'estate'
     viewer.exterior(exterior)
@@ -184,6 +210,7 @@ async function start() {
   function jump(tick: number) {
     if (!replay) return
     state = replay.at(tick)
+    auto.reset()
     inspection = -1
     redraw = true
     acc = 0
@@ -397,7 +424,16 @@ async function start() {
   $('#inspect').onclick = $('#close').onclick = inspect
   $('#hide').onclick = $('#restore').onclick = hide
   $('#play').onclick = toggle
-  $('#restart').onclick = () => load(replay?.tape, preview)
+  const restart = () => {
+    const resume = automatic
+    load(replay?.tape, preview)
+    if (resume) setAuto(true)
+  }
+  $('#restart').onclick = restart
+  $('#auto').onclick = () => {
+    if (automatic) shot('figure')
+    else setAuto(true)
+  }
   $('#preview').onclick = () => {
     const count = $<HTMLInputElement>('#count')
     if (receiving || !count.reportValidity()) return
@@ -448,7 +484,8 @@ async function start() {
     } else if (e.key === 'h') hide()
     else if (e.key === 'i') inspect()
     else if (e.key === 'l' && replay) $('#log').click()
-    else if (e.key === 'r' && !receiving) load(replay?.tape, preview)
+    else if (e.key === 'a') $('#auto').click()
+    else if (e.key === 'r' && !receiving) restart()
     else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
       choose((seat + (e.key === 'ArrowRight' ? 1 : -1) + residents.length) % residents.length)
     else if (['1', '2', '3', '4'].includes(e.key)) shots[+e.key - 1].click()
@@ -461,6 +498,10 @@ async function start() {
   }
   lens.onManual = () => {
     trackFace = false
+    if (automatic) {
+      setAuto(false)
+      pressed($('[data-shot=figure]'), true)
+    }
     viewer.refresh()
   }
   function frame(ms: number) {
@@ -475,6 +516,7 @@ async function start() {
         if (!receiving && state.tick === replay.end) pause(true)
       } else for (let i = 0; i < n; i++) rounds!.step()
     }
+    if (automatic) dispatch()
     if (trackFace) {
       const p = state.people[seat]
       lens.track(p.yaw + p.gaze.yaw * 0.76 - 0.48)

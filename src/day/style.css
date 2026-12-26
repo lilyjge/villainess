@@ -529,8 +529,11 @@ button:disabled {
   #launch button {
     font-size: 12px;
   }
+  #dock .rule {
+    margin: 0 2px;
+  }
   #dock button {
-    padding: 0 6px;
+    padding: 0 4px;
   }
 }
 @media (min-width: 760px) {
