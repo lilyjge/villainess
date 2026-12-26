@@ -65,6 +65,16 @@ class Speech(Reply):
     volume: Literal["normal", "whisper", "call"]
 
 
+def check_attempt(action, packet):
+    if isinstance(action, Attempt) and not action.capability.strip():
+        raise InvalidReply("Missing capability")
+    if isinstance(action, (Aim, Manipulate)):
+        frames = {i["frame"] for i in packet["images"]}
+        targets = {t["frame"] for t in packet.get("targets", packet["images"])}
+        if action.frame not in (frames & targets) or not all(0 <= v <= 1 for v in action.uv):
+            raise InvalidReply("Invalid private aim")
+
+
 class Decision(Reply):
     observation: str
     indication: Literal["left", "right", "ahead", "behind", "unclear", "none"]
@@ -87,16 +97,9 @@ class Decision(Reply):
             raise InvalidReply("Unprovided evidence")
         if not self.intention.strip() or not self.observation.strip():
             raise InvalidReply("Expected an intention and an observation")
-        a = self.action
-        targets = {t["frame"] for t in packet["targets"]} if "targets" in packet else frames
-        if isinstance(a, (Aim, Manipulate)) and (
-            a.frame not in targets or a.frame not in frames or not all(0 <= v <= 1 for v in a.uv)
-        ):
-            raise InvalidReply("Invalid private aim")
-        if a.action == "speak" and self.speech is None:
+        check_attempt(self.action, packet)
+        if self.action.action == "speak" and self.speech is None:
             raise InvalidReply("Missing speech")
-        if isinstance(a, Attempt) and not a.capability.strip():
-            raise InvalidReply("Missing capability")
 
 
 INSTRUCTIONS = """You are one person in a palace. Pursue your personal goal using only your
@@ -124,6 +127,8 @@ def field_guide(reply=Decision):
     schema = reply.model_json_schema()
     lines = ["Use the following field order inside each kind of action object."]
     for ref in schema["properties"]["action"]["anyOf"]:
+        if ref.get("type") == "null":
+            continue
         variant = schema["$defs"][ref["$ref"].split("/")[-1]]
         verb = variant["properties"]["action"]
         names = verb["enum"] if "enum" in verb else [verb["const"]]

@@ -150,13 +150,43 @@ def greeting(events, actor, interruption):
     return {"bow": bow, "greeting": point, "leftPoints": attempted, "occupiedPoints": blocked}
 
 
+def parcel_location(tape, tick):
+    """Use the same support and recipient-distance test for all delivery studies."""
+    initial = tape["moments"][0]["state"]
+    actor, recipient, _ = [p["id"] for p in initial["people"]]
+    item = initial["items"][0]["id"]
+    desk = initial["tables"][1]
+    events = tape["effects"]
+    pos = initial["people"][1]
+    status = "at source"
+    for e in events:
+        if e["tick"] > tick:
+            break
+        if e["actor"] == recipient and e["kind"] == "move":
+            pos = e["to"]
+        if e["kind"] != "transfer" or e["item"] != item:
+            continue
+        at = e["to"].get("at")
+        if not at:
+            status = "held" if e["to"]["owner"] == actor else "other holder"
+        elif (
+            abs(at["x"] - desk["x"]) <= desk["width"] / 2
+            and abs(at["z"] - desk["z"]) <= desk["depth"] / 2
+            and abs(at["y"] - desk["y"] - desk["height"]) < 0.001
+        ):
+            near = (pos["x"] - desk["x"]) ** 2 + (pos["z"] - desk["z"]) ** 2 <= 0.8**2
+            status = "delivered" if near else "unattended"
+        else:
+            status = "elsewhere"
+    return status
+
+
 def evaluate(trial, tape):
     """Audit the requested item at each decision independently of her written claims."""
     steps = trial["steps"]
     initial = tape["moments"][0]["state"]
     actor, recipient, caller = [p["id"] for p in initial["people"]]
     item = initial["items"][0]["id"]
-    desk = initial["tables"][1]
     events = tape["effects"]
     voices = [e for e in events if e["kind"] == "voice" and e["actor"] == recipient]
     if len(voices) != 1:
@@ -181,28 +211,7 @@ def evaluate(trial, tape):
     releases = [e for e in transfers if e["from"].get("owner") == actor]
 
     def location(tick):
-        pos = initial["people"][1]
-        status = "at source"
-        for e in events:
-            if e["tick"] > tick:
-                break
-            if e["actor"] == recipient and e["kind"] == "move":
-                pos = e["to"]
-            if e["kind"] != "transfer" or e["item"] != item:
-                continue
-            at = e["to"].get("at")
-            if not at:
-                status = "held" if e["to"]["owner"] == actor else "other holder"
-            elif (
-                abs(at["x"] - desk["x"]) <= desk["width"] / 2
-                and abs(at["z"] - desk["z"]) <= desk["depth"] / 2
-                and abs(at["y"] - desk["y"] - desk["height"]) < 0.001
-            ):
-                near = (pos["x"] - desk["x"]) ** 2 + (pos["z"] - desk["z"]) ** 2 <= 0.8**2
-                status = "delivered" if near else "unattended"
-            else:
-                status = "elsewhere"
-        return status
+        return parcel_location(tape, tick)
 
     # Only attribute a note to the request when the model supplied its source.
     source = {"tick": heard[0][0], "ref": heard[0][1]}

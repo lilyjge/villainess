@@ -3,6 +3,7 @@
 from .attention import INSTRUCTIONS, Mind, Response, pulse, ticks
 from .model import fingerprint, request
 from .stream import Case, cases, play
+from .timing import guide_signals
 
 
 def recorded(packet, action):
@@ -149,16 +150,7 @@ class Rehearsal:
                 "transfers": len(own),
                 "renderMs": result["renderMs"],
                 "end": outcomes[-1]["end"],
-                "signals": [
-                    e
-                    for e in tape["effects"]
-                    if task == "watch"
-                    and e["actor"] != actor
-                    and (
-                        e["kind"] == "voice"
-                        or (e["kind"] == "start" and e["command"]["action"] == "point")
-                    )
-                ],
+                "signals": guide_signals(tape["effects"], actor) if task == "watch" else [],
                 "dispatches": [
                     {
                         "tick": p["tick"],

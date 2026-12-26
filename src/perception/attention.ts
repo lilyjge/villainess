@@ -4,6 +4,7 @@ import type { Cue, Image, Observation, Self, Sight } from './evidence.ts'
 export type Trigger =
   | 'initial'
   | 'periodic'
+  | 'reminder'
   | 'inspection'
   | 'change'
   | 'reveal'

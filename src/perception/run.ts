@@ -53,6 +53,7 @@ export class Run {
   private snapshots = new Map<number, State>()
   private recordRaw: boolean
   private observed = -1
+  private onSample?: (seat: number, sample: Sample) => void
   constructor(
     world: World,
     vision: Vision,
@@ -60,9 +61,11 @@ export class Run {
       profiles?: Map<string, Profile>
       interval?: number
       recordRaw?: boolean
+      onSample?: (seat: number, sample: Sample) => void
     } = {},
   ) {
     this.world = world
+    this.onSample = options.onSample
     this.recordRaw = options.recordRaw ?? false
     this.cursor = world.events.length
     for (const p of world.state.people)
@@ -108,6 +111,7 @@ export class Run {
         pending: c.pending,
         inspect: c.inspect,
       }
+      this.onSample?.(seat, sample)
       if (this.recordRaw) c.stream.push(sample)
       const selected = c.attention.update(sample)
       c.inspect = false

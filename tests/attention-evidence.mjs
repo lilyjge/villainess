@@ -2,13 +2,28 @@
 // hands. Use the recorded observer pose, including any model-chosen turn.
 // This post-hoc counterfactual has no path back to the decision model.
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { visualWorker } from '../scripts/visual-worker.mjs'
 
 const root = process.argv[2] ?? 'test-results/continuous'
 const read = async (file) => JSON.parse(await readFile(join(root, file), 'utf8'))
-const { trials } = await read('baseline.json')
+const character = existsSync(join(root, 'timeline.json'))
+const { trials } = await read(character ? 'timeline.json' : 'baseline.json')
+if (character) {
+  for (const t of trials) {
+    t.scene = t.settings.scene
+    if (t.scene.task === 'watch') t.watch = t.measures
+    else if (t.scene.task === 'gates' && t.scene.motion !== 'incidental')
+      t.score = { signalSupplied: true }
+    else continue
+    const samples = new Map(t.samples.filter((s) => s.src).map((s) => [s.frame, s]))
+    t.steps = t.calls.map((c) => ({
+      input: { images: (c.packet?.images ?? []).map((im) => samples.get(im.frame)) },
+    }))
+  }
+}
 const results = []
 await visualWorker(async (page) => {
   for (const trial of trials.filter((t) => t.watch || t.score)) {
@@ -17,6 +32,21 @@ await visualWorker(async (page) => {
     for (const step of trial.steps) {
       for (const im of step.input.images) {
         const state = tape.moments.find((m) => m.state.tick === im.tick)?.state
+        // A recalled, unselected picture can be outside the gallery. An
+        // actual pointing interval must still be covered by this check.
+        if (
+          !state &&
+          character &&
+          !tape.effects.some(
+            (e) =>
+              e.actor === tape.moments[0].state.people[1].id &&
+              e.kind === 'start' &&
+              e.command.action === 'point' &&
+              e.tick <= im.tick &&
+              im.tick < e.tick + e.command.ticks - 1,
+          )
+        )
+          continue
         assert(state)
         if (state.people[1].active?.command.action !== 'point') continue
         views.set(im.tick, { state, im })

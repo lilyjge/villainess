@@ -1,0 +1,5 @@
+# Local search only. No credentials, remote captions or provider requests.
+numpy==2.4.6
+pillow==12.2.0
+torch==2.12.0
+transformers==5.10.2

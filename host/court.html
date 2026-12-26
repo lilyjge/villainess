@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; img-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'"
+  />
+  <title>Gallery · Private life</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: light;
+      --green: #17594e;
+      --muted: #606861;
+      --line: #d6d8d0;
+      --paper: #fffef9;
+      --rust: #a24529;
+    }
+    body {
+      margin: 0;
+      background: #f5f4ee;
+      color: #202e29;
+      font:
+        15px/1.5 -apple-system,
+        BlinkMacSystemFont,
+        sans-serif;
+    }
+    main {
+      width: min(1180px, 94%);
+      margin: auto;
+      padding: 28px 0 60px;
+    }
+    header,
+    nav,
+    .line,
+    .stepbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    h1,
+    h2,
+    p,
+    figure {
+      margin: 0;
+    }
+    h1,
+    h2 {
+      font:
+        normal 34px Georgia,
+        serif;
+      letter-spacing: -0.02em;
+    }
+    h2 {
+      font-size: 24px;
+    }
+    small,
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.13em;
+      color: var(--green);
+      font-weight: 700;
+    }
+    a {
+      color: var(--green);
+    }
+    button,
+    select {
+      max-width: 100%;
+      font: inherit;
+      color: var(--green);
+      background: var(--paper);
+      border: 1px solid #a6b6ad;
+      border-radius: 6px;
+      cursor: pointer;
+      padding: 7px 12px;
+    }
+    button:hover,
+    select:hover {
+      background: #e1eee8;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    button:focus-visible,
+    select:focus-visible,
+    summary:focus-visible {
+      outline: 3px solid #cd762d;
+      outline-offset: 3px;
+    }
+    nav {
+      margin: 20px 0 16px;
+      border-block: 1px solid var(--line);
+      padding: 14px 0;
+    }
+    select {
+      min-width: min(320px, 100%);
+      flex: 1;
+    }
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px;
+      min-width: 0;
+    }
+    .timeline {
+      margin: 12px 0 16px;
+      overflow-x: auto;
+    }
+    #lanes {
+      min-width: 540px;
+      padding-right: 10px;
+    }
+    .lane {
+      display: grid;
+      grid-template-columns: 118px auto;
+      align-items: center;
+      min-height: 31px;
+      font-size: 13px;
+    }
+    .track {
+      position: relative;
+      height: 29px;
+      background: repeating-linear-gradient(90deg, #e5e7df 0 1px, transparent 1px 10%);
+      border-bottom: 1px solid #e8e9e2;
+    }
+    .pin {
+      position: absolute;
+      top: 6px;
+      border: none;
+      padding: 0;
+      min-width: 5px;
+      height: 17px;
+      border-radius: 3px;
+      background: var(--ink);
+      opacity: 0.82;
+    }
+    .pin:hover,
+    .pin:focus {
+      background: #17261d;
+      z-index: 4;
+      opacity: 1;
+    }
+    .pin.selected {
+      outline: 2px solid #20362c;
+      outline-offset: 2px;
+      z-index: 3;
+    }
+    .cursor {
+      position: absolute;
+      width: 1px;
+      top: 0;
+      bottom: -3px;
+      background: #252921;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .axis {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    #summary {
+      font-size: 14px;
+      margin: 10px 0 0;
+    }
+    .stepbar {
+      margin-bottom: 12px;
+    }
+    #turn {
+      font-weight: 600;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+      gap: 16px;
+    }
+    #views {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin: 14px 0;
+    }
+    #views figure:only-child {
+      grid-column: 1/-1;
+    }
+    figure img {
+      width: 100%;
+      display: block;
+      border-radius: 6px;
+    }
+    .picture {
+      position: relative;
+      display: block;
+    }
+    .aim {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 14px;
+      height: 14px;
+      border: 2px solid white;
+      box-shadow: 0 0 0 2px #cb441b;
+      border-radius: 50%;
+    }
+    figcaption {
+      color: var(--muted);
+      font-size: 12px;
+      margin: 5px 0;
+    }
+    blockquote {
+      background: #edf3ed;
+      border-left: 3px solid var(--green);
+      margin: 12px 0;
+      padding: 12px;
+      border-radius: 0 6px 6px 0;
+      font:
+        18px/1.45 Georgia,
+        serif;
+      overflow-wrap: anywhere;
+    }
+    p {
+      margin: 8px 0;
+      overflow-wrap: anywhere;
+    }
+    details {
+      border-top: 1px solid var(--line);
+      margin-top: 14px;
+      padding-top: 12px;
+    }
+    summary {
+      color: var(--green);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: #f4f4ef;
+      padding: 10px;
+      font-size: 12px;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    #sources {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 8px;
+    }
+    #sources button {
+      font-size: 13px;
+      padding: 4px 8px;
+    }
+    #sources .selected {
+      background: var(--green);
+      color: white;
+    }
+    #inspector {
+      border-left: 3px solid var(--rust);
+      margin-top: 16px;
+    }
+    #inspector img {
+      max-width: 100%;
+      width: 448px;
+    }
+    #receipt {
+      font-variant-numeric: tabular-nums;
+    }
+    #timelineNote {
+      margin-top: 8px;
+    }
+    @media (max-width: 780px) {
+      .split {
+        grid-template-columns: 1fr;
+      }
+      header {
+        align-items: flex-start;
+      }
+      h1 {
+        font-size: 29px;
+      }
+      .panel {
+        padding: 14px;
+      }
+      nav {
+        gap: 6px;
+      }
+      select {
+        flex-basis: 100%;
+      }
+      button {
+        padding: 6px 10px;
+      }
+      #turn {
+        width: 100%;
+      }
+      .timeline {
+        margin-bottom: 10px;
+      }
+      #lanes {
+        min-width: 0;
+        padding-right: 5px;
+      }
+      .lane {
+        grid-template-columns: 91px auto;
+        font-size: 12px;
+      }
+      .pin {
+        min-width: 3px;
+      }
+      .axis {
+        font-size: 10px;
+      }
+      #views {
+        grid-template-columns: 1fr;
+      }
+      .stepbar {
+        justify-content: flex-start;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <div class="label">Palace studies &nbsp; / &nbsp; 06</div>
+        <h1>A continuous private life</h1>
+      </div>
+      <div>
+        <div id="model"></div>
+        <small id="total"></small>
+      </div>
+    </header>
+    <nav>
+      <label for="trial">Recording</label
+      ><select id="trial"></select
+      ><button id="match">Switch to match</button><a id="archive" download>Gallery recording</a>
+    </nav>
+    <div class="line">
+      <h2 id="title"></h2>
+      <small id="duration"></small>
+    </div>
+    <div id="summary"></div>
+    <div class="panel timeline">
+      <div id="lanes"></div>
+      <div id="timelineNote" class="muted">
+        Select a mark to inspect it. Choose a call to see the complete input. The clock runs at 60
+        ticks per second.
+      </div>
+    </div>
+    <div class="stepbar">
+      <select id="frame" aria-label="All sampled views"></select>
+      <div id="turn"></div>
+      <button id="prev">← Previous call</button><button id="next">Next call →</button>
+    </div>
+    <div class="split">
+      <section class="panel">
+        <div class="line">
+          <h2>What she received</h2>
+          <small id="current"></small>
+        </div>
+        <div id="views"></div>
+        <div id="heard"></div>
+        <div id="senses"></div>
+        <div id="sources"></div>
+        <details>
+          <summary>Complete input and references</summary>
+          <pre id="input"></pre>
+        </details>
+        <details>
+          <summary>Instructions and reply schema</summary>
+          <pre id="guide"></pre>
+        </details>
+      </section>
+      <section class="panel">
+        <div class="line">
+          <h2 id="operation"></h2>
+          <small id="receipt"></small>
+        </div>
+        <div id="report"></div>
+        <div id="effect"></div>
+        <details>
+          <summary>Validated response</summary>
+          <pre id="answer"></pre>
+        </details>
+        <details>
+          <summary>Timing, retries and usage</summary>
+          <pre id="cost"></pre>
+        </details>
+        <details>
+          <summary>Notebook and personal outputs</summary>
+          <pre id="notes"></pre>
+        </details>
+        <details>
+          <summary>World audit and ownership</summary>
+          <pre id="audit"></pre>
+        </details>
+      </section>
+    </div>
+    <section id="inspector" class="panel" hidden tabindex="-1">
+      <div class="line">
+        <h2 id="event"></h2>
+        <button id="close">Close</button>
+      </div>
+      <div id="related" class="line"></div>
+      <div id="detail"></div>
+    </section>
+    <details>
+      <summary>Storage and retrieval measurements</summary>
+      <pre id="scale"></pre>
+    </details>
+  </main>
+  <script type="application/json" id="data">
+    /*DATA*/
+  </script>
+  <script>
+    const el = (id) => document.getElementById(id),
+      data = JSON.parse(el('data').textContent),
+      trials = data.trials
+    const recorded = data.model === 'recorded'
+    const pretty = (x) => JSON.stringify(x, null, 2)
+    const write = (id, value) => (el(id).textContent = value)
+    function add(root, tag, text) {
+      const node = document.createElement(tag)
+      if (text !== undefined) node.textContent = text
+      root.append(node)
+      return node
+    }
+    function button(root, text, fn) {
+      const b = add(root, 'button', text)
+      b.onclick = fn
+      return b
+    }
+    function pair(name) {
+      for (const [a, b] of [
+        ['-red', '-green'],
+        ['-left-', '-right-'],
+        ['before-', 'after-'],
+        ['walk-stop', 'walk-late'],
+        ['listen', 'silence'],
+        ['inspect', 'inspect-detail'],
+        ['paper', 'paper-other'],
+        ['move', 'move-other'],
+      ]) {
+        const candidate = name.includes(b) ? name.replace(b, a) : name.replace(a, b)
+        if (candidate !== name && trials.some((t) => t.name === candidate)) return candidate
+      }
+    }
+    function label(name) {
+      if (name === 'box-empty-green') return 'Empty table'
+      const text = name
+        .replace(/-vision-/, '-')
+        .replace(/-1$/, '')
+        .replaceAll('-', ' ')
+      return text[0].toUpperCase() + text.slice(1)
+    }
+    function usage(cost) {
+      return [
+        cost.attempts + (recorded ? ' recorded requests' : ' attempts'),
+        cost.images + ' images',
+        cost.retries + ' retries',
+        cost.tokens == null ? '' : cost.tokens.toLocaleString() + ' reported tokens',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    }
+    write('model', recorded ? 'Recorded controls · offline' : data.model)
+    write('total', usage(data.cost))
+    write(
+      'scale',
+      data.scale ? pretty(data.scale) : 'Run the offline scale check in the controls directory.',
+    )
+    write('guide', data.instructions + '\n\n' + pretty(data.schema))
+    trials.forEach((t) => (add(el('trial'), 'option', label(t.name)).value = t.name))
+    let trial, callIndex, frames, refs
+    function inspect(title, entry, peers = [entry]) {
+      const related = el('related')
+      related.replaceChildren()
+      if (peers.length > 1) {
+        add(related, 'small', 'At this tick')
+        peers.forEach((e) =>
+          button(related, e.ref ?? e.kind ?? 'Decision', () => inspect(title, e, peers)),
+        )
+      }
+      const region = el('inspector'),
+        detail = el('detail')
+      region.hidden = false
+      detail.replaceChildren()
+      write('event', title)
+      if (entry.src) {
+        const im = add(detail, 'img')
+        im.alt = entry.ref
+        im.src = entry.src
+      }
+      add(detail, 'pre', pretty(entry))
+      region.focus()
+    }
+    el('close').onclick = () => {
+      el('inspector').hidden = true
+      el('frame').value = ''
+      el('frame').focus()
+    }
+    function lane(label, entries, color, now) {
+      const row = add(el('lanes'), 'div')
+      row.className = 'lane'
+      add(row, 'span', label)
+      const track = add(row, 'div')
+      track.className = 'track'
+      track.style.setProperty('--ink', color)
+      for (const e of entries) {
+        const tick = e.tick ?? e.start ?? e.resolved
+        const title =
+          label +
+          ' · ' +
+          tick +
+          ' · ' +
+          (e.ref ??
+            e.kind ??
+            e.triggers?.join(', ') ??
+            e.result?.status ??
+            e.command?.action ??
+            'call')
+        const pin = button(track, '', () =>
+          e.attempts
+            ? show(trial.calls.indexOf(e))
+            : inspect(
+                label + ' · ' + tick,
+                e,
+                entries.filter((other) => (other.tick ?? other.start ?? other.resolved) === tick),
+              ),
+        )
+        pin.className = 'pin' + (e === trial.calls[callIndex] ? ' selected' : '')
+        pin.title = title
+        pin.setAttribute('aria-label', title)
+        pin.style.left = (tick / trial.end) * 100 + '%'
+        pin.style.width = (Math.max(0, (e.end ?? tick) - tick) / trial.end) * 100 + '%'
+      }
+      const cursor = add(track, 'span')
+      cursor.className = 'cursor'
+      cursor.style.left = (now / trial.end) * 100 + '%'
+    }
+    function draw(c) {
+      const t = trial
+      el('lanes').replaceChildren()
+      const axis = add(el('lanes'), 'div')
+      axis.className = 'lane'
+      add(axis, 'small', 'Tick')
+      const ticks = add(axis, 'div')
+      ticks.className = 'axis'
+      for (let i = 0; i <= 5; i++) add(ticks, 'span', Math.round((t.end * i) / 5))
+      const reads = t.calls
+        .filter((x) => x.choice?.read)
+        .map((x) => ({
+          tick: x.answer,
+          request: x.choice.read,
+          results: t.calls[t.calls.indexOf(x) + 1]?.packet?.reads.at(-1)?.results,
+        }))
+      lane('Body', t.body, '#185a4e', c.start)
+      lane('Private samples', t.samples, '#95a99a', c.start)
+      lane('Attention', t.attention, '#73805c', c.start)
+      lane('Calls', t.calls, '#b77439', c.start)
+      lane('Private reads', reads, '#62629a', c.start)
+      lane('Effects', [...t.steps, ...t.effects], '#ab4b39', c.start)
+    }
+    function show(index) {
+      callIndex = index
+      const c = trial.calls[index],
+        p = c.packet,
+        step = trial.steps[c.serial - 1],
+        a = c.choice?.finish
+      el('prev').disabled = index === 0
+      el('next').disabled = index === trial.calls.length - 1
+      el('inspector').hidden = true
+      el('frame').value = ''
+      draw(c)
+      write(
+        'turn',
+        'Turn ' +
+          c.serial +
+          ' · Call ' +
+          (index + 1) +
+          ' of ' +
+          trial.calls.length +
+          ' · Ticks ' +
+          c.start +
+          '–' +
+          c.answer,
+      )
+      write('receipt', c.ms + ' ms' + (c.toolMs ? ' + ' + c.toolMs + ' ms local' : ''))
+      write('current', p ? 'View at tick ' + p.tick : 'No accepted answer')
+      write('input', pretty(p ?? { digest: c.digest }))
+      write('cost', pretty({ ...c, packet: undefined, choice: undefined }))
+      write('answer', pretty(c.choice ?? null))
+      for (const id of ['views', 'heard', 'senses', 'report', 'effect', 'sources'])
+        el(id).replaceChildren()
+      for (const v of p?.images ?? []) {
+        const fig = add(el('views'), 'figure'),
+          pic = add(fig, 'a')
+        pic.className = 'picture'
+        const image = add(pic, 'img')
+        pic.href = image.src = frames.get(v.frame).src
+        image.alt = 'Frame ' + v.frame
+        pic.target = '_blank'
+        if (a?.action?.frame === v.frame) {
+          const pin = add(pic, 'span')
+          pin.className = 'aim'
+          pin.style.left = a.action.uv[0] * 100 + '%'
+          pin.style.top = a.action.uv[1] * 100 + '%'
+        }
+        add(
+          fig,
+          'figcaption',
+          'Frame ' +
+            v.frame +
+            ' · Tick ' +
+            v.tick +
+            ' · ' +
+            (p.targets.some((t) => t.frame === v.frame) ? 'Aim available' : 'Earlier view'),
+        )
+      }
+      for (const s of p?.sensations ?? [])
+        add(
+          el('heard'),
+          s.words ? 'blockquote' : 'p',
+          'Tick ' + s.tick + ' · ' + (s.words ?? s.text ?? s.sound ?? s.sense),
+        )
+      if (p) {
+        add(
+          el('senses'),
+          'p',
+          p.self.activity + ' · Left ' + p.self.hands.left + ' · Right ' + p.self.hands.right,
+        )
+        add(el('senses'), 'small', 'Personal sources · open an original')
+        for (const ref of p.availableSources) {
+          const entry =
+            refs.get(ref) ??
+            p.intentions.find((i) => i.id === ref) ??
+            p.reads.flatMap((r) => r.results).find((r) => r.id === ref)
+          if (entry)
+            button(el('sources'), ref, () => inspect(ref, entry)).className = a?.sources.includes(
+              ref,
+            )
+              ? 'selected'
+              : ''
+        }
+      }
+      write('operation', a ? 'Final response' : c.choice ? 'Private read' : 'Unfinished turn')
+      const report = el('report')
+      if (a) {
+        if (a.thought) add(report, 'p', a.thought)
+        if (a.speech) add(report, 'blockquote', a.speech.text)
+        add(report, 'p', a.action ? 'Attempt · ' + a.action.action : 'No new movement')
+        for (const n of a.notes) add(report, 'p', n.state + ' · ' + n.aim + ' ' + n.text)
+        add(
+          el('effect'),
+          'strong',
+          'Tick ' +
+            step.resolved +
+            ' · ' +
+            [
+              step.result.motion === 'none' ? 'Movement unchanged' : step.result.motion,
+              step.result.spoken ? 'spoke' : null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+        )
+      } else if (c.choice) {
+        add(report, 'pre', pretty(c.choice.read))
+        add(report, 'p', 'No voluntary effects during this read.')
+        add(report, 'pre', pretty(trial.calls[index + 1]?.packet?.reads.at(-1)?.results ?? []))
+      } else add(report, 'p', 'No final response was applied. The body and senses continued.')
+      if (a || !c.choice) {
+        const seconds = ((step.resolved - step.opened) / 60).toFixed(2)
+        add(
+          el('effect'),
+          'p',
+          'This turn took ' +
+            seconds +
+            ' simulated seconds. She travelled ' +
+            step.travelMetres.toFixed(2) +
+            ' m while deciding.',
+        )
+      }
+      const during = trial.effects.filter(
+        (e) =>
+          e.tick > c.start &&
+          e.tick <= c.answer &&
+          !(a && e.tick === c.answer && ['voice', 'cancel'].includes(e.kind)),
+      )
+      for (const e of during) add(el('effect'), 'p', 'During call · ' + e.kind + ' at ' + e.tick)
+    }
+    function load(name) {
+      trial = trials.find((t) => t.name === name) ?? trials[0]
+      el('trial').value = trial.name
+      el('match').disabled = !pair(trial.name)
+      el('archive').href = trial.archive
+      frames = new Map(trial.samples.filter((e) => e.kind === 'sight').map((e) => [e.frame, e]))
+      refs = new Map([...trial.samples, ...trial.outputs].map((e) => [e.ref, e]))
+      write('title', label(trial.name))
+      write(
+        'duration',
+        trial.end +
+          ' ticks · ' +
+          (trial.end / 60).toFixed(1) +
+          ' s simulated · ' +
+          trial.settings.speed +
+          '× during calls',
+      )
+      write(
+        'summary',
+        frames.size +
+          ' views retained · ' +
+          usage(trial.cost) +
+          ' · ' +
+          trial.effects.filter((e) => e.kind === 'transfer').length +
+          ' transfers',
+      )
+      const finder = el('frame')
+      finder.replaceChildren()
+      add(finder, 'option', 'Inspect any private frame…').value = ''
+      for (const im of frames.values()) {
+        const shown = trial.calls.find((c) => c.packet?.images.some((v) => v.frame === im.frame))
+        add(
+          finder,
+          'option',
+          'Frame ' +
+            im.frame +
+            ' · Tick ' +
+            im.tick +
+            ' · ' +
+            (shown ? 'First sent at ' + shown.start : 'Never sent'),
+        ).value = im.ref
+      }
+      finder.onchange = () => {
+        if (finder.value) inspect(finder.value, refs.get(finder.value))
+      }
+      write('notes', pretty(trial.outputs))
+      write(
+        'audit',
+        pretty({
+          measures: trial.measures,
+          effects: trial.effects,
+          initial: trial.initial,
+          items: trial.items,
+          body: trial.finalBody,
+        }),
+      )
+      show(trial.settings.scene.task === 'encounter' ? trial.calls.length - 1 : 0)
+    }
+    el('trial').onchange = () => load(el('trial').value)
+    el('match').onclick = () => load(pair(trial.name))
+    el('prev').onclick = () => show(callIndex - 1)
+    el('next').onclick = () => show(callIndex + 1)
+    load(location.hash.slice(1))
+  </script>
+</html>

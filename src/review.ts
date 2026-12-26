@@ -1,3 +1,4 @@
+import type { Sample } from './perception/attention.ts'
 import type { Trial } from './content/recordings.ts'
 import type { State } from './world/types.ts'
 import { World } from './world/world.ts'
@@ -5,11 +6,16 @@ import { Run, type Archive, type Moment, type Witness } from './perception/run.t
 import type { Vision } from './perception/sensors.ts'
 import { encode } from './perception/adapter.ts'
 
-export function begin(trial: Trial, vision: Vision, prepare: (s: State) => void) {
+export function begin(
+  trial: Trial,
+  vision: Vision,
+  prepare: (s: State) => void,
+  onSample?: (seat: number, sample: Sample) => void,
+) {
   const world = new World(trial.setup)
   if (!world.state.people.length) throw new Error('The viewer needs at least one observer')
   prepare(world.state)
-  const run = new Run(world, vision, { profiles: trial.profiles })
+  const run = new Run(world, vision, { profiles: trial.profiles, onSample })
   run.capture()
   for (const { seat, steps, voice } of trial.inputs ?? []) {
     const id = world.state.people[seat].id

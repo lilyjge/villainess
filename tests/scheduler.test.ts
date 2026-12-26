@@ -205,3 +205,137 @@ test('periodic dispatch waits despite a local event, retaining the testimony', (
   assert(next.packet.sensations.some((s) => s.sense === 'hearing' && s.words === 'Over here.'))
   assert.equal(next.packet.tick, 4 * hz)
 })
+
+const deliberate = { policy: 'deliberate' as const, images: 30 }
+const silent = { speech: null, action: null, reconsiderAfterSeconds: null }
+
+test('one final stop across contact, no automatic speech reflex or draft effects', () => {
+  for (const age of [72, 73, 160]) {
+    for (const timeout of [false, true]) {
+      const { scheduler, open, world, advance, a, b } = simulation({
+        ...deliberate,
+        watchStart: true,
+      })
+      scheduler.finish(open.serial, { ...silent, action: reach.action })
+      advance(10)
+      const next = scheduler.request()
+      advance(15)
+      world.say(b.id, { text: 'Wait.', volume: 'normal' })
+      advance(age - 25)
+      assert.equal(scheduler.counts.pauses, 0)
+      const reply = {
+        ...silent,
+        action: { action: 'stop' as const, activity: 'activity:0' },
+        speech: { text: 'Yes.', volume: 'normal' as const },
+      }
+      const result = scheduler.finish(next.serial, timeout ? null : reply)
+      assert.throws(() => scheduler.finish(next.serial, reply), /matching/)
+      assert.equal(result.status, timeout ? 'timeout' : 'finished')
+      if (result.status === 'finished')
+        assert.equal(result.motion, age < 135 ? 'issued' : 'obsolete')
+      advance(10 - (age % 10))
+      const after = scheduler.request()
+      assert.equal(
+        after.packet.sensations.filter((c) => c.sense === 'hearing' && c.words === 'Wait.').length,
+        1,
+      )
+      scheduler.finish(after.serial, silent)
+      advance(150)
+      assert.equal(
+        world.events.filter((e) => e.kind === 'transfer').length,
+        timeout || age >= 73 ? 1 : 0,
+      )
+      assert.equal(
+        world.events.filter((e) => e.actor === a.id && e.kind === 'voice').length,
+        timeout ? 0 : 1,
+      )
+    }
+  }
+})
+
+test('a refreshed view replaces the original lease but preserves pending words and life', () => {
+  const { scheduler, open, world, advance, a, b, depth, run } = simulation(deliberate)
+  world.say(b.id, { text: 'Hello.', volume: 'normal' })
+  advance(209)
+  run.channel(a.id).inspect = true
+  advance(1)
+  const now = scheduler.refresh(open.serial)
+  assert.equal(now.tick, 210)
+  assert.equal(now.targets[0].frame, 22)
+  assert.equal(depth.at(a.id, 1, [0.5, 0.5]), null)
+  advance(240)
+  assert(depth.at(a.id, 22, [0.5, 0.5]))
+  world.state.life++
+  assert.throws(() => scheduler.refresh(open.serial))
+  assert.deepEqual(
+    scheduler.finish(open.serial, { ...silent, speech: { text: 'No.', volume: 'call' } }),
+    { status: 'expired' },
+  )
+  assert.equal(depth.at(a.id, 22, [0.5, 0.5]), null)
+  assert(!world.events.some((e) => e.actor === a.id && e.kind === 'voice'))
+})
+
+test('a late stop cannot affect the next movement, even another of the same kind', () => {
+  const { scheduler, open, world, advance, a, b } = simulation(deliberate)
+  scheduler.finish(open.serial, {
+    ...silent,
+    action: { action: 'wait' },
+    reconsiderAfterSeconds: 0.25,
+  })
+  advance(20)
+  const { serial } = scheduler.request()
+  advance(42)
+  world.enqueue(a.id, { action: 'wait', ticks: 100 })
+  advance(10)
+  const result = scheduler.finish(serial, {
+    ...silent,
+    action: { action: 'stop', activity: 'activity:0' },
+    speech: { text: 'Here.', volume: 'normal' },
+  })
+  assert.deepEqual(result, { status: 'finished', spoken: true, motion: 'obsolete' })
+  assert.equal(a.active?.start, 62)
+  assert(!b.active)
+})
+
+test('only legacy recordings defer an explicit reminder near movement completion', () => {
+  for (const [legacyCourt, words] of [[true, true], [true, false], [false, false]]) {
+    const { scheduler, open, world, advance, b } = simulation({ ...deliberate, legacyCourt })
+    scheduler.finish(open.serial, {
+      ...silent,
+      action: { action: 'wait' },
+      reconsiderAfterSeconds: 0.8,
+    })
+    advance(42)
+    if (words) world.say(b.id, { text: 'Oh!', volume: 'normal' })
+    advance(8)
+    assert.equal(scheduler.ready, words || !legacyCourt)
+    if (!words && legacyCourt) {
+      advance(10)
+      assert(scheduler.ready)
+    }
+  }
+})
+
+test('a long reminder survives a voice, a second reminder and ordinary quiet checks', () => {
+  const { scheduler, open, advance, world, b } = simulation(deliberate)
+  scheduler.finish(open.serial, { ...silent, reconsiderAfterSeconds: 90 })
+  advance(10 * hz)
+  assert(!scheduler.ready)
+  world.say(b.id, { text: 'Hello.', volume: 'normal' })
+  advance(10)
+  const heard = scheduler.request()
+  assert(heard.packet.triggers.includes('voice'))
+  scheduler.finish(heard.serial, { ...silent, reconsiderAfterSeconds: 2 })
+  advance(2 * hz)
+  const early = scheduler.request()
+  assert(early.packet.triggers.includes('reminder'))
+  scheduler.finish(early.serial, silent)
+  advance(60 * hz - 10)
+  assert(!scheduler.ready)
+  advance(10)
+  const quiet = scheduler.request()
+  assert.deepEqual(quiet.packet.triggers, ['periodic'])
+  scheduler.finish(quiet.serial, silent)
+  advance(90 * hz - world.state.tick)
+  assert.deepEqual(scheduler.request().packet.triggers, ['reminder'])
+})

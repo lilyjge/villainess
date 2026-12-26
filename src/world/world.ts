@@ -203,6 +203,13 @@ export class World {
     this.emit(p, { kind: 'resume' })
     return true
   }
+  stopCurrent(id: string) {
+    const p = this.body(id)
+    if (!p.active) return
+    this.release(p)
+    p.revision++
+    this.emit(p, { kind: 'cancel' })
+  }
   cancel(id: string, keepPaused = false) {
     const p = this.body(id)
     p.queue = []

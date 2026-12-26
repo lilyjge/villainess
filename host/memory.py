@@ -28,6 +28,17 @@ Earlier images are memories. You can cite them but aim only at frames in targets
     )
 
 
+def current_view(packet, previous=None):
+    """A remembered view cannot confer a live target on a new turn."""
+    current = packet["images"][-1]
+    if current["tick"] != packet["tick"] or (previous and previous["tick"] >= packet["tick"]):
+        raise ValueError("Expected a fresh private image")
+    targets = [t for t in packet["targets"] if t["frame"] == current["frame"]]
+    if len(targets) != 1:
+        raise ValueError("Missing current target")
+    return current, targets
+
+
 class Context:
     """Keep a starting reference and recent experience, or replay the entire short run."""
 
@@ -41,14 +52,7 @@ class Context:
     def input(self, packet):
         # Remove the legacy controller's automatic one-turn pre-grasp view.
         # The same contemporary depth target is available under every policy.
-        current = packet["images"][-1]
-        if current["tick"] != packet["tick"] or (
-            self.views and self.views[-1]["tick"] >= packet["tick"]
-        ):
-            raise ValueError("Expected a new private view")
-        targets = [t for t in packet["targets"] if t["frame"] == current["frame"]]
-        if len(targets) != 1:
-            raise ValueError("Missing current target")
+        current, targets = current_view(packet, self.views[-1] if self.views else None)
         return deepcopy(
             packet
             | {

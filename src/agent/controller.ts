@@ -85,7 +85,13 @@ function translate(a: Act, packet: Packet, yaw: number, speech: Voice | null): R
   }
 }
 
-export function issue(run: Run, depth: Projections, id: string, packet: Packet, choice: Decision) {
+export function issue(
+  run: Run,
+  depth: Projections,
+  id: string,
+  packet: Packet,
+  choice: Pick<Decision, 'action' | 'speech'>,
+) {
   const { world } = run
   const body = world.body(id)
   const actor = controls(run, depth, id)

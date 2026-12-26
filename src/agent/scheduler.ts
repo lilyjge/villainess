@@ -4,14 +4,18 @@ import { Watch } from '../perception/watch.ts'
 import type { Focus, Selection, Trigger } from '../perception/attention.ts'
 import type { Projections } from '../perception/projection.ts'
 import type { Cue, Image } from '../perception/evidence.ts'
-import { hz } from '../world/types.ts'
-import { Pending } from './pending.ts'
+import { durations } from '../core/gait.ts'
+import { hz, exchangeTicks } from '../world/types.ts'
+import { Pending, type Volition } from './pending.ts'
 import type { Decision, Packet } from './controller.ts'
+
+export const quietTicks = 60 * hz
 
 export type Pace = { focus: Focus; reconsider: 2 | 4 | 8 }
 export type Response = Decision & Pace
 export type Schedule = {
-  policy: 'periodic' | 'local'
+  policy: 'periodic' | 'local' | 'deliberate'
+  legacyCourt?: boolean
   watchStart?: boolean
   images: number
 }
@@ -26,6 +30,7 @@ export class Scheduler {
   private id: string
   private slot: Pending
   private schedule: Schedule
+  private reminders = new Set<number>()
   private next = Infinity
   private wake = Infinity
   private sensations: Cue[] = []
@@ -76,18 +81,39 @@ export class Scheduler {
       if (causes.includes('change') || causes.includes('reveal')) this.keep(s.images.at(-1)!, 2)
       else if (causes.includes('voice')) this.keep(s.images.at(-1)!, 1)
     }
-    if (causes.length && this.schedule.policy === 'local') this.wake = Math.min(this.wake, s.tick)
+    if (causes.length && this.schedule.policy !== 'periodic')
+      this.wake = Math.min(this.wake, s.tick)
+  }
+
+  private due() {
+    if (
+      this.schedule.policy !== 'deliberate' ||
+      this.wake <= this.next ||
+      this.reminders.has(this.next)
+    )
+      return Math.min(this.next, this.wake)
+    // Coalesce a quiet check just before a predictable end. Never
+    // postpone a new voice or other event for this optimization.
+    const a = this.run.world.body(this.id).active
+    if (!a) return this.next
+    const c = a.command
+    const duration =
+      'ticks' in c
+        ? c.ticks
+        : 'at' in c
+          ? (c.action === 'offer' ? 2 : 1) * exchangeTicks
+          : c.action === 'bow'
+            ? durations.bow * hz
+            : 0
+    const end = a.start + duration
+    return end > this.next && end - this.next <= hz / 4 ? Math.min(end, this.wake) : this.next
   }
 
   // These hooks bracket the one world step. Never advance time per actor.
   beforeStep() {
     const c = this.run.channel(this.id)
     const tick = this.run.world.state.tick
-    if (
-      !this.busy &&
-      tick + 1 >= Math.min(this.next, this.wake) &&
-      c.sensors.untilNextView(tick) === 1
-    )
+    if (!this.busy && tick + 1 >= this.due() && c.sensors.untilNextView(tick) === 1)
       c.inspect = true
   }
 
@@ -96,6 +122,7 @@ export class Scheduler {
     const now = run.world.state.tick
     const latest = run.channel(id).latest!
     if (latest.selected.tick === now) this.observe(latest.selected)
+    if (this.schedule.policy === 'deliberate') return
     for (let i = signalCursor; i < run.signals.length; i++) {
       const { seat, observed } = run.signals[i]
       if (seat !== latest.seat || observed.sense !== 'hearing' || !observed.words) continue
@@ -115,7 +142,7 @@ export class Scheduler {
       now > this.pausedAt &&
       !this.busy &&
       this.remaining > 0 &&
-      now >= Math.min(this.next, this.wake) &&
+      now >= this.due() &&
       this.run.channel(this.id).latest?.selected.tick === now
     )
   }
@@ -130,6 +157,12 @@ export class Scheduler {
     const current = latest.selected.images.at(-1)!
     const prev = this.retained?.image
     const images = prev && this.remaining > 1 && prev.tick < now ? [prev, current] : [current]
+    for (const tick of this.reminders) {
+      if (tick <= now) {
+        this.triggers.add('reminder')
+        this.reminders.delete(tick)
+      }
+    }
     const selection: Selection = {
       tick: now,
       self: latest.selected.self,
@@ -139,7 +172,7 @@ export class Scheduler {
     }
     const packet = opening ?? encode(selection, latest.personal)
     if (packet.images.length > this.remaining) throw Error('Image budget exceeded')
-    if (!opening) packet.targets = packet.targets.slice(-1)
+    if (!opening || this.schedule.policy === 'deliberate') packet.targets = packet.targets.slice(-1)
     const serial = this.slot.begin(packet)
     this.counts.requests++
     this.counts.attachments += packet.images.length
@@ -153,6 +186,38 @@ export class Scheduler {
     this.next = now + 4 * hz
     this.wake = Infinity
     return { serial, packet }
+  }
+
+  refresh(serial: number) {
+    const latest = this.run.channel(this.id).latest!
+    const packet = encode(
+      {
+        ...latest.selected,
+        images: latest.selected.images.slice(-1),
+        sensations: this.sensations,
+      },
+      latest.personal,
+    )
+    this.slot.refresh(serial, packet)
+    return packet
+  }
+
+  finish(serial: number, reply: (Volition & { reconsiderAfterSeconds: number | null }) | null) {
+    const result = this.slot.finish(serial, reply)
+    this.dispatched = undefined
+    if (result.status === 'expired') this.ended = true
+    const now = this.run.world.state.tick
+    const seconds = reply?.reconsiderAfterSeconds
+    if (this.schedule.legacyCourt) {
+      this.next = now + Math.ceil(Math.min(seconds ?? 8, 8) * hz)
+    } else {
+      // A voice or quiet check can open a turn early without consuming
+      // the actor's future requests. Merge reminders due on the same view.
+      if (seconds != null) this.reminders.add(now + Math.ceil(seconds * hz))
+      this.next = Math.min(now + quietTicks, ...this.reminders)
+    }
+    if (!reply) this.wake = now
+    return result
   }
 
   resolve(serial: number, reply: Response) {

@@ -10,6 +10,10 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from .store import compact
 
 
+class Unfinished(RuntimeError):
+    """An exhausted validation retry or timeout produced no usable output."""
+
+
 class InvalidReply(ValueError):
     """A fixed local validation label, with no model text or provider details."""
 
@@ -135,5 +139,10 @@ class Model:
                     "and resume from the same directory."
                 )
             if retry or not transient:
-                raise RuntimeError(f"Stopped at {key} ({status}). No provider switch.")
+                error = (
+                    Unfinished
+                    if status.startswith("invalid reply") or "Timeout" in status
+                    else RuntimeError
+                )
+                raise error(f"Stopped at {key} ({status}). No provider switch.")
             await asyncio.sleep(1)

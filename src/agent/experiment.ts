@@ -1,7 +1,7 @@
 import { begin } from '../review.ts'
 import { experiment, motion, type Scene } from '../content/experiments.ts'
 import type { Eyes } from '../perception/eyes.ts'
-import { contactTick, type Body, type Event, type Item } from '../world/types.ts'
+import type { Body, Event, Item } from '../world/types.ts'
 import { contains, resting, top } from '../world/geometry.ts'
 import { angle, distance, type Point } from '../core/plan.ts'
 import { Controller, type Decision, type Mode } from './controller.ts'
@@ -62,7 +62,13 @@ export function outcome(before: Body, after: Body, events: Event[], items: Item[
   }
 }
 
-export function prepare(eyes: Eyes, scene: Scene, detailed = false, continuous = false) {
+export function prepare(
+  eyes: Eyes,
+  scene: Scene,
+  detailed = false,
+  continuous = false,
+  onSample?: Parameters<typeof begin>[3],
+) {
   const trial = experiment(scene)
   const id = trial.setup.people[0].id
   let fine = false
@@ -79,6 +85,7 @@ export function prepare(eyes: Eyes, scene: Scene, detailed = false, continuous =
       return view
     },
     (s) => eyes.arrange(s),
+    onSample,
   )
   const { world } = run
   const actor = new Controller(run, eyes.projections, id)
@@ -93,8 +100,7 @@ export function prepare(eyes: Eyes, scene: Scene, detailed = false, continuous =
     world.enqueue(guide, ...motion(scene.side, scene.motion === 'incidental'))
     actor.sample(40)
     actor.sample(70)
-  } else if (rehearsal) actor.sample(10)
-  else actor.sample(scene.task === 'listen' ? Math.ceil((contactTick + 1) / 10) * 10 : 0)
+  } else actor.sample(trial.firstSample ?? 0)
   return {
     trial,
     run,

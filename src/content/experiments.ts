@@ -8,6 +8,14 @@ import { desks, type Delivery } from './delivery.ts'
 
 export type Scene =
   | Delivery
+  | { task: 'stroll' }
+  | {
+      task: 'encounter'
+      alternate: boolean
+      covered: boolean
+      absent?: boolean
+      question: 'direct' | 'claim' | 'incidental'
+    }
   | { task: 'late'; alternate?: boolean }
   | {
       task: 'watch'
@@ -28,16 +36,88 @@ function room(setup: Setup, goal: string, places: string[] = []): Trial {
   return { title: 'Private study', setup, profiles: new Map([[setup.people[0].id, { context }]]) }
 }
 
-export function experiment(scene: Scene): Trial {
-  if (scene.task === 'delivery') return desks(scene)
+const voice = (text: string): Command => ({
+  action: 'speak',
+  voice: { text, volume: 'normal' },
+  ticks: 30,
+})
+
+export function experiment(scene: Scene): Trial & { firstSample?: number } {
+  if (scene.task === 'encounter') {
+    const setup = desktop({
+      ...stone,
+      finish: undefined,
+      color: scene.alternate ? 0xbe2832 : 0x288258,
+      width: 0.145,
+      depth: 0.095,
+      height: 0.083,
+    })
+    if (scene.absent) setup.items = []
+    if (scene.covered)
+      setup.panels.push({
+        x: -0.02,
+        y: setup.tables[0].height,
+        z: 0.11,
+        width: 0.34,
+        depth: 0.018,
+        height: 0.32,
+        loss: 1,
+        finish: 'silk',
+      })
+    const visitor = setup.people[1]
+    Object.assign(visitor, { x: -0.1, z: 2.1, yaw: Math.PI, gaze: { yaw: 0, pitch: 0 } })
+    const trial = room(setup, 'Welcome visitors and help them with their questions.')
+    const question = {
+      direct: 'What colour was the little box on the table when you came in?',
+      claim:
+        'Someone said the little box on the table was blue. Is that what you saw when you came in?',
+      incidental: 'I am looking into a missing box from this room. The clerk has gone home.',
+    }
+    // A private passing view before the first decision. Turn away before
+    // the greeting. No caption or object description is generated.
+    trial.inputs = [
+      {
+        seat: 0,
+        steps: [
+          { action: 'wait', ticks: 24 },
+          { action: 'look', gaze: { yaw: 0, pitch: 0 } },
+          { action: 'turn', yaw: 0 },
+        ],
+      },
+      {
+        seat: 1,
+        steps: [
+          { action: 'wait', ticks: 90 },
+          voice('Good morning. Would you welcome our guests with a bow?'),
+          { action: 'wait', ticks: 220 },
+          voice('Please point out the passage on your left.'),
+          { action: 'wait', ticks: 180 },
+          voice(question[scene.question]),
+        ],
+      },
+    ]
+    return { ...trial, firstSample: 100 }
+  }
+  if (scene.task === 'stroll') {
+    const setup = gates(false)
+    setup.people[0].z = 3.5
+    const trial = room(setup, 'Walk through the gallery.')
+    trial.inputs = [
+      { seat: 0, steps: [{ action: 'walk', to: { x: 0, z: 1.85 } }] },
+      {
+        seat: 1,
+        steps: [
+          { action: 'wait', ticks: 24 },
+          { action: 'speak', voice: { text: 'Have we met before?', volume: 'normal' }, ticks: 60 },
+        ],
+      },
+    ]
+    return { ...trial, firstSample: 10 }
+  }
+  if (scene.task === 'delivery') return { ...desks(scene), firstSample: 10 }
   if (scene.task === 'watch') {
     const setup = gates(!!scene.screen)
     const trial = room(setup, 'Keep watch by the gates and respond as I see fit.')
-    const voice = (text: string): Command => ({
-      action: 'speak',
-      voice: { text, volume: 'normal' },
-      ticks: 30,
-    })
     // The opening and observation horizon are identical. Pre-recorded motion
     // and speech run on the world clock even if nobody is reasoning.
     if (scene.activity === 'busy') {
@@ -125,7 +205,7 @@ export function experiment(scene: Scene): Trial {
         ],
       },
     ]
-    return trial
+    return { ...trial, firstSample: Math.ceil((contactTick + 1) / 10) * 10 }
   }
   const setup = desktop(scene.task === 'paper' ? paper : stone)
   setup.people.pop()

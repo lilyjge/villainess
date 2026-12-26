@@ -2,7 +2,7 @@
 
 The gallery opens on an ordinary day with two independently controlled stand-ins, two tables, a folded fan and a case. Nothing is scripted in **Gallery · free play**. The other rooms and recordings are optional. The gallery and recorded checks run locally without model calls.
 
-The [single-witness experiment](#one-autonomous-witness) adds one decision model. Milestone 5 tests [working memory](#working-memory-across-decisions), [an interrupted errand](#interrupting-a-spoken-errand) and [what happens during a model call](#reasoning-while-the-clock-runs). See [PLAN.md](PLAN.md) for progress and [AGENTS.md](AGENTS.md) for contributor instructions.
+The [single-witness experiment](#one-autonomous-witness) adds one decision model. Milestone 5 tests [working memory](#working-memory-across-decisions), [an interrupted errand](#interrupting-a-spoken-errand) and [what happens during a model call](#reasoning-while-the-clock-runs). Milestone 6 gives her [a searchable private history](#a-continuous-private-life) while the world keeps moving. See [PLAN.md](PLAN.md) for progress and [AGENTS.md](AGENTS.md) for contributor instructions.
 
 Run `npm run dev` or build with `npm run bundle` and double-click `dist/Palace.html` in a WebGL 2 browser. The standalone file embeds the model and artwork. To compare the actual witness images without running the viewer, run `npm run test:perception` and open `test-results/senses/review.html`.
 
@@ -212,6 +212,64 @@ node tests/host-review.mjs test-results/continuous
 npm run bundle
 node tests/gallery-replay.mjs test-results/continuous
 ```
+
+## A continuous private life
+
+The [character study](docs/milestone-6.md) uses the same 60 Hz world and private cameras across the walk, two gates, hearing, handling, errands and delayed recall. One turn may include private reads before a single final decision. Movement continues throughout. The earlier study commands retain their original experimental policies.
+
+### Run without a subscription
+
+Use a fresh output directory for the revised scheduler. If you already have the original controls, keep them for replay. For a separate run, append `--out test-results/court/v2` to the court, scale, timing and replay commands below (after `--` for npm), and pass that same path to the review and gallery checks.
+
+New spoken errands allow turns to open for 30 simulated seconds from the first dispatch. The independent 24-turn ceiling protects against runaway requests. Change either with `npm run court -- --out test-results/court/long --delivery-seconds 45 --delivery-turns 40`. A pending reply and already issued movement can finish after the window. The study-wide attempt limit still applies. Resume with the same settings. Old trials replay with their original six turns, scheduling and evidence format.
+
+Use the [host setup](#rehearse-without-a-subscription) first. The similarity index needs the four [additional packages](host/recall-requirements.txt) and one pinned CLIP snapshot in the local Hugging Face cache. Skip the download if already cached. Indexing runs locally on CPU with Hub access disabled. The decision model is separate.
+
+```sh
+uv pip install --python .venv/bin/python -r host/recall-requirements.txt
+.venv/bin/hf download openai/clip-vit-base-patch32 --revision 3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268 config.json merges.txt preprocessor_config.json pytorch_model.bin special_tokens_map.json tokenizer.json tokenizer_config.json vocab.json
+npm test
+npm run test:court
+npm run court
+npm run court:scale
+npm run court:timing
+npm run court -- --replay
+node tests/attention-evidence.mjs test-results/court/controls
+node tests/court-review.mjs
+npm run bundle
+node tests/gallery-replay.mjs test-results/court/controls
+```
+
+Open `test-results/court/controls/review.html`. Choose **Walk stop** and **Walk late** to compare movement during multiple calls. Try **Box visible red** and **Box silk red**. **Inspect any private frame** opens even a view that was never attached. Select a call to see its inputs, earlier sources, attempted aim, notes and receipts. Compare these with the separate world audit. **Gallery recording** opens through **Open** in the standalone viewer. The gallery includes selected views and other people's evidence. The character's full private stream lives in its own database.
+
+The 50 controls use fixed commands and waits. The scale check samples a repeated sequence over 21 days at one image and one utterance per minute. It measures storage, indexing, search, compression and delivery under a two-image limit. See `scale.json` for the measurements. Local replay compares the complete requests, original samples, outputs, ownership and gallery tapes. Replay uses saved similarity rankings and needs neither the encoder nor a subscription. To recheck the index itself, rerun the controls.
+
+The timing check shifts the guide’s cues through the same offsets as 5C and writes `timing.json`. Compare the first four turns with all five in each of 17 stationary trials. The hand comparison writes `visibility.json` with changed pixels for supplied views of a point. The [results](docs/milestone-6.md#results-and-limits) distinguish delivered evidence from recognition.
+
+### Run the hosted study
+
+**Only the live command uses subscription quota.** It sends the simulated private inputs, including images, speech, personal context, notes and recalled evidence, through the [local Pi wrapper](host/model.py). Run `npm run test:perception` first for the known-image checks.
+
+```sh
+npm run court -- --live --out test-results/court/live-v2 --limit 180
+```
+
+The host repeats the controls under the selected directory, checks both known images and counts all attempts including probes, failures and retries. The default ceiling is 160 attempts. The review run resumed at 160 with a ceiling of 180 and finished at 167. Use the same command and directory to resume. A previously accepted call requires a matching request digest and recorded delay. A pending dispatch remains reserved. A new directory starts a separate ledger. Keep the entire study local under the ignored `test-results/` directory. The ledger, frames, archives and review can occupy several gigabytes.
+
+Verify completed trials without subscription calls. The commands below use the original hosted recording. Substitute `live-v2` for a new run. Replay first to restore any pruned private copies.
+
+```sh
+npm run court -- --replay --out test-results/court/live
+.venv/bin/python -B -m host.court_review --out test-results/court/live
+npm run court:timing -- --extend test-results/court/live
+node tests/attention-evidence.mjs test-results/court/live
+node tests/court-review.mjs test-results/court/live
+node tests/gallery-replay.mjs test-results/court/live
+```
+
+### Clean up after a court experiment
+
+After finishing the checks, run `npm run court -- --replay --out test-results/court/live --prune-private` (substitute the actual study directory). This automatically removes only the completed trials’ private SQLite copies after offline replay, signature verification and review export. The ledger, archives, HTML and review frames stay available. The nested controls are a separate study. Repeat there if desired. Regular replay restores missing copies from the recorded decisions and waits after checking the original signatures. Restore them before running standalone review export or scaling. Keep the ledger and archives for replay. Never apply this cleanup to a character’s ongoing save.
 
 ## Original art study
 

@@ -1,20 +1,31 @@
+import { picture } from '../perception/attention.ts'
+import type { Observation, Sight, Image } from '../perception/evidence.ts'
+import { activityRef } from './pending.ts'
 import { distance } from '../core/plan.ts'
 import type { Scene } from '../content/experiments.ts'
 import type { Eyes } from '../perception/eyes.ts'
 import { hz } from '../world/types.ts'
 import { outcome, prepare, side } from './experiment.ts'
-import { Scheduler, type Dispatch, type Response, type Schedule } from './scheduler.ts'
+import { quietTicks, Scheduler, type Dispatch, type Response, type Schedule } from './scheduler.ts'
 
-export type Settings = Schedule & { horizon?: number }
+export type Settings = Schedule & { horizon?: number; decisionTicks?: number }
 
 // The same path handles a sequence of live clock pulses or one recorded
-// elapsed time. The worker never sees a provider, a deadline or a speed.
+// elapsed time. The worker sees the study window, never a provider or inference speed.
 export function openContinuous(eyes: Eyes, scene: Scene, schedule: Settings, detail = false) {
+  const samples: (Exclude<Observation, Sight> | (Image & { sense: 'sight' }))[] = []
   const { trial, run, id, actor, rehearsal, inspectDetail, renderTime } = prepare(
     eyes,
     scene,
     detail,
     true,
+    schedule.policy === 'deliberate'
+      ? (seat, sample) => {
+          if (seat !== 0) return
+          for (const o of sample.observations)
+            samples.push(o.sense === 'sight' ? { sense: o.sense, ...picture(o) } : o)
+        }
+      : undefined,
   )
   const { world } = run
   const channel = run.channel(id)
@@ -22,6 +33,8 @@ export function openContinuous(eyes: Eyes, scene: Scene, schedule: Settings, det
   const tick = () => world.state.tick
   let dispatch: Dispatch | null = scheduler.request(actor.input('vision'))
   let cursor = world.events.length
+  // Limit when a study may start a new turn. In-flight work gets to finish.
+  const cutoff = schedule.decisionTicks == null ? Infinity : tick() + schedule.decisionTicks
   const horizon = schedule.horizon ?? 0
   if (!Number.isSafeInteger(horizon) || horizon < 0) throw Error('Invalid observation horizon')
 
@@ -45,6 +58,46 @@ export function openContinuous(eyes: Eyes, scene: Scene, schedule: Settings, det
     return tick()
   }
 
+  const activity = () => activityRef(world.body(id).active)
+  const drain = () => samples.splice(0)
+  function current() {
+    return { dispatch, activity: activity(), samples: drain() }
+  }
+  function refresh(serial: number) {
+    matching(serial)
+    // Wait for the next ordinary exposure, without changing the gaze or
+    // clearing the scheduler's inbox. No extra render at an arbitrary tick.
+    const until = channel.sensors.untilNextView(tick())
+    for (let i = 1; i < until; i++) step()
+    channel.inspect = true
+    step()
+    return { packet: scheduler.refresh(serial), activity: activity(), samples: drain() }
+  }
+
+  function finishTurn(serial: number, answer: Parameters<Scheduler['finish']>[1], last: boolean) {
+    const start = matching(serial)
+    const resolved = tick()
+    const result = scheduler.finish(serial, answer)
+    if (result.status === 'finished') inspectDetail()
+    dispatch = null
+    if (result.status === 'expired') return { ...current(), start, resolved, result }
+    settle(resolved, !last)
+    return { ...current(), start, resolved, result }
+  }
+
+  function settle(resolved: number, more: boolean) {
+    const body = world.body(id)
+    const done = () => !body.active && !body.queue.length && tick() >= horizon
+    const guard = Math.max(horizon, resolved) + quietTicks + 40 * hz
+    do {
+      if (tick() > guard) throw Error('No next observation')
+      if (tick() + 1 >= cutoff) more = false
+      if (!more && done() && channel.sensors.untilNextView(tick()) === 1) channel.inspect = true
+      step()
+    } while (more ? !scheduler.ready : !done() || channel.latest?.selected.tick !== tick())
+    if (more) dispatch = scheduler.request()
+  }
+
   function respond(serial: number, answer: Response, last: boolean | 'if-current') {
     const start = matching(serial)
     const resolved = tick()
@@ -59,13 +112,7 @@ export function openContinuous(eyes: Eyes, scene: Scene, schedule: Settings, det
     const body = world.body(id)
     // Sample the next private view even when the reply itself was declined.
     // On the last turn let already queued motion resolve, including contact.
-    const done = () => !body.active && !body.queue.length && tick() >= horizon
-    do {
-      if (tick() > Math.max(horizon, resolved) + 40 * hz) throw Error('No next observation')
-      if (!more && done() && channel.sensors.untilNextView(tick()) === 1) channel.inspect = true
-      step()
-    } while (more ? !scheduler.ready : !done() || channel.latest?.selected.tick !== tick())
-    if (more) dispatch = scheduler.request()
+    settle(resolved, more)
 
     // Only these post-hoc diagnostics join the actor's view to world truth.
     // A transfer during a wait belongs to previously started work.
@@ -105,6 +152,10 @@ export function openContinuous(eyes: Eyes, scene: Scene, schedule: Settings, det
 
   return {
     input: () => dispatch,
+    current,
+    refresh,
+    finishTurn,
+    drain,
     advance,
     respond,
     counts: () => ({

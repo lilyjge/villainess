@@ -15,9 +15,12 @@ await visualWorker(async (page) => {
         trial = schedule
           ? openContinuous(eyes, scene, schedule, detail)
           : openExperiment(eyes, scene, mode, detail)
-        return trial.input()
+        return schedule?.policy === 'deliberate' ? trial.current() : trial.input()
       }
       if (!trial) throw Error('No active trial')
+      if (op === 'drain') return trial.drain()
+      if (op === 'refresh') return trial.refresh(serial)
+      if (op === 'finishTurn') return trial.finishTurn(serial, answer, last)
       if (op === 'act') return trial.act(answer)
       if (op === 'advance') return trial.advance(serial, ticks)
       if (op === 'respond') return trial.respond(serial, answer, last)

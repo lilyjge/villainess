@@ -60,7 +60,7 @@ def pulse(send, dispatch, elapsed):
         raise ValueError("Clock diverged from the requested elapsed time")
 
 
-async def running(send, dispatch, speed, ask, interval=0.1):
+async def running(send, dispatch, speed, ask, interval=0.1, *, offset=0):
     """Advance at most one worker operation at a time. Time the reply in
     its own task, so catching up on rendering never extends model latency."""
     start = time.monotonic_ns()
@@ -78,7 +78,7 @@ async def running(send, dispatch, speed, ask, interval=0.1):
                 break
             target = ticks((time.monotonic_ns() - start) // 1_000_000, speed)
             if target > elapsed:
-                await asyncio.to_thread(pulse, send, dispatch, target)
+                await asyncio.to_thread(pulse, send, dispatch, offset + target)
                 elapsed = target
                 count += 1
         answer, ms = await task

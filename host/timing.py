@@ -8,6 +8,15 @@ from .attention import ticks
 from .continuity import placement
 
 
+def guide_signals(events, actor):
+    return [
+        e
+        for e in events
+        if e["actor"] != actor
+        and (e["kind"] == "voice" or (e["kind"] == "start" and e["command"]["action"] == "point"))
+    ]
+
+
 def opportunities(signals, turns):
     """Measure when each recorded point or utterance first entered a decision.
 
@@ -129,14 +138,7 @@ def audit(trial, tape):
         ),
     }
     if task == "watch":
-        signals = [
-            e
-            for e in events
-            if e["actor"] != actor
-            and (
-                e["kind"] == "voice" or (e["kind"] == "start" and e["command"]["action"] == "point")
-            )
-        ]
+        signals = guide_signals(events, actor)
         turns = [
             {
                 "tick": s["input"]["tick"],

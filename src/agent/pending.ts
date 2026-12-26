@@ -1,7 +1,15 @@
 import type { Projections } from '../perception/projection.ts'
 import type { Run } from '../perception/run.ts'
+import type { Active, Voice } from '../world/types.ts'
 import type { Ticket } from '../world/world.ts'
 import { issue, type Decision, type Packet } from './controller.ts'
+
+export type Volition = {
+  action: Decision['action'] | { action: 'stop'; activity: string } | null
+  speech: Voice | null
+}
+
+export const activityRef = (a: Active | null) => (a ? 'activity:' + a.start : null)
 
 // No provider or wall clock in the body. The host returns the serial with
 // a validated reply. Another decision cannot borrow the depth or the slot.
@@ -10,7 +18,13 @@ export class Pending {
   private depth: Projections
   private id: string
   private serial = 0
-  private current?: { serial: number; ticket: Ticket; packet: Packet; release: () => void }
+  private current?: {
+    serial: number
+    ticket: Ticket
+    active: Active | null
+    packet: Packet
+    release: () => void
+  }
 
   constructor(run: Run, depth: Projections, id: string) {
     this.run = run
@@ -31,7 +45,13 @@ export class Pending {
       throw Error('Missing requested frame')
     const release = this.depth.retain(id, frames)
     const serial = ++this.serial
-    this.current = { serial, ticket: run.world.ticket(id), packet, release }
+    this.current = {
+      serial,
+      ticket: run.world.ticket(id),
+      active: run.world.body(id).active,
+      packet,
+      release,
+    }
     channel.pending = true
     return serial
   }
@@ -41,6 +61,64 @@ export class Pending {
     this.current = undefined
     this.run.channel(this.id).pending = false
   }
+  // A refresh replaces the aim lease, never the life of the opening turn.
+  refresh(serial: number, packet: Packet) {
+    const c = this.current
+    if (!c || c.serial !== serial || c.ticket.life !== this.run.world.state.life)
+      throw Error('No matching decision')
+    if (
+      packet.tick !== this.run.world.state.tick ||
+      packet.targets.length !== 1 ||
+      packet.targets[0].frame !== this.run.channel(this.id).sight?.frame
+    )
+      throw Error('Expected current private frame')
+    c.release()
+    c.release = this.depth.retain(this.id, [packet.targets[0].frame])
+    c.packet = packet
+    c.active = this.run.world.body(this.id).active
+  }
+
+  // Only the baseline rejects a whole decision on a revision change. An
+  // explicit stop is bound to a particular movement, even across contact.
+  finish(serial: number, answer: Volition | null) {
+    const { run, id, current } = this
+    if (!current || serial !== current.serial) throw Error('No matching decision')
+    const { world } = run
+    try {
+      if (current.ticket.life !== world.state.life) return { status: 'expired' } as const
+      if (!answer) return { status: 'timeout' } as const
+      const body = world.body(id)
+      const a = answer.action
+      const spoken = !!answer.speech && world.say(id, answer.speech)
+      const result = (motion: 'none' | 'issued' | 'obsolete' | 'rejected') =>
+        ({ status: 'finished', spoken, motion }) as const
+      if (!a) return result('none')
+      if (a.action === 'stop') {
+        if (
+          !body.active ||
+          body.active !== current.active ||
+          a.activity !== activityRef(body.active)
+        )
+          return result('obsolete')
+        world.stopCurrent(id)
+        return result('issued')
+      }
+      if (body.queue.length || (body.active && body.active !== current.active))
+        return result('obsolete')
+      if ('frame' in a && !current.packet.targets.some((t) => t.frame === a.frame))
+        return result('rejected')
+      if (['speak', 'resume', 'discard', 'continue'].includes(a.action)) return result('rejected')
+      // Resolve the aim before interrupting anything. A rejected surface
+      // must leave ongoing work alone.
+      const prior = body.active
+      const accepted = issue(run, this.depth, id, current.packet, { action: a, speech: null })
+      if (accepted && prior) world.stopCurrent(id)
+      return result(accepted ? 'issued' : 'rejected')
+    } finally {
+      this.abort()
+    }
+  }
+
   resolve(serial: number, answer: Decision) {
     const { run, id, current } = this
     if (!current || serial !== current.serial) throw Error('No matching decision')

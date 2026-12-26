@@ -16,6 +16,7 @@ from .decision import (
     Walk,
     field_guide,
 )
+from .memory import current_view
 from .model import InvalidReply, Reply
 
 
@@ -43,10 +44,15 @@ class Choice(Decision):
         refs.update(f"cue:{i}" for i in range(len(packet["sensations"])))
         refs.update(f"frame:{im['frame']}" for im in packet["images"])
         refs.update(p["id"] for p in packet["plans"])
-        for change in self.changes:
-            if change.ref not in refs or not change.aim.strip():
-                raise InvalidReply("Invalid plan reference or aim")
-            refs.remove(change.ref)
+        check_changes(self.changes, refs)
+
+
+def check_changes(changes, sources):
+    refs = set(sources)
+    for change in changes:
+        if change.ref not in refs or not change.aim.strip():
+            raise InvalidReply("Invalid plan reference or aim")
+        refs.remove(change.ref)
 
 
 def instructions(reply=Choice):
@@ -80,12 +86,7 @@ class Notebook:
         self.serial = 0
 
     def input(self, packet):
-        current = packet["images"][-1]
-        if current["tick"] != packet["tick"] or (self.view and self.view["tick"] >= packet["tick"]):
-            raise ValueError("Expected a fresh private image")
-        targets = [t for t in packet["targets"] if t["frame"] == current["frame"]]
-        if len(targets) != 1:
-            raise ValueError("Missing current target")
+        current, targets = current_view(packet, self.view)
         return deepcopy(
             packet
             | {

@@ -4,7 +4,7 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **Long-term goal.** Give a character the freedom to attempt anything a person in her circumstances could try in real life. Success depends on her body, skills, tools, time, physical surroundings and other people’s choices. The pilot starts with a few versatile capabilities and tests how far they carry across situations.
 
-**Project status lives here.** Milestones 1–4 and 5A–5C are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A](docs/milestone-5a.md) tested working memory. [5B](docs/milestone-5b.md) verified a one-time spoken request and interrupted work on a paused clock before [5C](docs/milestone-5c.md) repeated the interruptions during live inference. [Milestone 6](docs/milestone-6.md) now includes the consolidation originally discussed as 5D. The design is ready for a first implementation. The Codex Pages linked below are background references.
+**Project status lives here.** Milestones 1–4 and 5A–5C are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A](docs/milestone-5a.md) tested working memory. [5B](docs/milestone-5b.md) verified a one-time spoken request and interrupted work on a paused clock before [5C](docs/milestone-5c.md) repeated the interruptions during live inference. [Milestone 6](docs/milestone-6.md#results-and-limits) includes the consolidation originally discussed as 5D. Its implementation and matched trials are complete. The Codex Pages linked below are background references.
 
 | Milestone | Evidence of success |
 | --- | --- |
@@ -13,7 +13,7 @@ Build a persistent 3D world where people can notice each other, pursue their own
 | 3 · Complete | Private images, hearing, touch and body state feed a local attention filter. The hidden variants tested produce identical inputs. |
 | 4 · Complete | One autonomous character interprets private evidence and acts through her own body. |
 | 5A–5C · Complete | She maintains an intention and responds to interruptions while the world keeps moving. |
-| [6 · Next](docs/milestone-6.md) | One character uses the same architecture across experiments, recalls earlier experiences and pursues intentions while acting. |
+| [6 · Complete](docs/milestone-6.md#results-and-limits) | One character uses the same architecture across experiments, recalls earlier experiences and pursues intentions while acting. |
 | 7 · Planned | Explore richer bodily awareness and control, then connect autonomous characters with different perspectives. |
 | 8 · Planned | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
 | 9 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
@@ -225,7 +225,15 @@ Keep the simulation paused during inference. Have someone ask her once, aloud, t
 
 ## 6. A continuous private life
 
-**[Read the character architecture and decision record](docs/milestone-6.md)** for the mind interface, evidence from earlier experiments, research, implementation sequence and review criteria. This milestone includes the whole reorganization. There is no separate consolidation milestone.
+**Complete · 25–26 December 2026 UTC.** A single [character](host/character.py) keeps a [private history and notebook](host/life.py) across stateless decisions. She can [read privately](host/mind.py) as the world moves. One final response can speak, revise a plan, change movement and set a reminder. A late stop can fail independently. The simulator retains completed contact.
+
+**Reproduce.** Follow the [setup and checks](README.md#a-continuous-private-life). Run `npm run test:court`, `npm run court`, `npm run court:scale`, `npm run court:timing` and `npm run court -- --replay` without a subscription. Open `test-results/court/controls/review.html` for the 50 recorded controls. The [results and limits](docs/milestone-6.md#results-and-limits) cover the 45 hosted trials, comparison with 4–5C, and checks on all 161 earlier recordings.
+
+**[Review fixes](docs/milestone-6.md#review-changes-after-the-first-study).** New errands use a configurable time window and turn ceiling. Reminders survive intervening events and minute-scale quiet checks. Refreshed speech carries its original source. Check with `npm test`, `npm run test:court` and fresh controls in a separate `--out` directory. Use [verified cleanup](README.md#clean-up-after-a-court-experiment) after review. The [hosted errand rerun](docs/milestone-6.md#spoken-errands-with-more-time) completed six of eight greetings and both blocked deliveries. Cutting the same recordings to six turns gave zero greetings and neither blocked delivery. All nine reached the 24-turn ceiling. Both departures still produced false completion claims. Verify with `npm run court -- --replay --out test-results/court/errands-v2 --prune-private`. Test near-duplicate compression against brief cues before changing retention.
+
+**Original study.** In four direct or disputed visible cases she retrieved the original views and reported the right colour. She declined to guess behind silk and at an empty desk. In both incidental cases she asked for details without checking the encounter. All five clear deliveries succeeded. Both unattended ones were still marked complete, and only two of eight interruptions ended with the full greeting. The 21-day storage test used sparse repeated views. Continuous weeks of distinct footage, reliable spontaneous recall and the cost of frequent decisions remain open.
+
+[Character architecture and decision record](docs/milestone-6.md) · [Review sequence](docs/milestone-6.md#implementation-and-review)
 
 Start with one character who can live for weeks, pursue unrelated goals and return to something she saw on the first morning. If she passed a red box while engrossed in conversation, she may later search the original view for a detail she never described. If silk hid it, she has no such evidence.
 
@@ -234,7 +242,7 @@ Start with one character who can live for weeks, pursue unrelated goals and retu
 - **Attention and movement.** Let sensory events, her priorities and occasional quiet checks prompt thought. Keep physical activity running on a shared clock slowed during inference. Hearing speech never forces a stop. A finished walk may make a cancellation obsolete without invalidating her conclusions.
 - **First check.** During a recorded walk, let her hear a voice, recall an earlier encounter and choose whether to stop. Vary when the walk ends. Repeat near contact and compare concealed cues. Preserve the original 5B and 5C speech reflex only in their baseline experiments.
 
-**Review before milestone 7.** Rerun the earlier perception, action, memory, interruption and timing experiments through the unified architecture. Preserve original replays, compare behavior and cost, and explain regressions or intentional changes. Check long-term recall after unrelated work and a fresh model session. Follow the [implementation and review sequence](docs/milestone-6.md#implementation-and-review).
+**Review before milestone 7.** Compare the first sighting and the eventual request in **Box visible red**, **Box silk red** and **Box incidental red**. Check **Walk late** and **Contact timeout** in the controls, then the two **Before release** recordings in 5C and 6. Review [timing, cost and regressions](docs/milestone-6.md#results-and-limits) before advancing.
 
 ## 7. Body feedback and multiple autonomous characters
 
