@@ -1,0 +1,37 @@
+// A repeatable offline run. No subscription flags or local recordings required.
+import { spawnSync } from 'node:child_process'
+
+function verify(file, ...args) {
+  console.log('Testing', file, ...args)
+  const result = spawnSync(process.execPath, ['tests/day-' + file + '.mjs', ...args], {
+    stdio: 'inherit',
+  })
+  if (result.error) throw result.error
+  if (result.status !== 0) process.exit(result.status ?? 1)
+}
+
+for (const file of [
+  'perception',
+  'approach',
+  'gaze',
+  'watch',
+  'listening',
+  'voices',
+  'point',
+  'offer',
+  'slide',
+  'passing',
+  'door',
+  'hall',
+  'drape',
+  'seated',
+  'face',
+  'detail',
+  'light',
+  'camera',
+  'browser',
+  'launcher',
+])
+  verify(file)
+
+verify('launcher', '--stop')

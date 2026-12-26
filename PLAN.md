@@ -4,7 +4,9 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **Long-term goal.** Give a character the freedom to attempt anything a person in her circumstances could try in real life. Success depends on her body, skills, tools, time, physical surroundings and other people’s choices. The pilot starts with a few versatile capabilities and tests how far they carry across situations.
 
-**Project status lives here.** Milestones 1–4 and 5A–5C are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A](docs/milestone-5a.md) tested working memory. [5B](docs/milestone-5b.md) verified a one-time spoken request and interrupted work on a paused clock before [5C](docs/milestone-5c.md) repeated the interruptions during live inference. [Milestone 6](docs/milestone-6.md#results-and-limits) includes the consolidation originally discussed as 5D. Its implementation and matched trials are complete. The Codex Pages linked below are background references.
+**Playable demonstration.** [Launch the court](README.md#watch-the-court) for an ordinary day or an editable Qing household. The integration branch is `codex/milestone-9`. The study branches are independently recoverable at `253a711` (7) and `35fb992` (8), with `main` at `41b07f1` when integration began. Regression and the optional story are deferred.
+
+**Earlier evidence.** Milestones 1–4 and 5A–5C are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A](docs/milestone-5a.md) tested working memory. [5B](docs/milestone-5b.md) verified a one-time spoken request and interrupted work on a paused clock before [5C](docs/milestone-5c.md) repeated the interruptions during live inference. [Milestone 6](docs/milestone-6.md#results-and-limits) includes the consolidation originally discussed as 5D. Its implementation and matched trials are complete. The Codex Pages linked below are background references.
 
 | Milestone | Evidence of success |
 | --- | --- |
@@ -14,10 +16,10 @@ Build a persistent 3D world where people can notice each other, pursue their own
 | 4 · Complete | One autonomous character interprets private evidence and acts through her own body. |
 | 5A–5C · Complete | She maintains an intention and responds to interruptions while the world keeps moving. |
 | [6 · Complete](docs/milestone-6.md#results-and-limits) | One character uses the same architecture across experiments, recalls earlier experiences and pursues intentions while acting. |
-| [7 · Planned](#7-embodiment-and-consciousness) | Matched trials show how body feedback and command timing affect one character’s actions. |
-| [8 · Planned](#8-multiple-autonomous-characters) | Characters act together on a shared clock while keeping their evidence, intentions and memories private. |
-| 9 · Planned | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
-| 10 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
+| [7 · Study recorded](#7-embodiment-and-consciousness) | Matched trials show how body feedback and command timing affect one character’s actions. |
+| [8 · Study recorded](#8-multiple-autonomous-characters) | Characters act together on a shared clock while keeping their evidence, intentions and memories private. |
+| [9 · Playable prototype](docs/day.md) | Five private viewpoints, shared clock, editable goals and recorded palace life. Figures reuse one rig. |
+| 10 · Deferred | The optional conspiracy supports first-life wins, regression, saves and replay. |
 
 Start with the [agent design](#how-a-character-experiences-the-palace) for the reasoning behind the tests. Review [milestone 3](#3-give-every-agent-an-actual-view-and-local-hearing--complete) with recorded commands and [milestone 4](#4-test-one-autonomous-character) with the matched trials below.
 
@@ -287,7 +289,7 @@ Exclude privileged queries about concealed objects, exact hidden locations, othe
 
 **Check offline.** Run `npm run social`, `npm run social -- --replay`, `npm run bundle` and `npm run test:social`. Open `test-results/social/controls/review.html`. Start at **Together**, where two one-second decisions both finish at tick 60. All 21 recorded controls matched a fresh run. With the saved live directory, use `npm run social -- --replay --out test-results/social/live` and `npm run test:social -- test-results/social/live`.
 
-**Findings and limits.** The visitor read both visible points and crossed one gate. The guests started their own greetings before receiving a view of a bow. The live recipient declined a gift and the giver withdrew. In the willing exchange the hands missed, while two recorded objects changed hands exactly once. The clerk distinguished a promise from a retelling and received neither through a closed acoustic path. The 144-attempt budget covered 13 complete live encounters and the opening of the last one. The false account was tested with recorded speech and an unchanged witness replay. Whether the steward would choose to mislead remains open. Review before merging or beginning milestone 9.
+**Findings and limits.** The visitor read both visible points and crossed one gate. The guests started their own greetings before receiving a view of a bow. The live recipient declined a gift and the giver withdrew. In the willing exchange the hands missed, while two recorded objects changed hands exactly once. The clerk distinguished a promise from a retelling and received neither through a closed acoustic path. The 144-attempt budget covered 13 complete live encounters and the opening of the last one. The false account was tested with recorded speech and an unchanged witness replay. Whether the steward would choose to mislead remains open. The study branch preserves this comparison.
 
 How do independent minds interact when they share a world but have different evidence? Milestone 8 can use the milestone 6 interface regardless of which experiments succeed in milestone 7. Give each character a private history, notebook and attention schedule. Keep the shared world moving while their decisions overlap.
 
@@ -298,6 +300,12 @@ Start with two simultaneous requests using different private evidence. Repeat th
 **Further reading.** [Ella](https://arxiv.org/html/2506.24019) builds individual memories from sensor data. [ALIVE-World](https://arxiv.org/html/2611.20956v1) combines images with dialogue and spatial context. [ENCOUNTER](https://arxiv.org/html/2612.21536) samples gestures over time. [AgentViSS](https://arxiv.org/html/2606.15152v2) and [VS-Bench](https://arxiv.org/html/2506.02387) motivate comparing what each input reveals. [SimWorld](https://arxiv.org/html/2512.01078) and [AI2-THOR](https://ai2thor.allenai.org/ithor/documentation/objects/object-types/) illustrate reusable actions and object properties.
 
 ## 9. Demonstrate an ordinary day at court and improve visual quality
+
+**Implemented on the integration branch.** Reuse the separate histories, concurrent clock and latest eligible picture from [8](docs/milestone-8.md). Keep the single final command after reads from [7](docs/milestone-7.md). Earlier commands during a search and unrestricted verbal reminders produced mixed results. The [new controller](docs/cognition.md) tests more selective recall, provenance, interpretations, gestures and visual feedback. New agents can try a point, slide a load, hold something out, move a screen, sit and watch a moving patch. Only physical contacts change possession.
+
+**Evidence.** In a recorded five-person day the attendant took and later released a fan onto the chamber desk. A separate Chinese-language run covered 90 seconds of decisions, 33 spoken lines and one grasp. [Measured costs and limitations](docs/day.md) include a failed delivery, repeats and latency. These sessions precede several controls added later. Run `npm test`, `npm run test:day` and `npm run test:cognition` with the local dependencies, then `npm run day:launch`. Select a person, press **2**, then **I**. The [workroom](tests/fixtures/workroom.json) exercises the same perception and physical controls away from the palace.
+
+**Remaining scope.** The improved consort is the only new character asset. Five independently posed copies share a face and garment design. A full cast, longer autonomous studies, reliable cooperation and new capabilities for handling arbitrary objects remain open. The following goals describe the original design direction.
 
 Give people independent duties, preferences and relationships, with room to explore, lose interest or change plans. Try arranging a private meeting and returning a borrowed fan with the same engine. Change the cast, object or setting through data. Remove all goals tied to a plot and verify that people still act. Use small test situations, with no extra full story production.
 

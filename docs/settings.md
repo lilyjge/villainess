@@ -92,3 +92,15 @@ Add furnishings, personal places and stations separately. The editor supports up
 - Run `node --test tests/pavilion.test.ts` to check the 42 directed routes touching the two new stops, as well as opening, hearing, closing and crossing on a rotated floor.
 - Run `node tests/day-hall.mjs` for the observer and private views at the threshold. Select the fifth resident in the opening routines and press **2** to follow the same route.
 - Run `node tests/day-walks.mjs 10 109 --hall` for 20 paired five-minute local previews. On this layout, anticipating nearby walkers reduced abandoned walks from 381 to 114. The closest recorded separation was 0.65 m. These runs use the preview routines.
+
+### Offering a place to sit
+
+A seat is a clear, solid horizontal support. Add it to `room.tables` using the same measured boxes as other furniture. The [seat solver](../src/world/seat.ts) accepts a top 0.40–0.51 m above the floor, at least 0.46 m across the edge and 0.328 m deep. Leave space for the feet, the turning body, knees and other people. A person can aim at the surface of a bench or another support in their own picture when it is within 2.1 m. Possessing prior knowledge of a place is unnecessary. Someone else can get there first.
+
+A local routine can also request a rest at one of its named stops. For example, a bench centred at X 13 and Z −12 with a 0.48 m depth and 0.45 m top can use this stop on its +Z side.
+
+```json
+{"Bench":{"x":13,"z":-11.384,"yaw":0,"rest":{"x":13,"y":0.45,"z":-12}}}
+```
+
+The `rest` point selects the support for a preview. It never gives the hosted agent a hidden target. No sitting occurs if the physical check fails. The next walk rises first. Run `node tests/day-seated.mjs` and `node tests/day-drape.mjs` for first-person and cloth checks at both limits.

@@ -1,0 +1,84 @@
+# A day at court
+
+On this Mac, double-click **Court.command** in the checkout. From a terminal the equivalent is `npm run day:launch`. Wait for the browser and keep the terminal open while recording. The launcher binds a random port on 127.0.0.1 and opens a session-specific URL. A fresh checkout needs [Node and Playwright](../README.md#local-development-and-verification) and the [host environment](../README.md#rehearse-without-a-subscription). On an existing checkout, update the Python packages in `host/requirements.txt` to include the local image comparison dependencies. The viewer alone needs Node for the build and a WebGL 2 browser to play.
+
+## Three ways to watch
+
+| Mode | What happens | Subscription |
+| --- | --- | --- |
+| Routines or **Preview movement** | The browser follows local routes. The opening gallery cast also uses a few prepared lines and a delivery. Restart repeats the same walk. | None |
+| **Record rehearsal** | A small controller walks to familiar places and looks toward voices. This exercises the actual offscreen sensors, concurrent clock, private histories, notebooks and playback. | None |
+| **Start with subscription** | Each resident independently interprets personal goals and evidence, chooses movements and may speak. A model request can take several seconds. The world continues during that time. | Uses the Pi-based client in [model.py](../host/model.py). |
+
+Choose **Setup → 清宫 · Qing court**. The editable [five roles](../src/day/qing.json) have ordinary preferences and a few familiar voices. They have no named counterparts, plot or outcome. Edit each background and goal separately. Familiar voices and places affect what the person recognizes. A custom [room and cast](settings.md) can replace the palace. **Export cast** stores a local copy. A rehearsal or preview exercises movement without interpreting the goal text.
+
+A subscription run sends first-person images, local speech, background, goals, requested memories and selected personal history to the model service. Keep private data out of experiments you do not want sent. **Stop calls** stops new requests. Already reserved calls, speech and movements can take time to finish. Pausing or closing the viewer leaves the host running. The host has its own quota counter. Two preliminary image checks, follow-up decisions after private reads, invalid replies and retries count. Stop the terminal with Ctrl+C after recording finishes.
+
+## Look around
+
+| Control | Effect |
+| --- | --- |
+| **A** or **Auto** | Let the spectator follow speech and movement. Drag or zoom to take control. |
+| **1**, **2**, **3**, **4** | Court, follow, portrait, exterior roofs. Exterior is for the built-in palace. |
+| Click a figure or role, or use left/right | Select a resident. Try the fifth figure in the opening routines to enter the north hall. |
+| Drag, scroll, Shift-drag | Orbit, zoom, pan. **H** hides the controls. |
+| Space, **R**, timeline | Play or pause, restart, seek a recording. Live sessions buffer until the next update. |
+| **I** | Inspect the selected person's evidence. A recording shows the dated decision view. A local routine shows a new first-person render. |
+| **L** | In a recording, search spoken words, roles and object contacts. Select an entry to revisit the moment. Compare a claimed success with what actually changed hands. |
+
+Private images and role details are for the viewer. No other resident gets the inspector, spectator camera, ledger or omniscient timeline. The camera may cut away a wall or tree while every private camera still sees the intact obstruction. Speech appears as timed captions. Hearing and voice familiarity are simulated. There is no recorded voice track.
+
+## Run and save locally
+
+From the project root use a **new** output directory for a new performance. The commands below never use a subscription.
+
+```sh
+npm run day -- --cast src/day/qing.json --seconds 30 --turns 7 --interval 5 --limit 40 --out test-results/day/demo
+npm run day:cost -- test-results/day/demo
+npm run day -- --replay --out test-results/day/demo
+node tests/day-replay.mjs test-results/day/demo
+npm run day:build -- test-results/day/demo/day.json test-results/day/Demo.html
+```
+
+The standalone `dist/Court.html` contains the local routines. Only the extra file `test-results/day/Demo.html` embeds the recording. The folder button opens any compatible `day.json`. The launcher also offers a download when a run finishes. A recording gives a spectator the saved evidence and personal notes. Keep these files local.
+
+For a subscription run use the explicit launcher button or add `--live` to the first command with a fresh output path after installing the wrapper and running `npm run test:perception`. The launcher prepares the two probe images itself if needed. `--people` takes the first one to five residents. The CLI limits each person's turns, the decision window and total attempts separately. `--interval` sets the minimum time between that person's decision openings. `--speed 0.75` advances three quarters of a simulated second per measured second of inference. A quiet interval can be advanced quickly. The wall time for a recording also includes rendering, local processing and the completion of work still underway at the end of the decision window.
+
+Each session directory holds the attempt ledger in `run.sqlite3`, one history per resident in `private/`, physical and sensory evidence in `archives/` and a spectator recording in `day.json`. Keep the directory together for host replay. Use `--replay` with the original directory to verify the request stream against recorded responses and the original timing. Replays require the corresponding code, assets and rendering environment. Ordinary playback from `day.json` is independent of credentials and the host. Recordings, edited casts, local sessions and movies under `test-results/` are ignored by Git.
+
+## What the recorded trials cost
+
+These were five-person runs with the local wrapper reporting `gpt-6.3-astra`. Times are seconds. Disk is decimal MB of ledger, private databases, archive and viewer recording. Their decision windows ended before the last actions finished.
+
+| Run | Decision window | Final time | Decisions | Attempts | Images sent | Reported tokens | Median / p90 wait | Disk |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| First gallery | 25 | 33.5 | 35 | 52 | 131 | 178,624 | 3.72 / 4.86 | 313 |
+| Second gallery | 60 | 63.5 | 70 | 90 | 230 | 317,513 | 3.64 / 4.77 | 488 |
+| Qing | 90 | 94.83 | 89 | 102 | 195 | 349,524 | 3.64 / 4.58 | 874 |
+
+All three used 244 attempts, 556 images and 845,661 reported tokens combined, with zero retries. The Qing session included two probes and eleven follow-ups, with 342,028 input tokens and 7,496 output tokens. That works out to 68 attempts and 233,016 reported tokens per simulated decision minute in this particular session, including checks. These are observed request counts and usage receipts. They do not establish a dollar price, a plan allowance or the cost of a future run.
+
+The launcher's estimate assumes up to one opening per resident per interval, allows about 15% extra calls for reads and uses 3,400 tokens per call. The cap bounds calls. Tokens, storage and latency can vary substantially. Check **Setup → Usage by resident** on a saved performance. Run `npm run day:cost -- DIRECTORY --json` for the machine-readable breakdown. The offline rehearsal has no billed usage. New runs avoid duplicating most camera samples in the archive and use [lossless RGB images](cognition.md#storing-the-pictures). A 90-second local rehearsal including additional movement to settle used about 608 MB. The private histories still dominate disk use.
+
+### What happened
+
+- In the first gallery run the attendant claimed a delivery she had missed. The command interface and approach guidance changed after that version. The original host for that early recording is at `3577d2c`.
+- In the second, she took the folded fan at tick 277. An early attempt to put it down failed. At tick 2,079, 34.65 seconds in, the fan reached the chamber desk. Later conversation showed some confusion.
+- In the Chinese-language run the consort walked roughly 30 m. The attendant picked up the fan, the consort declined it and suggested looking at the flowers, and a messenger asked about the person in charge. The five residents spoke 33 lines in all. Some repeated themselves. The fan stayed in hand.
+
+The earlier recordings use the original court and two west rooms. The current routines add an enterable north hall and bench. Distant roofs are scenic. Only the protagonist has a new master. The other residents use independent poses and tints of that model. The [agent design](cognition.md) distinguishes prior hosted evidence from later tests with recorded decisions. The newer cues, beliefs, gestures, motion tracking and physical controls have been tested locally. Their effect on open-ended model behaviour still needs a fresh hosted comparison.
+
+## Film or verify
+
+```sh
+npm run day:record -- preview scripts/preview-shots.json Daylight
+npm run day:record -- test-results/day/demo
+npm test
+npm run test:day
+npm run test:cognition
+npm run day:benchmark
+```
+
+The [recorder](../scripts/record-day.mjs) uses the local browser and FFmpeg to render silent H.264 at 1920 × 1080 and 30 fps. The two examples write `test-results/day/Daylight.mp4` and `Recording.mp4`. Use `--stills` for a local framing check. A session can take a camera JSON path and output name in the same positions as the first command. See [preview-shots.json](../scripts/preview-shots.json) for examples. Each cut gives a zero-based seat, mode, start and end in seconds. Optional `from` and `to` arrays specify framing height, yaw and tilt in radians, then X, Y and Z pan in metres. Use `caption: false` to hide the selected person's words. Filming uses public speech and the recorded physical scene.
+
+The day checks use local loopback servers and Chromium WebGL. The launcher tests record short rehearsals under `test-results/day/`. The cognition comparisons use temporary directories. `npm run day:benchmark` saves GPU and frame timing under `test-results/day/performance/`. For per-frame review of a particular saved session, run `node tests/day-camera.mjs DIRECTORY` and `node tests/day-replay.mjs DIRECTORY`. The gallery and the older experiments have their own [verification commands](../README.md#local-development-and-verification).

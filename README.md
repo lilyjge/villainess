@@ -1,5 +1,17 @@
 # A living palace
 
+## Watch the court
+
+Open **[Court.command](Court.command)** on this Mac or run `npm run day:launch`. The palace starts with five people moving through the galleries, two west rooms, the court and the north hall. Press **A** to follow the action, **3** for a portrait or **4** to look over the roofs. Select a person and press **I** to see their view. The launch and movement preview use no subscription calls.
+
+- For the editable Chinese setup, choose **Setup → 清宫 · Qing court**. Adjust roles, background, private goals, familiar voices and known places. **Preview movement** and **Record rehearsal** use local routines. Only **Start with subscription** asks models to interpret goals. This sends each person’s views, speech, goals and selected history to the model service through the local Pi wrapper. Check the estimate and call cap first.
+- To watch a saved day without calls, use the folder button to open its `day.json`. Press **L** for dialogue and object contacts. To build the standalone movement viewer, run `npm run day:build` and open `dist/Court.html`.
+- See the [day guide](docs/day.md) for setup, costs, replay and filming, [personal evidence and memory](docs/cognition.md) for the agent design and [room data](docs/settings.md) for other places. The project uses one improved [consort model](character/views/Day.png) with separate poses and fabric tints. The optional roles have no named cast or plot.
+
+On a new checkout, follow [local development](#local-development-and-verification) for the viewer and [host setup](#rehearse-without-a-subscription) for recording. See the [embodiment](docs/milestone-7.md) and [social](docs/milestone-8.md) studies for the earlier experiments.
+
+## Original gallery
+
 The gallery opens on an ordinary day with two independently controlled stand-ins, two tables, a folded fan and a case. Nothing is scripted in **Gallery · free play**. The other rooms and recordings are optional. The gallery and recorded checks run locally without model calls.
 
 The [single-witness experiment](#one-autonomous-witness) adds one decision model. Milestone 5 tests [working memory](#working-memory-across-decisions), [an interrupted errand](#interrupting-a-spoken-errand) and [what happens during a model call](#reasoning-while-the-clock-runs). Milestone 6 gives her [a searchable private history](#a-continuous-private-life) while the world keeps moving. See [PLAN.md](PLAN.md) for progress and [AGENTS.md](AGENTS.md) for contributor instructions.
@@ -60,7 +72,10 @@ Use Node 24, npm and the pinned dependencies. On a fresh checkout run `npm ci` a
 | `npm run test:experiments` | Check the actual trial scenes with recorded commands. Open `test-results/experiments/review.html` for matched pictures and marked aims. |
 | `npm run test:continuous` | Test motion compensation, remembered views, hidden points and late aims in the offscreen worker. |
 | `npm run build` | Type-check and rebuild the web app in `dist/`. |
-| `npm run bundle` | Build the app and add the self-contained `dist/Palace.html`. Rebuild this after running `build` alone. |
+| `npm run bundle` | Build both viewers and add `dist/Palace.html` and `dist/Court.html`. Rebuild these after running `build` alone. |
+| `npm run test:day` | Build the day viewer and check private cameras, animation, replay and launcher controls with recorded actions. |
+| `npm run test:cognition` | Run the local memory, belief and moving-target comparisons. |
+| `npm run day:benchmark` | Check 1080p estate views, moving bodies and private exposures. |
 | `npm run test:browser -- --production` | Exercise the built viewer, private actions, camera independence, replay and small screens. |
 | `npm run test:browser -- --offline` | Check the standalone file with networking disabled. |
 | `npm run benchmark` | Measure one, five and ten moving stand-ins and a five-person follow view at 1080p. Read `test-results/performance.json` for drawn frames, callback intervals, GPU fences and simulated time. |
