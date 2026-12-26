@@ -182,6 +182,7 @@ def setup(args):
             "headMovement": situated,
             "glimpses": situated,
             "sceneMemory": situated,
+            "exchangeMemory": situated,
             "seating": situated,
             "interpretation": situated,
             "slide": True,
@@ -331,7 +332,9 @@ class Recording:
         return path
 
 
-async def play(args, publish=None, stopped=None, compare_opening=None):
+async def play(
+    args, publish=None, stopped=None, compare_opening=None, *, comparison_turn=SituatedTurn
+):
     directory = args.out
     if compare_opening and not args.replay:
         raise ValueError("A memory comparison needs a recording")
@@ -377,7 +380,7 @@ async def play(args, publish=None, stopped=None, compare_opening=None):
 
                 def compare(life, dispatch, activity):
                     recorded = original(life, dispatch, activity)
-                    alternative = SituatedTurn(life, dispatch, activity)
+                    alternative = comparison_turn(life, dispatch, activity)
                     compare_opening(dispatch, recorded.packet(), alternative.packet())
                     return recorded
 

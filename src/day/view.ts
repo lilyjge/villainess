@@ -545,10 +545,16 @@ async function start() {
               old.src = entry.picture
               focus.append(old)
             }
+          } else if (entry.kind === 'output') {
+            line(entry.tick, 'I said · ' + entry.words, focus)
           } else if (entry.kind === 'hearing') {
             line(
               entry.tick,
-              (entry.reason === 'view' ? 'Words recalled with the view · ' : 'Earlier words · ') +
+              (entry.reason === 'adjacent'
+                ? 'Heard soon afterward · '
+                : entry.reason === 'view'
+                  ? 'Words recalled with the view · '
+                  : 'Earlier words · ') +
                 (entry.speaker ?? 'A voice') +
                 ' · ' +
                 entry.words,

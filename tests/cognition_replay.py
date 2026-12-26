@@ -9,6 +9,7 @@ from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 
+from host.cognition import Attention, SituatedTurn
 from host.day import play
 from host.store import compact
 
@@ -22,6 +23,35 @@ async def audit(directory):
     path = directory / "run.sqlite3"
     before = receipts(path)
     counts = Counter()
+
+    def alternative(life, dispatch, activity):
+        base = SituatedTurn(life, dispatch, activity)
+        original = base.packet()
+        augmented = SituatedTurn(
+            life, dispatch, activity, policy=Attention(exchanges=True)
+        ).packet()
+        changed = {"intentions", "recalled", "availableSources"}
+        assert {k: v for k, v in original.items() if k not in changed} == {
+            k: v for k, v in augmented.items() if k not in changed
+        }
+        assert len(augmented["intentions"]) + len(augmented["recalled"]) <= 4
+        own = None
+        for item in augmented["recalled"]:
+            assert item["ref"] in augmented["availableSources"]
+            assert item["tick"] <= original["opened"]
+            historical = life.inspect(item["ref"])
+            if item["kind"] == "output":
+                assert own is None
+                assert item["words"] == historical["speech"]["text"][:220]
+                assert historical.get("unspoken") is None
+                own = item
+                counts["own_speech"] += 1
+            if item["reason"] == "adjacent":
+                assert own and 0 < item["tick"] - own["tick"] <= 360
+                assert historical["words"][:220] == item["words"]
+                counts["heard_after"] += 1
+        counts["with_exchange_bytes"] += len(compact(augmented | {"images": []}).encode())
+        return base
 
     def compare(dispatch, old, new):
         assert old["opened"] == new["opened"] == dispatch["packet"]["tick"]
@@ -51,7 +81,11 @@ async def audit(directory):
         if "handPrediction" in new:
             counts["hands_" + new["handPrediction"]["comparison"]] += 1
 
-    await play(SimpleNamespace(out=directory, replay=True), compare_opening=compare)
+    await play(
+        SimpleNamespace(out=directory, replay=True),
+        compare_opening=compare,
+        comparison_turn=alternative,
+    )
     assert receipts(path) == before
     print(directory.name, json.dumps(counts, sort_keys=True), flush=True)
 

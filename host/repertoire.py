@@ -117,13 +117,19 @@ def configure(session, config):
         return
 
     scenes = timing.get("sceneMemory", False)
+    exchanges = timing.get("exchangeMemory", False)
     session.turn_type = partial(
-        PerspectiveTurn, policy=Attention(partners=voices, beliefs=2, scenes=scenes)
+        PerspectiveTurn,
+        policy=Attention(partners=voices, beliefs=2, scenes=scenes, exchanges=exchanges),
     )
     if scenes:
         from .scenes import FAMILIARITY
 
         session.instructions += FAMILIARITY
+    if exchanges:
+        from .exchanges import EXCHANGES
+
+        session.instructions += EXCHANGES
     session.reply = PersonalChoice
     session.instructions += INTERPRETATION
     for name, schema, guidance in SITUATED:

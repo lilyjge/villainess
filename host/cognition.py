@@ -6,10 +6,9 @@ See docs/cognition.md for the behavioural hypotheses and their limits.
 """
 
 import math
-import re
-import unicodedata
 from dataclasses import dataclass
 
+from .exchanges import exchange, features, related
 from .mind import Turn
 
 
@@ -28,6 +27,7 @@ class Attention:
     reads: int = 2
     partners: bool = True
     scenes: bool = False
+    exchanges: bool = False
 
     def __post_init__(self):
         if (
@@ -38,19 +38,6 @@ class Attention:
             or self.beliefs < 0
         ):
             raise ValueError("Invalid focus limits")
-
-
-def features(text):
-    """Deterministic word cues and overlapping pairs for unsegmented writing."""
-    normalized = unicodedata.normalize("NFKC", text).casefold()
-    result = set()
-    for token in re.findall(r"[^\W_]+", normalized):
-        if not any(unicodedata.east_asian_width(c) in ("W", "F") for c in token):
-            if len(token) > 2:
-                result.add(token)
-            continue
-        result.update(token[i : i + 2] for i in range(len(token) - 1))
-    return result
 
 
 def hand_expectation(recent, body):
@@ -99,24 +86,6 @@ def source(life, ref, now):
     if not item or (item["tick"] or 0) > now:
         return None
     return {key: item[key] for key in ("kind", "tick", "ref", "speaker") if key in item}
-
-
-def related(terms, cue, frequency):
-    """Two corroborating lexical features or a single distinctive long cue.
-
-    This measures retrieval relevance only. It never estimates truth.
-    """
-    common = terms & cue
-    if not common:
-        return False
-    if len(common) == 1:
-        word = next(iter(common))
-        return len(word) >= 5 and frequency[word] <= 2
-
-    def weight(words):
-        return math.fsum(1 / math.sqrt(frequency.get(key, 1)) for key in sorted(words))
-
-    return 2 * weight(common) >= 0.32 * (weight(terms) + weight(cue))
 
 
 def returning_voice(voices, utterances, notes, policy, after):
@@ -212,6 +181,13 @@ def recollect(life, now, personal, utterances, policy, after=-1):
         for key in terms:
             frequency[key] = frequency.get(key, 0) + 1
     ranked = []
+    pair = exchange(life, now, policy, voices, signals, goals) if policy.exchanges else None
+    if pair:
+        mine, adjacent = pair
+        weight = 4.4 if mine["reason"] == "topic" else 3.3
+        ranked.append((weight, mine["tick"], mine["ref"], mine, 0))
+        if adjacent is not None:
+            ranked.append((weight - 0.05, adjacent["tick"], adjacent["ref"], adjacent, 0))
     if picture:
         ranked.append((5.1, picture["tick"], picture["ref"], picture, 0))
     for entry, terms in candidates:
@@ -261,8 +237,8 @@ def recollect(life, now, personal, utterances, policy, after=-1):
     used = set()
     beliefs = 0
     for _, _, _, n, overlap in sorted(ranked, reverse=True):
-        if n is picture:
-            record = dict(picture)
+        if n is picture or n["kind"] == "output":
+            record = dict(n)
         elif n["kind"] == "belief":
             if beliefs >= policy.beliefs:
                 continue
@@ -285,7 +261,11 @@ def recollect(life, now, personal, utterances, policy, after=-1):
                 text=n["text"][:180],
                 origin=source(life, n["source"]["ref"], now),
             )
-        if n is picture or (n is phrase and any(s["kind"] == "sight" for s in selected)):
+        if n["kind"] == "output":
+            record["reason"] = n["reason"]
+        elif pair and n is pair[1] and any(s["ref"] == pair[0]["ref"] for s in selected):
+            record["reason"] = "adjacent"
+        elif n is picture or (n is phrase and any(s["kind"] == "sight" for s in selected)):
             record["reason"] = "view"
         elif n["ref"] == reminder:
             record["reason"] = "voice"
@@ -300,6 +280,12 @@ def recollect(life, now, personal, utterances, policy, after=-1):
         selected.append(record)
         if len(selected) == policy.slots:
             break
+    if pair and any(item["kind"] == "output" for item in selected):
+        recent = life.indexes.get(exchange, {})
+        life.indexes[exchange] = {
+            ref: tick for ref, tick in recent.items() if 0 <= now - tick <= policy.conversation
+        }
+        life.indexes[exchange][pair[0]["ref"]] = now
     return selected
 
 
@@ -320,7 +306,9 @@ class SituatedTurn(Turn):
         recall = recollect(life, now, self.context["personal"], new_words, policy, start)
         self.context["dialogue"] = dialogue
         self.context["intentions"] = [e for e in recall if e["kind"] == "note"]
-        self.context["recalled"] = [e for e in recall if e["kind"] in ("hearing", "sight")]
+        self.context["recalled"] = [
+            e for e in recall if e["kind"] in ("hearing", "sight", "output")
+        ]
         if policy.beliefs:
             self.context["beliefs"] = [e for e in recall if e["kind"] == "belief"]
         self.context["feedback"] = self.context["feedback"][-3:]

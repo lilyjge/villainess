@@ -173,11 +173,18 @@ try {
             reason: 'cue',
           },
           {
+            kind: 'output',
+            words: 'Where can I set this down?',
+            tick: 3,
+            reason: 'topic',
+            ref: 'turn:1',
+          },
+          {
             kind: 'hearing',
             speaker: 'Visitor',
             words: 'The kiln has cooled.',
             tick: 6,
-            reason: 'cue',
+            reason: 'adjacent',
           },
           {
             kind: 'note',
@@ -209,6 +216,8 @@ try {
     'Visitor',
     'Sort tools',
     'Impression · likely',
+    'I said · Where can I set this down?',
+    'Heard soon afterward · Visitor · The kiln has cooled.',
     'Inspected an earlier, similar view',
     'The visitor knows.',
     '0.67 s before the latest view',

@@ -24,11 +24,12 @@ const isBelief = (b: Belief, now: number) =>
 
 type Reminder = {
   tick: number
-  reason: 'cue' | 'recent' | 'maintained' | 'voice' | 'view'
+  reason: 'cue' | 'recent' | 'maintained' | 'voice' | 'view' | 'topic' | 'goal' | 'adjacent'
 } & (
   | ({ kind: 'belief' } & Belief)
   | { kind: 'sight'; ref: string; picture?: string }
   | { kind: 'hearing'; words: string; speaker?: string }
+  | { kind: 'output'; words: string; ref: string }
   | {
       kind: 'note'
       aim: string
@@ -37,6 +38,44 @@ type Reminder = {
       origin?: Origin | null
     }
 )
+function validReminder(e: Reminder, now: number, focus: Reminder[]) {
+  if (!e || !Number.isSafeInteger(e.tick) || e.tick < 0 || e.tick > now) return false
+  switch (e.kind) {
+    case 'output':
+      return (
+        typeof e.words === 'string' &&
+        !!e.words.trim() &&
+        e.words.length <= 220 &&
+        typeof e.ref === 'string' &&
+        /^turn:[1-9][0-9]*$/.test(e.ref) &&
+        ['topic', 'goal'].includes(e.reason)
+      )
+    case 'hearing':
+      return (
+        typeof e.words === 'string' &&
+        (e.reason !== 'adjacent' ||
+          focus.some(
+            (other) =>
+              other?.kind === 'output' && other.tick < e.tick && e.tick - other.tick <= 360,
+          ))
+      )
+    case 'sight':
+      return (
+        typeof e.ref === 'string' &&
+        /^frame:[1-9][0-9]*$/.test(e.ref) &&
+        e.reason === 'view' &&
+        (e.picture == null ||
+          (typeof e.picture === 'string' && e.picture.startsWith('data:image/png;base64,')))
+      )
+    case 'belief':
+      return isBelief(e, e.tick)
+    case 'note':
+      return typeof e.aim === 'string'
+    default:
+      return false
+  }
+}
+
 export type Turn = {
   seat: number
   tick: number
@@ -156,24 +195,7 @@ export function readTape(t: Tape) {
       (turn.belief && !isBelief(turn.belief, turn.tick)) ||
       (turn.focus &&
         (!Array.isArray(turn.focus) ||
-          turn.focus.some(
-            (e) =>
-              !e ||
-              !Number.isSafeInteger(e.tick) ||
-              e.tick > (turn.opened ?? turn.tick) ||
-              (e.kind === 'hearing'
-                ? typeof e.words !== 'string'
-                : e.kind === 'sight'
-                  ? typeof e.ref !== 'string' ||
-                    !/^frame:[1-9][0-9]*$/.test(e.ref) ||
-                    e.reason !== 'view' ||
-                    (e.picture != null &&
-                      (typeof e.picture !== 'string' ||
-                        !e.picture.startsWith('data:image/png;base64,')))
-                  : e.kind === 'belief'
-                    ? !isBelief(e, e.tick)
-                    : e.kind !== 'note' || typeof e.aim !== 'string'),
-          ))) ||
+          turn.focus.some((e) => !validReminder(e, turn.opened ?? turn.tick, turn.focus!)))) ||
       (turn.earlierImage &&
         (!turn.image ||
           !Number.isSafeInteger(turn.earlierImage.tick) ||

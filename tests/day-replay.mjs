@@ -25,6 +25,8 @@ for (const dir of process.argv.slice(2)) {
       const offset = (who) =>
         who.head && inclination(who.head, actual.tick, who.gaze.pitch, who.gaze.yaw)
       if (other.head?.start !== actual.tick) assert.deepEqual(offset(other), offset(p))
+      assert.deepEqual(other.feet, p.feet)
+      assert.deepEqual(other.carriage, p.carriage)
       assert.deepEqual(other.support, p.support)
       assert.deepEqual(other.ear, p.ear)
       assert.deepEqual(faceAt(other.expression, actual.tick), faceAt(p.expression, state.tick))
