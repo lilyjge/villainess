@@ -225,7 +225,13 @@ class Encounter:
             raise ValueError("Wrong arrival tick")
         result = outcome["result"]
         if result["status"] == "finished":
-            self.lives[seat].remember(current.turn.serial, current.step["opened"], now, final)
+            self.lives[seat].remember(
+                current.turn.serial,
+                current.step["opened"],
+                now,
+                final,
+                spoken=result.get("spoken", True),
+            )
         call.update(end=now, endOrder=call["answerOrder"])
         current.step.update(resolved=now, result=result)
         del self.active[seat]

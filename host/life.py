@@ -22,7 +22,7 @@ def words(value):
 # field just because a worker starts supplying it alongside a sample.
 FIELDS = {
     "sight": {"frame", "width", "height", "png"},
-    "body": {"activity", "hands", "last", "paused"},
+    "body": {"activity", "hands", "last", "paused", "speaking"},
     "hearing": {"sound", "bearing", "strength", "words", "speaker"},
     "touch": {"site", "direction", "strength"},
     "cold": {"strength"},
@@ -124,12 +124,14 @@ class Life:
             result.append(cue)
         return result
 
-    def remember(self, serial, opened, tick, final):
+    def remember(self, serial, opened, tick, final, *, spoken=True):
         """Transactional, once per turn. Revisions keep both origin and subsequent sources."""
         ref = f"turn:{serial}"
         with self.db:
             if self.inspect(ref):
                 raise ValueError("Turn already written")
+            if final.get("speech") and not spoken:
+                final = final | {"unspoken": final["speech"], "speech": None}
             self._add(ref, "output", tick, {"opened": opened, **final})
             for index, note in enumerate(final["notes"]):
                 origin = note["ref"]

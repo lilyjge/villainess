@@ -20,6 +20,7 @@ await visualWorker(async (page) => {
         const listener = custom ? 0 : 1
         const w = trial.setup
         if (custom) {
+          w.pacedSpeech = true
           // Same room, same observer and same words. The only intervention
           // within each pair is a small move of the sample block.
           if (hidden)

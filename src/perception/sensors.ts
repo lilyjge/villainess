@@ -1,7 +1,8 @@
+import { Listening } from './listening.ts'
 import { held } from '../world/geometry.ts'
 import type { Body, Command, Event, Hand, State } from '../world/types.ts'
 import { hear, type Familiar } from '../world/acoustics.ts'
-import type { Observation, Self, Sight } from './evidence.ts'
+import type { Observation, Self, Sight, Sound } from './evidence.ts'
 export { hear, type Familiar } from '../world/acoustics.ts'
 
 export type Vision = (
@@ -22,6 +23,7 @@ function proprioception(s: State, p: Body): Self {
     sense: 'body',
     tick: s.tick,
     activity: activity(p.active?.command),
+    ...(s.pacedSpeech ? { speaking: !!p.utterance } : {}),
     hands: { left: load('left'), right: load('right') },
     last: p.last,
     paused: p.paused
@@ -34,9 +36,10 @@ function proprioception(s: State, p: Body): Self {
   }
 }
 
-// Run once at the end of each simulated tick. Speech and touch are onsets,
+// Run once at the end of each simulated tick. Speech can cross several ticks,
 // temperature has its own clock, and only the visual clock invokes the camera.
 export class Sensors {
+  readonly listening = new Listening()
   private frame = 0
   private self = ''
   private cold = -1
@@ -59,6 +62,7 @@ export class Sensors {
   }
   sample(s: State, p: Body, events: Event[]) {
     const observations: Observation[] = []
+    const phrases: Sound[] = []
     for (const e of events) {
       if (e.actor === p.id && e.kind === 'touch') {
         const { site, direction, strength } = e.touch
@@ -66,8 +70,11 @@ export class Sensors {
       }
       if (e.actor === p.id && (e.kind === 'move' || e.kind === 'gaze')) this.moved = true
       const sound = hear(s, p, e, this.familiar)
-      if (sound) observations.push(sound)
+      if (sound && e.kind === 'word') this.listening.receive(e.actor, sound, phrases)
+      else if (sound) observations.push(sound)
     }
+    this.listening.advance(s.tick, phrases)
+    observations.push(...phrases)
     const body = proprioception(s, p)
     const signature = JSON.stringify({ ...body, tick: 0 })
     if (signature !== this.self) {

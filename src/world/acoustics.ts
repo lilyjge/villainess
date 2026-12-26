@@ -1,25 +1,29 @@
 import { angle, clamp, distance } from '../core/plan.ts'
 import { obstructs, throughWall } from './geometry.ts'
-import type { Body, Event, State } from './types.ts'
+import type { Body, Event, State, Utterance, Voice } from './types.ts'
 import type { Sound } from '../perception/evidence.ts'
 
 export type Familiar = ReadonlyMap<string, string>
 const levels = { call: 74, normal: 59, whisper: 37, step: 36, knock: 46, slide: 50 }
 
 export function hear(s: State, p: Body, e: Event, familiar?: Familiar): Sound | null {
-  if ((e.kind !== 'noise' && e.kind !== 'voice') || p.id === e.actor) return null
+  // The whole utterance belongs to the spectator log. When speech is
+  // paced, only units that have actually sounded can reach a listener.
+  if (e.kind === 'voice' && s.pacedSpeech) return null
+  if ((e.kind !== 'noise' && e.kind !== 'voice' && e.kind !== 'word') || p.id === e.actor)
+    return null
   const ear = { x: p.x, y: 1.55, z: p.z }
   const r = Math.hypot(distance(ear, e.at), ear.y - e.at.y)
   let loss = 20 * Math.log10(Math.max(1, r))
   if (throughWall(ear, e.at, s)) loss += 31
   for (const panel of s.panels) if (!panel.open && obstructs(ear, e.at, panel)) loss += panel.loss
-  const level = levels[e.kind === 'voice' ? e.voice.volume : e.sound] - loss
+  const level = levels[e.kind === 'noise' ? e.sound : e.voice.volume] - loss
   if (level < 20) return null
   const a = angle(Math.atan2(e.at.x - p.x, e.at.z - p.z) - p.yaw - p.gaze.yaw)
   const sound: Sound = {
     tick: e.tick,
     sense: 'hearing',
-    sound: e.kind === 'voice' ? 'voice' : e.sound,
+    sound: e.kind === 'noise' ? e.sound : 'voice',
     bearing:
       Math.abs(a) < Math.PI / 4
         ? 'ahead'
@@ -30,7 +34,7 @@ export function hear(s: State, p: Body, e: Event, familiar?: Familiar): Sound | 
             : 'right',
     strength: level < 34 ? 'faint' : level < 53 ? 'clear' : 'loud',
   }
-  if (e.kind === 'voice') {
+  if (e.kind !== 'noise') {
     if (level >= 34) sound.words = e.voice.text
     const timbre = s.people.find((b) => b.id === e.actor)?.voice
     const name = timbre && familiar?.get(timbre)
@@ -39,12 +43,30 @@ export function hear(s: State, p: Body, e: Event, familiar?: Familiar): Sound | 
   return sound
 }
 
-// Motion timing only. The words remain a single local hearing event.
-export function speechTicks(text: string) {
+function duration(text: string) {
   let ticks = 0
   for (const c of text)
     ticks += /\p{Script=Han}/u.test(c) ? 12 : /[，。、！？,.!?]/u.test(c) ? 8 : 4
-  return Math.min(480, Math.max(43, ticks))
+  return ticks
+}
+
+// Legacy articulation timing, also used by the fixed local routines.
+export function speechTicks(text: string) {
+  return Math.min(480, Math.max(43, duration(text)))
+}
+
+export const unitTicks = (text: string) => Math.max(7, duration(text))
+
+// Integer offsets are accumulated left to right. An unheard suffix cannot
+// speed up the opening. Keep apostrophes inside words and Han units short.
+export function articulate(voice: Voice, now: number): Utterance | null {
+  const units = voice.text.match(
+    /\s*(?:\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{M}\p{N}'’-])+|\S)[\p{P}\p{S}]*\s*/gu,
+  )
+  if (!units?.length) return null
+  let tick = now
+  const parts = units.map((text) => ({ text, tick: (tick += unitTicks(text)) }))
+  return { volume: voice.volume, parts }
 }
 
 // A brief orienting reflex, with no information beyond the same bearing

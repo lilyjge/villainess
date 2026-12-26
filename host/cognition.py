@@ -196,7 +196,7 @@ class SituatedTurn(Turn):
         self.context["recent"] = [
             {
                 key: e[key]
-                for key in ("ref", "tick", "kind", "thought", "action", "speech")
+                for key in ("ref", "tick", "kind", "thought", "action", "speech", "unspoken")
                 if key in e
             }
             for e in self.context["recent"][-2:]

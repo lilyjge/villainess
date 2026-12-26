@@ -184,10 +184,13 @@ export function openShared(
             (a.closed || next >= decisionTicks) &&
             !a.body.active &&
             !a.body.fixation &&
+            !a.body.utterance &&
+            !a.channel.sensors.listening.busy &&
             !a.body.queue.length,
         )
       if (
         next > Math.max(horizon, decisionTicks, lastReply) + 40 * hz &&
+        !actors.some((a) => a.body.utterance || a.channel.sensors.listening.busy) &&
         !actors.some((a) => a.route)
       )
         throw Error('Physical work exceeded study window')

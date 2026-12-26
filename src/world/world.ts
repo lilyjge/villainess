@@ -10,7 +10,7 @@ import {
   supported,
 } from './geometry.ts'
 import { contact, moveLid } from './contact.ts'
-import { notice, orient, speechTicks } from './acoustics.ts'
+import { articulate, notice, orient, speechTicks } from './acoustics.ts'
 import { contactTick, exchangeTicks, hz, releaseTicks } from './types.ts'
 import type {
   Body,
@@ -131,6 +131,22 @@ export class World {
         ![p.gaze.pitch, p.gaze.yaw].every(Number.isFinite)
       )
         throw new Error('Invalid body properties')
+      if (p.utterance) {
+        const { volume, parts } = p.utterance
+        if (
+          !s.pacedSpeech ||
+          !Array.isArray(parts) ||
+          !parts.length ||
+          parts.at(-1)!.tick !== p.speechUntil ||
+          parts.some(
+            ({ tick, text }, i) =>
+              !Number.isSafeInteger(tick) ||
+              tick <= (i ? parts[i - 1].tick : s.tick) ||
+              !validVoice({ text, volume }),
+          )
+        )
+          throw new Error('Invalid speech in progress')
+      }
       if (ids.has(p.id) || !this.nav.walkable(p) || !Number.isFinite(p.yaw) || blocksStep(s, p, p))
         throw new Error('Invalid body placement or duplicate actor')
       ids.add(p.id)
@@ -289,19 +305,39 @@ export class World {
   say(id: string, voice: Voice) {
     if (!validVoice(voice)) return false
     const p = this.body(id)
-    if (this.state.responsive) {
+    if (this.state.pacedSpeech) {
+      if (p.utterance) return false
+      const utterance = articulate(voice, this.state.tick)
+      if (!utterance) return false
+      p.utterance = utterance
+      p.speechFrom = this.state.tick
+      p.speechUntil = utterance.parts.at(-1)!.tick
+    } else if (this.state.responsive) {
       p.speechFrom = this.state.tick
       p.speechUntil = this.state.tick + speechTicks(voice.text)
     } else if (this.state.westRooms)
       p.speechUntil = this.state.tick + Math.min(360, Math.max(60, voice.text.length * 4))
     this.emit(p, { kind: 'voice', voice, at: { x: p.x, y: 1.53, z: p.z } })
-    if (this.state.responsive) {
-      const event = this.events.at(-1)!
-      this.state.people.forEach((other, i) =>
-        notice(this.state, other, event, 13 + ((i * 5 + this.state.tick) % 11)),
-      )
-    }
+    if (this.state.responsive && !this.state.pacedSpeech) this.signalVoice()
     return true
+  }
+  private signalVoice() {
+    const event = this.events.at(-1)!
+    this.state.people.forEach((other, i) =>
+      notice(this.state, other, event, 13 + ((i * 5 + this.state.tick) % 11)),
+    )
+  }
+  private utter(p: Body) {
+    const line = p.utterance
+    if (!line || line.parts[0].tick > this.state.tick) return
+    const { text } = line.parts.shift()!
+    this.emit(p, {
+      kind: 'word',
+      voice: { text, volume: line.volume },
+      at: { x: p.x, y: 1.53, z: p.z },
+    })
+    if (this.state.responsive) this.signalVoice()
+    if (!line.parts.length) delete p.utterance
   }
   stimulate(id: string, touch: Touch) {
     this.emit(this.body(id), { kind: 'touch', touch })
@@ -456,7 +492,8 @@ export class World {
     for (const p of this.state.people) {
       if (p.recovery && this.state.tick - p.recovery.tick >= releaseTicks) delete p.recovery
       p.cold = clamp(p.cold + (this.state.coldPerSecond ?? 0) / hz)
-      if (!p.active && p.queue.length) this.begin(p, p.queue.shift()!)
+      if (!p.active && p.queue.length && !(p.utterance && p.queue[0].action === 'speak'))
+        this.begin(p, p.queue.shift()!)
       const action = p.active?.command.action
       if (this.state.responsive && !p.fixation) {
         if (action === 'walk' && !p.active!.path.length) delete p.glance
@@ -478,6 +515,8 @@ export class World {
         if (this.state.tick >= until) delete p.fixation
       }
     }
+    // All speakers and listeners have moved before testing this word.
+    if (this.state.pacedSpeech) for (const p of this.state.people) this.utter(p)
   }
   advance(ticks: number) {
     if (!Number.isSafeInteger(ticks) || ticks < 0) throw new Error('Expected a count of ticks')

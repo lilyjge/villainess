@@ -13,6 +13,7 @@ await visualWorker(async (page) => {
     function run(load, covered = false) {
       const trial = court(cast.slice(0, 2))
       const s = trial.setup
+      s.pacedSpeech = true
       s.items = [{ ...load, location: s.items[0].location }]
       const { at } = s.items[0].location
       if (covered) {

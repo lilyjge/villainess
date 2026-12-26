@@ -115,7 +115,7 @@ def setup(args):
         Resident.model_validate(person, extra="ignore").model_dump(exclude_none=True)
         for person in data[: args.people]
     ]
-    scene = {"task": "day", "residents": cast}
+    scene = {"task": "day", "residents": cast, "pacedSpeech": True}
     if getattr(args, "setting", None):
         layout = json.loads(args.setting.read_text())
         if not isinstance(layout, dict) or not layout:
@@ -308,6 +308,13 @@ async def play(args, publish=None, stopped=None, compare_opening=None):
 A deliberate look during walking, waiting, a gesture or hand motion lets that action
 continue. You briefly direct your gaze to that spot or angle. A hand movement normally
 draws your gaze to its intended contact. Neither follows a moving person automatically.
+"""
+            if config["scene"].get("pacedSpeech"):
+                session.instructions += """
+You hear phrases over time and may miss parts of a sentence. Give others time to finish.
+If self.speaking, your own earlier line is in progress. You can move or listen as it
+continues. Another line cannot start until you finish speaking. Words marked unspoken
+were only intended.
 """
             if config.get("memory"):
                 if config["memory"] == "situated":

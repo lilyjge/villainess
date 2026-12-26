@@ -35,6 +35,7 @@ export type Room = {
   // When the west wing is furnished, its partitions replace the solid block.
   westRooms?: boolean
   responsive?: boolean
+  pacedSpeech?: boolean
   coldPerSecond?: number
   tables: Box[]
   cases: Chest[]
@@ -54,6 +55,10 @@ export type Spawn = Point & {
 export type Setup = Room & { people: Spawn[] }
 export type Gaze = { yaw: number; pitch: number }
 export type Voice = { text: string; volume: 'whisper' | 'normal' | 'call' }
+export type Utterance = {
+  volume: Voice['volume']
+  parts: { text: string; tick: number }[]
+}
 export type Manipulation = {
   action: 'reach' | 'place' | 'open' | 'close' | 'offer' | 'accept'
   hand: Hand
@@ -85,6 +90,7 @@ export type Body = Required<Spawn> &
   Gait & {
     speechFrom?: number
     speechUntil?: number
+    utterance?: Utterance
     glance?: { start: number; from: Gaze; yaw: number }
     fixation?: { until: number; target: XYZ | Gaze }
     revision: number
@@ -127,6 +133,7 @@ export type Change =
   | { kind: 'door'; open: boolean; at: XYZ }
   | { kind: 'noise'; sound: 'step' | 'knock' | 'slide'; at: XYZ }
   | { kind: 'voice'; voice: Voice; at: XYZ }
+  | { kind: 'word'; voice: Voice; at: XYZ }
   | { kind: 'touch'; touch: Touch }
   | { kind: 'fail'; why: Failure }
   | { kind: 'gap'; capability: string }

@@ -149,6 +149,15 @@ class Cognition(unittest.TestCase):
         self.assertNotIn("success", report)
         self.assertEqual(body["hands"]["left"], "light load")
 
+    def test_a_line_attempted_while_still_speaking_is_not_remembered_as_said(self):
+        life = self.observer()
+        speech = {"volume": "normal", "text": "Leave it there."}
+        life.remember(1, 0, 10, FINAL | {"speech": speech}, spoken=False)
+        packet = self.make(life, 20).packet()
+        self.assertIsNone(packet["recent"][0]["speech"])
+        self.assertEqual(packet["recent"][0]["unspoken"], speech)
+        self.assertEqual(packet["dialogue"], [])
+
     def test_too_many_steps_do_not_erase_recent_speech(self):
         life = self.observer()
         life.sample(

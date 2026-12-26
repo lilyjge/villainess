@@ -31,6 +31,7 @@ export type Self = {
   sense: 'body'
   tick: number
   activity: Activity
+  speaking?: boolean
   hands: Record<'left' | 'right', 'light load' | 'heavy load' | 'empty'>
   last: Effect | null
   paused: { reason: string; unfinished: Activity; last: Effect | null } | null
