@@ -767,6 +767,17 @@ async function start() {
                 : mind.activity || 'At rest'
       rememberMotion(mind.silent.recent(now))
       rememberFacing(mind.greeting.facing.recent(now))
+      const cue = mind.encounters.recent(now)
+      if (cue) {
+        heading(focus, 'Resemblance')
+        line(
+          cue.earlier,
+          cue.voice
+            ? 'Similar colours when I heard a familiar voice'
+            : 'Similar colours during a greeting',
+          focus,
+        )
+      }
       const stay = mind.visits.staying(now, body)
       if (stay) {
         heading(focus, 'Local plan')

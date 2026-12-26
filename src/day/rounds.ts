@@ -15,6 +15,7 @@ import { Visits } from '../agent/visits.ts'
 import { feltWork } from '../world/effort.ts'
 import { held } from '../world/geometry.ts'
 import { World } from '../world/world.ts'
+import { Encounters } from '../perception/encounters.ts'
 import { Listening } from '../perception/listening.ts'
 import type { Person, Setting } from '../content/setting.ts'
 import type { Profile } from '../perception/run.ts'
@@ -48,6 +49,7 @@ export class Habit {
   private places: NonNullable<Profile['destinations']>
   readonly address: Address
   readonly listening = new Listening()
+  readonly encounters = new Encounters()
   readonly response: ListeningPause
   readonly greeting: Greeting
   readonly looking: PassingLook
@@ -61,8 +63,8 @@ export class Habit {
     if (person.joinWalks) this.company = new Company(seed)
     this.remarks = new Remarks(person.words)
     this.address = new Address(profile.callWords, seed)
-    this.response = new ListeningPause(seed)
-    this.greeting = new Greeting(seed)
+    this.response = new ListeningPause(seed, this.encounters)
+    this.greeting = new Greeting(seed, this.encounters)
     this.looking = new PassingLook(seed)
     this.gestures = new JointLook(seed)
     this.silent = new SilentLook(seed)
@@ -284,6 +286,7 @@ export class Habit {
     this.acknowledge = undefined
     this.respond = undefined
     this.response.clear()
+    this.encounters.clearFocus()
     this.address.clear()
     this.gestures.clear()
     this.silent.clear()
@@ -385,6 +388,7 @@ export class Rounds {
     s.socialGaze ??= 'motion'
     eyes.arrange(s)
     eyes.projections.enableSpeechMotion(s.people.map((p) => p.id))
+    eyes.projections.enableEncounters(s.people.map((p, i) => [p.id, this.minds[i].encounters]))
     eyes.projections.enableTracking(
       s.people.filter((_, i) => this.minds[i].company).map((p) => p.id),
     )

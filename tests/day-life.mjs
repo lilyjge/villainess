@@ -58,6 +58,7 @@ await visualWorker(async (page) => {
         walks: 0,
         company: 0,
         acknowledgments: 0,
+        reminders: 0,
         greetings: 0,
         heard: 0,
         nods: 0,
@@ -88,6 +89,7 @@ await visualWorker(async (page) => {
           if (p.support) data.seated++
           if (p.paused?.reason === 'company') data.company++
           if (mind.greeting.active && !mark.meeting) data.acknowledgments++
+          if (mind.encounters.recent(tick)?.tick === tick - 1) data.reminders++
           if (mind.response.active && !mark.listening) data.heard++
           if (p.head && !mark.nod) data.nods++
           if (p.paused && !mark.pause) {

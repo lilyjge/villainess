@@ -1,4 +1,6 @@
+import { hz } from '../core/gait.ts'
 import { angle, distance } from '../core/plan.ts'
+import type { Encounters } from '../perception/encounters.ts'
 import { Facing, type facing } from '../perception/front.ts'
 import type { Body, XYZ } from '../world/types.ts'
 import type { World } from '../world/world.ts'
@@ -9,6 +11,7 @@ type Meeting = {
   point: XYZ
   paused: boolean
   signed: boolean
+  returning?: 'heard' | 'seen'
   walk: boolean
 }
 
@@ -22,7 +25,9 @@ export class Greeting {
   private next = 0
   private check?: number
   private variation: number
-  constructor(seed: number) {
+  private memory: Encounters
+  constructor(seed: number, memory: Encounters) {
+    this.memory = memory
     this.variation = Math.abs(seed) % 23
   }
   get active() {
@@ -71,7 +76,7 @@ export class Greeting {
         (m.paused
           ? p.paused?.reason !== 'greeting'
           : walking !== m.walk || (!walking && action?.action !== 'wait')) ||
-        elapsed >= (m.paused ? 90 : 25) + this.variation ||
+        elapsed >= (m.paused ? 90 : 25) + this.variation + (m.returning === 'heard' ? 16 : 0) ||
         tick - m.seen > 24
       )
         return this.leave(world, p)
@@ -89,11 +94,12 @@ export class Greeting {
       if (
         !speech &&
         !m.signed &&
-        elapsed >= 12 + (this.variation % 9) &&
+        elapsed >= (m.returning === 'heard' ? 8 : 12) + (this.variation % 9) &&
         Math.abs(yaw - p.gaze.yaw) < 0.21
       ) {
         m.signed = true
-        if (m.paused || this.variation % 3 === 0)
+        this.memory.remember(tick, point, false)
+        if (m.paused || m.returning === 'heard' || this.variation % 3 === 0)
           world.gesture(p.id, { axis: 'pitch', degrees: 6 + (this.variation % 4), cycles: 1 })
         else if (!p.expression)
           world.express(p.id, { smile: 0.12, lift: 0.24, knit: 0, widen: 0.07, holdSeconds: 0.34 })
@@ -140,8 +146,26 @@ export class Greeting {
       return false
     // A paused walk retains its destination. Deliberate sequences and
     // work with a hand, or a voice in the middle of a line, take priority.
-    const paused = !!(walking && cue.still && range < 2.72 && world.interrupt(p.id, 'greeting'))
-    this.meeting = { start: tick, seen: tick, point, paused, signed: false, walk: walking }
+    const reminder = this.memory.recall(tick, point)
+    const returning = reminder ? (reminder.voice ? 'heard' : 'seen') : undefined
+    // A recent silent acknowledgement can be enough. On seeing the
+    // same tones again, look up without stopping the walk a second time.
+    const paused = !!(
+      walking &&
+      cue.still &&
+      range < 2.72 &&
+      !(reminder && !reminder.voice && tick - reminder.earlier < 60 * hz) &&
+      world.interrupt(p.id, 'greeting')
+    )
+    this.meeting = {
+      start: tick,
+      seen: tick,
+      point,
+      paused,
+      signed: false,
+      walk: walking,
+      returning,
+    }
     this.next = tick + 620 + this.variation * 9
     return world.fixate(p.id, point, 13)
   }

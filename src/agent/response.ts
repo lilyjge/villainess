@@ -1,4 +1,5 @@
 import { angle, distance } from '../core/plan.ts'
+import type { Encounters } from '../perception/encounters.ts'
 import type { Sound } from '../perception/evidence.ts'
 import type { Body, Sector, XYZ } from '../world/types.ts'
 import type { World } from '../world/world.ts'
@@ -27,7 +28,9 @@ export class ListeningPause {
   private glimpse?: { point: XYZ; tick: number }
   private cooldown = 0
   private offset: number
-  constructor(seed: number) {
+  private memory: Encounters
+  constructor(seed: number, memory: Encounters) {
+    this.memory = memory
     this.offset = seed % 11
   }
   get hearing() {
@@ -124,6 +127,7 @@ export class ListeningPause {
       from: { ...(p.glance?.from ?? p.gaze) },
       resume: carry || world.interrupt(id, 'listening'),
     })
+    if (fresh && turn.familiar && quiet < 25) this.memory.remember(tick, point, true)
     interaction.seen = this.glimpse.tick
     interaction.point = point
     // Let the listener look back to work occasionally during a long line.
