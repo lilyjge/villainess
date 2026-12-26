@@ -8,6 +8,8 @@ import { hz } from '../world/types.ts'
 // Every measured range comes from one of this eye's visible pixels.
 const w = 224,
   h = 140,
+  // The two sensor resolutions have the same vertical field of view.
+  focal = h / (2 * Math.tan((57 * Math.PI) / 360)),
   windowTicks = 6 * hz
 type Field = {
   frame: number
@@ -21,7 +23,7 @@ type Field = {
 export function field(frame: number, view: Surface, pixels: Uint8Array): Field {
   const scale = view.width / w
   if (
-    ![2, 4].includes(scale) ||
+    ![2, 4, 6, 8].includes(scale) ||
     view.height !== h * scale ||
     pixels.length !== view.width * view.height * 4
   )
@@ -55,13 +57,14 @@ function point(f: Field, x: number, y: number) {
 }
 const inside = (x: number, y: number) => x >= 0 && x < w && y >= 0 && y < h
 type Sample = { dx: number; dy: number; r: number; g: number; b: number }
-function patch(f: Field, x: number, y: number) {
+function patch(f: Field, x: number, y: number, spacing = 2) {
   const k = x + w * y
   const samples: Sample[] = []
   const d = range(f, k)
   let contrast = 0
-  for (let dy = -6; dy <= 6; dy += 2)
-    for (let dx = -6; dx <= 6; dx += 2) {
+  const radius = spacing * 3
+  for (let dy = -radius; dy <= radius; dy += spacing)
+    for (let dx = -radius; dx <= radius; dx += spacing) {
       if (!inside(x + dx, y + dy)) continue
       const i = k + dx + w * dy
       if (Math.abs(range(f, i) - d) > 0.18) {
@@ -95,15 +98,71 @@ function difference(f: Field, x: number, y: number, p: Patch, scale: number) {
   }
   return total / p.samples.length
 }
-type Focus = {
+type Feature = {
   template: Patch
   last: Patch
   position: Vector3
   velocity: Vector3
   tick: number
-  until: number
 }
-function match(t: Focus, f: Field) {
+type Focus = {
+  primary: Feature
+  neighbours: Feature[]
+  until: number
+  walking: boolean
+}
+function feature(f: Field, x: number, y: number, template: Patch): Feature {
+  return {
+    template,
+    last: template,
+    position: point(f, x, y),
+    velocity: new Vector3(),
+    tick: f.tick,
+  }
+}
+
+// The original exposure alone can supply landmarks. Keep a few patches
+// connected to the chosen one by an uninterrupted visible depth surface.
+// They can survive a fold rotating out of view without searching afresh.
+function nearby(f: Field, x: number, y: number, primary: Feature) {
+  const d = primary.template.d
+  const result: Feature[] = []
+  for (const [dx, dy] of [
+    [0, -0.22],
+    [0, 0.22],
+    [0, -0.34],
+    [0, 0.34],
+    [-0.12, -0.12],
+    [0.12, 0.12],
+    [0.12, -0.12],
+    [-0.12, 0.12],
+  ]) {
+    const u = Math.round((dx * focal) / d),
+      v = Math.round((dy * focal) / d)
+    const n = Math.max(Math.abs(u), Math.abs(v))
+    if (n < 2 || !inside(x + u, y + v)) continue
+    let previous = d
+    let sameLayer = true
+    for (let i = 1; i <= n; i++) {
+      const z = range(f, x + Math.round((u * i) / n) + w * (y + Math.round((v * i) / n)))
+      if (Math.abs(previous - z) > 0.1 || Math.abs(d - z) > 0.22) {
+        sameLayer = false
+        break
+      }
+      previous = z
+    }
+    if (!sameLayer) continue
+    const template = patch(f, x + u, y + v)
+    if (!template) continue
+    const landmark = feature(f, x + u, y + v, template)
+    if (result.every((other) => other.position.distanceTo(landmark.position) > 0.08))
+      result.push(landmark)
+    if (result.length === 4) break
+  }
+  return result
+}
+
+function match(t: Feature, f: Field, walking: boolean) {
   const elapsed = f.tick - t.tick
   if (elapsed <= 0 || elapsed > 12) return
   const expected = t.position.clone().addScaledVector(t.velocity, elapsed)
@@ -128,8 +187,13 @@ function match(t: Focus, f: Field) {
       const a = difference(f, x, y, t.template, t.template.d / pixel.w)
       if (a > 38) continue
       const b = difference(f, x, y, t.last, t.last.d / pixel.w)
-      const score = 0.6 * a + 0.4 * b + (5 * ds) / radius + (6 * dr) / gate
-      if (score < best && point(f, x, y).distanceTo(t.position) <= 0.04 * elapsed) {
+      let score = 0.6 * a + 0.4 * b + (5 * ds) / radius + (6 * dr) / gate
+      if (score >= best) continue
+      const at = point(f, x, y)
+      // When pacing movement on foot, prefer similar heights. Otherwise
+      // a repeating colour can pull the eye down a plain moving surface.
+      if (walking) score += 60 * Math.max(0, Math.abs(at.y - t.position.y) - 0.03)
+      if (score < best && at.distanceTo(t.position) <= 0.04 * elapsed) {
         best = score
         bx = x
         by = y
@@ -150,23 +214,61 @@ function match(t: Focus, f: Field) {
   }
 }
 
+function track(t: Focus, view: Field): Focus | undefined {
+  const primary = match(t.primary, view, t.walking)
+  const neighbours = t.neighbours
+    .map((before) => {
+      const current = match(before, view, true)
+      if (!current) return
+      const change = current.position.clone().sub(before.position)
+      return { current, change }
+    })
+    .filter((p) => p !== undefined)
+  if (primary) return { ...t, primary, neighbours: neighbours.map((n) => n.current) }
+  // If the selected patch itself vanishes, require two tracks that
+  // agree on the local movement. Never add a new feature to the set.
+  const origin = t.primary.position
+  const viable = neighbours.filter(
+    (a) =>
+      a.current.position.distanceTo(origin) <= 0.4 &&
+      neighbours.some(
+        (b) =>
+          b !== a &&
+          a.change.distanceTo(b.change) < 0.18 &&
+          a.current.position.distanceTo(b.current.position) > 0.06,
+      ),
+  )
+  viable.sort(
+    (a, b) =>
+      a.current.position.distanceToSquared(origin) - b.current.position.distanceToSquared(origin),
+  )
+  if (!viable.length) return
+  return { ...t, primary: viable[0].current, neighbours: viable.slice(1).map((n) => n.current) }
+}
+
 export class Pursuit {
   private trace: Field[] = []
   private focus?: Focus
   status?: 'following' | 'lost' | 'finished'
+  expired(tick: number) {
+    return !!this.focus && tick >= this.focus.until
+  }
+  get walking() {
+    return !!this.focus?.walking
+  }
   get active() {
     return !!this.focus
   }
   see(f: Field, pending: boolean) {
     // When no decision is pending, only the newest picture can become
-    // a target. The ongoing pursuit already carries its two patches.
+    // a target. The ongoing pursuit already carries its own features.
     if (!pending) this.trace.length = 0
     this.trace.push(f)
     while (f.tick - this.trace[0].tick > windowTicks) this.trace.shift()
   }
   // A reply can be late. Start at its leased picture and require an
   // unbroken visual match up to the latest exposure. Never reacquire by id.
-  follow(frame: number, uv: UV, now: number) {
+  follow(frame: number, uv: UV, now: number, walking = false) {
     if (
       !Array.isArray(uv) ||
       uv.length !== 2 ||
@@ -178,22 +280,32 @@ export class Pursuit {
     const f = this.trace[i]
     const x = Math.min(w - 1, Math.floor(uv[0] * w)),
       y = h - 1 - Math.min(h - 1, Math.floor(uv[1] * h))
-    const template = patch(f, x, y)
+    // A broad plain surface may lack enough texture right under the
+    // chosen point. Widen the sample grid, never the chosen centre or
+    // the allowed depth layer. A featureless wall still cannot be tracked.
+    let template = patch(f, x, y)
+    if (walking && !template) {
+      const d = range(f, x + w * y)
+      for (const stride of [3, 4, 6, 8]) {
+        if ((stride * 3 * d) / focal > 0.37) break
+        template = patch(f, x, y, stride)
+        if (template) break
+      }
+    }
     if (!template) return
+    const primary = feature(f, x, y, template)
     let focus: Focus = {
-      template,
-      last: template,
-      position: point(f, x, y),
-      velocity: new Vector3(),
-      tick: f.tick,
-      until: now + 6 * hz,
+      primary,
+      neighbours: walking ? nearby(f, x, y, primary) : [],
+      until: now + (walking ? 12 : 6) * hz,
+      walking,
     }
     for (const view of this.trace.slice(i + 1)) {
-      const next = match(focus, view)
+      const next = track(focus, view)
       if (!next) return
       focus = next
     }
-    if (now < focus.tick || now - focus.tick >= 10) return
+    if (now < focus.primary.tick || now - focus.primary.tick >= 10) return
     this.focus = focus
     this.status = 'following'
     return this.target(focus, now)
@@ -205,16 +317,16 @@ export class Pursuit {
   advance() {
     const view = this.trace.at(-1)
     if (!view || !this.focus) return
-    const next = view.tick < this.focus.until ? match(this.focus, view) : undefined
+    const next = view.tick < this.focus.until ? track(this.focus, view) : undefined
     if (!next) return this.stop(view.tick < this.focus.until)
     this.focus = next
     return this.target(next, view.tick)
   }
-  private target(t: Focus, now: number) {
+  private target({ primary: t, until }: Focus, now: number) {
     const { x, y, z } = t.position.clone().addScaledVector(t.velocity, now - t.tick)
     return {
       target: { x, y, z },
-      ticks: Math.min(t.until - now, t.tick + 10 - now),
+      ticks: Math.min(until - now, t.tick + 10 - now),
       velocity: { x: t.velocity.x, y: t.velocity.y, z: t.velocity.z },
     }
   }

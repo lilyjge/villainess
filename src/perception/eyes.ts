@@ -18,6 +18,7 @@ import type { State } from '../world/types.ts'
 import type { Vision } from './sensors.ts'
 import { rgbPNG } from './png.ts'
 import { depthSample } from './calibration.ts'
+import type { Pursuit } from './pursuit.ts'
 import { Projections } from './projection.ts'
 
 function pass(name: string, texture: unknown, operation: string) {
@@ -167,6 +168,25 @@ export class Eyes {
     } finally {
       depth.clear()
     }
+  }
+  // Start only on the actual displayed colour/depth pair. Between
+  // decisions the same eyes can refresh the private trace at 6 Hz.
+  follow(s: State, p: State['people'][number], tracker: Pursuit, start = false) {
+    const shown = this.presented
+    if (start) {
+      if (!shown || shown.state !== s || shown.tick !== s.tick || shown.id !== p.id) return false
+    } else this.render(s, p, this.target.width / this.width)
+    const {
+      renderer,
+      target: { width, height },
+    } = this
+    const depth = new Projections()
+    this.surface(depth, p.id, s.tick, s.tick)
+    this.display.render(renderer)
+    const gl = renderer.getContext()
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels)
+    tracker.see(depth.visualField(p.id, s.tick, this.pixels), false)
+    return true
   }
   private surface(view: Projections, id: string, frame: number, tick: number) {
     const {

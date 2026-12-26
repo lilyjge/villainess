@@ -6,10 +6,11 @@ remain replayable, including their exact text and order of properties.
 
 from functools import partial
 
-from .brief import EDITION, GAPS, DailyChoice
+from .brief import EDITION, GAPS, DailyChoice, DailyFollowing
 from .brief import guidance as day_guidance
 from .cognition import GUIDANCE, VOICES, Attention, SituatedTurn
 from .expression import FACIAL_MOVEMENT, VisibleChoice
+from .follow import FOLLOW, FollowingChoice
 from .head import HEAD_MOVEMENT, HeadChoice
 from .locomotion import (
     HANDOVERS,
@@ -88,6 +89,7 @@ SITUATED = (
     ("retrace", RouteChoice, RETRACE),
     ("headMovement", HeadChoice, HEAD_MOVEMENT),
     ("writing", WritingChoice, WRITING),
+    ("following", FollowingChoice, FOLLOW),
 )
 
 
@@ -96,10 +98,13 @@ def configure(session, config):
     edition = config.get("guidance")
     if edition is None:
         return
-    if edition != EDITION or session.reply is not WritingChoice:
+    following = session.reply is FollowingChoice
+    if edition != EDITION or not (following or session.reply is WritingChoice):
         raise ValueError("Unknown or incomplete guidance edition")
     session.instructions = day_guidance(config["scene"])
-    session.reply = DailyChoice
+    if following:
+        session.instructions += FOLLOW
+    session.reply = DailyFollowing if following else DailyChoice
 
 
 def _recorded_contract(session, config):

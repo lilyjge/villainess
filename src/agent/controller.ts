@@ -1,3 +1,4 @@
+import { beginFollowing } from './follow.ts'
 import { hz, type Command, type Hand, type Voice } from '../world/types.ts'
 import type { Move } from '../world/sequence.ts'
 import { controls, type HandRequest, type Request } from '../perception/actions.ts'
@@ -9,6 +10,7 @@ import type { World } from '../world/world.ts'
 type Pixel = { frame: number; uv: UV }
 type Attempt =
   | ({ action: 'approach'; shortOf: number } & Pixel)
+  | ({ action: 'follow'; gap: number } & Pixel)
   | ({ action: 'look' | 'walk' | 'sit' | 'watch' } & Pixel)
   | { action: 'offer'; extend: [number, number, number]; holdSeconds: number; hand: Hand }
   | (HandRequest & Pixel)
@@ -75,7 +77,7 @@ function translate(a: Attempt, packet: Packet, yaw: number, speech: Voice | null
     if (a.action === 'point')
       return { action: 'point', hand: a.hand, frame: a.frame, uv: a.pointAt, ticks: 96 }
     const point = { frame: a.frame, uv: a.uv }
-    if (a.action === 'watch') return null
+    if (a.action === 'watch' || a.action === 'follow') return null
     if (a.action === 'sit') return { action: 'sit', ...point }
     if (a.action === 'approach') return { action: a.action, ...point, shortOf: a.shortOf }
     if (a.action === 'write' && !packet.actions.includes('write')) return null
@@ -165,6 +167,11 @@ export function issue(
         return false
       const steps = a.sequence.map(step)
       return steps.every((c) => c !== null) && world.sequence(id, steps)
+    }
+    if (a.action === 'follow') {
+      if (!packet.actions.includes('follow') || !packet.targets.some((t) => t.frame === a.frame))
+        return false
+      return beginFollowing(world, body, depth.tracker(id), a.frame, a.uv, a.gap)
     }
     if (a.action === 'watch') {
       if (!packet.actions.includes('watch') || !packet.targets.some((t) => t.frame === a.frame))

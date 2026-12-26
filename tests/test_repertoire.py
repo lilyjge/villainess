@@ -10,10 +10,12 @@ from host.brief import (
     GAPS,
     INITIAL,
     DailyChoice,
+    DailyFollowing,
     guidance,
     without_labels,
 )
 from host.day import Day
+from host.follow import FOLLOW, FollowingChoice
 from host.locomotion import CourtChoice, ExchangeChoice
 from host.perspective import PersonalChoice, PerspectiveTurn
 from host.repertoire import SITUATED, CourtTurn, configure
@@ -41,9 +43,17 @@ class Contracts(unittest.TestCase):
 
     def test_daily_guide_keeps_every_action_and_order(self):
         full, brief = current()
-        self.assertIs(full.reply, WritingChoice)
-        self.assertIs(brief.reply, DailyChoice)
-        self.assertEqual(brief.instructions, BRIEF)
+        self.assertIs(full.reply, FollowingChoice)
+        self.assertIs(brief.reply, DailyFollowing)
+        self.assertEqual(brief.instructions, BRIEF + FOLLOW)
+        flags = {flag: True for flag, _, _ in SITUATED if flag != "following"}
+        prior = {
+            "scene": {"timedOffers": True},
+            "schedule": {"interpretation": True, **flags},
+            "memory": "situated",
+        }
+        self.assertIs(contract(prior).reply, WritingChoice)
+        self.assertIs(contract(prior | {"guidance": EDITION}).reply, DailyChoice)
         self.assertLess(len(BRIEF), len(full.instructions) / 2)
         self.assertEqual(brief.turn_type.keywords, full.turn_type.keywords)
         canonical = full.reply.model_json_schema()

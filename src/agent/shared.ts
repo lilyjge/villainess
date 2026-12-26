@@ -5,6 +5,7 @@ import { feetReady } from '../world/footing.ts'
 import { seatTicks } from '../world/posture.ts'
 import { hz, type State } from '../world/types.ts'
 import { clockStep, collect, type PrivateSample } from './continuous.ts'
+import { renew } from './follow.ts'
 import { Address } from './address.ts'
 import { PassingLook } from './passing-look.ts'
 import { JointLook } from './joint-look.ts'
@@ -28,6 +29,7 @@ export type Window = {
   writing?: boolean
   seating?: boolean
   tracking?: boolean
+  following?: boolean
   sequences?: boolean
   retrace?: boolean
   visitMemory?: boolean
@@ -67,6 +69,7 @@ export function openShared(
     writing = false,
     seating = false,
     tracking = false,
+    following = false,
     sequences = false,
     retrace = false,
     visitMemory = false,
@@ -164,6 +167,7 @@ export function openShared(
     if (sequences) packet.actions = [...packet.actions, 'sequence']
     if (retrace) packet.actions = [...packet.actions, 'retrace']
     if (tracking) packet.actions = [...packet.actions, 'watch']
+    if (tracking && following) packet.actions = [...packet.actions, 'follow']
     if (writing) packet.actions = [...packet.actions, 'write']
     if (seating) packet.actions = [...packet.actions, 'sit', 'stand']
     return packet
@@ -269,7 +273,8 @@ export function openShared(
       tracker.active &&
       motion &&
       motion !== 'watch' &&
-      motion !== 'wait' &&
+      motion !== 'follow' &&
+      (motion !== 'wait' || tracker.walking) &&
       result.status === 'finished' &&
       result.motion === 'issued'
     ) {
@@ -403,8 +408,7 @@ export function openShared(
             }
             continue
           }
-          const aim = follow.advance()
-          if (aim && world.fixate(a.body.id, aim.target, aim.ticks, aim.velocity)) moved = true
+          if (renew(world, a.body, follow)) moved = true
           else a.scheduler.progress()
         }
         if (moved) eyeMovements.push(structuredClone(world.state))

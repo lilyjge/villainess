@@ -69,6 +69,11 @@ export class Projections {
     movement?.see(surface, pixels)
     follower?.see(field(frame, surface, pixels), this.leases.has(actor))
   }
+  visualField(actor: string, frame: number, pixels: Uint8Array) {
+    const surface = this.records.get(actor)?.get(frame)
+    if (!surface) throw Error('Missing paired depth exposure')
+    return field(frame, surface, pixels)
+  }
   private leases = new Map<string, Set<number>>()
 
   glimpses(actor: string) {

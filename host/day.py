@@ -257,6 +257,7 @@ def setup(args):
             "portableSupports": True,
             "facialMovement": True,
             "tracking": situated,
+            "following": situated,
             "sequences": situated,
             "retrace": situated,
             "headMovement": situated,

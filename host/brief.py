@@ -4,6 +4,7 @@ The session records the edition. Extensions can inherit the same validation
 and append their own instructions. Keep older editions stable for replay.
 """
 
+from .follow import FollowingChoice
 from .writing import WritingChoice
 
 
@@ -20,10 +21,18 @@ def without_labels(schema):
     return schema
 
 
-class DailyChoice(WritingChoice):
+class CompactSchema:
     @classmethod
     def model_json_schema(cls, *args, **kwargs):
         return without_labels(super().model_json_schema(*args, **kwargs))
+
+
+class DailyChoice(CompactSchema, WritingChoice):
+    pass
+
+
+class DailyFollowing(CompactSchema, FollowingChoice):
+    pass
 
 
 EDITION = "brief-v1"

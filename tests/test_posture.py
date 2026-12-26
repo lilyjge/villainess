@@ -2,6 +2,7 @@ import unittest
 
 from pydantic import ValidationError
 
+from host.follow import FollowingChoice
 from host.model import InvalidReply
 from host.posture import PostureChoice, WatchingChoice
 from tests.test_expression import PACKET
@@ -46,7 +47,25 @@ class PostureTest(unittest.TestCase):
             with self.assertRaises(InvalidReply):
                 watch(*invalid)
 
+    def test_pacing_needs_a_visible_aim_and_a_standing_distance(self):
+        def check(**changes):
+            motion = {"gap": 1.15, "frame": 2, "uv": [0.5, 0.48], "action": "follow"} | changes
+            result = decision(None) | {"action": motion, "head": None, "face": None}
+            choice = FollowingChoice.model_validate({"choice": {"finish": result}})
+            choice.check(
+                PACKET | {"images": [{"frame": 1}, {"frame": 2}], "targets": [{"frame": 2}]}
+            )
+
+        check()
+        for invalid in [{"frame": 1}, {"uv": [-0.05, 0.48]}, {"frame": 3}]:
+            with self.assertRaises(InvalidReply):
+                check(**invalid)
+        for invalid in [{"gap": 0.84}, {"gap": 3.01}, {"id": "other"}]:
+            with self.assertRaises(ValidationError):
+                check(**invalid)
+
     def test_schema_has_distinct_initial_keys(self):
+        self.alternatives("FollowingFinal", FollowingChoice)
         for base, cls in [("PostureFinal", PostureChoice), ("WatchingFinal", WatchingChoice)]:
             self.alternatives(base, cls)
 
