@@ -95,20 +95,23 @@ export function navigation(obstacles: Rect[], radius = clearance, bounds: Rect =
   const clearPath = (a: Point, b: Point) =>
     walkable(a) && walkable(b) && !solids.some((r) => crosses(a, b, r))
 
-  const corners = solids
-    .flatMap((r) => {
-      const { left: L, right: R, far: F, near: N } = extend(r, 0.035)
-      return [
-        { x: L, z: F },
-        { x: R, z: F },
-        { x: L, z: N },
-        { x: R, z: N },
-      ]
-    })
-    .filter(walkable)
-  const links = corners.map((a) =>
-    corners.map((b) => (clearPath(a, b) ? distance(a, b) : Infinity)),
-  )
+  function findCorners() {
+    return solids
+      .flatMap((r) => {
+        const { left: L, right: R, far: F, near: N } = extend(r, 0.035)
+        return [
+          { x: L, z: F },
+          { x: R, z: F },
+          { x: L, z: N },
+          { x: R, z: N },
+        ]
+      })
+      .filter(walkable)
+  }
+  // Validation, playback and direct walks usually do not need a detour.
+  // Compute only the rows actually visited in the graph, in original order.
+  let corners: Point[] | undefined
+  const links: number[][] = []
 
   // Shortest route through the gallery and around furniture. Attach query endpoints
   // to the small graph of visible obstacle corners without rebuilding the whole map.
@@ -120,6 +123,7 @@ export function navigation(obstacles: Rect[], radius = clearance, bounds: Rect =
     if (clearPath(a, b) && free(a, b)) return [{ ...b }]
     // Attach only the observed stationary discs for this query. The small
     // arc samples are outside contact, including the chord between neighbours.
+    corners ??= findCorners()
     const n = corners.length
     const nodes = [...corners, a, b]
     for (const q of around) {
@@ -148,6 +152,8 @@ export function navigation(obstacles: Rect[], radius = clearance, bounds: Rect =
         for (let j = i; j !== n; j = prev[j]) result.unshift({ ...nodes[j] })
         return result
       }
+      if (i < n && !links[i])
+        links[i] = corners.map((b) => (clearPath(nodes[i], b) ? distance(nodes[i], b) : Infinity))
       for (const j of open) {
         const step =
           i < n && j < n

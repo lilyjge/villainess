@@ -234,8 +234,21 @@ export class Replay {
       tick < this.world.state.tick ||
       frames[this.cursor + 1]?.tick <= tick
     ) {
-      this.cursor = frames.length - 1
-      while (frames[this.cursor].tick > tick) this.cursor--
+      // Find the last frame at or before this tick. Stepping forward by
+      // one boundary is common enough to avoid a search.
+      let low = 0,
+        high = frames.length
+      if (frames[this.cursor]?.tick <= tick) {
+        low = this.cursor
+        if (frames[low + 1]?.tick <= tick) low++
+        if (!frames[low + 1] || frames[low + 1].tick > tick) high = low + 1
+      }
+      while (low + 1 < high) {
+        const mid = Math.floor((low + high) / 2)
+        if (frames[mid].tick <= tick) low = mid
+        else high = mid
+      }
+      this.cursor = low
       this.boundary = frames[this.cursor]
       this.world = new World({ state: this.boundary, events: [] })
     }
