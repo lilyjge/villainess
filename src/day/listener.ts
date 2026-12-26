@@ -89,9 +89,10 @@ export class Listener {
   }
 
   private heard(t: Tape, turn: Turn, tick: number) {
+    const start = turn.result.spokeAt ?? turn.tick
     if (
       !turn.speech ||
-      turn.tick > tick ||
+      start > tick ||
       turn.result.status !== 'finished' ||
       turn.result.spoken === false
     )
@@ -99,10 +100,10 @@ export class Listener {
     let entry = this.cache.get(turn)
     if (!entry) {
       const end = t.frames[0].pacedSpeech
-        ? articulate(turn.speech, turn.tick)?.parts.at(-1)?.tick
-        : turn.tick + 1
+        ? articulate(turn.speech, start)?.parts.at(-1)?.tick
+        : start + 1
       if (!end) return
-      entry = { end, through: turn.tick, units: [] }
+      entry = { end, through: start, units: [] }
       this.cache.set(turn, entry)
     }
     const grace = t.frames[0].pacedSpeech ? hold : speakingTime(turn.speech.text)
@@ -112,7 +113,7 @@ export class Listener {
       const units: Unit[] = []
       const line = {
         seat: turn.seat,
-        tick: turn.tick,
+        tick: start,
         kind: turn.speech.volume,
         words: turn.speech.text,
       }

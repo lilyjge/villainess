@@ -24,6 +24,7 @@ import { seatTicks, torso } from './posture.ts'
 import { anticipate, stalled } from './passing.ts'
 import { contact, indicate, moveLid } from './contact.ts'
 import { prepare, remainder, type Move, type Order, type Queued } from './sequence.ts'
+import { canStart, validTiming } from './turns.ts'
 import { validEar } from './masking.ts'
 import {
   articulate,
@@ -245,6 +246,7 @@ export class World {
         (p.active?.command.action === 'write' && !validate(p.active.command))
       )
         throw Error('Invalid writing state')
+      if (!validTiming(p, s.tick, s.turnTaking)) throw Error('Invalid speech preparation')
       if (!validSupport(s, p)) throw Error('Invalid body support')
       if (p.head !== undefined && !validHead(p.head, s.tick)) throw Error('Invalid head movement')
       if (p.expression !== undefined && !validDisplay(p.expression, s.tick))
@@ -270,6 +272,9 @@ export class World {
       ids.add(p.id)
     }
     if (
+      (s.turnTaking !== undefined &&
+        (typeof s.turnTaking !== 'boolean' ||
+          (s.turnTaking && (!s.pacedSpeech || !s.competingSpeech)))) ||
       (s.lowReach !== undefined && typeof s.lowReach !== 'boolean') ||
       !Number.isFinite(s.coldPerSecond ?? 0) ||
       (s.courtBounds && s.floor) ||
@@ -518,12 +523,25 @@ export class World {
     this.emit(p, { kind: 'expression', face })
     return true
   }
+  // A normal conversational reply can wait for an audible gap without
+  // blocking the hands or feet. Direct speech and calls can interrupt.
+  converse(id: string, voice: Voice): 'started' | 'waiting' | 'busy' {
+    const p = this.body(id)
+    if (!this.state.turnTaking) return this.say(id, voice) ? 'started' : 'busy'
+    if (!validVoice(voice) || !voice.text.trim() || p.prepared || p.utterance) return 'busy'
+    const intent = { voice, request: this.state.tick }
+    if (!canStart(p, this.state.tick, intent)) {
+      p.prepared = structuredClone(intent)
+      return 'waiting'
+    }
+    return this.say(id, voice) ? 'started' : 'busy'
+  }
   // Independent vocal and tactile onsets can coincide with a movement.
   say(id: string, voice: Voice) {
     if (!validVoice(voice)) return false
     const p = this.body(id)
     if (this.state.pacedSpeech) {
-      if (p.utterance) return false
+      if (p.utterance || p.prepared) return false
       const utterance = articulate(voice, this.state.tick)
       if (!utterance) return false
       p.utterance = utterance
@@ -896,6 +914,15 @@ export class World {
     if (this.state.pacedSpeech) {
       const masks = this.state.competingSpeech ? listenTogether(this.state) : undefined
       for (const p of this.state.people) this.utter(p, masks?.get(p.id))
+      // Everyone samples the same completed tick before any new onset.
+      // Listeners can start together or talk over a particularly long line.
+      if (this.state.turnTaking)
+        for (const p of this.state.people) {
+          const plan = p.prepared
+          if (!plan || !canStart(p, this.state.tick, plan)) continue
+          delete p.prepared
+          if (!this.say(p.id, plan.voice)) throw Error('Invalid prepared speech')
+        }
     }
   }
   advance(ticks: number) {

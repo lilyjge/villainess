@@ -142,7 +142,7 @@ def recollect(life, now, personal, utterances, policy, after=-1, *, appearances=
     truncated = len(voices) >= policy.candidates
     if any("continuesAt" in v for v in voices):
         previous = life.recent(now, "output", policy.candidates, now - policy.horizon)
-        breaks = [e["tick"] for e in previous if e.get("speech")]
+        breaks = [e.get("spokeAt", e["tick"]) for e in previous if e.get("speech")]
         voices = phrases(voices, now - policy.conversation, breaks)
     picture = None
     if policy.appearances and appearances:
@@ -341,7 +341,16 @@ class SituatedTurn(Turn):
         self.context["recent"] = [
             {
                 key: e[key]
-                for key in ("ref", "tick", "kind", "thought", "action", "speech", "unspoken")
+                for key in (
+                    "ref",
+                    "tick",
+                    "kind",
+                    "thought",
+                    "action",
+                    "speech",
+                    "spokeAt",
+                    "unspoken",
+                )
                 if key in e
             }
             for e in self.context["recent"][-2:]

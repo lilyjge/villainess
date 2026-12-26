@@ -114,6 +114,7 @@ class Encounter:
         self.paths = paths
         self.clock = Clock(setup["speed"])
         self.active = {}
+        self.prepared = {}
         self.steps = []
         self.order = 0
 
@@ -228,7 +229,13 @@ class Encounter:
         if outcome["tick"] != now:
             raise ValueError("Wrong arrival tick")
         result = outcome["result"]
-        if result["status"] == "finished":
+        if result.get("prepared"):
+            # New decisions for this seat stay closed while the prepared
+            # line waits. It cannot count as spoken until its physical onset.
+            if seat in self.prepared or result["spoken"] or not final.get("speech"):
+                raise ValueError("Invalid speech preparation")
+            self.prepared[seat] = (current.step, final)
+        elif result["status"] == "finished":
             self.lives[seat].remember(
                 current.turn.serial,
                 current.step["opened"],
@@ -243,12 +250,25 @@ class Encounter:
     def arrive(self, state):
         if len(state["samples"]) != len(self.lives):
             raise ValueError("Missing private channel")
+        for seat in state.get("onsets", ()):
+            if seat not in self.prepared:
+                raise ValueError("Vocal onset without a prepared reply")
+            step, final = self.prepared.pop(seat)
+            tick = self.clock.tick
+            if tick <= step["resolved"] or state["tick"] != tick:
+                raise ValueError("Wrong vocal onset tick")
+            self.lives[seat].remember(
+                step["serial"], step["opened"], step["resolved"], final | {"spokeAt": tick}
+            )
+            step["result"] = step["result"] | {"spoken": True, "spokeAt": tick}
         for arrival in state["arrivals"]:
             route = {k: arrival[k] for k in ("seat", "serial", "decision")}
             seat = route["seat"]
             tick = self.clock.tick
             if not 0 <= seat < len(self.lives) or arrival["packet"]["tick"] != tick:
                 raise ValueError("Stale private view")
+            if seat in self.prepared:
+                raise ValueError("Unexpected decision while waiting for a gap")
             if arrival["kind"] == "open" and seat not in self.active:
                 turn_type = getattr(self.session, "turn_type", Turn)
                 turn = turn_type(self.lives[seat], arrival, arrival["activity"])
@@ -282,7 +302,7 @@ class Encounter:
                             life.sample(batch)
                     self.arrive(state)
                     if state["done"]:
-                        if self.active:
+                        if self.active or self.prepared:
                             raise ValueError("World stopped with pending decisions")
                         return send("endShared")
                 state, event = await self.clock.next_event(send)

@@ -1,4 +1,5 @@
 import type { State, Voice } from '../world/types.ts'
+import { patience } from '../world/turns.ts'
 import { World } from '../world/world.ts'
 import { profiles, type Person as Profile, type Setting } from '../content/setting.ts'
 export { profiles, type Profile }
@@ -125,13 +126,30 @@ export type Turn = {
   } | null
   image?: { png: string; tick: number }
   earlierImage?: { png: string; tick: number }
-  result: { status: string; motion?: string; spoken?: boolean }
+  result: {
+    status: string
+    motion?: string
+    spoken?: boolean
+    prepared?: boolean
+    spokeAt?: number
+  }
 }
 type Counts = {
   attempts: number
   retries: number
   images: number
   tokens: number
+}
+// The local stream publishes the original turn once. Complete its voice
+// only when a later, authoritative frame starts this resident's mouth.
+export function vocalOnsets(turns: Turn[], frame: State) {
+  if (!frame.turnTaking) return
+  for (const [seat, p] of frame.people.entries()) {
+    if (p.speechFrom !== frame.tick || !p.utterance) continue
+    const t = turns.findLast((t) => t.seat === seat)
+    if (t && t.tick < frame.tick && t.result.prepared && !t.result.spoken)
+      t.result = { ...t.result, spoken: true, spokeAt: frame.tick }
+  }
 }
 export type Tape = {
   version: 1
@@ -222,6 +240,14 @@ export function readTape(t: Tape) {
       turn.tick > previous ||
       turn.tick < last ||
       (turn.speech && typeof turn.speech.text !== 'string') ||
+      (turn.result?.spokeAt !== undefined &&
+        (!turn.speech ||
+          !turn.result.spoken ||
+          !turn.result.prepared ||
+          !Number.isSafeInteger(turn.result.spokeAt) ||
+          turn.result.spokeAt <= turn.tick ||
+          turn.result.spokeAt > previous ||
+          turn.result.spokeAt - turn.tick > patience)) ||
       (turn.notes && !Array.isArray(turn.notes)) ||
       (turn.recentStops !== undefined &&
         (!Array.isArray(turn.recentStops) ||

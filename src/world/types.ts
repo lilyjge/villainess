@@ -4,6 +4,7 @@ import type { Footing } from './footing.ts'
 import type { Carriage } from './carriage.ts'
 import type { HeadRequest, HeadMotion } from './head.ts'
 import type { Order, Queued } from './sequence.ts'
+import type { Prepared } from './turns.ts'
 import type { Ear } from './masking.ts'
 import type { SeatPlan } from './seat.ts'
 import type { Support } from './posture.ts'
@@ -61,6 +62,7 @@ export type Room = {
   pacedSpeech?: boolean
   voiceMemory?: boolean | 'phrases'
   competingSpeech?: boolean
+  turnTaking?: boolean
   socialGaze?: boolean | 'motion'
   passing?: boolean | 'yield'
   timedOffers?: boolean
@@ -166,6 +168,8 @@ export type Body = Required<Spawn> &
     carriage?: Carriage
     feet?: Footing
     work?: Work
+    prepared?: Prepared
+    heardThrough?: number
     speechFrom?: number
     speechUntil?: number
     utterance?: Utterance

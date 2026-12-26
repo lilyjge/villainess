@@ -19,6 +19,8 @@ export function localStart(cast: Person[], setting: Setting | undefined, current
   // words then already heard stay in the original. Future speech unfolds
   // normally. Leave any existing grip, movement or utterance in progress.
   moment.responsive = true
+  // Preparing words is a private intention. Keep speech already started.
+  for (const p of moment.people) delete p.prepared
   moment.pacedSpeech = true
   moment.competingSpeech = true
   moment.voiceMemory = true

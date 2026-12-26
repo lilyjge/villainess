@@ -108,9 +108,15 @@ export class Pending {
       const a = answer.action
       if (answer.face) world.express(id, answer.face)
       if (answer.head) world.gesture(id, answer.head)
-      const spoken = !!answer.speech && world.say(id, answer.speech)
+      const vocal = answer.speech && world.converse(id, answer.speech)
+      const spoken = vocal === 'started'
       const result = (motion: 'none' | 'issued' | 'obsolete' | 'rejected') =>
-        ({ status: 'finished', spoken, motion }) as const
+        ({
+          status: 'finished',
+          spoken,
+          motion,
+          ...(vocal === 'waiting' ? { prepared: true } : {}),
+        }) as const
       if (!a) return result('none')
       const sameSequence = current.order !== undefined && orderOf(body)?.id === current.order
       if (a.action === 'stop') {

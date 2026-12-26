@@ -403,6 +403,8 @@ async function start() {
       const time = document.createElement('time')
       time.textContent = clock(tick)
       head.textContent = role + (kind === 'normal' ? '' : ' · ' + kind)
+      if (event.preparedAt !== undefined)
+        head.textContent += ' · Waited ' + ((tick - event.preparedAt) / 60).toFixed(1) + ' s'
       head.style.color = colors[i]
       button.append(time, head, document.createTextNode(words))
       button.dataset.tick = String(tick)
@@ -456,15 +458,18 @@ async function start() {
     }
     const lines: { seat: number; tick: number; text: string }[] = []
     if (replay) {
-      for (const t of replay.tape.turns)
+      for (const t of replay.tape.turns) {
+        const start = t.result.spokeAt ?? t.tick
         if (
           t.speech &&
           t.result.status === 'finished' &&
           t.result.spoken !== false &&
-          t.tick <= now &&
-          now - t.tick < speakingTime(t.speech.text)
+          start <= now &&
+          now - start < speakingTime(t.speech.text)
         )
-          lines.push({ seat: t.seat, tick: t.tick, text: t.speech.text })
+          lines.push({ seat: t.seat, tick: start, text: t.speech.text })
+      }
+      lines.sort((a, b) => a.tick - b.tick)
     } else
       for (const e of rounds!.world.events)
         if (e.kind === 'voice' && now - e.tick < 192)
@@ -495,8 +500,12 @@ async function start() {
     if (panel.hidden || $('main').hidden) return
     const turns = replay?.tape.turns.filter((t) => t.seat === seat && t.tick <= now)
     const turn = turns?.at(-1)
-    if (inspection >= 0 && now - inspection < 15 && current === turn) return
-    const changed = inspection === -1 || current !== turn
+    const onset = turn?.result.spokeAt
+    const changed =
+      inspection === -1 ||
+      current !== turn ||
+      (onset !== undefined && inspection < onset && now >= onset)
+    if (!changed && now - inspection < 15) return
     current = turn
     inspection = now
     $('#hands').textContent =
@@ -582,10 +591,17 @@ async function start() {
         turn?.thought ||
         (turn?.routeReason && turn?.action?.place && route(turn.routeReason, turn.action.place)) ||
         turn?.action?.action ||
-        turn?.speech?.text ||
+        (turn?.result.prepared && (onset === undefined || onset > now)
+          ? 'Waiting for a pause'
+          : turn?.speech?.text) ||
         'No report'
       focus.replaceChildren()
       rememberStops(turn?.recentStops)
+      if (turn?.result.prepared) {
+        heading(focus, 'Speech')
+        if (onset === undefined || onset > now) line(turn.tick, 'Waiting for a pause', focus)
+        else line(onset, 'Began after ' + ((onset - turn.tick) / 60).toFixed(1) + ' s', focus)
+      }
       if (turn?.earlierImage) {
         const earlier = turn.earlierImage
         heading(focus, 'Earlier picture in this decision')

@@ -45,6 +45,7 @@ for (const dir of process.argv.slice(2)) {
       pose(other.carriage, p.carriage)
       assert.deepEqual(other.support, p.support)
       assert.deepEqual(other.ear, p.ear)
+      assert.equal(other.heardThrough, p.heardThrough)
       assert.deepEqual(faceAt(other.expression, actual.tick), faceAt(p.expression, state.tick))
     }
   }

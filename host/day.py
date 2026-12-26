@@ -192,6 +192,7 @@ def setup(args):
         "pacedSpeech": True,
         "voiceMemory": "phrases",
         "competingSpeech": True,
+        "turnTaking": True,
         "socialGaze": "motion",
         "passing": "yield",
         "timedOffers": True,
@@ -278,6 +279,7 @@ class Recording:
         self.worker = send
         self.directory = directory
         self.target = config.get("targetTokens")
+        self.waiting = {}
         self.show_earlier = config.get("schedule", {}).get("glimpses", False)
         self.data = {"version": 1, "cast": config["scene"]["residents"], "frames": [], "turns": []}
         if "setting" in config["scene"]:
@@ -320,9 +322,24 @@ class Recording:
                         "result": result["result"],
                     }
                 )
+                if result["result"].get("prepared"):
+                    if seat in self.waiting:
+                        raise ValueError("Duplicate prepared speech")
+                    self.waiting[seat] = self.data["turns"][-1]
+            for seat in result.get("onsets", ()):
+                turn = self.waiting.pop(seat)
+                when = state["tick"]
+                if state["people"][seat].get("speechFrom") != when:
+                    raise ValueError("Vocal onset disagrees with the body")
+                turn["result"] = turn["result"] | {"spoken": True, "spokeAt": when}
             # Save every command boundary. Between them the same 60 Hz world
             # can advance without replaying inference or interpolating grips.
-            if op != "advanceShared" or result["done"] or state["tick"] - frames[-1]["tick"] >= 60:
+            if (
+                op != "advanceShared"
+                or result["done"]
+                or result.get("onsets")
+                or state["tick"] - frames[-1]["tick"] >= 60
+            ):
                 if frames and state["tick"] == frames[-1]["tick"]:
                     frames.pop()
                 frames.append(state)
@@ -330,7 +347,7 @@ class Recording:
                     turn = self.data["turns"][-1] if op == "finishSharedTurn" else None
                     if turn and turn["result"]["status"] == "finished":
                         self.enrich(turn, self.session.store, args["route"])
-                    self.publish(state, turn)
+                    self.publish(state, dict(turn) if turn else None)
         return result
 
     def enrich(self, turn, store, route):
@@ -399,6 +416,8 @@ class Recording:
                 }
 
     def export(self, store, summary):
+        if self.waiting:
+            raise ValueError("Recording ended with unspoken prepared speech")
         for turn, step in zip(
             self.data["turns"],
             sorted(summary["steps"], key=lambda s: s["calls"][-1]["answerOrder"]),

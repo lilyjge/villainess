@@ -35,7 +35,13 @@ const { version, usage, frames, local } = source
 const cast = source.cast.map(({ role }) => ({ role, goal: '-', identity: '-' }))
 const turns = source.turns
   .filter((t) => t.speech && t.result.status === 'finished' && t.result.spoken !== false)
-  .map(({ tick, seat, speech, result }) => ({ tick, seat, speech, result }))
+  .map(({ tick, seat, speech, result }) => ({
+    tick: result.spokeAt ?? tick,
+    seat,
+    speech,
+    result: { status: result.status, spoken: result.spoken },
+  }))
+  .sort((a, b) => a.tick - b.tick)
 const tape = { version, cast, frames, turns, usage, local }
 const begin = frames[0].tick / 60
 const end = frames.at(-1).tick / 60

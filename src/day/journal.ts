@@ -3,6 +3,7 @@ import type { Tape } from './tape.ts'
 
 export type Line = {
   tick: number
+  preparedAt?: number
   seat: number
   words: string
   kind: 'normal' | 'whisper' | 'call' | 'contact'
@@ -16,7 +17,13 @@ export function entries(tape: Tape) {
   const { frames, turns } = tape
   for (const t of turns) {
     if (t.speech && t.result.status === 'finished' && t.result.spoken !== false)
-      list.push({ tick: t.tick, seat: t.seat, words: t.speech.text, kind: t.speech.volume })
+      list.push({
+        tick: t.result.spokeAt ?? t.tick,
+        ...(t.result.spokeAt !== undefined ? { preparedAt: t.tick } : {}),
+        seat: t.seat,
+        words: t.speech.text,
+        kind: t.speech.volume,
+      })
   }
   for (let i = 1; i < frames.length; i++) {
     const a = frames[i - 1],
@@ -48,7 +55,11 @@ export function entries(tape: Tape) {
       list.push({ seat, tick: e.tick, kind: 'contact', words: verb + ' · ' + item.label })
     }
   }
-  return list.sort((a, b) => a.tick - b.tick)
+  return list.sort(
+    (a, b) =>
+      a.tick - b.tick ||
+      (a.preparedAt !== undefined && b.preparedAt !== undefined ? a.seat - b.seat : 0),
+  )
 }
 
 export function speakingTime(text: string) {

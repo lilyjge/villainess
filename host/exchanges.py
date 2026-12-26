@@ -114,12 +114,15 @@ def exchange(life, now, policy, voices, signals, goals, truncated=False):
     if now - recent["tick"] <= policy.conversation:
         thought = features(recent.get("thought") or "")
     lines = [
-        (e, features(e["speech"]["text"])) for e in previous if (e.get("speech") or {}).get("text")
+        (e, features(e["speech"]["text"]))
+        for e in previous
+        if (e.get("speech") or {}).get("text") and e.get("spokeAt", e["tick"]) <= now
     ]
     frequency = Counter(key for _, terms in lines for key in terms)
     matches = []
     for line, terms in lines:
-        age = now - line["tick"]
+        spoken = line.get("spokeAt", line["tick"])
+        age = now - spoken
         if age <= policy.conversation or (age <= 3600 and line in previous[-2:]):
             continue
         topic = any(salient(terms & cue) and related(terms, cue, frequency) for cue in signals)
@@ -133,7 +136,7 @@ def exchange(life, now, policy, voices, signals, goals, truncated=False):
         overlap = terms & (set().union(*signals) if topic else goals)
         weight = math.fsum(1 / math.sqrt(frequency[x]) for x in sorted(overlap))
         rank = (2 if topic else 0) + min(2, weight) + 2 ** (-age / policy.half_life)
-        matches.append((rank, line["tick"], line["ref"], line, "topic" if topic else "goal"))
+        matches.append((rank, spoken, line["ref"], line, "topic" if topic else "goal"))
     if not matches:
         return None
     _, when, ref, line, reason = max(matches)
@@ -151,7 +154,9 @@ def exchange(life, now, policy, voices, signals, goals, truncated=False):
     }
     # Only consider the first intelligible words heard in the next six seconds.
     # Don't silently link across another line of my own or break a tie.
-    stop = min([when + 6 * 60 + 1] + [x["tick"] for x, _ in lines if x["tick"] > when])
+    stop = min(
+        [when + 6 * 60 + 1] + [t for x, _ in lines if (t := x.get("spokeAt", x["tick"])) > when]
+    )
     complete = not truncated or voices[0]["tick"] <= when
     following = [v for v in voices if complete and when < v["tick"] < stop]
     heard = None

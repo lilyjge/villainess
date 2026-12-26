@@ -267,7 +267,10 @@ export function openShared(
   function advance(until: number) {
     if (!Number.isSafeInteger(until) || until < tick()) throw Error('Expected an absolute tick')
     const eyeMovements: State[] = []
-    while (!settled && !arrivals.length && tick() < until) {
+    // A vocal onset is a private memory boundary for the waiting speaker
+    // and a public clock boundary for captions. Finish the complete tick.
+    const onsets: number[] = []
+    while (!settled && !arrivals.length && !onsets.length && tick() < until) {
       const next = tick() + 1
       // A study limit closes new turns only. Await every pending reply,
       // finish physical work and capture a final ordinary view for each body.
@@ -283,6 +286,7 @@ export function openShared(
             !a.body.fixation &&
             !a.body.glance?.sector &&
             !a.body.utterance &&
+            !a.body.prepared &&
             !a.body.expression &&
             !a.body.head &&
             feetReady(a.body) &&
@@ -291,7 +295,9 @@ export function openShared(
         )
       if (
         next > Math.max(horizon, decisionTicks, lastReply) + (sequences ? 120 : 40) * hz &&
-        !actors.some((a) => a.body.utterance || a.channel.sensors.listening.busy) &&
+        !actors.some(
+          (a) => a.body.prepared || a.body.utterance || a.channel.sensors.listening.busy,
+        ) &&
         !actors.some((a) => a.route)
       )
         throw Error('Physical work exceeded study window')
@@ -303,7 +309,9 @@ export function openShared(
           a.channel.inspect = true
       }
       const before = world.events.length
+      const waiting = world.state.turnTaking && actors.filter((a) => a.body.prepared)
       clockStep(run, schedules)
+      if (waiting) for (const a of waiting) if (a.body.speechFrom === tick()) onsets.push(a.seat)
       if (visitMemory) {
         for (let i = before; i < world.events.length; i++) {
           const e = world.events[i]
@@ -362,7 +370,13 @@ export function openShared(
             packet: describe(a.scheduler.refresh(route.serial)),
             activity: ongoing(a.body),
           })
-        } else if (!a.closed && tick() >= a.next && tick() < decisionTicks && a.scheduler.ready)
+        } else if (
+          !a.closed &&
+          !a.body.prepared &&
+          tick() >= a.next &&
+          tick() < decisionTicks &&
+          a.scheduler.ready
+        )
           arrivals.push(open(a))
       }
       settled = actors.every((a) => a.settled)
@@ -382,6 +396,7 @@ export function openShared(
       samples: samples.map((s) => s.splice(0)),
       done: settled,
       ...(eyeMovements.length ? { eyeMovements } : {}),
+      ...(onsets.length ? { onsets } : {}),
     }
   }
 

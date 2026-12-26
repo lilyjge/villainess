@@ -151,6 +151,7 @@ type DayScene = {
   pacedSpeech?: boolean
   voiceMemory?: Room['voiceMemory']
   competingSpeech?: boolean
+  turnTaking?: boolean
   socialGaze?: Room['socialGaze']
   passing?: Room['passing']
   timedOffers?: boolean
@@ -169,6 +170,7 @@ export function dayScene({
   pacedSpeech,
   voiceMemory,
   competingSpeech,
+  turnTaking,
   socialGaze,
   passing,
   timedOffers,
@@ -187,6 +189,7 @@ export function dayScene({
   if (pacedSpeech) trial.setup.pacedSpeech = true
   if (voiceMemory) trial.setup.voiceMemory = voiceMemory
   if (pacedSpeech && competingSpeech) trial.setup.competingSpeech = true
+  if (turnTaking && trial.setup.competingSpeech) trial.setup.turnTaking = true
   if (socialGaze && trial.setup.responsive) trial.setup.socialGaze = socialGaze
   if (passing) trial.setup.passing = passing
   if (timedOffers) trial.setup.timedOffers = true

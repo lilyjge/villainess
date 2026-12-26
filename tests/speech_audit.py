@@ -17,9 +17,15 @@ def letters(text):
     return "".join(text.split())
 
 
-def audit(file):
-    records = json.loads(subprocess.check_output(["node", "tests/day-speech-audit.mjs", file]))
+def audit(file, *timing):
+    records = json.loads(
+        subprocess.check_output(["node", "tests/day-speech-audit.mjs", file, *timing])
+    )
+    receipts = {}
     count = Counter({k: records[k] for k in ("lines", "dropped", "cut")})
+    count["deferred"] = len(records["waits"])
+    count["waiting"] = records["queued"]
+    count["wait_ticks"] = sum(records["waits"])
     for i, listener in enumerate(records["listeners"]):
         sounds = [v | {"ref": f"sense:{j + 1}"} for j, v in enumerate(listener["heard"])]
         groups = phrases(sounds, records["end"] + 1, listener["own"])
@@ -33,6 +39,7 @@ def audit(file):
                 continue
             heard = [(t, w) for t, w, _ in line["pieces"] if w]
             count["masked_units"] += sum(masked for _, _, masked in line["pieces"])
+            receipts[(line["index"], i)] = (len(heard), len(line["pieces"]))
             if not heard:
                 count["none"] += 1
                 continue
@@ -66,9 +73,25 @@ def audit(file):
             count["single_whole"] += old == text
             count["together_whole"] += new == text
     assert count["together"] >= count["single"]
-    print(file.parent.name, dict(count))
+    print(file.parent.name, timing, dict(count))
+    return receipts
+
+
+def both(file):
+    a, b = audit(file), audit(file, "wait")
+    shared = a.keys() & b.keys()
+    for key in shared:
+        assert a[key][1] == b[key][1]
+
+    def stats(source):
+        return {
+            "whole": sum(source[k][0] == source[k][1] for k in shared),
+            "heard": sum(source[k][0] for k in shared),
+        }
+
+    print("Paired", len(shared), sum(a[k][1] for k in shared), stats(a), stats(b))
 
 
 if __name__ == "__main__":
     for value in sys.argv[1:]:
-        audit(Path(value) / "day.json")
+        both(Path(value) / "day.json")

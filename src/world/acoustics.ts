@@ -1,4 +1,5 @@
 import { angle, clamp, distance } from '../core/plan.ts'
+import { hearFloor } from './turns.ts'
 import { torso } from './posture.ts'
 import { bearingTo, obstructs, throughWall } from './geometry.ts'
 import { endUnit, integrate, type Channel } from './masking.ts'
@@ -41,6 +42,7 @@ export function listenTogether(s: State) {
         const sound = acoustics(s, p, at, source)
         if (sound.level >= 20) voices.push({ stream, ...sound })
       }
+    if (s.turnTaking) hearFloor(p, s.tick, voices)
     if (!voices.length && !p.ear) continue
     const ear = (p.ear ??= { evidence: [] })
     integrate(ear, s.tick, voices)

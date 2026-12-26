@@ -1,7 +1,7 @@
 import { forecast } from './usage.ts'
 import { routineCount, type Draft } from './setup.ts'
 import type { State } from '../world/types.ts'
-import type { Tape, Turn } from './tape.ts'
+import { vocalOnsets, type Tape, type Turn } from './tape.ts'
 
 type Change = {
   id: string
@@ -142,6 +142,7 @@ export function connect(
         for (const { frame, turn } of change.events) {
           if (stream.frames.at(-1)?.tick === frame.tick) stream.frames.pop()
           stream.frames.push(frame)
+          vocalOnsets(stream.turns, frame)
           if (turn) stream.turns.push(turn)
           after++
         }
