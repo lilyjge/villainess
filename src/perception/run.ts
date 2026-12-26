@@ -10,6 +10,7 @@ import { encode } from './adapter.ts'
 export type Profile = {
   context: Context
   favourite?: string
+  callWords?: string[]
   destinations?: Readonly<
     Record<
       string,

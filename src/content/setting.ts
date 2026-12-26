@@ -21,6 +21,7 @@ export type Person = {
   identity: string
   goal: string
   familiar?: number[]
+  callWords?: string[]
   knownPlaces?: string[]
   favourite?: string
   startAt?: string
@@ -43,6 +44,21 @@ export function profiles(data: Person[], capacity = 5): Person[] {
     )
       throw Error('Expected a short role, background and goal.')
     const result: Person = { role, identity, goal }
+    const { callWords } = profile
+    if (callWords != null) {
+      if (
+        !uniqueList(
+          callWords,
+          (w) =>
+            typeof w === 'string' &&
+            [...w].length <= 48 &&
+            /^[\p{L}\p{M}\p{N}]+(?:[ '’-][\p{L}\p{M}\p{N}]+)*$/u.test(w),
+        ) ||
+        callWords.length > 6
+      )
+        throw Error('Use up to six different forms of address, each up to 48 characters.')
+      result.callWords = [...callWords]
+    }
     if (routine !== undefined && routine !== null) {
       if (typeof routine !== 'boolean') throw Error('Expected a local routine toggle.')
       result.routine = routine
@@ -152,6 +168,7 @@ export function populate(setting: Setting, residents: Person[]): Trial {
         {
           context: { goal: person.goal, places: [...known], memories: [] },
           familiar,
+          ...(person.callWords?.length ? { callWords: [...person.callWords] } : {}),
           ...(person.favourite ? { favourite: person.favourite } : {}),
           destinations,
         },

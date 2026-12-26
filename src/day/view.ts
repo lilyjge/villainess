@@ -597,6 +597,11 @@ async function start() {
           : turn?.speech?.text) ||
         'No report'
       focus.replaceChildren()
+      if (turn?.possibleAddress) {
+        const { heardAt, bearing } = turn.possibleAddress
+        heading(focus, 'Heard a familiar form of address')
+        line(heardAt, 'Possibly meant for me · ' + bearing, focus)
+      }
       rememberStops(turn?.recentStops)
       if (turn?.result.prepared) {
         heading(focus, 'Speech')

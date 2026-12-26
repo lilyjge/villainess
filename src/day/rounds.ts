@@ -2,6 +2,7 @@ import { distance } from '../core/plan.ts'
 import { hear } from '../perception/sensors.ts'
 import type { Sound } from '../perception/evidence.ts'
 import type { Body, Command, Event } from '../world/types.ts'
+import { Address } from '../agent/address.ts'
 import { PassingLook } from '../agent/passing-look.ts'
 import { JointLook } from '../agent/joint-look.ts'
 import { ListeningPause } from '../agent/response.ts'
@@ -39,6 +40,7 @@ export class Habit {
   private seed: number
   private person: Pick<Routine, 'words' | 'rounds' | 'delivery'>
   private places: NonNullable<Profile['destinations']>
+  readonly address: Address
   readonly listening = new Listening()
   readonly response: ListeningPause
   readonly looking: PassingLook
@@ -47,6 +49,7 @@ export class Habit {
   choice?: ReturnType<Visits['choose']>
   constructor(person: Routine, seed: number, profile: Profile) {
     this.seed = seed
+    this.address = new Address(profile.callWords, seed)
     this.response = new ListeningPause(seed)
     this.looking = new PassingLook(seed)
     this.gestures = new JointLook(seed)
@@ -67,12 +70,13 @@ export class Habit {
     return this.seed / 4294967296
   }
   listen(sound: Sound, visual = false) {
+    const addressed = visual && this.address.hear(sound)
     if (sound.words) {
       this.heard.push(sound)
       if (this.heard.length > 8) this.heard.shift()
       // Sighted listeners handle a nearby voice in ListeningPause.
       // Voices from behind may still prompt a turn to look.
-      if (visual && sound.bearing !== 'behind') return
+      if (addressed || (visual && sound.bearing !== 'behind')) return
       // A local listener can respond in the middle of a long walk.
       // No semantic agreement or change of goal follows from the motion.
       if (
@@ -105,7 +109,7 @@ export class Habit {
       )
         this.lastSignal = tick
     }
-    if (p.active || p.queue.length || tick < this.next) return
+    if (p.active || p.queue.length || tick < this.next || p.glance?.called) return
     const voice = this.respond
     this.respond = undefined
     if (voice && tick - voice.tick < 130 && (!job || !carrying)) {
@@ -218,6 +222,7 @@ export class Habit {
     this.acknowledge = undefined
     this.respond = undefined
     this.response.clear()
+    this.address.clear()
     this.gestures.clear()
     this.looking.clear()
     this.choice = undefined
@@ -325,6 +330,7 @@ export class Rounds {
       if (this.sensors) {
         const sensors = this.sensors
         const { tick } = world.state
+        if (mind.address.step(p, world.state)) attended = true
         let seen = false
         if (
           mind.response.step(world, p, (sector) => {

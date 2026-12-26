@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { cast, court } from '../src/day/room.ts'
 import { World } from '../src/world/world.ts'
 import { populate } from '../src/content/setting.ts'
@@ -76,6 +76,19 @@ try {
   await click('#setup')
   await shot('settings')
   await click('#qing')
+  await click('#knowledge summary')
+  assert.equal(await page.inputValue('#callWords'), '常在')
+  await page.fill('#callWords', '常在，Senior clerk')
+  const download = page.waitForEvent('download')
+  await click('#save')
+  const saved = JSON.parse(await readFile(await (await download).path(), 'utf-8'))
+  assert.deepEqual(saved[0].callWords, ['常在', 'Senior clerk'])
+  assert.deepEqual(saved[1].callWords, ['近身宫女'])
+  await page.selectOption('#which', '1')
+  assert.equal(await page.inputValue('#callWords'), '近身宫女')
+  await page.selectOption('#which', '0')
+  assert.equal(await page.inputValue('#callWords'), '常在, Senior clerk')
+  await click('#knowledge summary')
   await page.fill('#count', '3')
   await page.fill('#aim', '在院里散心。')
   await click('#preview')
@@ -93,6 +106,7 @@ try {
   )
   await page.setInputFiles('#profileFile', 'tests/fixtures/workers.json')
   await page.waitForFunction(() => document.querySelector('#name').value === 'Visitor')
+  assert.equal(await page.inputValue('#callWords'), '')
   await click('#preview')
   assert.equal(await page.title(), room.title)
   assert.equal(await page.locator('#people button').count(), 2)

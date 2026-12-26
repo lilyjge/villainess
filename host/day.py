@@ -34,6 +34,9 @@ class Resident(BaseModel):
     role: str = Field(min_length=1, max_length=50)
     identity: str = Field(min_length=1, max_length=900)
     goal: str = Field(min_length=1, max_length=900)
+    callWords: list[Annotated[str, Field(min_length=1, max_length=48)]] | None = Field(
+        default=None, max_length=6
+    )
     favourite: str | None = Field(default=None, min_length=1, max_length=100)
     startAt: str | None = Field(default=None, min_length=1, max_length=100)
     fabric: int | None = Field(default=None, ge=0, le=0xFFFFFF)
@@ -213,7 +216,8 @@ def setup(args):
     else:
         scene.update(decorate=True, responsive=True, northHall=True, bench=True, screens=True)
     if "setting" in scene or any(
-        {"knownPlaces", "familiar", "favourite", "startAt", "fabric"} & p.keys() for p in cast
+        {"knownPlaces", "familiar", "favourite", "startAt", "fabric", "callWords"} & p.keys()
+        for p in cast
     ):
         check = subprocess.run(
             ["node", "scripts/check-setting.mjs"],
@@ -373,6 +377,8 @@ class Recording:
         turn["image"] = max(record["input"]["images"], key=lambda im: im["tick"])
         turn["dialogue"] = record["input"]["dialogue"]
         personal = record["input"]["personal"]
+        if cue := personal.get("possibleAddress"):
+            turn["possibleAddress"] = cue
         if stops := personal.get("recentStops"):
             turn["recentStops"] = stops
         if local := personal.get("localRoute"):

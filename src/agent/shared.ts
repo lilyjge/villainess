@@ -5,6 +5,7 @@ import { feetReady } from '../world/footing.ts'
 import { seatTicks } from '../world/posture.ts'
 import { hz, type State } from '../world/types.ts'
 import { clockStep, collect, type PrivateSample } from './continuous.ts'
+import { Address } from './address.ts'
 import { PassingLook } from './passing-look.ts'
 import { JointLook } from './joint-look.ts'
 import { Visits } from './visits.ts'
@@ -122,6 +123,7 @@ export function openShared(
     body,
     seat,
     channel: run.channel(body.id),
+    address: new Address(trial.profiles?.get(body.id)?.callWords, 109 + 113 * seat),
     gestures:
       gestureLooks && world.state.socialGaze === 'motion'
         ? new JointLook(109 + 113 * seat)
@@ -208,6 +210,8 @@ export function openShared(
         })
       }
     }
+    const possibleAddress = a.address.takeCue(tick())
+    if (possibleAddress) Object.assign(packet.personal, { possibleAddress })
     const status = tracking && eyes.projections.tracker(a.body.id)?.status
     if (status) Object.assign(packet.personal, { tracking: status })
     const cues = appearanceMemory && eyes.projections.similarAppearance(a.body.id, tick())
@@ -327,7 +331,12 @@ export function openShared(
       }
       const before = world.events.length
       const waiting = world.state.turnTaking && actors.filter((a) => a.body.prepared)
+      const firstSignal = run.signals.length
       clockStep(run, schedules)
+      for (let i = firstSignal; i < run.signals.length; i++) {
+        const { seat, observed } = run.signals[i]
+        if (observed.sense === 'hearing') actors[seat].address.hear(observed)
+      }
       if (waiting) for (const a of waiting) if (a.body.speechFrom === tick()) onsets.push(a.seat)
       if (visitMemory) {
         for (let i = before; i < world.events.length; i++) {
@@ -351,6 +360,7 @@ export function openShared(
       if (tracking || world.state.socialGaze) {
         let moved = false
         for (const a of actors) {
+          if (a.address.step(a.body, world.state)) moved = true
           const sight = a.channel.sight
           if (sight?.tick !== tick()) continue
           const follow = tracking ? eyes.projections.tracker(a.body.id) : undefined

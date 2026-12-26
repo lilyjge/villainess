@@ -11,6 +11,7 @@ const which = el<HTMLSelectElement>('which')
 const fields = ['name', 'identity', 'aim'].map((id) => el<HTMLInputElement>(id))
 const count = el<HTMLInputElement>('count')
 const routine = el<HTMLInputElement>('routine')
+const calls = el<HTMLInputElement>('callWords')
 const favourite = el<HTMLSelectElement>('favourite')
 const startAt = el<HTMLSelectElement>('startAt')
 const fabric = el<HTMLInputElement>('fabric')
@@ -62,6 +63,7 @@ export function edit(seat: number) {
   fields[0].value = p.role
   fields[1].value = p.identity
   fields[2].value = p.goal
+  calls.value = p.callWords?.join(', ') ?? ''
   routine.checked = p.routine === true
   el('roleEffect').hidden = !routine.checked
   const others = draft.map((person, key) => ({ text: person.role, key })).filter((c) => c.key !== i)
@@ -111,6 +113,15 @@ routine.oninput = () => {
   else delete p.routine
   el('roleEffect').hidden = !routine.checked
   count.dispatchEvent(new Event('input', { bubbles: true }))
+}
+calls.oninput = () => {
+  const person = draft[which.selectedIndex]
+  const terms = calls.value
+    .split(/[,，、]/u)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (terms.length) person.callWords = terms
+  else delete person.callWords
 }
 favourite.onchange = () => {
   const p = draft[which.selectedIndex]

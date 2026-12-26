@@ -190,6 +190,7 @@ export type Body = Required<Spawn> &
       patch?: XYZ
       passing?: number
       indicated?: number
+      called?: number
     }
     fixation?: {
       until: number
