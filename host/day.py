@@ -252,6 +252,7 @@ def setup(args):
             "openingOnly": True,
             "detailOnRequest": True,
             "rgbPNG": True,
+            "daySkin": 2,
             "approach": True,
             "visibleClearance": True,
             "predictMotion": situated,

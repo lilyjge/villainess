@@ -13,7 +13,14 @@ await visualWorker(async (page) => {
     const { dayScene } = await import('/src/day/room.ts')
     const { loadModel } = await import('/src/motion/rig.ts')
     const { Eyes } = await import('/src/perception/eyes.ts')
-    let trial, dayEyes, watching
+    let trial, watching
+    // A verification job may open sessions from both generations in the
+    // same browser. Keep the camera's geometry with the recorded schedule.
+    const cameras = new Map()
+    const daySkins = new Map([
+      [1, '/character/archive/consort-day-v1.glb'],
+      [2, '/models/consort-day.glb'],
+    ])
     function show(result) {
       if (watching) result.spectator = trial.snapshot()
       return result
@@ -37,7 +44,11 @@ await visualWorker(async (page) => {
         watching = scene.task === 'day'
         if (watching) {
           return (async () => {
-            dayEyes ??= new Eyes((await loadModel('/models/consort-day.glb')).scene)
+            const edition = schedule.daySkin ?? 1
+            const model = daySkins.get(edition)
+            if (!model) throw Error('Unknown day skin')
+            if (!cameras.has(edition)) cameras.set(edition, new Eyes((await loadModel(model)).scene))
+            const dayEyes = cameras.get(edition)
             dayEyes.encoding = schedule.rgbPNG ? 'rgb' : 'canvas'
             trial = openShared(dayEyes, dayScene(scene), schedule)
             return show(trial.advance(0))
