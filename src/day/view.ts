@@ -380,6 +380,10 @@ async function start() {
         .filter((i) => 'owner' in i.location && i.location.owner === body.id)
         .map((i) => i.label)
         .join(', ') || 'Empty hands'
+    const stage = body.active?.order
+    if (stage)
+      $('#hands').textContent +=
+        ' · ' + body.active!.command.action + ' ' + stage.index + '/' + stage.total
     const notes = $('#notes')
     const focus = $('#focus')
     const heading = (section: HTMLElement, text: string) => {
@@ -427,6 +431,11 @@ async function start() {
       $('#current').textContent = 'Last decision'
       $('#activity').textContent = turn?.thought || turn?.action?.action || 'No report'
       focus.replaceChildren()
+      const steps = turn?.action?.sequence
+      if (turn?.action?.action === 'sequence' && Array.isArray(steps)) {
+        heading(focus, 'Intended movement')
+        line(turn.tick, steps.map((s) => s.action).join(' → '), focus)
+      }
       const prediction = turn?.prediction
       if (prediction) {
         heading(focus, 'Hand feedback at decision')

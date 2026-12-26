@@ -31,6 +31,7 @@ from .mind import PERSON, Turn
 from .model import Model
 from .perspective import INTERPRETATION, PersonalChoice, PerspectiveTurn, recorded_basis
 from .posture import POSTURE, PURSUIT, PostureChoice, WatchingChoice
+from .sequence import SEQUENCES, SequenceChoice
 from .shared import run
 from .smoke import smoke
 from .social_cases import Script
@@ -191,6 +192,7 @@ def setup(args):
             "movingScreens": True,
             "facialMovement": True,
             "tracking": getattr(args, "memory", "situated") == "situated",
+            "sequences": getattr(args, "memory", "situated") == "situated",
             "sceneMemory": getattr(args, "memory", "situated") == "situated",
             "seating": getattr(args, "memory", "situated") == "situated",
             "interpretation": getattr(args, "memory", "situated") == "situated",
@@ -425,6 +427,9 @@ turn toward a voice to help pick it out. Only audible words are supplied.
                                 if config["schedule"].get("tracking"):
                                     session.reply = WatchingChoice
                                     session.instructions += PURSUIT
+                                    if config["schedule"].get("sequences"):
+                                        session.reply = SequenceChoice
+                                        session.instructions += SEQUENCES
                 elif config["memory"] == "recent-completions":
                     session.turn_type = CourtTurn
                 else:

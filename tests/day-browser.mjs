@@ -117,6 +117,7 @@ try {
         seat: 0,
         tick: 70,
         opened: 60,
+        action: { action: 'sequence', sequence: [{ action: 'place' }, { action: 'turn' }] },
         result: { status: 'finished' },
         belief: {
           ref: 'belief:2',
@@ -189,6 +190,7 @@ try {
     'unexpected',
     'felt empty',
     'Is the kiln cool?',
+    'place → turn',
   ])
     assert.ok(focus.includes(text), text)
   assert.equal(await page.locator('#hands').innerText(), 'Empty hands')

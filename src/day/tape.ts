@@ -42,7 +42,7 @@ export type Turn = {
   tick: number
   opened?: number
   speech?: Voice
-  action?: { action: string; place?: string }
+  action?: { action: string; place?: string; sequence?: { action: string }[] }
   thought?: string
   dialogue?: { tick: number; words?: string; speaker?: string; similarVoiceAt?: number }[]
   notes?: { aim: string; text: string; state: string }[]
@@ -145,6 +145,13 @@ export function readTape(t: Tape) {
       turn.tick < last ||
       (turn.speech && typeof turn.speech.text !== 'string') ||
       (turn.notes && !Array.isArray(turn.notes)) ||
+      (turn.action?.action === 'sequence' &&
+        (!Array.isArray(turn.action.sequence) ||
+          turn.action.sequence.length < 2 ||
+          turn.action.sequence.length > 3 ||
+          turn.action.sequence.some(
+            (s) => typeof s?.action !== 'string' || s.action === 'sequence',
+          ))) ||
       (turn.belief && !isBelief(turn.belief, turn.tick)) ||
       (turn.focus &&
         (!Array.isArray(turn.focus) ||

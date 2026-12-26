@@ -104,3 +104,20 @@ A local routine can also request a rest at one of its named stops. For example, 
 ```
 
 The `rest` point selects the support for a preview. It never gives the hosted agent a hidden target. No sitting occurs if the physical check fails. The next walk rises first. Run `node tests/day-seated.mjs` and `node tests/day-drape.mjs` for first-person and cloth checks at both limits.
+
+### Composing existing movements
+
+In a new situated session, a resident can ask to perform short movements together. This example turns 45 degrees, steps forward in the new direction and looks down. All units and limits match the individual actions.
+
+```json
+{
+  "sequence": [
+    { "degrees": 45, "action": "turn" },
+    { "left": 0, "forward": 0.6, "action": "walk" },
+    { "yaw": 0, "pitch": 28, "action": "look" }
+  ],
+  "action": "sequence"
+}
+```
+
+The [workroom check](../tests/sequence_replay.py) shows how to use a single private picture to request two contacts. Use a fresh observation instead if the new view matters to the next movement. To add a primitive, implement its ordinary action and physical validation first. Then decide what to bind at observation and what to resolve from the body later in [sequence.ts](../src/world/sequence.ts).

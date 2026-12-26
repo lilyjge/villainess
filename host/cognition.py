@@ -59,6 +59,16 @@ def hand_expectation(recent, body):
         return None
     prev = recent[-1]
     action = prev.get("action") or {}
+    if action.get("action") == "sequence":
+        status = body.get("step")
+        steps = action["sequence"]
+        # Within an unfolding action never predict the consequences of a
+        # later part. At rest compare only with the intended final load.
+        if status:
+            steps = steps[: status["index"] - int(status.get("pending", False))]
+        action = next(
+            (m for m in reversed(steps) if m["action"] in ("reach", "accept", "place")), {}
+        )
     verb = action.get("action")
     hand = action.get("hand")
     if hand not in body["hands"] or verb not in ("reach", "accept", "place"):

@@ -22,7 +22,7 @@ def words(value):
 # field just because a worker starts supplying it alongside a sample.
 FIELDS = {
     "sight": {"frame", "width", "height", "png"},
-    "body": {"activity", "hands", "last", "paused", "speaking", "offering", "posture"},
+    "body": {"activity", "hands", "last", "paused", "speaking", "offering", "posture", "step"},
     "hearing": {"sound", "bearing", "strength", "words", "speaker", "similarVoiceAt", "masked"},
     "touch": {"site", "direction", "strength"},
     "cold": {"strength"},
