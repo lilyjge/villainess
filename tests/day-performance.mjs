@@ -17,6 +17,7 @@ await visualWorker(async (page, { browser }) => {
     ])
     const model = (await loadModel('/models/consort-day.glb')).scene
     const { PassingLook } = await import('/src/agent/passing-look.ts')
+    const { BriefMotion } = await import('/src/perception/brief-motion.ts')
     const { JointLook } = await import('/src/agent/joint-look.ts')
     const canvas = document.createElement('canvas')
     canvas.style = 'display:block;position:fixed;inset:0;width:100vw;height:100vh;'
@@ -37,6 +38,10 @@ await visualWorker(async (page, { browser }) => {
       room.socialGaze = 'motion'
       room.contactRoutes = true
       room.lowReach = true
+      room.leanReach = true
+      room.eyeHead = true
+      room.followHand = true
+      room.carryLoads = true
       const cast = room.people
       room.people = Array.from({ length: count }, (_, i) => ({
         ...cast[i % 5],
@@ -55,6 +60,7 @@ await visualWorker(async (page, { browser }) => {
         world.enqueue(p.id, walk(a), walk(b), walk(a))
       }
       const looking = s.people.map((_, i) => new PassingLook(109 + 113 * i))
+      const movements = s.people.map(() => new BriefMotion())
       const cues = s.people.map((_, i) => new JointLook(109 + 113 * i))
       viewer.arrange(s)
       viewer.exterior(view === 'palace')
@@ -94,6 +100,14 @@ await visualWorker(async (page, { browser }) => {
             for (const [i, p] of s.people.entries())
               if (s.tick % 10 === Math.floor((i * 10) / count)) {
                 const image = sensors.read(s, p, s.tick)
+                // Include the optical comparison even as the eye moves.
+                sensors.projections.briefMotion(
+                  p.id,
+                  s.tick,
+                  s.tick,
+                  p.yaw + p.gaze.yaw,
+                  movements[i],
+                )
                 looking[i].observe(p, s.tick, (sector) =>
                   sensors.projections.orient(p.id, s.tick, s.tick, sector),
                 )

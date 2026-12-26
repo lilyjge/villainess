@@ -31,6 +31,8 @@ for (const file of [
   'voices',
   'point',
   'gesture',
+  'brief-motion',
+  'silent-look',
   'offer',
   'cargo',
   'slide',

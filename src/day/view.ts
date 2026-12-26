@@ -544,6 +544,12 @@ async function start() {
           : 'Sounds like the voice at ' + clock(d.similarVoiceAt))) +
       ' · ' +
       d.words
+    const rememberMotion = (motion?: Turn['briefMotion']) => {
+      if (!motion) return
+      const { peak, pattern, where } = motion
+      heading(focus, 'Brief movement in view')
+      line(peak, pattern + ' · ' + where, focus)
+    }
     const rememberStops = (stops?: Turn['recentStops']) => {
       if (!stops?.length) return
       heading(focus, 'Recent stops')
@@ -597,6 +603,7 @@ async function start() {
           : turn?.speech?.text) ||
         'No report'
       focus.replaceChildren()
+      rememberMotion(turn?.briefMotion)
       if (turn?.possibleAddress) {
         const { heardAt, bearing } = turn.possibleAddress
         heading(focus, 'Heard a familiar form of address')
@@ -737,6 +744,7 @@ async function start() {
             body.active?.command.action === 'walk'
           ? route(mind.choice.reason, mind.choice.place)
           : mind.activity || 'At rest'
+      rememberMotion(mind.silent.recent(now))
       rememberStops(mind.visits.recent(now))
       $('#earlier').textContent = 'Overheard'
       notes.replaceChildren()

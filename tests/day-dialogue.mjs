@@ -56,6 +56,18 @@ try {
   await seek(1e6)
   assert.match(await page.innerText('#focus'), /Same stretch of sound/)
   await shot('reply')
+  if (process.argv[4]) {
+    await show(process.argv[4])
+    await page.keyboard.press('ArrowRight')
+    await seek(175)
+    assert.doesNotMatch(await page.innerText('#focus'), /Brief movement/)
+    await seek(1e6)
+    assert.match(await page.innerText('#focus'), /down and back · ahead/)
+    await shot('brief-motion')
+    await page.keyboard.press('ArrowLeft')
+    assert.doesNotMatch(await page.innerText('#focus'), /Brief movement/)
+    console.log('Verified the timing and owner of the observed movement.')
+  }
   console.log('Verified speech preparation, delayed captions, hearing and recall.')
   assert.deepEqual(errors, [])
 } finally {
