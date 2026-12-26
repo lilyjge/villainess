@@ -38,12 +38,20 @@ await visualWorker(async (page) => {
       const run = new Rounds(cast, seed),
         world = run.world
       const { people } = world.state
-      let pictures = 0
+      let pictures = 0,
+        reflexes = 0,
+        depthOnly = 0
+      const seen = new Map()
       run.observe({
         arrange: (s) => eyes.arrange(s),
         projections: eyes.projections,
+        peripheral(s, p) {
+          if (seen.get(p.id) !== s.tick) depthOnly++
+          return eyes.peripheral(s, p)
+        },
         listen(s, p, sector) {
           pictures++
+          seen.set(p.id, s.tick)
           return eyes.listen(s, p, sector)
         },
       })
@@ -79,6 +87,7 @@ await visualWorker(async (page) => {
       for (let tick = 1; tick <= hz * seconds; tick++) {
         practice.step()
         for (const [i, p] of people.entries()) {
+          if (p.brace && p.brace.age === -6) reflexes++
           const mark = previous[i],
             data = metrics[i],
             mind = run.minds[i]
@@ -170,9 +179,11 @@ await visualWorker(async (page) => {
           seconds,
           seed,
           pictures,
+          depthOnly,
           lines: tape.turns.length,
           speech,
           ticks: replay.end,
+          reflexes,
           frames: tape.frames.length,
           matched: samples.length,
         },

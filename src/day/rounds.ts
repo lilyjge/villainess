@@ -2,6 +2,7 @@ import { distance } from '../core/plan.ts'
 import { hear } from '../perception/sensors.ts'
 import type { Sound } from '../perception/evidence.ts'
 import type { Body, Command, Event, XYZ } from '../world/types.ts'
+import { Protection } from '../agent/protection.ts'
 import { Company } from '../agent/company.ts'
 import { Address } from '../agent/address.ts'
 import { Remarks } from '../agent/remarks.ts'
@@ -57,9 +58,11 @@ export class Habit {
   readonly silent: SilentLook
   readonly visits: Visits
   readonly company?: Company
+  readonly protection: Protection
   choice?: ReturnType<Visits['choose']>
   constructor(person: Routine, seed: number, profile: Profile) {
     this.seed = seed
+    this.protection = new Protection(seed)
     if (person.joinWalks) this.company = new Company(seed)
     this.remarks = new Remarks(person.words)
     this.address = new Address(profile.callWords, seed)
@@ -282,6 +285,7 @@ export class Habit {
     // Retain recent sounds, known places and the remaining personal circuit.
     // A greeting heard while the body is occupied must not replay on handback.
     this.company?.clear()
+    this.protection.clear()
     this.remarks.clear()
     this.acknowledge = undefined
     this.respond = undefined
@@ -312,7 +316,7 @@ export class Rounds {
   world: World
   minds: Habit[]
   private trial
-  private sensors?: Pick<Eyes, 'listen' | 'projections'>
+  private sensors?: Pick<Eyes, 'listen' | 'projections'> & Partial<Pick<Eyes, 'peripheral'>>
   private guide?: number
   get guided() {
     return this.guide
@@ -366,6 +370,7 @@ export class Rounds {
       gatherSleeves: true,
       followHand: true,
       dynamics: true,
+      avoidance: true,
       contactRoutes: true,
       carryLoads: true,
       northHall,
@@ -381,7 +386,9 @@ export class Rounds {
   }
   // Attach before the initial snapshot. A command-only recording has no
   // optical feedback and can still be played by stepping the World alone.
-  observe(eyes: Pick<Eyes, 'arrange' | 'projections' | 'listen'>) {
+  observe(
+    eyes: Pick<Eyes, 'arrange' | 'projections' | 'listen'> & Partial<Pick<Eyes, 'peripheral'>>,
+  ) {
     const s = this.world.state
     if (this.sensors) throw Error('The listeners already have a camera')
     if (!s.responsive) return
@@ -508,6 +515,17 @@ export class Rounds {
         return
       mind.decide(world, p, picture)
     })
+    const sensors = this.sensors
+    if (world.state.avoidance && sensors?.peripheral)
+      for (const [i, p] of people.entries()) {
+        const reflex = minds[i].protection
+        if (
+          i !== this.guide &&
+          reflex.due(world.state.tick) &&
+          reflex.observe(p, sensors.peripheral(world.state, p))
+        )
+          attended = true
+      }
     const changed =
       !!revisions &&
       (attended ||

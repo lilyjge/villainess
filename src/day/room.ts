@@ -190,6 +190,7 @@ type DayScene = {
   contactRoutes?: boolean
   followHand?: boolean
   dynamics?: boolean
+  avoidance?: boolean
   northHall?: boolean
   bench?: boolean
   screens?: boolean
@@ -219,6 +220,7 @@ export function dayScene({
   contactRoutes,
   followHand,
   dynamics,
+  avoidance,
   northHall,
   bench,
   screens,
@@ -249,5 +251,6 @@ export function dayScene({
   if (contactRoutes) trial.setup.contactRoutes = true
   if (followHand) trial.setup.followHand = true
   if (dynamics) trial.setup.dynamics = true
+  if (avoidance) trial.setup.avoidance = true
   return trial
 }

@@ -1,4 +1,5 @@
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three'
+import { nearby } from './nearby.ts'
 import { silhouette, type Search } from './orient.ts'
 import type { Encounters } from './encounters.ts'
 import { Appearances, samples } from './appearance.ts'
@@ -28,6 +29,10 @@ export class Projections {
     return view ? spaceToStand(view, p, point, gap) : { gap }
   }
   private records = new Map<string, Map<number, Surface>>()
+  nearby(actor: string, frame: number, tick: number) {
+    const view = this.records.get(actor)?.get(frame)
+    if (view?.tick === tick) return nearby(view)
+  }
   private followers = new Map<string, Pursuit>()
   tracker(actor: string) {
     return this.followers.get(actor)

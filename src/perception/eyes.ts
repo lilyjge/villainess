@@ -201,6 +201,17 @@ export class Eyes {
     }
     view.record(id, frame, tick, camera, width, height, depth, this.sampleAt)
   }
+  // A low-latency local sample at the same angle and resolution.
+  // Reuse a current exposure if there is one. Extra depth reads never
+  // enter a follow track, conversation, appearance memory or aim lease.
+  peripheral(s: State, p: State['people'][number]) {
+    const seen = this.projections.nearby(p.id, s.tick, s.tick)
+    if (seen) return seen
+    this.render(s, p, 1)
+    const depth = new Projections()
+    this.surface(depth, p.id, s.tick, s.tick)
+    return depth.nearby(p.id, s.tick, s.tick)
+  }
   // Only a visible depth contour from the listener's own camera can
   // refine a coarse bearing. Keep the RGB samples in local optical memory.
   listen(s: State, p: State['people'][number], sector: Search) {

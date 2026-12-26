@@ -218,6 +218,7 @@ def setup(args):
         "gatherSleeves": True,
         "followHand": True,
         "dynamics": True,
+        "avoidance": True,
         "contactRoutes": True,
         "carryLoads": True,
     }

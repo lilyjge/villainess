@@ -1,4 +1,5 @@
 import type { Trial } from '../content/recordings.ts'
+import { Protection } from './protection.ts'
 import type { Eyes } from '../perception/eyes.ts'
 import { begin } from '../review.ts'
 import { moving } from '../world/rigid.ts'
@@ -143,6 +144,7 @@ export function openShared(
     body,
     seat,
     channel: run.channel(body.id),
+    protection: world.state.avoidance ? new Protection(109 + 113 * seat) : undefined,
     address: new Address(trial.profiles?.get(body.id)?.callWords, 109 + 113 * seat),
     gestures:
       gestureLooks && world.state.socialGaze === 'motion'
@@ -169,7 +171,12 @@ export function openShared(
     closed: false,
     settled: false,
   }))
-  for (const a of actors) a.visits?.sample(0, a.body, false)
+  for (const a of actors) {
+    a.visits?.sample(0, a.body, false)
+    const sight = a.channel.sight
+    if (sight)
+      a.protection?.observe(a.body, eyes.projections.nearby(a.body.id, sight.frame, sight.tick))
+  }
   if (retrace) for (const a of actors) a.channel.path = trails.get(a.body.id)
   const schedules = actors.map((a) => a.scheduler)
   type Actor = (typeof actors)[number]
@@ -403,12 +410,16 @@ export function openShared(
           if (event.kind === 'gap')
             actors.find((a) => a.body.id === event.actor)?.scheduler.progress()
         }
-      if (tracking || world.state.socialGaze) {
+      if (tracking || world.state.socialGaze || world.state.avoidance) {
         let moved = false
         for (const a of actors) {
           if (a.address.step(a.body, world.state)) moved = true
           const sight = a.channel.sight
           if (sight?.tick !== tick()) continue
+          if (
+            a.protection?.observe(a.body, eyes.projections.nearby(a.body.id, sight.frame, tick()))
+          )
+            moved = true
           a.facing?.observe(
             tick(),
             eyes.projections.facing(a.body.id, sight.frame, tick(), a.body.yaw + a.body.gaze.yaw),

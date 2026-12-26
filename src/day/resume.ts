@@ -33,6 +33,7 @@ export function localStart(cast: Person[], setting: Setting | undefined, current
   moment.gatherSleeves = true
   moment.followHand = true
   moment.dynamics = true
+  moment.avoidance = true
   if (!moment.momentum) {
     moment.momentum = true
     for (const p of moment.people) {
