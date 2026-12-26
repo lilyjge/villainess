@@ -104,6 +104,8 @@ class Show:
         if path.is_file():
             try:
                 self.usage = breakdown(read_calls(path), self.spec.targetTokens)
+                if all(r.routine for r in self.spec.residents):
+                    self.usage["model"] = "recorded"
             except sqlite3.OperationalError:
                 pass
         return {
@@ -171,6 +173,8 @@ def application(origin, token, root, *, scratch=None):
     @app.post(base + "start")
     async def start(spec: Launch):
         nonlocal current, worker
+        if spec.mode == "subscription" and all(r.routine for r in spec.residents):
+            raise HTTPException(422, "All roles are local")
         if scratch and spec.mode != "rehearsal":
             raise HTTPException(403, "Temporary sessions only accept rehearsals")
         if current and current.status in ("starting", "running"):

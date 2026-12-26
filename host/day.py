@@ -25,7 +25,7 @@ from .smoke import smoke
 from .social_cases import Script
 from .store import Store, compact
 from .trials import Playback
-from .usage import TOKEN_STOP, breakdown, budget_used, estimated, meter
+from .usage import SEAT, TOKEN_STOP, breakdown, budget_used, estimated, meter
 from .worker import worker
 
 
@@ -36,6 +36,7 @@ class Resident(BaseModel):
     goal: str = Field(min_length=1, max_length=900)
     startAt: str | None = Field(default=None, min_length=1, max_length=100)
     fabric: int | None = Field(default=None, ge=0, le=0xFFFFFF)
+    routine: bool | None = None
     familiar: list[Annotated[int, Field(ge=0, lt=5)]] | None = Field(default=None, max_length=5)
     knownPlaces: list[Annotated[str, Field(min_length=1, max_length=100)]] | None = Field(
         default=None, max_length=100
@@ -61,9 +62,47 @@ class DayStore(Store):
 
 class Day(Session):
     reason = None
+    local = None
+
+    def roles(self, residents):
+        self.seats = tuple(bool(p.get("routine")) for p in residents)
+        self.local = Rehearsal() if any(self.seats) else None
+
+    def script_for(self, key):
+        if self.local is not None:
+            match = SEAT.fullmatch(key[2])
+            if not match or int(match[1]) >= len(self.seats):
+                raise ValueError("Unrecognized decision route")
+            if self.seats[int(match[1])]:
+                return self.local
+        return self.script
+
+    def local_choice(self, key, packet):
+        # Keep this resident's complete evidence on disk for deterministic
+        # replay. A NULL attempt is an explicit local choice, never a bill.
+        if self.playback:
+            row = self.store.decision(key)
+            if row["input"] != packet or row["receipt"] is not None:
+                raise ValueError("Changed local evidence or decision source")
+            value = row["answer"]
+        else:
+            if self.store.stopped and self.store.stopped.is_set():
+                raise RuntimeError("Stopped by spectator")
+            value = {"choice": self.local.answer.get()}
+        checked = self.reply.model_validate(value)
+        checked.check(packet)
+        answer = checked.model_dump(mode="json")
+        if not self.playback:
+            self.store.db.execute(
+                "INSERT INTO decisions(trial,step,job,packet,answer,attempt) VALUES (?,?,?,?,?,NULL)",
+                (*key, compact(packet), compact(answer)),
+            )
+        return answer["choice"]
 
     async def ask(self, key, packet):
         try:
+            if self.local is not None and self.script_for(key) is self.local:
+                return self.local_choice(key, packet)
             return await super().ask(key, packet)
         except RuntimeError as error:
             message = str(error)
@@ -139,6 +178,8 @@ def setup(args):
         Resident.model_validate(person, extra="ignore").model_dump(exclude_none=True)
         for person in data[: args.people]
     ]
+    if getattr(args, "live", False) and all(p.get("routine") for p in cast):
+        raise ValueError("Every resident is local. Record a rehearsal or enable a model role.")
     scene = {
         "task": "day",
         "residents": cast,
@@ -348,6 +389,8 @@ class Recording:
             if step["result"]["status"] == "finished":
                 self.enrich(turn, store, step)
         self.data["usage"] = breakdown(store.receipts(), self.target)
+        if all(p.get("routine") for p in self.data["cast"]):
+            self.data["usage"]["model"] = "recorded"
         path = self.directory / "day.json"
         path.with_suffix(".tmp").write_text(compact(self.data))
         path.with_suffix(".tmp").replace(path)
@@ -367,13 +410,20 @@ async def play(
     with closing(store.db):
         if args.replay:
             config = store.trials()["day"]["shared"]
-            model = Playback(store)
+            model = Playback(
+                store, local_only=all(p.get("routine") for p in config["scene"]["residents"])
+            )
             script = None
         else:
             config = setup(args)
             store.target = config.get("targetTokens")
             store.db.execute("CREATE TABLE IF NOT EXISTS halt(decision INTEGER, reason TEXT)")
-            if store.receipts():
+            if (
+                store.receipts()
+                or store.db.execute(
+                    "SELECT 1 FROM decisions UNION ALL SELECT 1 FROM trials LIMIT 1"
+                ).fetchone()
+            ):
                 raise ValueError("Choose a fresh directory or use --replay")
             script = None if args.live else Rehearsal()
             if script:
@@ -396,6 +446,7 @@ async def play(
             tape = Recording(send, directory, config, publish)
             session = Day(model, tape.send, playback=args.replay, script=script)
             tape.session = session
+            session.roles(config["scene"]["residents"])
             configure(session, config)
             if config.get("memory"):
                 halt = store.db.execute("SELECT * FROM halt").fetchone()

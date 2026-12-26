@@ -1,5 +1,5 @@
 import { forecast } from './usage.ts'
-import type { Draft } from './setup.ts'
+import { routineCount, type Draft } from './setup.ts'
 import type { State } from '../world/types.ts'
 import type { Tape, Turn } from './tape.ts'
 
@@ -41,18 +41,41 @@ export function connect(
       seconds = number('seconds'),
       gap = number('interval'),
       cap = number('limit')
-    const { turns, calls, storage, lowK, highK, limited } = forecast(people, seconds, gap, cap)
+    const local = routineCount()
+    const { turns, calls, storage, lowK, highK, limited } = forecast(
+      people,
+      seconds,
+      gap,
+      cap,
+      local,
+    )
+    live.disabled = busy || people === local
+    if (local > 0 && people === local) {
+      estimate.textContent =
+        'All residents use local routines. Choose Record rehearsal for zero subscription calls. Allow about ' +
+        storage +
+        ' MB on disk while recording.'
+      return
+    }
     const requested = target.valueAsNumber
+    const roles = people - local
+    const group = local
+      ? roles +
+        ' model ' +
+        (roles === 1 ? 'role' : 'roles') +
+        ' and ' +
+        local +
+        ' local ' +
+        (local === 1 ? 'routine' : 'routines')
+      : people + ' ' + (people === 1 ? 'resident' : 'residents')
     estimate.textContent = [people, seconds, gap, cap].every(
       (n) => Number.isSafeInteger(n) && n > 0,
     )
       ? 'Up to ' +
         turns +
         ' decisions across ' +
-        people +
-        (requested >= 10
-          ? ' residents. Estimate before the target · '
-          : ' residents. Subscription estimate · ') +
+        group +
+        (requested >= 10 ? '. Estimate before the target · ' : '. Subscription estimate · ') +
         calls +
         ' calls, ' +
         lowK +
@@ -75,7 +98,8 @@ export function connect(
   function lock(on: boolean) {
     busy = on
     stop.hidden = !on
-    live.disabled = dry.disabled = on
+    dry.disabled = on
+    live.disabled = on || routineCount() === number('count')
   }
   async function post(path: string, data: object) {
     const r = await fetch(path, {

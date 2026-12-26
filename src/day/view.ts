@@ -259,6 +259,7 @@ async function start() {
         const b = document.createElement('button')
         const dot = document.createElement('b')
         dot.style.background = colors[i]
+        if (p.routine) b.title = p.role + ' · Local routine'
         b.append(dot, p.role)
         b.onclick = () => choose(i)
         return b
@@ -551,7 +552,11 @@ async function start() {
           : turn
             ? 'No saved view for this turn'
             : 'Awaiting first decision'
-      $('#current').textContent = replay?.tape.local ? 'Last recorded input' : 'Last decision'
+      $('#current').textContent = replay?.tape.local
+        ? 'Last recorded input'
+        : residents[seat].routine
+          ? 'Local routine'
+          : 'Last decision'
       $('#activity').textContent =
         turn?.thought || turn?.action?.action || turn?.speech?.text || 'No report'
       focus.replaceChildren()

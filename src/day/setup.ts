@@ -8,6 +8,7 @@ const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElem
 const which = el<HTMLSelectElement>('which')
 const fields = ['name', 'identity', 'aim'].map((id) => el<HTMLInputElement>(id))
 const count = el<HTMLInputElement>('count')
+const routine = el<HTMLInputElement>('routine')
 const startAt = el<HTMLSelectElement>('startAt')
 const fabric = el<HTMLInputElement>('fabric')
 const layoutFile = el<HTMLInputElement>('layoutFile')
@@ -58,6 +59,8 @@ export function edit(seat: number) {
   fields[0].value = p.role
   fields[1].value = p.identity
   fields[2].value = p.goal
+  routine.checked = p.routine === true
+  el('roleEffect').hidden = !routine.checked
   const others = draft.map((person, key) => ({ text: person.role, key })).filter((c) => c.key !== i)
   boxes('familiar', others, p.familiar, (values) => (p.familiar = values))
   const names = Object.keys(setting?.places ?? places)
@@ -81,6 +84,16 @@ fields.forEach(
     }),
 )
 which.onchange = () => edit(which.selectedIndex)
+export function routineCount() {
+  return draft.slice(0, count.valueAsNumber).filter((p) => p.routine).length
+}
+routine.oninput = () => {
+  const p = draft[which.selectedIndex]
+  if (routine.checked) p.routine = true
+  else delete p.routine
+  el('roleEffect').hidden = !routine.checked
+  count.dispatchEvent(new Event('input', { bubbles: true }))
+}
 startAt.onchange = () => {
   const p = draft[which.selectedIndex]
   if (startAt.value) p.startAt = startAt.value

@@ -22,6 +22,7 @@ export type Person = {
   knownPlaces?: string[]
   startAt?: string
   fabric?: number
+  routine?: boolean
 }
 
 function uniqueList<T>(a: T[], valid: (value: T) => boolean) {
@@ -30,13 +31,17 @@ function uniqueList<T>(a: T[], valid: (value: T) => boolean) {
 export function profiles(data: Person[], capacity = 5): Person[] {
   if (!Array.isArray(data) || data.length < 1 || data.length > capacity)
     throw Error('Expected one to ' + capacity + ' residents.')
-  return data.map(({ role, identity, goal, familiar, knownPlaces, startAt, fabric }) => {
+  return data.map(({ role, identity, goal, familiar, knownPlaces, startAt, fabric, routine }) => {
     if (
       [role, identity, goal].some((s) => typeof s !== 'string' || !s.trim() || s.length > 900) ||
       role.length > 50
     )
       throw Error('Expected a short role, background and goal.')
     const result: Person = { role, identity, goal }
+    if (routine !== undefined && routine !== null) {
+      if (typeof routine !== 'boolean') throw Error('Expected a local routine toggle.')
+      result.routine = routine
+    }
     if (startAt != null) {
       if (typeof startAt !== 'string' || !startAt.trim() || startAt.length > 100)
         throw Error('Expected a named starting place.')

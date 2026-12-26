@@ -128,6 +128,7 @@ class Encounter:
         packet = current.turn.packet()
         key = (self.name, current.turn.serial, f"seat-{seat}-call-{len(calls)}")
         prior = session.prior(key)
+        script = session.script_for(key)
         call = {"key": list(key), "start": clock.tick, "startMs": clock.ms, "order": self.stamp()}
         calls.append(call)
 
@@ -136,10 +137,10 @@ class Encounter:
                 choice = None if prior["unfinished"] else await session.ask(key, packet)
                 ms = prior["ms"]
             else:
-                if session.script:
-                    ms = session.script.prepare(key, packet)
+                if script:
+                    ms = script.prepare(key, packet)
                 choice = await session.ask(key, packet)
-                if not session.script:
+                if not script:
                     ms = elapsed(started)
             digest = session.audit(key, packet, choice, prior)
             if not prior:
@@ -151,7 +152,7 @@ class Encounter:
             call.update(ms=ms, digest=digest, toolMs=0)
             return ms, choice
 
-        clock.launch(seat, not (prior or session.script), invoke)
+        clock.launch(seat, not (prior or script), invoke)
 
     def read(self, seat, refresh=None):
         current = self.active[seat]
@@ -159,6 +160,7 @@ class Encounter:
         tick = self.clock.tick
         call = current.step["calls"][-1]
         key = tuple(call["key"])
+        script = session.script_for(key)
         saved = session.prior(key)["tool_ms"]
         if saved is None and session.playback:
             raise ValueError("Missing private read timing")
@@ -190,14 +192,14 @@ class Encounter:
             session.read(tool, current.turn, tick, refresh, key, self.name, ranked=ranked)
             delay = saved
             if delay is None:
-                delay = session.script.read_ms(key) if session.script else elapsed(started)
+                delay = script.read_ms(key) if script else elapsed(started)
                 session.store.db.execute(
                     "UPDATE rounds SET tool_ms=? WHERE trial=? AND step=? AND job=?", (delay, *key)
                 )
             call["toolMs"] = delay
             return delay, None
 
-        self.clock.launch(seat, saved is None and not session.script, invoke)
+        self.clock.launch(seat, saved is None and not script, invoke)
 
     def receive(self, seat, choice):
         now = self.clock.tick

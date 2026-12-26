@@ -105,7 +105,9 @@ def report(directory):
             """SELECT json_extract(summary, '$.shared.schedule.decisionTicks'),
                       json_extract(summary, '$.counts.draws'),
                       json_array_length(summary, '$.steps'),
-                      json_extract(summary, '$.shared.targetTokens')
+                      json_extract(summary, '$.shared.targetTokens'),
+                      (SELECT COUNT(*) FROM json_each(summary, '$.shared.scene.residents')
+                         WHERE json_extract(value, '$.routine') = 1)
                FROM trials WHERE trial = 'day'"""
         ).fetchone()
         halted = db.execute(
@@ -123,8 +125,12 @@ def report(directory):
         "archive": size(directory / "archives/day.json"),
         "history": sum(size(p) for p in (directory / "private").glob("day-*.sqlite3")),
     }
-    ticks, views, turns, target = metrics or (None, None, None, None)
+    ticks, views, turns, target, local = metrics or (None, None, None, None, 0)
     stats = breakdown(calls, target)
+    if local:
+        stats["routineSeats"] = local
+        if not calls:
+            stats["model"] = "recorded"
     seconds = ticks / 60 if ticks else None
     normalized = None
     if seconds and not stopped and stats["model"] != "recorded":
@@ -148,6 +154,8 @@ def lines(stats):
         if simulated
         else "Subscription receipts · " + (stats["model"] or "no calls")
     )
+    if stats.get("routineSeats"):
+        yield f"Local routines · {stats['routineSeats']} residents outside the request count"
     if stats.get("targetTokens"):
         yield (
             f"Token target {stats['targetTokens']:,} · {stats['tokens']:,} reported · "

@@ -26,17 +26,24 @@ def entry(root: Path, name: str):
                 SELECT json_extract(summary, '$.shared.scene.residents[0].role'),
                        json_array_length(summary, '$.shared.scene.residents'),
                        json_extract(summary, '$.shared.scene.setting.title'),
-                       json_extract(summary, '$.shared.schedule.decisionTicks')
+                       json_extract(summary, '$.shared.schedule.decisionTicks'),
+                       (SELECT COUNT(*) FROM json_each(summary, '$.shared.scene.residents')
+                         WHERE json_extract(value,'$.routine') = 1)
                 FROM trials WHERE trial='day'
             """).fetchone()
             if not row:
                 return None
-            role, people, title, ticks = row
+            role, people, title, ticks, routines = row
             when, model, attempts, tokens = db.execute("""
                 SELECT min(started), min(model), count(*),
                        sum(json_extract(usage, '$.total_tokens'))
                 FROM attempts
             """).fetchone()
+            if not attempts and routines == people and people:
+                when = db.execute(
+                    "SELECT datetime(?, 'unixepoch')", (ledger.stat().st_mtime,)
+                ).fetchone()[0]
+                model = "recorded"
     except (sqlite3.Error, OSError, ValueError):
         return None
     if not (

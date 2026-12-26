@@ -89,6 +89,10 @@ class Session:
                 "INSERT OR IGNORE INTO rankings VALUES (?,?,?,?,?)", (*where, digest, compact(refs))
             )
 
+    def script_for(self, key):
+        """A fixed controller supplies its own wait instead of a measured service delay."""
+        return self.script
+
     def prior(self, key):
         db = self.store.db
         prior = db.execute(

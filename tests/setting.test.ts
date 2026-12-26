@@ -82,6 +82,8 @@ test('a start and tint override only physical placement, even in an unfamiliar r
   assert.equal(layout.stations[0].x, 13)
   assert.equal(layout.stations[0].fabric, undefined)
   assert.equal(profiles(people)[0].startAt, undefined)
+  assert.equal(profiles([{ ...draft[0], routine: true }])[0].routine, true)
+  assert.throws(() => profiles([{ ...draft[0], routine: 'true' }]))
   for (const place of ['toString', 'Nowhere']) {
     assert.throws(
       () => populate(layout, [{ ...draft[0], startAt: place }]),

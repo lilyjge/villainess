@@ -223,9 +223,15 @@ async def play(model, send, trial, checks):
 class Playback:
     """Only stored replies. A missing or changed input always stops replay."""
 
-    def __init__(self, store):
+    def __init__(self, store, *, local_only=False):
         self.store = store
-        models = {r["model"] for r in store.receipts() if r["status"] == "ok"}
+        receipts = store.receipts()
+        if local_only:
+            if receipts:
+                raise ValueError("Unexpected service receipts in a local-only replay")
+            self.name = "recorded"
+            return
+        models = {r["model"] for r in receipts if r["status"] == "ok"}
         if len(models) != 1:
             raise ValueError("Expected one recorded decision model")
         self.name = models.pop()

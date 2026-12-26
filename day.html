@@ -274,6 +274,13 @@
               >Personal background<textarea required id="identity" maxlength="900"></textarea>
             </label>
             <label>Private goal<textarea required id="aim" maxlength="900"></textarea></label>
+            <label id="localRole"
+              ><input type="checkbox" id="routine" />Keep this resident on a local routine</label
+            >
+            <p id="roleEffect" hidden>
+              Follows familiar routes and reacts to sounds. The role’s private input stays here.
+              Other agents can still see and hear them.
+            </p>
             <details id="placement">
               <summary>Starting place and robe</summary>
               <label>Start at<select id="startAt"></select></label>

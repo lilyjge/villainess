@@ -533,6 +533,17 @@ code {
 #launch input {
   font-size: 14px;
 }
+#localRole {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+  cursor: pointer;
+}
+#routine {
+  margin: 0;
+  accent-color: var(--gold);
+}
 #targetRow label {
   width: auto;
   flex: 1;
