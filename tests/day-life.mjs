@@ -30,7 +30,9 @@ await visualWorker(async (page) => {
       const { Eyes } = await import('/src/perception/eyes.ts')
       const { loadModel } = await import('/src/motion/rig.ts')
       const { hz } = await import('/src/core/gait.ts')
-      const { distance, clearance } = await import('/src/core/plan.ts')
+      const { audience } = await import('/src/day/audience.ts')
+      const { entries } = await import('/src/day/journal.ts')
+      const { angle, distance, clearance } = await import('/src/core/plan.ts')
       const eyes = new Eyes((await loadModel('/models/consort-day.glb')).scene)
       const run = new Rounds(cast, seed),
         world = run.world
@@ -126,6 +128,29 @@ await visualWorker(async (page) => {
       const replay = new Replay(JSON.parse(json))
       for (const [tick, expected] of samples.reverse())
         if (JSON.stringify(replay.at(tick)) !== expected) throw Error('Mismatch at ' + tick)
+      // A spectator's measurement only. No listener position or
+      // audibility label is available to the speaker at decision time.
+      const speech = { nearAhead: 0, wholeLineAudible: 0, recentRepeats: 0 }
+      const previousLine = new Map()
+      for (const line of entries(tape)) {
+        if (line.kind === 'contact') continue
+        const { words, tick, seat } = line
+        const people = replay.at(tick).people
+        const p = people[seat]
+        const key = seat + ' ' + words
+        if (tick - previousLine.get(key) < 90 * hz) speech.recentRepeats++
+        previousLine.set(key, tick)
+        if (
+          people.some(
+            (q) =>
+              p !== q &&
+              distance(p, q) < 3.5 &&
+              Math.abs(angle(Math.atan2(q.x - p.x, q.z - p.z) - p.yaw - p.gaze.yaw)) < 0.75,
+          )
+        )
+          speech.nearAhead++
+        if (audience(tape, line)?.some((v) => v.sound === 'words')) speech.wholeLineAudible++
+      }
       for (const data of metrics) {
         for (const key of ['moving', 'blocked', 'seated']) data[key] = +(data[key] / hz).toFixed(2)
         data.metres = +data.metres.toFixed(1)
@@ -140,6 +165,7 @@ await visualWorker(async (page) => {
           seed,
           pictures,
           lines: tape.turns.length,
+          speech,
           ticks: replay.end,
           frames: tape.frames.length,
           matched: samples.length,

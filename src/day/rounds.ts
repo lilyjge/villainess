@@ -1,8 +1,9 @@
 import { distance } from '../core/plan.ts'
 import { hear } from '../perception/sensors.ts'
 import type { Sound } from '../perception/evidence.ts'
-import type { Body, Command, Event } from '../world/types.ts'
+import type { Body, Command, Event, XYZ } from '../world/types.ts'
 import { Address } from '../agent/address.ts'
+import { Remarks } from '../agent/remarks.ts'
 import { Greeting } from '../agent/greeting.ts'
 import { PassingLook } from '../agent/passing-look.ts'
 import { SilentLook } from '../agent/silent-look.ts'
@@ -35,6 +36,7 @@ export class Habit {
   private next = 0
   private stops: string[] = []
   private lastSpoke = -1800
+  private remarks: Remarks
   private respond?: Sound
   private acknowledge?: number
   private lastSignal = -600
@@ -53,6 +55,7 @@ export class Habit {
   choice?: ReturnType<Visits['choose']>
   constructor(person: Routine, seed: number, profile: Profile) {
     this.seed = seed
+    this.remarks = new Remarks(person.words)
     this.address = new Address(profile.callWords, seed)
     this.response = new ListeningPause(seed)
     this.greeting = new Greeting(seed)
@@ -99,9 +102,15 @@ export class Habit {
     if (sound.words || (!this.respond && sound.sound === 'step' && this.random() < 0.17))
       this.respond = sound
   }
-  decide(world: World, p: Body, visual = false) {
+  decide(world: World, p: Body, picture?: () => XYZ | undefined) {
+    const visual = !!picture
     const { tick } = world.state
     const issue = (...actions: Command[]) => world.enqueue(p.id, ...actions)
+    const remark = (text: string) => {
+      this.lastSpoke = tick
+      world.express(p.id, { smile: 0.13, lift: 0.16, knit: 0, widen: 0.23, holdSeconds: 0.55 })
+      issue({ action: 'speak', voice: { volume: 'normal', text }, ticks: 92 })
+    }
     const carrying = held(world.state, p, 'right')
     const job = this.jobClosed ? undefined : this.person.delivery
     if (this.acknowledge !== undefined && tick >= this.acknowledge) {
@@ -114,6 +123,17 @@ export class Habit {
         world.gesture(p.id, { axis: 'pitch', degrees: 6 + (this.seed % 5), cycles: 1 })
       )
         this.lastSignal = tick
+    }
+    if (picture && this.remarks.looking) {
+      const line = this.remarks.attend(tick, p, picture)
+      if (!p.active && !p.queue.length && !p.glance?.called) {
+        if (line) {
+          world.fixate(p.id, line.point, 54)
+          remark(line.text)
+        }
+        issue(look())
+        return
+      }
     }
     if (p.active || p.queue.length || tick < this.next || p.glance?.called) return
     const voice = this.respond
@@ -130,15 +150,11 @@ export class Habit {
         this.lastSpoke = tick
         world.express(p.id, { smile: 0.45, lift: 0.05, knit: 0, widen: 0, holdSeconds: 1.36 })
         issue({ action: 'bow', lowerEyes: this.random() < 0.7 })
+      } else if (visual && !voice.words && this.person.words?.length) {
+        if (this.remarks.consider(tick, this.random())) return
       } else if (!voice.words && this.person.words?.length && this.random() < 0.48) {
-        this.lastSpoke = tick
-        world.express(p.id, { smile: 0.13, lift: 0.16, knit: 0, widen: 0.23, holdSeconds: 0.55 })
-        const text = this.person.words[Math.floor(this.random() * this.person.words.length)]
-        issue({
-          action: 'speak',
-          voice: { volume: 'normal', text },
-          ticks: 92,
-        })
+        // Preserve the graphics-free choreography when no camera is attached.
+        remark(this.person.words[Math.floor(this.random() * this.person.words.length)])
       }
       issue(look())
       return
@@ -225,6 +241,7 @@ export class Habit {
   takingOver() {
     // Retain recent sounds, known places and the remaining personal circuit.
     // A greeting heard while the body is occupied must not replay on handback.
+    this.remarks.clear()
     this.acknowledge = undefined
     this.respond = undefined
     this.response.clear()
@@ -239,6 +256,7 @@ export class Habit {
   }
   effect(e: Event) {
     this.visits.effect(e)
+    if (e.kind === 'voice') this.remarks.remember(e.voice.text, e.tick)
     if (e.kind === 'transfer' && 'at' in e.to) this.jobClosed = true
     if (e.kind === 'fail' && e.why !== 'blocked path') {
       this.activity = 'Reconsidering'
@@ -337,6 +355,7 @@ export class Rounds {
         minds[i].visits.sample(world.state.tick, p, p.active?.command.action === 'walk')
       if (i === this.guide) return
       const mind = minds[i]
+      let picture: (() => XYZ | undefined) | undefined
       if (this.sensors) {
         const sensors = this.sensors
         const { tick } = world.state
@@ -359,6 +378,10 @@ export class Rounds {
           seen = true
           return sensors.listen(world.state, p, { heading, side: 0, headroom: true })
         }
+        picture = () =>
+          seen
+            ? sensors.projections.orient(p.id, tick, tick, { heading, side: 0, headroom: true })
+            : scan()
         if (
           (seen ||
             (!mind.response.hearing &&
@@ -419,7 +442,7 @@ export class Rounds {
         world.resume(p.id)
       )
         return
-      mind.decide(world, p, !!this.sensors)
+      mind.decide(world, p, picture)
     })
     const changed =
       !!revisions &&

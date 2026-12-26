@@ -34,6 +34,7 @@ for (const file of [
   'brief-motion',
   'front',
   'greeting',
+  'remarks',
   'silent-look',
   'offer',
   'cargo',
