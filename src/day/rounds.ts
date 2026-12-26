@@ -3,6 +3,7 @@ import { hear } from '../perception/sensors.ts'
 import type { Sound } from '../perception/evidence.ts'
 import type { Body, Command, Event } from '../world/types.ts'
 import { Address } from '../agent/address.ts'
+import { Greeting } from '../agent/greeting.ts'
 import { PassingLook } from '../agent/passing-look.ts'
 import { SilentLook } from '../agent/silent-look.ts'
 import { JointLook } from '../agent/joint-look.ts'
@@ -44,6 +45,7 @@ export class Habit {
   readonly address: Address
   readonly listening = new Listening()
   readonly response: ListeningPause
+  readonly greeting: Greeting
   readonly looking: PassingLook
   readonly gestures: JointLook
   readonly silent: SilentLook
@@ -53,6 +55,7 @@ export class Habit {
     this.seed = seed
     this.address = new Address(profile.callWords, seed)
     this.response = new ListeningPause(seed)
+    this.greeting = new Greeting(seed)
     this.looking = new PassingLook(seed)
     this.gestures = new JointLook(seed)
     this.silent = new SilentLook(seed)
@@ -228,6 +231,7 @@ export class Habit {
     this.address.clear()
     this.gestures.clear()
     this.silent.clear()
+    this.greeting.clear()
     this.looking.clear()
     this.choice = undefined
     this.destination = ''
@@ -338,10 +342,15 @@ export class Rounds {
         if (mind.address.step(p, world.state)) attended = true
         let seen = false
         if (
-          mind.response.step(world, p, (sector) => {
-            seen = true
-            return sensors.listen(world.state, p, sector)
-          })
+          mind.response.step(
+            world,
+            p,
+            (sector) => {
+              seen = true
+              return sensors.listen(world.state, p, sector)
+            },
+            mind.greeting.active,
+          )
         )
           attended = true
         const heading = p.yaw + p.gaze.yaw
@@ -364,7 +373,18 @@ export class Rounds {
           )
         )
           attended = true
-        if (mind.response.active) return
+        if (mind.response.active) {
+          if (mind.greeting.active) mind.greeting.clear()
+          return
+        }
+        if (
+          mind.greeting.step(world, p, mind.looking.due(tick), mind.response.hearing, () => {
+            if (!seen) scan()
+            return sensors.projections.facing(p.id, tick, tick, heading)
+          })
+        )
+          attended = true
+        if (mind.greeting.active) return
         if (
           !mind.response.hearing &&
           mind.silent.step(
@@ -382,12 +402,21 @@ export class Rounds {
         if (
           !mind.response.hearing &&
           mind.looking.due(tick) &&
-          mind.looking.observe(p, tick, (sector) => this.sensors!.listen(world.state, p, sector))
+          mind.looking.observe(p, tick, (sector) =>
+            seen
+              ? sensors.projections.orient(p.id, tick, tick, sector)
+              : sensors.listen(world.state, p, sector),
+          )
         )
           attended = true
       }
       // A saved local pause can outlive the listener who initiated it.
-      if (p.paused?.reason === 'listening' && !p.active && !p.queue.length && world.resume(p.id))
+      if (
+        (p.paused?.reason === 'listening' || p.paused?.reason === 'greeting') &&
+        !p.active &&
+        !p.queue.length &&
+        world.resume(p.id)
+      )
         return
       mind.decide(world, p, !!this.sensors)
     })

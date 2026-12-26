@@ -33,6 +33,7 @@ for (const file of [
   'gesture',
   'brief-motion',
   'front',
+  'greeting',
   'silent-look',
   'offer',
   'cargo',

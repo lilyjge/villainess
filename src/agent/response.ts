@@ -57,7 +57,7 @@ export class ListeningPause {
   // The controller can call this between long decisions. Deliberate
   // gestures and hand work retain priority. Only the local routine uses
   // this policy. A model or player remains free to ignore or interrupt.
-  step(world: World, p: Body, sample: (sector: Sector) => XYZ | undefined) {
+  step(world: World, p: Body, sample: (sector: Sector) => XYZ | undefined, greeting = false) {
     const { tick } = world.state
     const turn = this.turn
     if (!turn) return false
@@ -82,12 +82,14 @@ export class ListeningPause {
       this.clear()
       return false
     }
+    // Hearing speech during a visual greeting can extend that same stop.
+    // The saved walk stays intact until the listener is ready to move.
+    const carry = greeting && p.paused?.reason === 'greeting' && !p.active && !p.queue.length
     if (
       !ongoing &&
       (p.recovery ||
         p.bend ||
-        p.fixation ||
-        p.paused ||
+        (!carry && (p.fixation || p.paused)) ||
         p.utterance ||
         p.gaze.pitch > 0.53 ||
         (p.active && !['wait', 'walk'].includes(p.active.command.action)))
@@ -120,7 +122,7 @@ export class ListeningPause {
       point,
       nodded: false,
       from: { ...(p.glance?.from ?? p.gaze) },
-      resume: world.interrupt(id, 'listening'),
+      resume: carry || world.interrupt(id, 'listening'),
     })
     interaction.seen = this.glimpse.tick
     interaction.point = point

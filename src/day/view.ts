@@ -745,12 +745,17 @@ async function start() {
       const mind = rounds!.minds[seat]
       $('#activity').textContent = mind.response.active
         ? 'Listening nearby'
-        : mind.choice &&
-            mind.destination === mind.choice.place &&
-            body.active?.command.action === 'walk'
-          ? route(mind.choice.reason, mind.choice.place)
-          : mind.activity || 'At rest'
+        : mind.greeting.active
+          ? body.paused?.reason === 'greeting'
+            ? 'Pausing to greet'
+            : 'Looking up in passing'
+          : mind.choice &&
+              mind.destination === mind.choice.place &&
+              body.active?.command.action === 'walk'
+            ? route(mind.choice.reason, mind.choice.place)
+            : mind.activity || 'At rest'
       rememberMotion(mind.silent.recent(now))
+      rememberFacing(mind.greeting.facing.recent(now))
       rememberStops(mind.visits.recent(now))
       $('#earlier').textContent = 'Overheard'
       notes.replaceChildren()

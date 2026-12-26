@@ -233,6 +233,14 @@ A new day can include one dated `personal.briefMotion` with the pattern, approxi
 - `node tests/day-glimpse-rate.mjs DIRECTORY...` re-rendered 4,760 views along two recorded camera paths. They predate voluntary head gestures. No directional report appeared, including in the comparisons hiding the other people.
 - `.venv/bin/python -B -m tests.brief_motion_replay` uses identical speech. At 1.3 and 2.4 m a witness's next decision at tick 180 distinguished the movements at ticks 40 and 50. No extra opening was needed. A screen made both complete input sequences identical. `node tests/day-silent-look.mjs` covers a silent exchange, losing the view before answering, switching control and reverse playback.
 
+### Acknowledging someone in passing
+
+In [a mobile eye-tracking study](https://pmc.ncbi.nlm.nih.gov/articles/PMC7545070/), walkers looked more at people whose behaviour suggested an interaction. We use this distinction to vary [local routines](../src/agent/greeting.ts) when someone approaches. A walker may glance toward any passing outline. Two compatible front views can hold attention for longer. If the patch seems stationary, the walker may stop for up to about two seconds. A new sighting after turning can prompt a nod or a small brow movement. This assigns no identity, obligation or shared goal. Players and reasoning models retain control of their gestures.
+
+Hearing a clear voice can preempt the greeting before a word is fully heard. If the walker has already stopped, a conversation can continue through that same pause. Losing the patch, handing over the role or finishing the exchange releases the routine. The walking destination survives a greeting. A player taking over can cancel it.
+
+Run `node tests/day-greeting.mjs` and `node tests/day-response.mjs`. In the second room the walker paused at tick 20, nodded at 40, resumed at 127 and arrived at 199. With speech starting during that same pause she listened, nodded at 121, resumed at 192 and arrived at 264. Turning the other person sideways or away prevented the stop. Behind the screen, changing sides preserved the walker's poses and all first-person exposures. Inserting a screen just after the stop prevented the nod. All eighteen walks matched their local recordings after seeking backward.
+
 ## Deliberate inspection
 
 With the current day schedule, `observe` uses one of the existing private reads to request the next exposure at 896 × 560. The ordinary 448 × 280 camera retains its timing, position, field of view and occluders. The second exposure has its own time and depth map. Only its picture can guide a subsequent aim on this turn. The [change detector](../src/perception/flow.ts) compares luminance at the common coarser spacing and samples depth from each original resolution. Other people keep their own schedules.
