@@ -12,6 +12,7 @@ export type Window = {
   intervalTicks?: number
   horizon?: number
   openingOnly?: boolean
+  detailOnRequest?: boolean
   approach?: boolean
   coordinated?: boolean
   slide?: boolean
@@ -24,7 +25,7 @@ type Answer = Parameters<Scheduler['finish']>[1]
 // stopping at every earlier dispatch or exposure, even on a long replay jump.
 // Only the packet and the actor's activity belong in a reasoning turn.
 export function openShared(
-  eyes: Pick<Eyes, 'arrange' | 'read' | 'projections'>,
+  eyes: Pick<Eyes, 'arrange' | 'read' | 'projections'> & Partial<Pick<Eyes, 'detailed'>>,
   trial: Trial,
   {
     turns,
@@ -32,6 +33,7 @@ export function openShared(
     intervalTicks = 0,
     horizon = 0,
     openingOnly = false,
+    detailOnRequest = false,
     approach = false,
     coordinated = false,
     slide = false,
@@ -46,6 +48,8 @@ export function openShared(
     horizon < 0
   )
     throw Error('Invalid shared study window')
+  if (detailOnRequest && !eyes.detailed) throw Error('Missing detailed camera')
+  const requested = new Map<string, number>()
   const samples: PrivateSample[][] = turns.map(() => [])
   // A later private search can attach a frame that never triggered attention.
   // Keep its pose available for independent visibility checks after the trial.
@@ -56,7 +60,9 @@ export function openShared(
     (s, p, n) => {
       if (poses.at(-1)?.tick !== s.tick) poses.push(structuredClone(s))
       const start = performance.now()
-      const view = eyes.read(s, p, n)
+      const detailed = requested.get(p.id) === s.tick
+      if (detailed) requested.delete(p.id)
+      const view = detailed ? eyes.detailed!(s, p, n) : eyes.read(s, p, n)
       renderMs += performance.now() - start
       return view
     },
@@ -72,6 +78,7 @@ export function openShared(
     scheduler: new Scheduler(run, eyes.projections, body.id, {
       policy: 'deliberate',
       coordinated,
+      detailOnRequest,
       images: 2 * turns[seat],
     }),
     route: null as Route | null,
@@ -154,6 +161,7 @@ export function openShared(
   function observe(route: Route) {
     const a = pending(route)
     a.exposure = tick() + a.channel.sensors.untilNextView(tick())
+    if (detailOnRequest) requested.set(a.body.id, a.exposure)
     return a.exposure
   }
 

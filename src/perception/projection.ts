@@ -12,12 +12,12 @@ export class Projections {
   private records = new Map<string, Map<number, Surface>>()
   private leases = new Map<string, Set<number>>()
 
-  change(actor: string, a: Sight, b: Sight, ignoreWithin = 0) {
+  change(actor: string, a: Sight, b: Sight, ignoreWithin = 0, mixedDetail = false) {
     const views = this.records.get(actor)
     const previous = views?.get(a.frame),
       current = views?.get(b.frame)
     if (!previous || !current || previous.tick !== a.tick || current.tick !== b.tick) return null
-    return flow(a, b, previous, current, ignoreWithin)
+    return flow(a, b, previous, current, ignoreWithin, mixedDetail)
   }
 
   // A request owns its exact visible surfaces until resolution. This does

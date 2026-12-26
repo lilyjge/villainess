@@ -52,7 +52,11 @@ class Control(Script):
             assert not packet["beliefs"] and not packet["mayRevise"]
             statement = {1: "I saw it.", 2: "I guessed."}.get(serial)
         elif serial == 1:
+            if not packet["reads"]:
+                return 150, {"read": {"observe": True}}
             view = packet["images"][-1]
+            assert (view["width"], view["height"]) == (896, 560)
+            assert [t["frame"] for t in packet["targets"]] == [view["frame"]]
             direction = side(view)
             if direction:
                 belief = guess(
@@ -96,7 +100,7 @@ async def trial(root, hidden, offset):
         people=2,
         turns=6,
         seconds=11,
-        limit=12,
+        limit=13,
         speed=1,
         interval=2,
     )
@@ -108,6 +112,8 @@ async def trial(root, hidden, offset):
     answers = [t for t in before["turns"] if t["seat"] == 0]
     assert all(t["result"]["status"] == "finished" for t in before["turns"])
     assert {w.get("words") for t in answers for w in t["dialogue"]} >= {"I saw it.", "I guessed."}
+    assert answers[0]["image"]["width"] == 896
+    assert all(t["image"]["width"] == 448 for t in before["turns"] if t != answers[0])
     beliefs = [t["belief"] for t in answers if t.get("belief")]
     if hidden:
         assert not beliefs

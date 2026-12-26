@@ -182,6 +182,7 @@ def setup(args):
         "speed": args.speed,
         "schedule": {
             "openingOnly": True,
+            "detailOnRequest": True,
             "approach": True,
             "coordinated": True,
             "movingScreens": True,
@@ -341,6 +342,11 @@ async def play(args, publish=None, stopped=None, compare_opening=None):
             if config["scene"].get("timedOffers"):
                 session.reply = ExchangeChoice
                 session.instructions += HANDOVERS
+            if config["schedule"].get("detailOnRequest"):
+                session.instructions += """
+The observe read gives a fresh, sharper view from your eyes. Time passes and the
+new image replaces the old aim. Use it sparingly for small details.
+"""
             if config["schedule"].get("movingScreens"):
                 session.instructions += """
 Open and close can move a sliding panel. Aim at a reachable patch of its face.

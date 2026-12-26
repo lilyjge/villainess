@@ -18,6 +18,7 @@ export type Schedule = {
   legacyCourt?: boolean
   coordinated?: boolean
   watchStart?: boolean
+  detailOnRequest?: boolean
   images: number
 }
 export type Dispatch = { serial: number; packet: Packet }
@@ -55,7 +56,7 @@ export class Scheduler {
     this.watch = new Watch(
       start.self,
       channel.sight,
-      (a, b, ignoreWithin) => depth.change(id, a, b, ignoreWithin),
+      (a, b, ignoreWithin) => depth.change(id, a, b, ignoreWithin, schedule.detailOnRequest),
       schedule.watchStart,
     )
     channel.attention = this.watch
