@@ -16,7 +16,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from .character import Session
 from .cognition import GUIDANCE, SituatedTurn
 from .court import finish
-from .locomotion import SLIDING, WALKING, CourtChoice, PhysicalChoice, WalkChoice
+from .locomotion import (
+    POINTING,
+    SLIDING,
+    WALKING,
+    CourtChoice,
+    GestureChoice,
+    PhysicalChoice,
+    WalkChoice,
+)
 from .mind import PERSON, Turn
 from .model import Model
 from .shared import run
@@ -158,6 +166,7 @@ def setup(args):
             "approach": True,
             "coordinated": True,
             "slide": True,
+            "pointing": True,
             "turns": [args.turns] * len(cast),
             "intervalTicks": round(args.interval * 60),
             "decisionTicks": 60 * args.seconds,
@@ -318,6 +327,9 @@ async def play(args, publish=None, stopped=None, compare_opening=None):
             if config["schedule"].get("slide"):
                 session.reply = PhysicalChoice
                 session.instructions += SLIDING
+            if config["schedule"].get("pointing"):
+                session.reply = GestureChoice
+                session.instructions += POINTING
             if config["schedule"].get("coordinated"):
                 session.instructions += """
 A deliberate look during walking, waiting, a gesture or hand motion lets that action

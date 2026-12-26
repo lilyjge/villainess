@@ -76,7 +76,7 @@ export type Command =
   | { action: 'walk'; to: Point; facing?: number; pitch?: number }
   | { action: 'turn'; yaw: number }
   | { action: 'look'; gaze: Gaze }
-  | { action: 'point'; hand: Hand; ticks: number }
+  | { action: 'point'; hand: Hand; ticks: number; toward?: XYZ }
   | { action: 'bow'; lowerEyes: boolean }
   | { action: 'speak'; voice: Voice; ticks: number }
   | { action: 'wait'; ticks: number }
@@ -90,6 +90,7 @@ export type Active = {
   blocked: number
   hinge?: number
   slide?: { item: string; origin: XYZ; progress: number }
+  indication?: XYZ // position of the extended index finger
   grip?: XYZ
   contactAt?: XYZ // hand position after a contacted surface moved
 }

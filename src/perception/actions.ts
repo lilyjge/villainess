@@ -12,9 +12,11 @@ export type HandRequest = { hand: Hand } & (
 )
 export type Request =
   | (HandRequest & Aim)
+  | { action: 'point'; hand: Hand; ticks: number }
+  | ({ action: 'point'; hand: Hand; ticks: number } & Aim)
   | ({ action: 'walk' | 'look' } & Aim)
   | { action: 'approach'; frame: number; uv: UV; shortOf: number }
-  | Exclude<Command, Manipulation | { action: 'walk' | 'unsupported' }>
+  | Exclude<Command, Manipulation | { action: 'walk' | 'unsupported' | 'point' }>
 
 // Bind an actor once. No world-space hit, borrowed frame, object identifier,
 // action result or physics failure is returned to the requester.
@@ -62,6 +64,8 @@ export function controls(run: Run, depth: Projections, id: string) {
       }
       if (request.action === 'walk') return { action: 'walk', to: { x, z } }
       if (request.action === 'look') return { action: 'look', gaze: bearingTo(p, point) }
+      if (request.action === 'point')
+        return { action: 'point', hand: request.hand, ticks: request.ticks, toward: point }
       if (request.action === 'slide') {
         if (
           !Array.isArray(request.shift) ||
@@ -81,10 +85,11 @@ export function controls(run: Run, depth: Projections, id: string) {
       return null
     }
     switch (request.action) {
+      case 'point':
+        return { action: 'point', hand: request.hand, ticks: request.ticks }
       case 'look':
       case 'turn':
       case 'wait':
-      case 'point':
       case 'speak':
       case 'bow':
         return request
@@ -107,6 +112,8 @@ export function controls(run: Run, depth: Projections, id: string) {
       }
       const command = resolve(request)
       if (!command || !world.enqueue(id, command)) return false
+      if (command.action === 'point' && command.toward)
+        world.fixate(id, command.toward, command.ticks)
       if ('at' in command) world.fixate(id, command.at, contactTick + 16)
       return true
     },

@@ -15,6 +15,7 @@ type Act =
   | { action: 'turn'; degrees: number }
   | { action: 'look'; yaw: number; pitch: number }
   | { action: 'point'; hand: Hand }
+  | { action: 'point'; hand: Hand; frame: number; pointAt: UV }
   | { action: 'bow'; lowerEyes: boolean }
   | { action: 'wait' | 'speak' | 'resume' | 'discard' | 'continue' }
   | { action: 'try'; capability: string }
@@ -66,6 +67,8 @@ const radians = (degrees: number) => (degrees * Math.PI) / 180
 function translate(a: Act, packet: Packet, yaw: number, speech: Voice | null): Request | null {
   if ('frame' in a) {
     if (!packet.targets.some((i) => a.frame === i.frame)) return null
+    if (a.action === 'point')
+      return { action: 'point', hand: a.hand, frame: a.frame, uv: a.pointAt, ticks: 96 }
     const point = { frame: a.frame, uv: a.uv }
     if (a.action === 'approach') return { action: a.action, ...point, shortOf: a.shortOf }
     if (a.action === 'slide') return { action: a.action, ...point, hand: a.hand, shift: a.shift }

@@ -10,7 +10,7 @@ import {
   supported,
 } from './geometry.ts'
 import { moveSlide } from './slide.ts'
-import { contact, moveLid } from './contact.ts'
+import { contact, indicate, moveLid } from './contact.ts'
 import { articulate, notice, orient, speechTicks } from './acoustics.ts'
 import { contactTick, exchangeTicks, hz, releaseTicks, slideLimit } from './types.ts'
 import type {
@@ -48,7 +48,11 @@ function validate(cmd: Command) {
     case 'look':
       return !!cmd.gaze && Number.isFinite(cmd.gaze.yaw) && Number.isFinite(cmd.gaze.pitch)
     case 'point':
-      return !!cmd.ticks && !!cmd.hand
+      return (
+        !!cmd.ticks &&
+        !!cmd.hand &&
+        (cmd.toward === undefined || (validPoint(cmd.toward) && Number.isFinite(cmd.toward.y)))
+      )
     case 'bow':
       return typeof cmd.lowerEyes === 'boolean'
     case 'wait':
@@ -381,6 +385,10 @@ export class World {
     const path = command.action === 'walk' ? this.nav.route(p, command.to) : []
     if (!path) return this.fail(p, 'blocked path')
     p.active = { command, start: this.state.tick - 1, committed: false, path, blocked: 0 }
+    if (command.action === 'point' && command.toward) {
+      const why = indicate(this.state, p, command.hand, command.toward)
+      if (why) return this.fail(p, why)
+    }
     if (command.action === 'speak') {
       this.say(p.id, command.voice)
       p.active.committed = true

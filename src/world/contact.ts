@@ -52,7 +52,11 @@ function transfer(body: Body, item: Item, to: Location, emit: Emit) {
   }
 }
 
-export function approach(s: State, body: Body, cmd: Manipulation): Failure | null {
+export function approach(
+  s: State,
+  body: Body,
+  cmd: Pick<Manipulation, 'at' | 'hand'>,
+): Failure | null {
   const { hand, at } = cmd
   const shoulder = inFront(body, hand === 'left' ? 0.123 : -0.123, 1.35, 0)
   const forward = (at.x - body.x) * Math.sin(body.yaw) + (at.z - body.z) * Math.cos(body.yaw)
@@ -75,6 +79,39 @@ export function approach(s: State, body: Body, cmd: Manipulation): Failure | nul
   )
     return 'blocked motion'
   return null
+}
+
+// Indicate a fixed spot without touching it. A wall, a bystander or a
+// bulky object can shorten the extension. No semantic target is inferred.
+export function indicate(s: State, body: Body, hand: Hand, toward: XYZ): Failure | null {
+  if (held(s, body, hand)) return 'occupied'
+  const shoulder = inFront(body, hand === 'left' ? 0.123 : -0.123, 1.35, 0)
+  const dx = toward.x - shoulder.x,
+    dy = toward.y - shoulder.y,
+    dz = toward.z - shoulder.z
+  const length = Math.hypot(dx, dy, dz)
+  const forward = dx * Math.sin(body.yaw) + dz * Math.cos(body.yaw)
+  if (forward < 0.02 || length < 0.29) return 'out of reach'
+  for (let r = Math.min(length - 0.07, body.reach * 0.87, 0.59); r >= 0.21; r -= 0.03) {
+    const at = {
+      x: shoulder.x + (r * dx) / length,
+      y: shoulder.y + (r * dy) / length,
+      z: shoulder.z + (r * dz) / length,
+    }
+    if (approach(s, body, { hand, at })) continue
+    if (s.panels.some((p) => !p.open && obstructs(shoulder, at, p))) continue
+    if ([...s.tables, ...s.cases].some((b) => obstructs(shoulder, at, b))) continue
+    if (
+      s.items.some((i) => {
+        const b = resting(i)
+        return b && obstructs(shoulder, at, b)
+      })
+    )
+      continue
+    body.active!.indication = at
+    return null
+  }
+  return 'blocked motion'
 }
 
 // An approach into a case descends from above. Check the aperture at the

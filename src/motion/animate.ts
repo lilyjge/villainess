@@ -17,7 +17,7 @@ type Pose = {
   lift: number
   withdraw: number
 }
-type Arm = { target: Vector3; weight: number; pinch: number; point: boolean }
+type Arm = { target: Vector3; direction?: Vector3; weight: number; pinch: number; point: boolean }
 export type Motion = Gait & {
   time: number
   carrying: boolean
@@ -209,12 +209,26 @@ function arms(
   if (control) {
     // Rotate the bind-pose pinch axis before solving for the wrist. The
     // attachment stays on the actual finger pads for either hand.
-    const dir = control.point ? v(sign, 0.15, 0.05) : control.target.clone().sub(shoulder)
-    const turn = new Quaternion().setFromUnitVectors(
-      fingerAxis.clone().normalize(),
-      dir.normalize(),
-    )
-    wrist.lerp(control.target.clone().sub(fingerAxis.applyQuaternion(turn)), control.weight)
+    const dir =
+      control.direction ??
+      (control.point ? v(sign, 0.15, 0.05) : control.target.clone().sub(shoulder))
+    // A targeted point aligns the index finger itself. Its extended
+    // fingertip is farther from the wrist than the pinch attachment.
+    const axis = control.direction
+      ? r
+          .origin('IndexTip' + suffix)
+          .clone()
+          .sub(r.origin('Index' + suffix))
+      : fingerAxis.clone()
+    const offset = control.direction
+      ? r
+          .origin('IndexTip' + suffix)
+          .clone()
+          .addScaledVector(axis, 0.92)
+          .sub(r.origin(palm))
+      : fingerAxis
+    const turn = new Quaternion().setFromUnitVectors(axis.normalize(), dir.normalize())
+    wrist.lerp(control.target.clone().sub(offset.applyQuaternion(turn)), control.weight)
     handTurn.slerp(turn, control.weight)
   }
   const bend = Math.max(fold, hold, control?.weight ?? 0)

@@ -46,13 +46,18 @@ export function poseBody(rig: Rig, s: State, p: Body) {
     if (item) arms[key] = { target: rest, weight: 1, pinch: 1, point: false }
     if (!c || !('hand' in c) || c.hand !== hand) continue
     if (c.action === 'point') {
-      if (!item)
+      if (!item) {
+        const tip = a?.indication
+        const local = (pnt: { x: number; y: number; z: number }) =>
+          v(pnt.x - p.x, pnt.y, pnt.z - p.z).applyAxisAngle(up, -p.yaw)
         arms[key] = {
-          target: v(side(hand) * 0.678, 1.36, 0.115),
+          target: tip ? local(tip) : v(side(hand) * 0.678, 1.36, 0.115),
+          direction: tip && c.toward ? local(c.toward).sub(local(tip)).normalize() : undefined,
           weight: bell(age / c.ticks, 0.28, 0.72) * fade,
           pinch: 0,
           point: true,
         }
+      }
       continue
     }
     const duration = c.action === 'offer' ? 2 * exchangeTicks : exchangeTicks

@@ -9,8 +9,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from host.court import finish
 from host.day import DayStore, Rehearsal, meter, play, setup
-from host.locomotion import CourtChoice, PhysicalChoice, WalkChoice
+from host.locomotion import CourtChoice, GestureChoice, PhysicalChoice, WalkChoice
 from host.model import InvalidReply
 
 
@@ -181,6 +182,25 @@ class Court(unittest.IsolatedAsyncioTestCase):
             stroke([0.1])
         with self.assertRaises(ValueError):
             WalkChoice.model_validate(stroke([0.12, 0.0]).model_dump())
+
+    def test_directional_point_preserves_simple_gestures_and_requires_a_private_aim(self):
+        hand = {"hand": "left", "action": "point"}
+        aim = {"pointAt": [0.5, 0.5], "frame": 5}
+        packet = {"availableSources": [], "images": [{"frame": 5}], "targets": [{"frame": 5}]}
+
+        def check(action):
+            GestureChoice.model_validate({"choice": finish(action)}).check(packet)
+
+        check(hand)
+        check(hand | aim)
+        with self.assertRaises(ValueError):
+            check(hand | aim | {"item": "crate"})
+        with self.assertRaises(InvalidReply):
+            check(hand | aim | {"pointAt": [2.1, 0.5]})
+        packet["targets"] = []
+        with self.assertRaises(InvalidReply):
+            check(hand | aim)
+        check(hand)
 
     def test_stop_and_reservations(self):
         store = DayStore(self.out)
