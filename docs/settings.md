@@ -140,3 +140,24 @@ The [workroom check](../tests/sequence_replay.py) shows how to use a single priv
 ### Extending the decision interface
 
 The host builds a versioned response from the [session's capabilities](../host/repertoire.py). A stored schedule determines the allowed vocabulary and exact instructions for replay. Leave earlier response types and guidance intact. For a new command, add a strict response type, pair it with guidance in the table and enable it in the schedule for fresh sessions. Keep the physical implementation and private observations independent of the model. A host request cannot directly pass an object key, the location of another person or world coordinates. Exercise both the selected action and rejected, hidden and interrupted cases. [Retracing](cognition.md#finding-the-way-back) is an example of associating a personal observation with locomotion without changing any setting file.
+
+### Writing and carrying information
+
+Import [lettering.json](../tests/fixtures/lettering.json) as a layout and [workers.json](../tests/fixtures/workers.json) as the two residents. The first hand holds a shaft with six units of pigment. The green sample and the shaft have no role or story logic. The default palace has no added stationery. No action vocabulary depends on whether a particular tool exists.
+
+A flat item with `marks: []` can receive pigment. A tool with `pigment: {"color":398568,"units":6}` can apply it from its base centre. The optional `shape: "cylinder"` has equal width and depth. Narrow upright cylinders from 10 to 20 mm across and at least four diameters high use a [three-finger grip](../src/motion/precision.ts) even when they have no pigment. Obstruction and rest tests use the enclosing box. Set the initial grip height with `anchor.y` when starting in a hand.
+
+A resident can aim at a spot in the current view. A sample physical request is
+
+```json
+{"text":"东门","size":0.035,"hand":"right","frame":1,"uv":[0.5,0.54],"action":"write"}
+```
+
+The aim marks the middle of a line. It extends left to right from the writer's stance. `size` is the width of one cell in metres, from 0.012 to 0.052. [Writing](../src/world/writing.ts) takes 73 ticks to reach, 46 per character and 44 to withdraw. The host accepts up to 16 letters, numerals, punctuation marks, symbols or internal spaces. A surface holds 160 visible characters. Each finished non-space consumes one unit. A person can interrupt a line, move the paper or exhaust the supply. Earlier marks remain. A typed intention, actual pigment and a reader's interpretation are three separate things.
+
+The reader sees only ink in an image. Moving the surface carries the inscription. Covering it hides the marks. A spectator can jump to the first physical mark in **Dialogue**. The animation approximates pen motion. A system font supplies each completed glyph. There is no automatic transcription, authorship, joined script, character-by-character language recognition or partially drawn glyph simulation. Font coverage can vary on a different computer.
+
+- `node --test tests/writing.test.ts` checks interruption, cancellation, edges, competing tools, different surfaces, exhaustion, live removal of a sheet and the saved state at every tick.
+- `node tests/day-grip.mjs` measures the skinned vertices of both hands through 2,676 poses on six diameters. The maximum absolute radial error at the nearest thumb, index and middle fingertip vertices was 0.12 mm. The test also checks a clean release and a fresh rig.
+- `node tests/day-writing.mjs` holds the spoken words fixed and changes 东门 to 西门 on two surfaces. The marks finish at ticks 129 and 175. The visible reader first gets different pixels at 130. Behind the partition the complete stream and all five requests match.
+- `.venv/bin/python -B -m tests.writing_replay` runs a silent two-gate control from the [original example](two-gates.html). A recorded writer targets the sample by colour. A second controller measures horizontal or vertical blue strokes in a new inspection, then points left or right. The hidden inputs match and neither signal elicits a point. This verifies information transfer and replay with known image features. It does not measure a model's reading ability.

@@ -24,6 +24,7 @@ from .perspective import INTERPRETATION, PersonalChoice, PerspectiveTurn
 from .posture import POSTURE, PURSUIT, PostureChoice, WatchingChoice
 from .retrace import RETRACE, RouteChoice
 from .sequence import SEQUENCES, SequenceChoice
+from .writing import WRITING, WritingChoice
 
 DETAIL = """
 The observe read gives a fresh, sharper view from your eyes. Time passes and the
@@ -79,6 +80,7 @@ SITUATED = (
     ("sequences", SequenceChoice, SEQUENCES),
     ("retrace", RouteChoice, RETRACE),
     ("headMovement", HeadChoice, HEAD_MOVEMENT),
+    ("writing", WritingChoice, WRITING),
 )
 
 

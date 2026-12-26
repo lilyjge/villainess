@@ -1,0 +1,65 @@
+{
+  "title": "Writing test",
+  "room": {
+    "floor": { "left": 9, "right": 17, "near": -7, "far": -15 },
+    "responsive": true,
+    "tables": [{ "x": 13, "y": 0, "z": -10.3, "width": 1.2, "depth": 0.4, "height": 1.015 }],
+    "cases": [],
+    "panels": [
+      { "x": 11, "y": 0, "z": -11, "width": 0.1, "depth": 4, "height": 2.5, "loss": 32 },
+      { "x": 14, "y": 0, "z": -14.8, "width": 6, "depth": 0.1, "height": 2.5, "loss": 32 }
+    ],
+    "items": [
+      {
+        "id": "surface",
+        "label": "sample",
+        "color": 3454782,
+        "width": 0.215,
+        "height": 0.008,
+        "depth": 0.139,
+        "kg": 0.06,
+        "grip": 0.012,
+        "marks": [],
+        "location": { "at": { "x": 13, "y": 1.015, "z": -10.3 } }
+      },
+      {
+        "id": "shaft",
+        "label": "writing implement",
+        "shape": "cylinder",
+        "width": 0.016,
+        "depth": 0.016,
+        "height": 0.136,
+        "grip": 0.016,
+        "kg": 0.03,
+        "color": 5648652,
+        "anchor": { "x": 0, "y": 0.067, "z": 0 },
+        "pigment": { "color": 398568, "units": 6 },
+        "location": { "owner": "a", "hand": "right" }
+      }
+    ]
+  },
+  "stations": [
+    {
+      "id": "a",
+      "x": 12.877,
+      "z": -9.765,
+      "yaw": 3.141592653589793,
+      "gaze": { "pitch": 0.85, "yaw": -0.24 },
+      "voice": "one"
+    },
+    {
+      "id": "b",
+      "x": 13.123,
+      "z": -10.905,
+      "yaw": 0,
+      "voice": "two",
+      "fabric": 10745532,
+      "gaze": { "pitch": 0.81, "yaw": -0.24 }
+    }
+  ],
+  "places": {
+    "Back": { "x": 15, "z": -13, "yaw": 0 },
+    "Bench": { "x": 12.877, "z": -9.76, "yaw": 3.141592653589793, "pitch": 0.78 },
+    "Storage": { "x": 10, "z": -11, "yaw": 0 }
+  }
+}

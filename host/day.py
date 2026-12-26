@@ -181,6 +181,7 @@ def setup(args):
             "sequences": situated,
             "retrace": situated,
             "headMovement": situated,
+            "writing": situated,
             "glimpses": situated,
             "sceneMemory": situated,
             "exchangeMemory": situated,
