@@ -12,6 +12,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 from .character import Session
+from .cognition import GUIDANCE, SituatedTurn
 from .court import finish
 from .locomotion import WALKING, CourtChoice, WalkChoice
 from .mind import Turn
@@ -111,7 +112,7 @@ def setup(args):
     ]
     return {
         "scene": {"task": "day", "residents": cast, "decorate": True, "responsive": True},
-        "memory": "recent-completions",
+        "memory": getattr(args, "memory", "situated"),
         "backgrounds": [
             {"identity": p["identity"], "sections": [{"title": "My duties", "text": p["goal"]}]}
             for p in cast
@@ -213,6 +214,9 @@ class Recording:
         )
         turn["image"] = max(record["input"]["images"], key=lambda im: im["tick"])
         turn["dialogue"] = record["input"]["dialogue"]
+        if "recalled" in record["input"]:
+            turn["focus"] = record["input"]["intentions"] + record["input"]["recalled"]
+            turn["prediction"] = record["input"].get("handPrediction")
 
     def export(self, store, summary):
         for turn, step in zip(
@@ -230,8 +234,10 @@ class Recording:
         return path
 
 
-async def play(args, publish=None, stopped=None):
+async def play(args, publish=None, stopped=None, compare_opening=None):
     directory = args.out
+    if compare_opening and not args.replay:
+        raise ValueError("A memory comparison needs a recording")
     if args.replay and not (directory / "run.sqlite3").exists():
         raise ValueError("Missing recording")
     store = DayStore(directory)
@@ -268,14 +274,32 @@ async def play(args, publish=None, stopped=None):
                 session.reply = WalkChoice
                 session.instructions += WALKING
             if config.get("memory"):
-                session.turn_type = CourtTurn
+                if config["memory"] == "situated":
+                    session.turn_type = SituatedTurn
+                    session.instructions += GUIDANCE
+                elif config["memory"] == "recent-completions":
+                    session.turn_type = CourtTurn
+                else:
+                    raise ValueError("Unknown memory policy")
                 halt = store.db.execute("SELECT * FROM halt").fetchone()
                 if halt:
                     tape.boundary, tape.reason = halt
+            if compare_opening:
+                original = getattr(session, "turn_type", Turn)
+
+                def compare(life, dispatch, activity):
+                    recorded = original(life, dispatch, activity)
+                    alternative = SituatedTurn(life, dispatch, activity)
+                    compare_opening(dispatch, recorded.packet(), alternative.packet())
+                    return recorded
+
+                session.turn_type = compare
             try:
                 summary = await run(session, "day", config)
             finally:
                 print(meter(store.receipts()), flush=True)
+            if compare_opening:
+                return
             path = tape.export(store, summary)
             print(path, "through tick", tape.data["frames"][-1]["tick"])
             return tape.data.get("reason", "Session complete")
@@ -288,6 +312,7 @@ if __name__ == "__main__":
     modes.add_argument("--replay", action="store_true")
     parser.add_argument("--cast", type=Path, default=Path("src/day/court.json"))
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--memory", choices=["recent-completions", "situated"], default="situated")
     parser.add_argument("--people", type=int, choices=range(1, 6), default=5)
     parser.add_argument("--turns", type=int, default=8)
     parser.add_argument("--seconds", type=int, default=30)

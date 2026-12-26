@@ -191,6 +191,16 @@ class Life:
         )
         return [self.inspect(r[0]) for r in refs][::-1]
 
+    def spoken(self, now, count, since=0):
+        """Filter intelligible words before limiting, however busy the room."""
+        refs = self.db.execute(
+            """SELECT ref FROM history WHERE kind='hearing' AND tick BETWEEN ? AND ?
+            AND length(json_extract(data,'$.words')) > 0
+            ORDER BY tick DESC,rowid DESC LIMIT ?""",
+            (since, now, count),
+        )
+        return [self.inspect(r[0]) for r in refs][::-1]
+
     def intentions(self, query="", ref=None, *, pending=False, offset=0):
         if ref:
             rows = self.db.execute(

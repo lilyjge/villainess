@@ -1,0 +1,232 @@
+"""A bounded, source-aware working set for one embodied observer.
+
+Only private records dated at or before the opening are eligible. No world,
+scene registry, other observer, evaluator, global clock or model is queried.
+See docs/cognition.md for the behavioural hypotheses and their limits.
+"""
+
+import math
+import re
+import unicodedata
+from dataclasses import dataclass
+
+from .mind import Turn
+
+
+@dataclass(frozen=True)
+class Attention:
+    # Engineering parameters in simulation ticks. The original records
+    # remain available even when their summaries lose the competition.
+    slots: int = 4
+    horizon: int = 60 * 300
+    conversation: int = 60 * 12
+    half_life: int = 60 * 28
+    candidates: int = 128
+    testimony: int = 2
+    images: int = 2
+    reads: int = 2
+
+    def __post_init__(self):
+        if (
+            not 1 <= self.slots <= 12
+            or min(self.conversation, self.half_life, self.candidates) < 1
+            or self.horizon < self.conversation
+            or self.testimony < 0
+        ):
+            raise ValueError("Invalid focus limits")
+
+
+def features(text):
+    """Deterministic word cues and overlapping pairs for unsegmented writing."""
+    normalized = unicodedata.normalize("NFKC", text).casefold()
+    result = set()
+    for token in re.findall(r"[^\W_]+", normalized):
+        if not any(unicodedata.east_asian_width(c) in ("W", "F") for c in token):
+            if len(token) > 2:
+                result.add(token)
+            continue
+        result.update(token[i : i + 2] for i in range(len(token) - 1))
+    return result
+
+
+def hand_expectation(recent, body):
+    """Distinguish a motor request from a sensed change. Never infer ownership."""
+    if not recent or not body.get("hands"):
+        return None
+    prev = recent[-1]
+    action = prev.get("action") or {}
+    verb = action.get("action")
+    hand = action.get("hand")
+    if hand not in body["hands"] or verb not in ("reach", "accept", "place"):
+        return None
+    expected = "empty" if verb == "place" else "loaded"
+    felt = "empty" if body["hands"][hand] == "empty" else "loaded"
+    test = (
+        "pending"
+        if body.get("activity") == verb
+        else "consistent"
+        if felt == expected
+        else "unexpected"
+    )
+    return {
+        "request": prev["ref"],
+        "hand": hand,
+        "expected": expected,
+        "felt": felt,
+        "comparison": test,
+    }
+
+
+def source(life, ref, now):
+    """A pointer to local evidence, never a guessed speaker or hidden referent."""
+    if ref in ("goal", "self"):
+        return {"kind": ref}
+    item = life.inspect(ref)
+    if not item or (item["tick"] or 0) > now:
+        return None
+    return {key: item[key] for key in ("kind", "tick", "ref", "speaker") if key in item}
+
+
+def related(terms, cue, frequency):
+    """Two corroborating lexical features or a single distinctive long cue.
+
+    This measures retrieval relevance only. It never estimates truth.
+    """
+    common = terms & cue
+    if not common:
+        return False
+    if len(common) == 1:
+        word = next(iter(common))
+        return len(word) >= 5 and frequency[word] <= 2
+
+    def weight(words):
+        return math.fsum(1 / math.sqrt(frequency.get(key, 1)) for key in sorted(words))
+
+    return 2 * weight(common) >= 0.32 * (weight(terms) + weight(cue))
+
+
+def recollect(life, now, personal, utterances, policy):
+    # Work with the latest revision of each note. Closed and declined
+    # intentions may be remembered but cannot become pending work again.
+    plans = life.recent(now, "note", policy.candidates)
+    by_id = {n["id"]: n for n in plans}
+    voices = life.spoken(now, policy.candidates, now - policy.horizon)
+    goals = features(personal.get("goal", ""))
+    signals = [features(line.get("words", "")) for line in utterances]
+    cues = set().union(*signals)
+    for place in personal.get("nearby", []):
+        cues.update(features(place))
+    candidates = []
+    for n in by_id.values():
+        candidates.append((n, features(n["aim"] + " " + n["text"])))
+    for v in voices:
+        if v.get("words") and now - v["tick"] > policy.conversation:
+            candidates.append((v, features(v["words"])))
+    # Ubiquitous words have little diagnostic value. Only this person's
+    # experience determines cue weights. No shared vocabulary statistics.
+    frequency = {}
+    for _, terms in candidates:
+        for key in terms:
+            frequency[key] = frequency.get(key, 0) + 1
+    ranked = []
+    for entry, terms in candidates:
+        age = now - entry["tick"]
+        retention = 2 ** (-age / policy.half_life)
+        overlap = math.fsum(1 / math.sqrt(frequency[k]) for k in sorted(cues & terms))
+        relevance = math.fsum(1 / math.sqrt(frequency[k]) for k in sorted(goals & terms))
+        state = entry.get("state")
+        if entry["kind"] == "hearing" and not any(related(terms, q, frequency) for q in signals):
+            continue
+        maintained = state in ("active", "standing", "paused")
+        # Testimony needs a present cue, or it stays in the archive.
+        if not maintained and not overlap and (state != "complete" or age > policy.conversation):
+            continue
+        score = {"active": 4, "standing": 2.5, "paused": 2}.get(state, 0)
+        score += 1.8 * retention + min(1, relevance) + min(5, 3.5 * overlap)
+        if state in ("declined", "abandoned", "complete"):
+            score -= 1.2
+        ranked.append((score, entry["tick"], entry["ref"], entry, overlap))
+    selected = []
+    used = set()
+    for _, _, _, n, overlap in sorted(ranked, reverse=True):
+        if n["kind"] == "hearing":
+            key = (n.get("speaker"), n["words"])
+            if key in used or len(used) >= policy.testimony:
+                continue
+            used.add(key)
+            record = {k: n[k] for k in ("kind", "tick", "ref", "words", "speaker") if k in n}
+            record["words"] = record["words"][:220]
+        else:
+            record = {k: n[k] for k in ("kind", "tick", "ref", "id", "state")}
+            record.update(
+                aim=n["aim"][:140],
+                text=n["text"][:180],
+                origin=source(life, n["source"]["ref"], now),
+            )
+        record["reason"] = (
+            "cue" if overlap else "recent" if n.get("state") == "complete" else "maintained"
+        )
+        selected.append(record)
+        if len(selected) == policy.slots:
+            break
+    return selected
+
+
+class SituatedTurn(Turn):
+    """The opening remains fixed through private reads. No extra model calls."""
+
+    def __init__(self, life, dispatch, activity, *, policy=Attention()):
+        super().__init__(life, dispatch, activity, images=policy.images, reads=policy.reads)
+        now = self.opening["tick"]
+        # Keep actual current stimuli apart from recalled episodes. Do not
+        # count repeated footsteps as conversation or erase older testimony.
+        dialogue = life.spoken(now, 6, now - policy.conversation)
+        # Keep the current conversation available, but trigger a reminder
+        # only when a new cue arrives. Include speech heard during a call.
+        previous = self.context["recent"]
+        start = previous[-1]["opened"] if previous else now - policy.conversation
+        new_words = [v for v in dialogue if v["tick"] >= start]
+        recall = recollect(life, now, self.context["personal"], new_words, policy)
+        self.context["dialogue"] = dialogue
+        self.context["intentions"] = [e for e in recall if e["kind"] == "note"]
+        self.context["recalled"] = [e for e in recall if e["kind"] == "hearing"]
+        self.context["feedback"] = self.context["feedback"][-3:]
+        # Reports and requests are self-authored. Keep enough to remember
+        # one's last words without replaying full plans inside each report.
+        self.context["recent"] = [
+            {
+                key: e[key]
+                for key in ("ref", "tick", "kind", "thought", "action", "speech")
+                if key in e
+            }
+            for e in self.context["recent"][-2:]
+        ]
+        # A second view costs image quota. Keep it for a selected change or
+        # an actual private read. Quiet turns use the current eye alone.
+        if not set(self.opening["triggers"]) & {"change", "reveal", "touch"}:
+            view = self.opening["images"][-1]
+            self.views = {view["frame"]: view}
+
+    def packet(self):
+        packet = super().packet()
+        refs = set(packet["availableSources"])
+        refs.update(e["ref"] for e in self.context["recalled"])
+        for note in self.context["intentions"]:
+            origin = note.get("origin") or {}
+            if "ref" in origin:
+                refs.add(origin["ref"])
+        packet["availableSources"] = sorted(refs)
+        expectation = hand_expectation(self.context["recent"], packet["self"])
+        if expectation:
+            packet["handPrediction"] = expectation
+        return packet
+
+
+GUIDANCE = """
+Your intentions are personal notes. A cue can remind you of a past note or an earlier
+voice in recalled. An origin is just a pointer to your own source. Old words are
+testimony, even if repeated. Your own last requests are not proof of the outcome.
+Hand predictions compare the expected load to what you feel now, never its identity.
+Use what you actually sense to continue, revise or leave an intention. Note important
+unfinished business, keeping the same plan id when it changes.
+"""

@@ -1,0 +1,171 @@
+"""Counterfactual observers in unrelated tasks. No scene imports or model calls."""
+
+import unittest
+
+from host.cognition import Attention, SituatedTurn, hand_expectation
+from host.life import Life
+from host.store import compact
+from tests.test_life import BACKGROUND, FINAL, IMAGE, NOTE, dispatch
+
+
+def voice(tick, words, name=None):
+    event = {
+        "sense": "hearing",
+        "sound": "voice",
+        "strength": "clear",
+        "bearing": "left",
+        "tick": tick,
+        "words": words,
+    }
+    if name:
+        event["speaker"] = name
+    return event
+
+
+class Cognition(unittest.TestCase):
+    def observer(self):
+        life = Life(":memory:", "visitor", 1, BACKGROUND)
+        self.addCleanup(life.db.close)
+        life.sample([IMAGE | {"sense": "sight"}])
+        return life
+
+    def make(self, life, tick=6000, *, slots=4, nearby=None):
+        request = dispatch(tick, 2, 10)
+        request["packet"]["personal"] = {"goal": "Keep the workspace tidy.", "nearby": nearby or []}
+        return SituatedTurn(life, request, None, policy=Attention(slots=slots))
+
+    def test_cue_can_restore_paused_intention_amid_interference(self):
+        for words, aim in [
+            ("Has the kiln cooled?", "Inspect the kiln"),
+            ("窑炉凉了吗？", "去查看窑炉"),
+        ]:
+            life = self.observer()
+            life.remember(1, 0, 20, FINAL | {"notes": [NOTE | {"state": "paused", "aim": aim}]})
+            for serial in range(2, 9):
+                life.remember(
+                    serial,
+                    serial * 500,
+                    serial * 500 + 10,
+                    FINAL | {"notes": [NOTE | {"aim": "Sort tools " + str(serial)}]},
+                )
+            before = self.make(life).packet()
+            self.assertNotIn(aim, compact(before))
+            life.sample([voice(5991, words)])
+            packet = self.make(life).packet()
+            self.assertEqual(len(packet["intentions"]) + len(packet["recalled"]), 4)
+            recalled = next(n for n in packet["intentions"] if n["aim"] == aim)
+            self.assertEqual(recalled["state"], "paused")
+            self.assertEqual(recalled["reason"], "cue")
+            self.assertEqual(recalled["origin"]["ref"], "frame:1")
+            self.assertEqual(packet["targets"], [{"frame": 2}])
+            self.assertEqual([i["frame"] for i in packet["images"]], [2])
+            self.assertIn(recalled["id"], packet["availableSources"])
+            self.assertEqual(packet, self.make(life).packet())
+
+    def test_last_revision_wins_and_closed_work_stays_closed(self):
+        life = self.observer()
+        life.remember(
+            1, 0, 5, FINAL | {"notes": [NOTE | {"aim": "Revisit observatory", "state": "active"}]}
+        )
+        life.remember(
+            2,
+            20,
+            40,
+            FINAL
+            | {
+                "notes": [
+                    NOTE | {"ref": "plan:1.0", "aim": "Revisit observatory", "state": "declined"}
+                ]
+            },
+        )
+        self.assertFalse(self.make(life).packet()["intentions"])
+        p = self.make(life, nearby=["Observatory"]).packet()
+        self.assertEqual([n["state"] for n in p["intentions"]], ["declined"])
+        self.assertFalse(life.intentions(pending=True))
+
+    def test_retrieved_words_remain_dated_testimony_and_are_private(self):
+        one, two = self.observer(), self.observer()
+        one.sample([voice(20, "Violet cloth is upstairs.", "Visitor")])
+        for life in [one, two]:
+            life.sample([voice(5983, "Where is the violet cloth?")])
+        before = self.make(two).packet()
+        packet = self.make(one).packet()
+        self.assertEqual(len(packet["recalled"]), 1)
+        entry = packet["recalled"][0]
+        self.assertEqual(
+            (entry["speaker"], entry["tick"], entry["kind"]), ("Visitor", 20, "hearing")
+        )
+        self.assertIn(entry["ref"], packet["availableSources"])
+        self.assertNotIn("upstairs", compact(before))
+        one.sample([voice(6001, "Violet cloth is on the roof.")])
+        self.assertEqual(packet, self.make(one).packet())
+        self.assertEqual(before, self.make(two).packet())
+        self.assertEqual(len(packet["dialogue"]), 1)
+
+    def test_source_pointer_cannot_give_an_old_image_an_aim(self):
+        life = self.observer()
+        life.remember(1, 0, 40, FINAL)
+        turn = self.make(life)
+        self.assertIn("frame:1", turn.packet()["availableSources"])
+        turn.read({"inspect_memory": ["frame:1"]}, 6001)
+        packet = turn.packet()
+        self.assertEqual({i["frame"] for i in packet["images"]}, {1, 2})
+        self.assertEqual(packet["targets"], [{"frame": 2}])
+
+    def test_overlap_in_one_short_word_cannot_resurface_testimony(self):
+        for a, b in [
+            ("Did you leave the station?", "I closed the book."),
+            ("姐姐在院子里。", "姐姐可安好？"),
+        ]:
+            life = self.observer()
+            life.sample([voice(12, a), voice(5930, b)])
+            self.assertFalse(self.make(life).packet()["recalled"])
+
+    def test_an_earlier_question_is_not_a_new_cue_on_every_turn(self):
+        life = self.observer()
+        life.sample(
+            [voice(20, "Violet cloth upstairs."), voice(5800, "Where is the violet cloth?")]
+        )
+        self.assertTrue(self.make(life).packet()["recalled"])
+        life.remember(1, 5820, 5930, FINAL | {"notes": []})
+        packet = self.make(life).packet()
+        self.assertFalse(packet["recalled"])
+        self.assertTrue(packet["dialogue"])
+        # This arrived after the opening, while the actor was still deciding.
+        life.sample([voice(5910, "Someone asked about violet cloth.")])
+        self.assertTrue(self.make(life).packet()["recalled"])
+
+    def test_body_expectation_is_not_success(self):
+        action = {"action": "place", "hand": "left"}
+        out = [{"ref": "turn:8", "action": action}]
+        body = {"hands": {"left": "light load", "right": "empty"}, "activity": "place"}
+        self.assertEqual(hand_expectation(out, body)["comparison"], "pending")
+        body["activity"] = "idle"
+        self.assertEqual(hand_expectation(out, body)["comparison"], "unexpected")
+        action["action"] = "reach"
+        report = hand_expectation(out, body)
+        self.assertEqual(report["comparison"], "consistent")
+        self.assertNotIn("object", report)
+        self.assertNotIn("success", report)
+        self.assertEqual(body["hands"]["left"], "light load")
+
+    def test_too_many_steps_do_not_erase_recent_speech(self):
+        life = self.observer()
+        life.sample(
+            [voice(5400, "Would you hold this?")]
+            + [
+                {
+                    "tick": 5400 + i,
+                    "sense": "hearing",
+                    "sound": "step",
+                    "strength": "faint",
+                    "bearing": "right",
+                }
+                for i in range(1, 301)
+            ]
+        )
+        self.assertEqual(self.make(life).packet()["dialogue"][0]["words"], "Would you hold this?")
+
+
+if __name__ == "__main__":
+    unittest.main()
