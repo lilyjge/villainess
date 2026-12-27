@@ -4,7 +4,35 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **Long-term goal.** Give a character the freedom to attempt anything a person in her circumstances could try in real life. Success depends on her body, skills, tools, time, physical surroundings and other people’s choices. The pilot starts with a few versatile capabilities and tests how far they carry across situations.
 
-**Project status lives here.** Milestones 1–4 and 5A–5C are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A](docs/milestone-5a.md) tested working memory. [5B](docs/milestone-5b.md) verified a one-time spoken request and interrupted work on a paused clock before [5C](docs/milestone-5c.md) repeated the interruptions during live inference. [Milestone 6](docs/milestone-6.md#results-and-limits) includes the consolidation originally discussed as 5D. Its implementation and matched trials are complete. The Codex Pages linked below are background references.
+## Current direction · physical simulation first
+
+**The numbered roadmap is on hold.** Preserve the working milestone 6 baseline on `main`. Leave the studies on `codex/milestone-7` and `codex/milestone-8` for later review. Defer decisions about consciousness, the cast and the story. The immediate goal is a physical world and a human body that a person, a program or a future agent can operate through the same controls.
+
+### First, recover the useful parts of milestone 9
+
+Start `codex/simulation-salvage` from `main`. Extract selected changes from `codex/milestone-9` at `83a6c2f`. That branch already contains both studies, so keep its history separate. Prioritize measured rooms, character assets, collision geometry, private senses, direct controls, inspection, replay and physical tests. Leave out the study integrations, cognitive changes, scripted routines and social controllers.
+
+Keep a working example of object dynamics and contact where it can be isolated cheaply. If extracting a feature would require rebuilding it around the current solver, save its scene, inputs and expected physical outcomes and defer the implementation. A moving hand in the old demo can push a loose object without the impact moving the hand back. Record that limitation when using it as a baseline.
+
+Run `npm test`, the relevant [viewer checks](README.md#local-development-and-verification) and the extracted tests. Check an ordinary room with no story or model calls. Show what works, what was left behind and whether earlier recordings still replay. Review the diff against `main` and wait for approval before squash-merging the salvage.
+
+### Then, develop the simulator separately
+
+Branch `codex/simulation` from the updated `main`. Compare the existing Rapier implementation with alternatives such as MuJoCo before choosing an engine. Use the same measured scenes to compare contact, balance, control, replay and the cost of running several bodies. Within one implementation, check replay against its recorded results. Across engines, compare physical outcomes and tolerances.
+
+Expose each simulated joint’s state, limits and motor controls independently of the visual rig. Let replaceable controllers coordinate posture, gait, gaze and grip. Keep developer inspection separate from what an inhabitant can sense through vision, hearing, joint position, effort and touch. Only the simulator resolves physical effects.
+
+Start with a person pushing a loose object. Vary its mass, friction and height. Measure how both the object and the person respond, including loss of balance. Repeat with another object and no new action code. Use the same body for direct joint control and coordinated movements.
+
+### An open question from the apple room
+
+Could an agent develop its own skills by operating a body directly? On `codex/apple-room` at `66e13fa`, a Codex operator used first-person images, body-relative steps and pixel targets. After a failed reach it walked around the table, revised its hand selection and grasped the apple. The operator knew the layout, the clock paused between commands and existing controllers handled navigation and joint movement. This leaves independent exploration and continuous control open.
+
+On that branch, run `node tests/room.mjs` for the visual and occlusion checks. Try transferring the same skill to an unfamiliar room and a different object without giving the operator a map or spectator view. Change a visible cue with words fixed, then hide it and compare the complete private inputs. Keep this experiment available without committing to a particular mind architecture.
+
+## Earlier work and paused roadmap
+
+**Project status.** Milestones 1–4 and 5A–5C are complete. The [gallery](README.md) and [headless checks](tests/perception.mjs) use the same physical world and private evidence. The [milestone 4 results](docs/milestone-4.md) cover 62 real-model trials and a separate ten-trial comparison. [5A](docs/milestone-5a.md) tested working memory. [5B](docs/milestone-5b.md) verified a one-time spoken request and interrupted work on a paused clock before [5C](docs/milestone-5c.md) repeated the interruptions during live inference. [Milestone 6](docs/milestone-6.md#results-and-limits) includes the consolidation originally discussed as 5D. Its implementation and matched trials are complete. The Codex Pages linked below are background references.
 
 | Milestone | Evidence of success |
 | --- | --- |
@@ -14,10 +42,10 @@ Build a persistent 3D world where people can notice each other, pursue their own
 | 4 · Complete | One autonomous character interprets private evidence and acts through her own body. |
 | 5A–5C · Complete | She maintains an intention and responds to interruptions while the world keeps moving. |
 | [6 · Complete](docs/milestone-6.md#results-and-limits) | One character uses the same architecture across experiments, recalls earlier experiences and pursues intentions while acting. |
-| [7 · Planned](#7-embodiment-and-consciousness) | Matched trials show how body feedback and command timing affect one character’s actions. |
-| [8 · Planned](#8-multiple-autonomous-characters) | Characters act together on a shared clock while keeping their evidence, intentions and memories private. |
-| 9 · Planned | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
-| 10 · Planned | The optional conspiracy supports first-life wins, regression, saves and replay. |
+| [7 · On hold](#7-embodiment-and-consciousness) | Matched trials show how body feedback and command timing affect one character’s actions. |
+| [8 · On hold](#8-multiple-autonomous-characters) | Characters act together on a shared clock while keeping their evidence, intentions and memories private. |
+| 9 · On hold | An ordinary day at court sustains independent activity with a distinct cast and richer visuals. |
+| 10 · On hold | The optional conspiracy supports first-life wins, regression, saves and replay. |
 
 Start with the [agent design](#how-a-character-experiences-the-palace) for the reasoning behind the tests. Review [milestone 3](#3-give-every-agent-an-actual-view-and-local-hearing--complete) with recorded commands and [milestone 4](#4-test-one-autonomous-character) with the matched trials below.
 
@@ -63,7 +91,7 @@ Suppose she sees a corner of paper under a table. Let her point anywhere in the 
 
 ### How much of the body to model
 
-Give the character control over goals, gaze, stance, hands and tools. Let a motion controller coordinate joints and retain the simulator's authority over contact. [SayCan](https://arxiv.org/abs/2204.01691) is a precedent for separating a planner's preferences from what a skill can actually execute. Start with the smallest physical detail that changes a meaningful choice.
+The original pilot gives the character control over goals, gaze, stance, hands and tools. The simulator will also expose lower-level joint controls. Let a motion controller coordinate joints and retain the simulator's authority over contact. [SayCan](https://arxiv.org/abs/2204.01691) is a precedent for separating a planner's preferences from what a skill can actually execute. Start with the smallest physical detail that changes a meaningful choice.
 
 **Knitting and crochet are a design test beyond the pilot.** A hand animation can convey routine work. If she needs to drop a stitch, lend a needle or undo a row, persist the yarn path, live loops, tool occupancy and tension at a useful resolution. Try operations such as catching yarn, drawing it through a loop and transferring a loop. A hook and needles support different operations. Learned routines can sequence them and pause between stitches. [Machine knitting research](https://csd.cs.cmu.edu/sites/default/files/phd-thesis/CMU-CS-21-140.pdf) offers a way to think about loops. Whether one representation works for both crafts needs testing. New material behavior still needs programming.
 
@@ -246,6 +274,8 @@ Start with one character who can live for weeks, pursue unrelated goals and retu
 **Review before milestone 7.** Compare the first sighting and the eventual request in **Box visible red**, **Box silk red** and **Box incidental red**. Check **Walk late** and **Contact timeout** in the controls, then the two **Before release** recordings in 5C and 6. Review [timing, cost and regressions](docs/milestone-6.md#results-and-limits) before advancing.
 
 ## Working on milestones 7 and 8 in parallel
+
+**Paused.** The following study instructions and milestones 7–10 are retained for future review.
 
 Use separate Codex sessions and Git worktrees for `codex/milestone-7` and `codex/milestone-8`. Start both from the same local `main` commit containing this plan. Use the milestone 6 implementation as the control in both studies. Each milestone can reach review independently.
 
