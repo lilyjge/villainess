@@ -31,6 +31,10 @@ Develop on `codex/simulation` from the updated `main`. The numbered pilot stays 
 
 ### First review · can the world push back?
 
+**Ready for review on `codex/simulation`.** The [bench and results](docs/contact.md) compare the existing driven surface, a dynamic Rapier hinge and a MuJoCo hinge at 720 and 1440 Hz. With the same torque cap, both dynamic hinges pushed a light block about 125 mm, stalled against an 8 kg load and recoiled on a sliding support. A failed elastic drop in Rapier and a failed stop in the driven control are retained. The offline viewer runs both solvers and accepts different loads. The proposal is to try MuJoCo WebAssembly for the articulated prototype while preserving the gallery.
+
+**Repeat.** Run `npm test`, `npm run physics` and `node tests/bench.mjs`. Open [the comparison](test-results/bench/review.html) or run `node scripts/bench-film.mjs` to record [the film](test-results/bench/comparison.mp4). The [original palace check](tests/palace.test.ts) stays in the suite. This is a single hinge with a frictionless contact pad. Engine selection, dynamic room mechanisms, a human body, balance, hands and integration with private senses await review.
+
 Build one small room with a measured floor, a desk and interchangeable loads. Keep the [existing drop and restore check](tests/palace.test.ts) as a control. Start with a passive pendulum and a force-limited articulated arm on a fixed support. This isolates contact from the difficulty of standing. Then put the arm on a movable base to expose recoil. A fixed base can absorb momentum, so record its reaction too.
 
 | Trial | Change one thing | What to measure |

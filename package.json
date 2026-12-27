@@ -26,7 +26,8 @@
     "continuous": ".venv/bin/python -B -m host.continuous",
     "continuous:recorded": ".venv/bin/python -B -m host.recorded",
     "continuous:phases": ".venv/bin/python -B -m host.phases",
-    "experiments": ".venv/bin/python -B -m host"
+    "experiments": ".venv/bin/python -B -m host",
+    "physics": "node scripts/bench.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.12.0",
@@ -34,6 +35,7 @@
     "three": "0.182.0"
   },
   "devDependencies": {
+    "@mujoco/mujoco": "4.2.0",
     "@types/three": "0.182.0",
     "gltf-validator": "2.0.0-dev.3.10",
     "playwright": "1.60.0",

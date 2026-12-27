@@ -28,6 +28,11 @@ export function pressure(site: Touch['site'], impulse: number): Touch {
 // free velocity by about 0.014 m/s. Ignore the small resting reaction.
 export const disturbance = (load: Item) => Math.max(0.0001, 0.025 * load.kg)
 
+export function advanceSurface({ body, from, to }: Movement, t: number) {
+  body.setNextKinematicTranslation(travel(from.at, to.at, t))
+  body.setNextKinematicRotation(orientation(from.q, to.q, t))
+}
+
 export class Surfaces {
   private moves: Movement[] = []
   private patches = new Map<number, Patch>()
@@ -72,10 +77,7 @@ export class Surfaces {
   }
 
   advance(t: number) {
-    for (const { body, from, to } of this.moves) {
-      body.setNextKinematicTranslation(travel(from.at, to.at, t))
-      body.setNextKinematicRotation(orientation(from.q, to.q, t))
-    }
+    for (const movement of this.moves) advanceSurface(movement, t)
   }
 
   load(handle: number) {

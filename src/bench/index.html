@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Contact & recoil · A living palace</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      background: #f4f2ea;
+      color: #192e30;
+      font:
+        15px system-ui,
+        sans-serif;
+      accent-color: #226658;
+      font-variant-numeric: tabular-nums;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 1560px;
+      padding: 2.1vw 3.5vw;
+    }
+    header,
+    nav,
+    .line,
+    .transport,
+    footer,
+    .fields {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    header,
+    footer,
+    .line {
+      justify-content: space-between;
+    }
+    header {
+      border-bottom: 1px solid #c7c8ba;
+      padding-bottom: 18px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1,
+    h2 {
+      font:
+        normal 39px Georgia,
+        serif;
+      letter-spacing: -0.03em;
+    }
+    h2 {
+      font-size: 26px;
+    }
+    small,
+    summary {
+      font-size: 12px;
+      color: #53665f;
+    }
+    small {
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      font-weight: 650;
+    }
+    button,
+    select,
+    input[type='number'] {
+      font: inherit;
+      color: inherit;
+      border: 1px solid #b8c0b5;
+      border-radius: 7px;
+      background: #fdfcf7;
+      padding: 8px 12px;
+    }
+    button,
+    select,
+    summary,
+    input[type='range'] {
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover {
+      border-color: #296858;
+    }
+    #play {
+      width: 96px;
+      background: #1c594d;
+      color: white;
+      border-color: #1c594d;
+    }
+    #trial {
+      font-weight: 620;
+    }
+    #description {
+      padding: 14px 0;
+      color: #4e625a;
+    }
+    main {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+      gap: 16px;
+    }
+    article {
+      background: #fffef9;
+      border: 1px solid #d8d8c9;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .line {
+      padding: 12px 16px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+    }
+    .scene {
+      height: clamp(225px, 20vw, 325px);
+    }
+    .plot {
+      height: 85px;
+    }
+    .graph {
+      position: relative;
+      margin: 0 15px 12px;
+    }
+    .cursor {
+      position: absolute;
+      top: 23px;
+      bottom: 0;
+      width: 1px;
+      background: #343a36;
+      pointer-events: none;
+    }
+    .graph canvas {
+      cursor: crosshair;
+    }
+    b,
+    output {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .status {
+      font-size: 12px;
+      color: #606d65;
+    }
+    .warn {
+      color: #ab3a22;
+      font-weight: 650;
+    }
+    .transport {
+      padding: 16px 0;
+      border-bottom: 1px solid #c7c8ba;
+    }
+    #seek {
+      flex: 1;
+      min-width: 125px;
+    }
+    #clock {
+      min-width: 80px;
+      text-align: right;
+    }
+    footer {
+      padding: 14px 0;
+    }
+    summary {
+      font-size: 14px;
+    }
+    .fields {
+      margin-top: 12px;
+    }
+    input[type='number'] {
+      width: 88px;
+      padding: 5px;
+    }
+    #note {
+      line-height: 1.6;
+      color: #56665e;
+      max-width: 79ch;
+      font-size: 13px;
+    }
+    @media (max-width: 1080px) {
+      main {
+        grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      }
+      .line {
+        padding: 10px;
+      }
+      h2 {
+        font-size: 22px;
+      }
+      .status {
+        width: 100%;
+      }
+    }
+    @media (max-width: 780px) {
+      main {
+        display: flex;
+        overflow: auto;
+        scroll-snap-type: x mandatory;
+      }
+      article {
+        min-width: 88%;
+        scroll-snap-align: start;
+      }
+      body {
+        padding: 18px;
+      }
+      h1 {
+        font-size: 32px;
+      }
+      button,
+      select {
+        padding: 6px 8px;
+      }
+      .transport {
+        position: sticky;
+        bottom: 0;
+        background: #f4f2ea;
+      }
+      #seek {
+        order: -1;
+        flex-basis: 100%;
+      }
+    }
+    #metrics {
+      margin: 16px 0;
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+    th,
+    td {
+      text-align: right;
+      padding: 7px 10px;
+      border-bottom: 1px solid #d7d7cb;
+    }
+    th:first-child {
+      text-align: left;
+      font-weight: 500;
+    }
+  </style>
+  <header>
+    <div>
+      <small>A living palace &nbsp; / &nbsp; Physics study 01</small>
+      <h1>Contact &amp; recoil</h1>
+    </div>
+    <nav>
+      <select id="trial" aria-label="Trial"></select>
+      <select id="rate" aria-label="Physics rate">
+        <option value="12">720 Hz</option>
+        <option value="24">1440 Hz</option>
+      </select>
+      <select id="view" aria-label="Camera">
+        <option>Oblique</option>
+        <option>Plan</option>
+        <option>Side</option>
+      </select>
+    </nav>
+  </header>
+  <p id="description">Loading both local solvers…</p>
+  <main></main>
+  <div class="transport">
+    <button id="play">Play</button>
+    <button id="back" aria-label="Previous tick">−1 tick</button
+    ><button id="next" aria-label="Next tick">+1 tick</button>
+    <input type="range" id="seek" aria-label="Simulation time" min="0" step="1" />
+    <output id="clock"></output>
+    <select id="speed" aria-label="Playback speed">
+      <option value=".1">0.1×</option>
+      <option value=".25">0.25×</option>
+      <option value=".5" selected>0.5×</option>
+      <option value="1">1×</option>
+    </select>
+  </div>
+  <footer>
+    <details>
+      <summary>Try a different load</summary>
+      <form class="fields">
+        <label
+          >Mass (kg) <input type="number" id="kg" min=".5" max="12" step=".1" required value="1.2"
+        /></label>
+        <label
+          >Friction <input type="number" id="mu" min=".15" max="1" step=".01" required value=".26"
+        /></label>
+        <label
+          >Offset (mm)
+          <input type="number" id="offset" min="-75" max="75" step="1" required value="0"
+        /></label>
+        <label><input id="mobile" type="checkbox" /> Sliding base</label>
+        <button>Run push</button>
+      </form>
+    </details>
+    <nav>
+      <select id="pair" aria-label="Trace pair">
+        <option>Contact</option>
+        <option>Tick mean</option>
+        <option>Joint</option>
+        <option>Reaction</option>
+      </select>
+      <button id="csv">Save traces</button>
+    </nav>
+  </footer>
+  <p id="note"></p>
+  <details id="metrics">
+    <summary>Compare measurements</summary>
+    <table></table>
+  </details>
+</html>

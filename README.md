@@ -6,6 +6,10 @@ The [single-witness experiment](#one-autonomous-witness) adds one decision model
 
 Run `npm run dev` or build with `npm run bundle` and double-click `dist/Palace.html` in a WebGL 2 browser. The standalone file embeds the model and artwork. To compare the actual witness images without running the viewer, run `npm run test:perception` and open `test-results/senses/review.html`.
 
+## Contact and recoil study
+
+Run `npm run physics` and double-click [the standalone comparison](test-results/bench/review.html). Select **Heavy** to compare the two torque-limited arms with the prescribed gallery surface. Try **Recoil** to unlock the base or **Try a different load** to change the physical inputs. [Results and reproduction](docs/contact.md) cover both engines, the offline check, the captioned film and the failures. This study is separate from palace free play.
+
 ## Physical free play
 
 Run `npm run bundle` and open **`dist/Simulation.html`** in a WebGL 2 browser. For development, append `?simulation` to the local Vite URL. This opens the expanded [palace](src/content/palace.ts) with the alternate consort. The entry point determines the model for the session. Open `dist/Palace.html` to use the original gallery model.
