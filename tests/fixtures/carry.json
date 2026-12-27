@@ -1,0 +1,26 @@
+{
+  "title": "Workbench",
+  "room": {
+    "floor": { "left": -4, "right": 4, "far": -4, "near": 4 },
+    "responsive": true,
+    "tables": [
+      {"x": 0, "z": 0, "y": 0, "width": 1.46, "depth": 0.38, "height": 1.015},
+      {"x": -2, "z": -1.45, "y": 0, "width": 1.42, "depth": 0.4, "height": 1.015}
+    ],
+    "panels": [],
+    "cases": [],
+    "items": [
+      {"id":"board","label":"board","width":0.268,"depth":0.18,"height":0.035,"color":7357219,"kg":0.6,"grip":0.05,"bearingKg":1,"location":{"at":{"x":0,"y":1.015,"z":0.086}}},
+      {"id":"sample","label":"sample","width":0.091,"depth":0.066,"height":0.056,"color":3312257,"kg":0.21,"grip":0.063,"location":{"at":{"x":0,"y":1.05,"z":0.086}}}
+    ]
+  },
+  "stations":[
+    {"id":"a","x":-0.123,"z":0.56,"yaw":3.141592653589793,"gaze":{"pitch":0.87,"yaw":-0.29},"voice":"one"},
+    {"id":"b","x":0.123,"z":-0.56,"yaw":0,"gaze":{"pitch":0.61,"yaw":-0.26},"voice":"two","fabric":10745532}
+  ],
+  "places": {
+    "Bench":{"x":-0.123,"z":0.56,"yaw":3.141592653589793,"pitch":0.87},
+    "Back":{"x":-2.123,"z":-0.89,"yaw":3.141592653589793,"pitch":0.87},
+    "Far side":{"x":0.123,"z":-0.56,"yaw":0,"pitch":0.61}
+  }
+}

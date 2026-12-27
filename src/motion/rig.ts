@@ -13,6 +13,7 @@ import {
 } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { Drape } from './drape.ts'
 import { clamp } from '../core/plan.ts'
 
 export const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
@@ -23,6 +24,7 @@ interface Joint {
   origin: Vector3
   local: Vector3
   rest: Quaternion
+  bind: Quaternion
   point: Vector3
   rotation: Quaternion
   parent: Joint | null
@@ -33,6 +35,7 @@ export function rotation(x = 0, y = 0, z = 0) {
 
 type Influence = { weights: number[]; index: number }
 export class Rig {
+  readonly drape = new Drape()
   private readonly joints = new Map<string, Joint>()
   private readonly morphs = new Map<string, Influence[]>()
   private readonly fabrics = new Map<MeshStandardMaterial, MeshStandardMaterial>()
@@ -50,6 +53,7 @@ export class Rig {
         this.joints.set(o.name, {
           bone: o,
           origin,
+          bind: o.quaternion.clone(),
           local: o.position.clone(),
           rest,
           rotation: new Quaternion(),
@@ -106,6 +110,11 @@ export class Rig {
       tmp.copy(p.rotation).multiply(p.rest).invert()
     } else tmp.identity()
     j.bone.quaternion.copy(tmp).multiply(delta).multiply(j.rest)
+  }
+  inherit(name: string) {
+    const joint = this.joints.get(name)!
+    joint.bone.quaternion.copy(joint.bind)
+    joint.rotation.copy(joint.parent!.rotation)
   }
   orient(name: string, delta: Quaternion) {
     this.set(this.joints.get(name)!, delta)
@@ -170,11 +179,12 @@ export class Rig {
   // Blender bone roll. Used for the midpoint between the eyes.
   socket(name: string, offset: Vector3, orientation: Quaternion) {
     orientation.copy(this.group.quaternion).multiply(this.joints.get(name)!.rotation)
-    return offset.applyQuaternion(orientation).add(this.world(name, v()))
+    return offset.multiply(this.group.scale).applyQuaternion(orientation).add(this.world(name, v()))
   }
   world(name: string, result: Vector3) {
     return result
       .copy(this.at(name))
+      .multiply(this.group.scale)
       .applyQuaternion(this.group.quaternion)
       .add(this.group.position)
   }

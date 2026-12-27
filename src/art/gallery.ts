@@ -2,6 +2,9 @@ import { Group } from 'three'
 import { hall } from '../core/plan.ts'
 import { Batch, gilt, inks, painting, silkPanel, solid } from './paint.ts'
 import { flower } from './furniture.ts'
+import { relief } from './gilding.ts'
+import { column } from './column.ts'
+import { railMember } from './joinery.ts'
 
 const goldRelief = silkPanel([666, 524, 812, 524, 666, 573, 812, 573])
 
@@ -75,17 +78,21 @@ export function doors() {
   return { wall, rear }
 }
 
-export function railing() {
+export function railing(detailed = false) {
   const b = new Batch('Garden rail and columns')
+  const box = detailed ? railMember.bind(undefined, b) : b.box.bind(b)
   const { rail: x, end, bay } = hall
   for (let i = 0; i <= 4; i++) {
     const z = end + i * bay
-    b.cyl(x, 1.99, z, 0.147, 3.32, inks.post)
-    b.cyl(x, 0.054, z, 0.244, 0.108, 0x95837a, solid)
-    b.cyl(x, 0.126, z, 0.217, 0.058, 0xb5a28d, solid)
-    b.oval(x, 0.237, z, 0.223, 0.119, 0.223, 0xc9b5a1)
-    b.cyl(x, 0.334, z, 0.203, 0.048, 0x887465, solid)
-    b.cyl(x, 0.372, z, 0.183, 0.033, 0xcfba97, solid)
+    if (detailed) column(b, x, z, 3.65, 0.147, 0.244, 0.389)
+    else {
+      b.cyl(x, 1.99, z, 0.147, 3.32, inks.post)
+      b.cyl(x, 0.054, z, 0.244, 0.108, 0x95837a, solid)
+      b.cyl(x, 0.126, z, 0.217, 0.058, 0xb5a28d, solid)
+      b.oval(x, 0.237, z, 0.223, 0.119, 0.223, 0xc9b5a1)
+      b.cyl(x, 0.334, z, 0.203, 0.048, 0x887465, solid)
+      b.cyl(x, 0.372, z, 0.183, 0.033, 0xcfba97, solid)
+    }
     b.cyl(x, 0.4, z, 0.157, 0.042, inks.dark)
     b.cyl(x, 3.157, z, 0.176, 0.138, inks.dark)
     b.cyl(x, 3.143, z, 0.177, 0.017, inks.bronze, gilt)
@@ -94,12 +101,12 @@ export function railing() {
     if (i === 4) break
     for (const side of [-1, 1]) {
       const p = z + bay / 2 + side * (bay / 2 - 0.292)
-      b.box(x, 0.451, p, 0.127, 0.902, 0.133, inks.red)
-      b.box(x, 0.902, p, 0.148, 0.055, 0.151, inks.light)
-      b.box(x, 0.864, p, 0.138, 0.029, 0.142, inks.dark)
+      box(x, 0.451, p, 0.127, 0.902, 0.133, inks.red)
+      box(x, 0.902, p, 0.148, 0.055, 0.151, inks.light)
+      box(x, 0.864, p, 0.138, 0.029, 0.142, inks.dark)
     }
     for (const y of [0.123, 0.665, 0.806])
-      b.box(
+      box(
         x,
         y,
         z + bay / 2,
@@ -112,18 +119,18 @@ export function railing() {
       const l = (bay - 0.58) / 5,
         p = z + 0.29 + l * (n + 0.5)
       for (const s of [-1, 1]) {
-        b.box(x, 0.392, p + s * l * 0.393, 0.053, 0.371, 0.043, inks.red)
-        b.box(x, 0.392 + s * 0.178, p, 0.053, 0.037, l * 0.79, inks.red)
-        b.box(x, 0.39 + s * 0.222, p, 0.052, 0.11, 0.042, inks.red)
+        box(x, 0.392, p + s * l * 0.393, 0.053, 0.371, 0.043, inks.red)
+        box(x, 0.392 + s * 0.178, p, 0.053, 0.037, l * 0.79, inks.red)
+        box(x, 0.39 + s * 0.222, p, 0.052, 0.11, 0.042, inks.red)
       }
-      b.box(x, 0.737, p, 0.05, 0.155, 0.045, inks.dark)
-      b.box(x, 0.391, p + l / 2, 0.036, 0.041, 0.118, inks.dark)
+      box(x, 0.737, p, 0.05, 0.155, 0.045, inks.dark)
+      box(x, 0.391, p + l / 2, 0.036, 0.041, 0.118, inks.dark)
     }
   }
   return b.finish()
 }
 
-export function roof() {
+export function roof(detailed = false) {
   const b = new Batch('Covered gallery')
   const { end, front, bay } = hall,
     mid = (end + front) / 2
@@ -161,6 +168,30 @@ export function roof() {
       b.box(s * 2.26, 2.665, z, 0.502, 0.088, 0.16, inks.dark, undefined, 0, -s * 0.686)
       b.box(s * 2.306, 2.771, z + 0.112, 0.38, 0.018, 0.009, inks.gold, gilt)
       b.box(s * 2.46, 2.625, z + 0.112, 0.018, 0.308, 0.009, inks.gold, gilt)
+    }
+    if (detailed) {
+      // The same motif is centred on both faces of the lower tie beam.
+      // Keep every layer within the depth of the moulding at its foot.
+      for (const side of [-1, 1]) {
+        relief(b, 0, 2.991, z + side * 0.111, 1.79, 0.244, side > 0)
+        if (side < 0) {
+          for (const y of [2.859, 3.124]) b.box(0, y, z - 0.111, 5.32, 0.016, 0.01, 0xd39147, gilt)
+        }
+        for (const end of [-1, 1]) {
+          const at = side * 0.114 + z
+          const corner = (length: number, height: number, width: number, depth: number) =>
+            b.box(end * (2.38 - length), 2.99 + height, at, width, depth, 0.008, 0xc78839, gilt)
+          corner(0, 0, 0.012, 0.268)
+          for (const k of [-1, 1]) {
+            corner(0.114, k * 0.074, 0.218, 0.013)
+            corner(0.219, k * 0.103, 0.013, 0.057)
+            corner(0.048, k * 0.05, 0.012, 0.049)
+            corner(0.109, k * 0.027, 0.13, 0.012)
+            corner(0.169, k * 0.049, 0.011, 0.048)
+          }
+        }
+      }
+      continue
     }
     flower(b, 0, 2.991, z + 0.118, 0.109)
     for (const s of [-1, 1])

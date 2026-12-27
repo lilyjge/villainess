@@ -1,3 +1,4 @@
+import type { Sensation } from '../world/effort.ts'
 import type { Command, Effect, Touch } from '../world/types.ts'
 
 // These values can cross the boundary into a single character's history.
@@ -22,6 +23,7 @@ export type Sound = {
   bearing: 'ahead' | 'behind' | 'left' | 'right'
   strength: 'faint' | 'clear' | 'loud'
   words?: string
+  masked?: true
   speaker?: string
 }
 export type Feeling = { sense: 'touch'; tick: number } & Touch
@@ -31,6 +33,13 @@ export type Self = {
   sense: 'body'
   tick: number
   activity: Activity
+  speaking?: boolean
+  exertion?: Sensation[]
+  head?: 'pitch' | 'yaw' | 'roll'
+  step?: { index: number; total: number; pending?: boolean }
+  dimensions?: { standingEyeCm: number; reachCm: number; spanMm: number }
+  posture?: 'lowering' | 'seated' | 'rising' | 'stooping'
+  offering?: { hand: 'left' | 'right'; phase: 'lifting' | 'extended' | 'lowering' }
   hands: Record<'left' | 'right', 'light load' | 'heavy load' | 'empty'>
   last: Effect | null
   paused: { reason: string; unfinished: Activity; last: Effect | null } | null

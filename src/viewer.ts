@@ -1,4 +1,16 @@
-import { NeutralToneMapping, PCFShadowMap, WebGLRenderer, Vector3, type Object3D } from 'three'
+import { hall } from './core/plan.ts'
+import { shadowCut } from './art/cut.ts'
+import { posture, torso, crouch } from './world/posture.ts'
+import {
+  NeutralToneMapping,
+  PCFShadowMap,
+  WebGLRenderer,
+  Vector3,
+  Vector2,
+  Raycaster,
+  Mesh,
+  type Object3D,
+} from 'three'
 import { DepthOfField } from './art/depth.ts'
 import { Stage } from './art/stage.ts'
 import { Lens, type Shot } from './view.ts'
@@ -50,13 +62,27 @@ export class Viewer {
   }
   arrange(s: State, wide?: Trial['view']) {
     this.stage.arrange(s)
+    this.lens.bounds = s.floor ?? s.courtBounds ?? hall.bounds
     this.posed = undefined
     this.wide = wide
     // Frame any group about its actual starting bounds, not a fixed mark.
-    const bounds = [...s.people, ...s.tables]
+    const bounds = s.courtBounds ? s.people : [...s.people, ...s.tables]
     const x = bounds.map((p) => p.x),
       z = bounds.map((p) => p.z)
     this.focus.set((Math.min(...x) + Math.max(...x)) / 2, 0, (Math.min(...z) + Math.max(...z)) / 2)
+    if (s.floor && !wide) {
+      const { left, right, near, far } = s.floor
+      this.focus.set((left + right) / 2, 0, (near + far) / 2)
+      this.wide = {
+        height: Math.max(
+          3,
+          (right - left) / Math.max(0.7, this.lens.camera.aspect),
+          (near - far) * 0.7 + 1.2,
+        ),
+        yaw: 0.05,
+        tilt: 0.66,
+      }
+    }
     this.refresh()
   }
   frame(mode: Shot, s: State, seat: number) {
@@ -77,17 +103,48 @@ export class Viewer {
     const p = s.people[seat],
       wide = lens.shot === 'gallery'
     const head = wide ? undefined : stage.rigs.get(p.id)!.world('Head', new Vector3())
-    lens.tick(dt, wide ? this.focus : p, immediate, head)
-    stage.tick(s.tick / hz, lens.camera.position, lens.focus)
+    lens.tick(
+      dt,
+      wide ? this.focus : torso(p, 1.32),
+      immediate,
+      head,
+      p.support ? posture(p.support).drop : p.bend ? crouch(p.bend).drop : 0,
+    )
+    stage.tick(s.tick / hz, lens.camera.position, lens.focus, lens.detached ? undefined : head)
     this.depth.render(
       this.renderer,
       stage.scene,
       lens.camera,
       lens.camera.position.distanceTo(lens.focus),
       lens.shot === 'portrait',
+      !!s.westRooms || !!s.floor,
     )
     this.draws++
     return true
+  }
+  exterior(enabled: boolean) {
+    this.stage.exterior = enabled
+    this.refresh()
+  }
+  // Resolve only a spectator tap. Use the actual posed geometry and the
+  // spectator's current cutaways. No actor gets this ray or its hit point.
+  pick(x: number, y: number) {
+    const rect = this.canvas.getBoundingClientRect()
+    const ndc = new Vector2(
+      (2 * (x - rect.left)) / rect.width - 1,
+      1 - (2 * (y - rect.top)) / rect.height,
+    )
+    const ray = new Raycaster()
+    ray.setFromCamera(ndc, this.lens.camera)
+    const surfaces: Mesh[] = []
+    this.stage.scene.traverseVisible((o) => {
+      if (o instanceof Mesh && !shadowCut(o) && o.layers.test(this.lens.camera.layers))
+        surfaces.push(o)
+    })
+    const hit = ray.intersectObjects(surfaces, false)[0]
+    if (hit)
+      for (const [id, rig] of this.stage.rigs)
+        if (rig.pieces.some((piece) => piece === hit.object)) return id
   }
   stats() {
     const { calls, triangles } = this.renderer.info.render

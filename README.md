@@ -6,6 +6,15 @@ The [single-witness experiment](#one-autonomous-witness) adds one decision model
 
 Run `npm run dev` or build with `npm run bundle` and double-click `dist/Palace.html` in a WebGL 2 browser. The standalone file embeds the model and artwork. To compare the actual witness images without running the viewer, run `npm run test:perception` and open `test-results/senses/review.html`.
 
+## Physical free play
+
+Run `npm run bundle` and open **`dist/Simulation.html`** in a WebGL 2 browser. For development, append `?simulation` to the local Vite URL. This opens the expanded [palace](src/content/palace.ts) with the alternate consort. The entry point determines the model for the session. Open `dist/Palace.html` to use the original gallery model.
+
+1. Press **+1s** to drop the small green weight onto the desk. Restart with **R** to repeat.
+2. Choose **Strike** and **Right hand**. Click the folded fan in the private image. Watch what moves and check the evidence. The body is driven, so it cannot lose its balance from the reaction.
+3. Try **Walk** on visible paving, then **Inspect** to get a fresh view. **Strike** and **Kick** work only in rooms with dynamics enabled. The selected side and clicked surface determine the attempt. The simulator resolves contact.
+4. For command-by-command control and a replayable grasp, see [the apple room](room/README.md). Its layout and colour skill are isolated from palace free play.
+
 ## Review the simulation
 
 | Choose a recording | What to try |
@@ -60,9 +69,11 @@ Use Node 24, npm and the pinned dependencies. On a fresh checkout run `npm ci` a
 | `npm run test:experiments` | Check the actual trial scenes with recorded commands. Open `test-results/experiments/review.html` for matched pictures and marked aims. |
 | `npm run test:continuous` | Test motion compensation, remembered views, hidden points and late aims in the offscreen worker. |
 | `npm run build` | Type-check and rebuild the web app in `dist/`. |
-| `npm run bundle` | Build the app and add the self-contained `dist/Palace.html`. Rebuild this after running `build` alone. |
+| `npm run bundle` | Build the app and add self-contained `dist/Palace.html` and `dist/Simulation.html` files. Rebuild this after running `build` alone. |
 | `npm run test:browser -- --production` | Exercise the built viewer, private actions, camera independence, replay and small screens. |
 | `npm run test:browser -- --offline` | Check the standalone file with networking disabled. |
+| `npm run test:browser -- --offline --simulation` | Check the physical room, private image, camera independence, landing and aimed strike. Replace `--offline` with `--production` to check the served build. |
+| `npm run benchmark -- --simulation` | Repeat the gallery benchmark in the expanded room with object dynamics and the alternate rig. Results go to `test-results/physical-performance.json`. |
 | `npm run benchmark` | Measure one, five and ten moving stand-ins and a five-person follow view at 1080p. Read `test-results/performance.json` for drawn frames, callback intervals, GPU fences and simulated time. |
 
 The benchmark spreads private camera samples across fixed tick offsets. The gallery’s paired comparisons use synchronized samples. The help dialog reports eye renders, decisions, selected images, calls and retries. The browser retains the current recording in memory until the room is replaced.

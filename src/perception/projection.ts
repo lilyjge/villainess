@@ -1,3 +1,5 @@
+import { spaceToStand } from './stance.ts'
+import type { Point } from '../core/plan.ts'
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three'
 import { hz } from '../core/gait.ts'
 import type { XYZ } from '../world/types.ts'
@@ -9,6 +11,10 @@ export type UV = [number, number]
 // The only map from picture coordinates to metres stays on the simulator
 // side. It records no object identity. A later lookup cannot follow a prop.
 export class Projections {
+  stance(actor: string, frame: number, p: Point, point: Point, gap: number) {
+    const view = this.records.get(actor)?.get(frame)
+    return view ? spaceToStand(view, p, point, gap) : { gap }
+  }
   private records = new Map<string, Map<number, Surface>>()
   private leases = new Map<string, Set<number>>()
 

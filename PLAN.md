@@ -8,13 +8,20 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **The numbered roadmap is on hold.** Preserve the working milestone 6 baseline on `main`. Leave the studies on `codex/milestone-7` and `codex/milestone-8` for later review. Defer decisions about consciousness, the cast and the story. The immediate goal is a physical world and a human body that a person, a program or a future agent can operate through the same controls.
 
-### First, recover the useful parts of milestone 9
+### Simulation salvage · ready for review
 
-Start `codex/simulation-salvage` from `main`. Extract selected changes from `codex/milestone-9` at `83a6c2f`. That branch already contains both studies, so keep its history separate. Prioritize measured rooms, character assets, collision geometry, private senses, direct controls, inspection, replay and physical tests. Leave out the study integrations, cognitive changes, scripted routines and social controllers.
+`codex/simulation-salvage` started from `main` at `c4b22b9`. It extracts the following from `codex/milestone-9` at `83a6c2f` without importing either study. Keep the original branches for comparison. Review this branch before squash-merging into `main`.
 
-Keep a working example of object dynamics and contact where it can be isolated cheaply. If extracting a feature would require rebuilding it around the current solver, save its scene, inputs and expected physical outcomes and defer the implementation. A moving hand in the old demo can push a loose object without the impact moving the hand back. Record that limitation when using it as a baseline.
+- [The physical room](src/content/palace.ts) combines the measured west rooms, sliding screens and north hall with a single directly controlled resident. The [alternate master and export](character/README.md#day-at-court) coexist with the original gallery assets.
+- [Loose bodies](src/world/rigid.ts) use Rapier. The [hand and foot tests](tests/stroke.test.ts) exercise the same impulse calculation with different loads. [Carrying tests](tests/stability.test.ts) cover slip and tipping. [The room check](tests/palace.test.ts) restores a falling weight in midair, verifies its landing and exercises routes through both wings.
+- The gallery keeps its inspector, separate eye camera and saved evidence. The additional [motor requests](src/perception/actions.ts) accept body-relative steps or an eligible pixel. Resolved coordinates stay inside the simulator. The [apple room](room/README.md) remains a separate direct-control experiment.
+- The day launcher, cast, local routines, social controllers, cognition changes and shared model sessions remain on the old branches. Optional movement aids and reflexes such as collision avoidance and orienting to sound remain programmed. The free-play room has no autonomous goals.
 
-Run `npm test`, the relevant [viewer checks](README.md#local-development-and-verification) and the extracted tests. Check an ordinary room with no story or model calls. Show what works, what was left behind and whether earlier recordings still replay. Review the diff against `main` and wait for approval before squash-merging the salvage.
+**Physical limit.** [Driven collision surfaces](src/world/kinematics.ts) can impart momentum to a loose object without the impact displacing the hand. The rig and foot placement approximate motion. A successful strike demonstrates contact and object motion. Joint torques, whole-body reactions, balance recovery and falls remain open. Keep these scenes and measurements available if the solver changes.
+
+**Check.** Run `npm test`, `npm run bundle`, `npm run test:browser -- --offline --simulation` and `node tests/room.mjs`. See [the gallery checks](README.md#local-development-and-verification) for the other variants. All nine saved milestone 6 errands matched on offline replay from a copy of the original ledger and archives. For a local copy with those files, run `npm run court -- --replay --out DIRECTORY`. No milestone 9 day recording compatibility is claimed.
+
+**Performance baseline.** On this Apple M4, `npm run benchmark -- --simulation` measured 87.3, 57.6 and 35.7 mean drawn frames per second with one, five and ten figures at 1080p. Following one of five gave 55.5 fps. These five-second samples used the same alternate rig, staggered private cameras and recorded movement commands with the offline host tests running concurrently. The load settles early. This does not measure sustained contact or a fully dynamic human body.
 
 ### Then, develop the simulator separately
 
@@ -28,7 +35,7 @@ Start with a person pushing a loose object. Vary its mass, friction and height. 
 
 Could an agent develop its own skills by operating a body directly? On `codex/apple-room` at `66e13fa`, a Codex operator used first-person images, body-relative steps and pixel targets. After a failed reach it walked around the table, revised its hand selection and grasped the apple. The operator knew the layout, the clock paused between commands and existing controllers handled navigation and joint movement. This leaves independent exploration and continuous control open.
 
-On that branch, run `node tests/room.mjs` for the visual and occlusion checks. Try transferring the same skill to an unfamiliar room and a different object without giving the operator a map or spectator view. Change a visible cue with words fixed, then hide it and compare the complete private inputs. Keep this experiment available without committing to a particular mind architecture.
+Run `node tests/room.mjs` here for the visual and occlusion checks. Try transferring the same skill to an unfamiliar room and a different object without giving the operator a map or spectator view. Change a visible cue with words fixed, then hide it and compare the complete private inputs. Keep this experiment available without committing to a particular mind architecture.
 
 ## Earlier work and paused roadmap
 

@@ -1,5 +1,19 @@
 # The young consort
 
+## Day at court
+
+[New Blender master](consort-day.blend) · [Neutral export](../public/models/consort-day.glb) · [Imported portrait](views/Day.png) · [Four angles](views/Day-turn.jpg)
+
+Keep the original pale blue crossed robe, raised bun, single white blossom on her right, pearl drops and long sleeves. Match the softer continuous jaw, warm cheek planes, dark swept hair and attentive amber eyes in [sheet 02](../references/consort/02-face-and-hair.png). At three quarters the first version had a sharp corner below the cheek and the temple roll covered most of the ear. The revision rounds that transition, lifts the roll, refines the grain and wisps and changes the brow, eyelids and iris. The bun still has larger, simpler sections than the painting. The fitted clothing and rig limits below still apply.
+
+![The second day revision seen straight on, at three quarters, in profile and from behind](views/Day-turn.jpg)
+
+The second pass softened the chin in profile, set the lower lids into the cheeks and shifted the irises a little farther apart. At the temple, one wider sweep replaces visible gaps between narrow rolls. The loose strands now follow that surface. The plum sits higher on the pin so more petals clear the crown. The straight-on view still hides part of one petal. The turn sheet shows one physical pin from every angle.
+
+This alternate rigged master and neutral export come from `83a6c2f`. Its matching generators and source textures remain in `character/source` at that commit. The scripts on this branch still target the original gallery model. Keep the two masters separate.
+
+## Original gallery model
+
 [Editable Blender master](consort.blend) · [Neutral browser skin](../public/models/consort.glb) · [Portrait](views/Portrait.jpg) · [Construction notes](source/design.md)
 
 ![The model at the front, in three-quarter view, in profile and from behind](views/Turnaround.jpg)

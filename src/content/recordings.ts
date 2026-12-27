@@ -1,3 +1,4 @@
+import { palace } from './palace.ts'
 // Optional starting rooms and recorded inputs. The viewer also accepts a
 // caller's Setup with no cues, profiles, camera marks or story.
 import { gallery, outerCourt, storage } from './storage.ts'
@@ -123,5 +124,10 @@ export const trials: Trial[] = [
     inputs: [{ seat: 3, steps: conversation }],
     view: { height: 5.55, yaw: 1.36, tilt: 0.33 },
     stop: 430,
+  },
+  {
+    title: 'Palace · physical free play',
+    setup: palace(),
+    view: { height: 3.15, yaw: 2.44, tilt: 0.24 },
   },
 ]

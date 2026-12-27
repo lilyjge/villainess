@@ -6,6 +6,7 @@ import { createServer, preview } from 'vite'
 import { chromium } from 'playwright'
 const production = process.argv.includes('--production')
 const offline = process.argv.includes('--offline')
+const simulation = process.argv.includes('--simulation')
 const benchmark = process.argv.includes('--benchmark')
 const duration = Number(process.env.SAMPLE_MS) || 5000
 const port = 0,
@@ -17,7 +18,7 @@ const server = offline
     : await createServer({ server: { port, host } })
 if (!production && server) await server.listen()
 const url = offline
-  ? pathToFileURL('dist/Palace.html').href
+  ? pathToFileURL(simulation ? 'dist/Simulation.html' : 'dist/Palace.html').href
   : 'http://' + host + ':' + server.httpServer.address().port + '/'
 let browser
 try {
@@ -51,7 +52,7 @@ try {
   })
   await mkdir('test-results', { recursive: true })
   if (offline) await page.context().setOffline(true)
-  await page.goto(url)
+  await page.goto(url + (simulation && !offline ? '?simulation' : ''))
   await page.waitForFunction(() => document.body.dataset.ready === 'true', null, { timeout: 30000 })
   const click = (s) => page.locator(s).click()
   const snap = (name) => page.screenshot({ path: 'test-results/' + name + '.png' })
@@ -61,14 +62,17 @@ try {
       window.court.pause()
       return window.court.advance(sec)
     }, s)
+  // Reuse the initial physical room for every size. Leave the gallery
+  // benchmark unchanged so earlier measurements remain comparable.
+  const room = simulation && benchmark ? await observe() : null
   const populate = async (n, view) => {
     await page.evaluate(
-      ({ count, view }) => {
+      ({ count, view, room }) => {
         const people = Array.from({ length: count }, (_, i) => ({
           id: 'person-' + i,
           x: count === 1 ? 0 : i % 2 === 0 ? -0.97 : 0.97,
           yaw: i % 2 === 0 ? 0.27 : -0.27,
-          z: count === 1 ? 1.2 : 3.08 - Math.floor(i / 2) * 2.09,
+          z: count === 1 ? 1.2 : (room ? 1.95 : 3.08) - Math.floor(i / 2) * 2.09,
           fabric: i % 2 === 0 ? 0xffffff : 0xffa89d,
         }))
         const inputs = people.map((p, seat) => ({
@@ -93,7 +97,7 @@ try {
         )
         window.court.load({
           title: 'Frame timing',
-          setup: { people, items: [], panels: [], tables: [], cases: [] },
+          setup: room ? { ...room, people } : { people, items: [], panels: [], tables: [], cases: [] },
           inputs,
           profiles,
           view: { height: 7.46, yaw: 0, tilt: 0.55 },
@@ -101,7 +105,7 @@ try {
         if (view !== 'gallery') window.court.frame('figure')
         window.court.play()
       },
-      { count: n, view },
+      { count: n, view, room },
     )
   }
   if (benchmark) {
@@ -131,7 +135,7 @@ try {
     ]) {
       await populate(n, view)
       await page.waitForTimeout(1500)
-      await snap('bench-' + n + '-' + view)
+      await snap((simulation ? 'physical-bench-' : 'bench-') + n + '-' + view)
       const stats = await page.evaluate(async (sample) => {
         const raf = () => new Promise((resolve) => requestAnimationFrame(resolve))
         const gl = document.querySelector('canvas').getContext('webgl2')
@@ -193,7 +197,34 @@ try {
       if (view !== 'follow') assert(stats.triangles >= stats.trianglesPerModel * n)
       assert(stats.gpuFencesCompleted > stats.frames * 0.9)
     }
-    await writeFile('test-results/performance.json', JSON.stringify(results, null, 2) + '\n')
+    const report = simulation ? 'physical-performance' : 'performance'
+    await writeFile('test-results/' + report + '.json', JSON.stringify(results, null, 2) + '\n')
+  } else if (simulation) {
+    const start = await observe()
+    assert(start.dynamics && start.westRooms && start.canopies.length)
+    assert.equal(start.people.length, 1)
+    await snap('palace-physical')
+    const first = await page.evaluate(() => window.court.actor(0).input())
+    assert(first.images[0].png.startsWith('data:image/png;base64,'))
+    await click('[data-view="portrait"]')
+    await page.waitForTimeout(850)
+    await snap('palace-portrait')
+    assert.deepEqual(await observe(), start)
+    assert(await advance(1.5))
+    const end = await observe()
+    const load = end.items.find((item) => item.id === 'sample')
+    assert.equal(load.location.at.y, end.tables[0].height)
+    assert.equal((await page.evaluate(() => window.court.stats())).counts.calls, 0)
+    await page.evaluate(() => window.court.restart())
+    assert(await advance(1.5))
+    assert.deepEqual(await observe(), end)
+    await page.selectOption('#action', 'hand')
+    const aim = await page.locator('#aim').boundingBox()
+    await page.mouse.click(aim.x + aim.width * 0.63, aim.y + aim.height * 0.74)
+    assert(await advance(1.5))
+    const struck = (await observe()).items.find((item) => item.id === 'bamboo')
+    assert.notDeepEqual(struck.location, start.items.find((item) => item.id === 'bamboo').location)
+    console.log('Physical room, private image, independent camera and repeatable landing passed.')
   } else {
     await checkGallery({ page, click, snap, observe, advance })
   }

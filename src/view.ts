@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { angle, clamp, ease, hall, mix } from './core/plan.ts'
-import type { Point } from './core/plan.ts'
+import type { Point, Rect } from './core/plan.ts'
 
 export type Shot = 'portrait' | 'figure' | 'gallery'
 const frames = {
@@ -31,9 +31,14 @@ export class Lens {
   private fingers = new Map<number, Pointer>()
   private drag = 0
   private clickedAt = 0
+  maxHeight = 9.4
+  bounds: Rect = hall.bounds
   spin = false
   get heading() {
     return this.yaw
+  }
+  track(yaw: number) {
+    this.targetYaw = yaw
   }
   get detached() {
     return this.anchor !== null
@@ -117,7 +122,7 @@ export class Lens {
     this.anchor ??= { x: this.focus.x - this.offset.x, z: this.focus.z - this.offset.z }
     const u = this.height / this.canvas.clientHeight
     const depth = dy / Math.max(0.3, Math.sin(this.tilt))
-    const { bounds } = hall,
+    const { bounds } = this,
       c = Math.cos(this.yaw),
       s = Math.sin(this.yaw)
     this.pan.x = clamp(
@@ -132,7 +137,7 @@ export class Lens {
     )
   }
   zoom(ratio: number) {
-    this.targetH = clamp(this.targetH * ratio, 0.404, 9.4)
+    this.targetH = clamp(this.targetH * ratio, 0.404, this.maxHeight)
     if (this.targetH > 3.3) this.targetEl = Math.max(this.targetEl, 0.18)
     if (this.targetH < 1.55) this.targetEl = Math.min(this.targetEl, 0.15)
     this.onManual()
@@ -160,7 +165,7 @@ export class Lens {
     this.targetEl = tilt
     this.pan.set(x, y, z)
   }
-  tick(dt: number, point: Point, immediate = false, head?: Vector3) {
+  tick(dt: number, point: Point, immediate = false, head?: Vector3, drop = 0) {
     const k = immediate ? 1 : 1 - Math.exp(-9 * dt)
     if (this.spin) this.targetYaw = angle(this.targetYaw + dt * 0.29)
     this.yaw = angle(this.yaw + angle(this.targetYaw - this.yaw) * k)
@@ -172,7 +177,7 @@ export class Lens {
     const body = ease((this.height - 0.72) / 1.92)
     const headTarget = frames.portrait.focus + (head && !this.anchor ? head.y - 1.52 : 0)
     const y = mix(
-      mix(headTarget, frames.figure.focus, body),
+      mix(headTarget, frames.figure.focus - drop * 0.45, body),
       frames.gallery.focus,
       ease((this.height - 2.64) / 2.76),
     )

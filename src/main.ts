@@ -85,7 +85,12 @@ const aim = button('#aim'),
 const overlay = element('#load')
 
 async function init() {
-  const [{ scene, triangles }] = await Promise.all([loadModel('/models/consort.glb'), artworkReady])
+  const entry = document.body.dataset.entry
+  const simulation = entry ? entry === 'simulation' : new URLSearchParams(location.search).has('simulation')
+  const [{ scene, triangles }] = await Promise.all([
+    loadModel(simulation ? '/models/consort-day.glb' : '/models/consort.glb'),
+    artworkReady,
+  ])
   const viewer = new Viewer(element<HTMLCanvasElement>('#court'), scene)
   const eyes = new Eyes(scene)
   const lens = viewer.lens
@@ -202,6 +207,10 @@ async function init() {
       people,
       s.people.map((_, i) => 'Actor ' + (i + 1)),
     )
+    for (const option of Array.from(action.options))
+      if (['hand', 'foot'].includes(option.value)) option.hidden = !s.dynamics
+    if (action.selectedOptions[0].hidden) action.value = 'reach'
+    updateAction()
     viewer.arrange(s, wide)
     history = decisions(moments(), seat)
     if (tape) seek(0)
@@ -273,6 +282,10 @@ async function init() {
     viewer.resize()
   }
   function updateAction() {
+    const limb = action.value === 'foot' ? 'foot' : 'hand'
+    hand.setAttribute('aria-label', limb === 'foot' ? 'Foot' : 'Hand')
+    hand.options[0].text = 'Right ' + limb
+    hand.options[1].text = 'Left ' + limb
     hand.disabled = ['walk', 'look'].includes(action.value)
   }
   aim.onclick = (e) => {
@@ -282,12 +295,13 @@ async function init() {
       e.detail === 0
         ? [0.5, 0.5]
         : [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height]
-    const request = {
-      action: action.value,
-      hand: hand.value as Hand,
-      frame: witness.selected.images[frame].frame,
-      uv,
-    } as Request
+    const target = { frame: witness.selected.images[frame].frame, uv }
+    const side = hand.value as Hand
+    const limb = action.value
+    const request: Request =
+      limb === 'hand' || limb === 'foot'
+        ? { action: 'strike', limb, side, power: 0.5, ...target }
+        : ({ action: action.value, hand: side, ...target } as Request)
     if (!actor(seat).attempt(request)) return notice('This view has expired. Inspect again to aim.')
     const marker = element('#reticle')
     marker.style.left = 100 * uv[0] + '%'
@@ -424,7 +438,7 @@ async function init() {
     }
     requestAnimationFrame(draw)
   }
-  load(trials[0])
+  load((simulation && trials.find((t) => t.setup.dynamics)) || trials[0])
   Object.assign(window, {
     court: {
       load,
