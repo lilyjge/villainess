@@ -8,9 +8,9 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **The numbered roadmap is on hold.** Preserve the working milestone 6 baseline on `main`. Leave the studies on `codex/milestone-7` and `codex/milestone-8` for later review. Defer decisions about consciousness, the cast and the story. The immediate goal is a physical world and a human body that a person, a program or a future agent can operate through the same controls.
 
-### Simulation salvage · ready for review
+### Simulation salvage · merged
 
-`codex/simulation-salvage` started from `main` at `c4b22b9`. It extracts the following from `codex/milestone-9` at `83a6c2f` without importing either study. Keep the original branches for comparison. Review this branch before squash-merging into `main`.
+`codex/simulation-salvage` started from `main` at `c4b22b9`. It extracts the following from `codex/milestone-9` at `83a6c2f` without importing either study. Keep the original branches for comparison. The approved tree was squash-merged into `main` as `8439324`. Use that commit as the reference for comparisons.
 
 - [The physical room](src/content/palace.ts) combines the measured west rooms, sliding screens and north hall with a single directly controlled resident. The [alternate master and export](character/README.md#day-at-court) coexist with the original gallery assets.
 - [Loose bodies](src/world/rigid.ts) use Rapier. The [hand and foot tests](tests/stroke.test.ts) exercise the same impulse calculation with different loads. [Carrying tests](tests/stability.test.ts) cover slip and tipping. [The room check](tests/palace.test.ts) restores a falling weight in midair, verifies its landing and exercises routes through both wings.
@@ -23,19 +23,66 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 **Performance baseline.** On this Apple M4, `npm run benchmark -- --simulation` measured 87.3, 57.6 and 35.7 mean drawn frames per second with one, five and ten figures at 1080p. Following one of five gave 55.5 fps. These five-second samples used the same alternate rig, staggered private cameras and recorded movement commands with the offline host tests running concurrently. The load settles early. This does not measure sustained contact or a fully dynamic human body.
 
-### Then, develop the simulator separately
+## Physical simulation plan
 
-Branch `codex/simulation` from the updated `main`. Compare the existing Rapier implementation with alternatives such as MuJoCo before choosing an engine. Use the same measured scenes to compare contact, balance, control, replay and the cost of running several bodies. Within one implementation, check replay against its recorded results. Across engines, compare physical outcomes and tolerances.
+Develop on `codex/simulation` from the updated `main`. The numbered pilot stays paused. The sequence below is proposed work. The engine, level of anatomical detail and division of control between a future mind and its skills remain open.
 
-Expose each simulated joint’s state, limits and motor controls independently of the visual rig. Let replaceable controllers coordinate posture, gait, gaze and grip. Keep developer inspection separate from what an inhabitant can sense through vision, hearing, joint position, effort and touch. Only the simulator resolves physical effects.
+**What we want to see.** A person tries to slide something across a desk. With a light load she can move it with two fingers. With more resistance she may need to change her grip, lean in or brace against the desk. If the load slips, her hand can overshoot and she may need to take a step. Another person can oppose the motion or let go. A human operator should be able to attempt all of this without a story, hosted model or special command for the object.
 
-Start with a person pushing a loose object. Vary its mass, friction and height. Measure how both the object and the person respond, including loss of balance. Repeat with another object and no new action code. Use the same body for direct joint control and coordinated movements.
+### First review · can the world push back?
+
+Build one small room with a measured floor, a desk and interchangeable loads. Keep the [existing drop and restore check](tests/palace.test.ts) as a control. Start with a passive pendulum and a force-limited articulated arm on a fixed support. This isolates contact from the difficulty of standing. Then put the arm on a movable base to expose recoil. A fixed base can absorb momentum, so record its reaction too.
+
+| Trial | Change one thing | What to measure |
+| --- | --- | --- |
+| Drop a block | Height, then material | Time to impact, rebound, penetration, rest height and drift |
+| Push at the centre, then off centre | Contact point | Translation, rotation, impulse and reaction at the arm |
+| Repeat the same drive | Mass, then friction | Slip onset, distance, motor saturation and work |
+| Meet a fixed barrier | Place it in the path, then remove it | Whether the joint stalls at its limit and recovers without passing through |
+| Interrupt during contact | Cancel before, during and after impact | Motion already imparted, residual force and duplicate effects after restore |
+
+Run the current driven implementation where applicable. Compare a dynamic version using Rapier with a small MuJoCo prototype using the same dimensions, masses, starting poses and timed inputs. Record differences in actuator models, friction and stepping. Compare simple cases to analytical expectations. Set tolerances before evaluating more complex scenes and repeat at a smaller time step. Report unsupported cases explicitly.
+
+**Decision to bring back.** Show matched footage, force and position traces, failed trials and a short recommendation. Include stability, cost per simulated second, save and restore, joint control, headless execution and the path to the Mac viewer. Identify what a native backend would mean for the double-clickable offline build. Review this evidence before committing the full body to an engine. A small comparison is enough to make this decision.
+
+### What the rest of the project can depend on
+
+- **World.** Use metres, kilograms, seconds and radians. Document axes, local frames and the unit of each control. Keep one simulation clock. Preserve the current 60 Hz outer tick for comparison and allow finer physics steps. Rendering, camera movement and a slow operator cannot advance the world independently.
+- **Body.** Enumerate every simulated joint and degree of freedom. Expose parent and child segments, axes, rest pose, range, position, velocity, actuator limits and measured effort. Distinguish passive, coupled and directly driven axes. Map the physical skeleton to the [art rig](character/README.md) explicitly. Keep garment, facial and hair controls separate where they have no physical counterpart.
+- **Commands.** Allow direct bounded effort and compliant position or velocity targets where supported. Specify start tick, duration, expiry and cancellation. Let a controller coordinate several joints and yield selected joints to a manual command. Show which controller is active. A direct command can fail under load. Pose editing and teleporting belong to fixture setup.
+- **Senses.** Keep exact solver state in the developer inspector. Give an inhabitant time-stamped eye images with occlusion, local sound, joint position and motion, effort, contact location and pressure, head rotation and acceleration. Record sample rates and delays. A pixel refers to the exposure in which it was seen. Only fresh evidence can update a moving target.
+- **Replay.** Record starting state, engine version and settings, commands, controller state and sensor timing. Restore just before and during contact. Check repeatability within a version and compare outcomes within stated tolerances across engines. Keep the original [gallery](README.md) and its recordings usable while the new body is experimental.
+
+### Build outward from the first experiment
+
+| Work | Scope | Demonstration for review |
+| --- | --- | --- |
+| Physical rooms | Separate visual meshes from colliders. Give objects shape, mass distribution, friction and supports. Model a sliding leaf with travel limits and a hinged lid with a stop. | Push with a hand and a loose tool. Obstruct the slide with a second object. The remaining opening must agree in collision, vision and hearing. |
+| Articulated body | Start with pelvis, trunk, head and limbs. Add wrists, fingers, toes, neck and gaze as the tests require. Inspect segment masses, joint limits and self-contact. | Drive one joint at a time, disable the motors and let the body settle. Compare the rendered pose, colliders and eye positions at two statures using the same furniture. |
+| Balance and walking | Separate replaceable posture, weight shift, stepping and recovery controllers. Support a free-moving pelvis and contact through the soles. | Stand, turn, step sideways, sit and rise. Repeat the push on different footing. Measure foot slip and recovery steps. A sufficiently large disturbance should be able to cause a fall. |
+| Hands and tools | Coordinate reach, finger closure, grip force, two-handed support and release. Track physical support separately from a label saying who carries something. | Lift a cylinder and a flat object, carry a loaded surface, then pass it between two bodies. Vary grip, mass and release timing. Allow slips, competing grips and drops. |
+| Whole scene | Combine movement and manipulation in the measured palace with independent bodies and private sensors. | Move a load through a doorway, stop partway and resume. Repeat with a different layout and an unexpected obstruction. Keep the same motors and record where control failed. |
+
+For each demonstration, save the scene and input sequence, include a failed attempt and repeat with a different object or body. Label any assistance such as pathfinding, automatic fixation, grip constraints or balance control. Show what changes when that assistance is disabled. If a capability is missing, keep completed physical effects and log the gap for developers.
+
+### Review the whole simulation
+
+Run physics checks without graphics and repeat with offscreen eyes and the spectator enabled. Compare command timing and physical results. With words fixed, vary one visible cue and then hide it as in [two gates](docs/two-gates.html). Check the complete personal input, available actions and timing. Inspect a close-up and a courtyard view for foot sliding, hand contact, cuff clearance and agreement between the eyes and the rendered head.
+
+Repeat the [performance checks](README.md#local-development-and-verification) with one, five and ten bodies. Include sustained contacts and moving loads. Report physics time, eye rendering, frame times and simulated seconds per wall second separately. The initial target is real-time simulation with five figures at 30 fps at 1080p. Record where that fails before reducing fidelity.
 
 ### An open question from the apple room
 
 Could an agent develop its own skills by operating a body directly? On `codex/apple-room` at `66e13fa`, a Codex operator used first-person images, body-relative steps and pixel targets. After a failed reach it walked around the table, revised its hand selection and grasped the apple. The operator knew the layout, the clock paused between commands and existing controllers handled navigation and joint movement. This leaves independent exploration and continuous control open.
 
-Run `node tests/room.mjs` here for the visual and occlusion checks. Try transferring the same skill to an unfamiliar room and a different object without giving the operator a map or spectator view. Change a visible cue with words fixed, then hide it and compare the complete private inputs. Keep this experiment available without committing to a particular mind architecture.
+Run `node tests/room.mjs` for the existing visual and occlusion checks. Keep the original recording intact. Use this experiment as a second way to drive the physical tests.
+
+1. Give the operator only the private feed and body controls. Start with the recorded layout, then change the object, starting orientation and room separately. Withhold the layout and spectator view.
+2. Compare direct joint commands, coordinated hand targets and the existing pixel skill on the same task. Record which movements the operator chose and which the controller supplied.
+3. Hold the skill fixed for the first attempt in each unfamiliar room. Save any revision separately and test it again in a fresh room. Measure missed reaches, retries, time, drops and successful transfers.
+4. Repeat with a running clock and delayed commands. Move the object while the operator is deciding, then repeat behind a screen. Preserve the attempt at the old position unless the operator receives evidence and corrects it.
+
+This tests how much coordination an operator needs and whether a skill transfers. Defer the choice of a consciousness architecture.
 
 ## Earlier work and paused roadmap
 
