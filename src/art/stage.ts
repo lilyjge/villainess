@@ -2,7 +2,7 @@ import { Group, InstancedMesh, type Object3D, type PerspectiveCamera, type Vecto
 import { hz } from '../core/gait.ts'
 import { Rig } from '../motion/rig.ts'
 import { itemBase, lookFromEyes, poseBody } from '../motion/body.ts'
-import type { Body, Panel, State, XYZ } from '../world/types.ts'
+import type { Body, Panel, Room, State, XYZ } from '../world/types.ts'
 import { objectOrigin } from '../world/orientation.ts'
 import { obstructs } from '../world/geometry.ts'
 import { Grounding } from './grounding.ts'
@@ -37,7 +37,7 @@ export class Stage extends Architecture {
     this.spectator = spectator
     this.scene.add(this.furniture)
   }
-  arrange(s: State) {
+  arrange(s: Room & { people: Pick<Body, 'id' | 'fabric'>[] }) {
     // Old private images must retain the old pattern. A spectator can
     // see the closer craftsmanship without changing a decision packet.
     const detailed = s.joinery === true || (this.spectator && !!s.westRooms)
@@ -102,6 +102,14 @@ export class Stage extends Architecture {
         this.rigs.set(s.people[i].id, r)
       }
     })
+  }
+  figures(pose: (id: string, rig: Rig) => void) {
+    this.grounding?.begin()
+    for (const [id, rig] of this.rigs) {
+      pose(id, rig)
+      this.grounding?.feet(rig)
+    }
+    this.grounding?.finish()
   }
   pose(s: State) {
     this.grounding?.begin()

@@ -17,7 +17,7 @@ Build a persistent 3D world where people can notice each other, pursue their own
 - The gallery keeps its inspector, separate eye camera and saved evidence. The additional [motor requests](src/perception/actions.ts) accept body-relative steps or an eligible pixel. Resolved coordinates stay inside the simulator. The [apple room](room/README.md) remains a separate direct-control experiment.
 - The day launcher, cast, local routines, social controllers, cognition changes and shared model sessions remain on the old branches. Optional movement aids and reflexes such as collision avoidance and orienting to sound remain programmed. The free-play room has no autonomous goals.
 
-**Physical limit.** [Driven collision surfaces](src/world/kinematics.ts) can impart momentum to a loose object without the impact displacing the hand. The rig and foot placement approximate motion. A successful strike demonstrates contact and object motion. Joint torques, whole-body reactions, balance recovery and falls remain open. Keep these scenes and measurements available if the solver changes.
+**Gallery limit.** [Driven collision surfaces](src/world/kinematics.ts) can impart momentum to a loose object without the impact displacing the hand. The rig and foot placement approximate motion. Keep these scenes and measurements available as the control for the separate whole-body study below.
 
 **Check.** Run `npm test`, `npm run bundle`, `npm run test:browser -- --offline --simulation` and `node tests/room.mjs`. See [the gallery checks](README.md#local-development-and-verification) for the other variants. All nine saved milestone 6 errands matched on offline replay from a copy of the original ledger and archives. For a local copy with those files, run `npm run court -- --replay --out DIRECTORY`. No milestone 9 day recording compatibility is claimed.
 
@@ -25,15 +25,25 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 ## Physical simulation plan
 
-Develop on `codex/simulation` from the updated `main`. The numbered pilot stays paused. The sequence below is proposed work. The engine, level of anatomical detail and division of control between a future mind and its skills remain open.
+The numbered pilot stays paused. The first comparison was approved and merged locally at `7d7506c`. The [whole-body lab](docs/body.md) is ready for review on `codex/simulation-body` from that commit. Scope here is physical simulation with manual controls and reproducible motor inputs. Smart controllers and the apple-room learning study are deferred.
 
 **What we want to see.** A person tries to slide something across a desk. With a light load she can move it with two fingers. With more resistance she may need to change her grip, lean in or brace against the desk. If the load slips, her hand can overshoot and she may need to take a step. Another person can oppose the motion or let go. A human operator should be able to attempt all of this without a story, hosted model or special command for the object.
 
 ### First review · can the world push back?
 
-**Ready for review on `codex/simulation`.** The [bench and results](docs/contact.md) compare the existing driven surface, a dynamic Rapier hinge and a MuJoCo hinge at 720 and 1440 Hz. With the same torque cap, both dynamic hinges pushed a light block about 125 mm, stalled against an 8 kg load and recoiled on a sliding support. A failed elastic drop in Rapier and a failed stop in the driven control are retained. The offline viewer runs both solvers and accepts different loads. The proposal is to try MuJoCo WebAssembly for the articulated prototype while preserving the gallery.
+**Merged from `codex/simulation`.** The [bench and results](docs/contact.md) compare the existing driven surface, a dynamic Rapier hinge and a MuJoCo hinge at 720 and 1440 Hz. With the same torque cap, both dynamic hinges pushed a light block about 125 mm, stalled against an 8 kg load and recoiled on a sliding support. A failed elastic drop in Rapier and a failed stop in the driven control are retained. The offline viewer runs both solvers and accepts different loads. The articulated lab uses MuJoCo WebAssembly. The original gallery keeps Rapier.
 
-**Repeat.** Run `npm test`, `npm run physics` and `node tests/bench.mjs`. Open [the comparison](test-results/bench/review.html) or run `node scripts/bench-film.mjs` to record [the film](test-results/bench/comparison.mp4). The [original palace check](tests/palace.test.ts) stays in the suite. This is a single hinge with a frictionless contact pad. Engine selection, dynamic room mechanisms, a human body, balance, hands and integration with private senses await review.
+**Repeat.** Run `npm test`, `npm run physics` and `node tests/bench.mjs`. Open [the comparison](test-results/bench/review.html) or run `node scripts/bench-film.mjs` to record [the film](test-results/bench/comparison.mp4). The [original palace check](tests/palace.test.ts) stays in the suite. This first experiment isolates a single hinge with a frictionless contact pad.
+
+### Whole-body review · two hands and a loose load
+
+- **Working.** [MuJoCo](src/physical/world.ts) resolves motion and contact for the room, sliding leaves, hinged lids, compound objects and independent bodies. Each has a floating pelvis, 38 torque-limited axes and delayed [personal evidence](src/physical/senses.ts). Hands support loads through friction. The [lab](test-results/body/Body.html) can interrupt a drive, apply a force at a picked point, switch assistance off and restore mid-contact.
+- **Try it.** Watch **Pass a loaded tray**, **Early release** and **Unstable tray**. Choose **Free play** and use the **?** guide to lift two objects with manual inputs. Compare **Moon gate**, **West threshold** and **Blocked passage** with the same motor requests. Use [the measurements](test-results/body/Review.html) to open a run at the selected tick or export the plotted series.
+- **Checks.** All 285 headless tests passed. Twelve recorded states matched in Node, Chromium with offscreen eyes and Chromium with the spectator. The [current comparison](docs/body.md#what-the-measurements-show) includes 43 of 54 setups at 720 and 1,440 Hz. All 172 restores matched. In 42 setups the two rates met every outcome tolerance. In **Unstable tray** the cylinder tipped onto its side on the tray at both rates, but its final position differed by 48 mm against a 40 mm limit. The earlier friction settings produced a spill, retained as a control.
+- **Repeat.** Run `npm run body` to build the lab. For existing data, `npm run body:measure -- --available` rebuilds comparisons without advancing the simulation. The [operating guide](docs/body.md) lists the separate tests, measurement, film and benchmark commands. The lab pauses in a hidden tab.
+- **Remaining limits.** Walking uses a bounded external upright torque. Four fingers move together against a separate thumb. Clothing is visual. The final sweep was stopped to limit laptop load. Eleven paired traces, the additional rates and a new performance run remain unmeasured with these settings. The earlier benchmark missed real time with ten figures. Review the evidence before integrating this solver into the gallery or resuming the roadmap.
+
+### Original comparison protocol
 
 Build one small room with a measured floor, a desk and interchangeable loads. Keep the [existing drop and restore check](tests/palace.test.ts) as a control. Start with a passive pendulum and a force-limited articulated arm on a fixed support. This isolates contact from the difficulty of standing. Then put the arm on a movable base to expose recoil. A fixed base can absorb momentum, so record its reaction too.
 
@@ -75,7 +85,9 @@ Run physics checks without graphics and repeat with offscreen eyes and the spect
 
 Repeat the [performance checks](README.md#local-development-and-verification) with one, five and ten bodies. Include sustained contacts and moving loads. Report physics time, eye rendering, frame times and simulated seconds per wall second separately. The initial target is real-time simulation with five figures at 30 fps at 1080p. Record where that fails before reducing fidelity.
 
-### An open question from the apple room
+### An open question from the apple room · deferred
+
+The [manual layouts](src/content/practice.ts) and moving-target controls are available in the lab. The following operator experiment remains future work.
 
 Could an agent develop its own skills by operating a body directly? On `codex/apple-room` at `66e13fa`, a Codex operator used first-person images, body-relative steps and pixel targets. After a failed reach it walked around the table, revised its hand selection and grasped the apple. The operator knew the layout, the clock paused between commands and existing controllers handled navigation and joint movement. This leaves independent exploration and continuous control open.
 

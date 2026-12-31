@@ -28,6 +28,7 @@ interface Joint {
   point: Vector3
   rotation: Quaternion
   parent: Joint | null
+  offset?: Vector3
 }
 export function rotation(x = 0, y = 0, z = 0) {
   return new Quaternion().setFromEuler(angles.set(x, y, z, 'YXZ'))
@@ -122,12 +123,25 @@ export class Rig {
   rotate(name: string, x = 0, y = 0, z = 0) {
     this.orient(name, rotation(x, y, z))
   }
+  // Adapt the exported bind lengths to a measured segment at runtime.
+  // Apply once in parent space, leaving the source skeleton untouched.
+  fit(name: string, point: Vector3, delta: Quaternion) {
+    const j = this.joints.get(name)!,
+      p = j.parent!
+    this.set(j, delta)
+    const shift = (j.offset ??= v()).copy(point).sub(j.point)
+    tmp.copy(p.rotation).multiply(p.rest).invert()
+    j.bone.position.copy(shift).applyQuaternion(tmp).add(j.local)
+    j.point.copy(point)
+  }
   at(name: string) {
     const j = this.joints.get(name)!,
       p = j.parent
-    return p
-      ? j.point.copy(j.origin).sub(p.origin).applyQuaternion(p.rotation).add(p.point)
-      : j.point
+    if (p) {
+      j.point.copy(j.origin).sub(p.origin).applyQuaternion(p.rotation).add(p.point)
+      if (j.offset) j.point.add(j.offset)
+    }
+    return j.point
   }
   origin(name: string) {
     return this.joints.get(name)!.origin

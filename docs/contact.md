@@ -1,6 +1,6 @@
 # Can the world push back?
 
-**Recommendation for review.** Try the next articulated prototype in the single-threaded MuJoCo WebAssembly package. Keep Rapier in the gallery and keep both benchmarks. Both hinges stalled, recovered, recoiled and replayed. MuJoCo had lower measured step cost here, a compact joint state and much less lateral drift on the elastic drop. We have yet to test a whole person, moving furniture or the full palace in MuJoCo. This experiment makes no production engine change.
+**Decision.** Use single-threaded MuJoCo WebAssembly for the [articulated physics lab](body.md). Keep Rapier in the gallery and keep both benchmarks. Both hinges stalled, recovered, recoiled and replayed. MuJoCo had lower measured step cost here, a compact joint state and much less lateral drift on the elastic drop. This comparison isolates a single joint. The lab tests a whole person, mechanisms, loose loads and palace geometry separately.
 
 ## Run it on the Mac
 

@@ -116,6 +116,16 @@ export class Eyes {
   read: Vision = (s, p, frame) => this.draw(s, p, frame, 1)
   detailed: Vision = (s, p, frame) => this.draw(s, p, frame, 2)
   private draw(s: State, p: State['people'][number], frame: number, scale: 1 | 2) {
+    const { stage, camera } = this
+    if (this.posed !== s.tick) {
+      stage.pose(s)
+      this.posed = s.tick
+    }
+    stage.eyes(camera, p)
+    return this.capture(p.id, frame, s.tick, scale)
+  }
+  // Other physical bodies can pose the same private stage and lens.
+  capture(id: string, frame: number, tick: number, scale: 1 | 2 = 1) {
     const { stage, renderer, camera, target } = this
     if (target.width !== this.width * scale) {
       const w = this.width * scale,
@@ -128,18 +138,13 @@ export class Eyes {
     const { width, height } = target
     const gl = renderer.getContext()
     if (gl.isContextLost()) throw new Error('First-person WebGL context lost')
-    if (this.posed !== s.tick) {
-      stage.pose(s)
-      this.posed = s.tick
-    }
-    stage.eyes(camera, p)
     renderer.setRenderTarget(target)
     renderer.render(stage.scene, camera)
     renderer.setRenderTarget(this.packed)
     this.pack.render(renderer)
     const depth = new Uint8Array(width * height * 4)
     renderer.readRenderTargetPixels(this.packed, 0, 0, width, height, depth)
-    this.projections.record(p.id, frame, s.tick, camera, width, height, depth)
+    this.projections.record(id, frame, tick, camera, width, height, depth)
     renderer.setRenderTarget(null)
     this.display.render(renderer)
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels)

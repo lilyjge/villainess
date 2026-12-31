@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Motion studies · A living palace</title>
+    <style>
+      /* body-style */
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="seal" aria-hidden="true">宮</span>
+        <div>
+          <h1>A living palace</h1>
+          <small>Motion studies</small>
+        </div>
+      </div>
+      <div class="row select-study">
+        <button id="prev" class="icon" aria-label="Previous study">
+          <i data-lucide="chevron-left"></i>
+        </button>
+        <select id="study" aria-label="Study"></select>
+        <button id="next" class="icon" aria-label="Next study">
+          <i data-lucide="chevron-right"></i>
+        </button>
+        <button id="settings" aria-label="Change setup" title="Change setup">
+          <i data-lucide="sliders-horizontal"></i><span>Setup</span>
+        </button>
+      </div>
+      <nav>
+        <button id="load" aria-label="Open recording" title="Open a local JSON recording">
+          <i data-lucide="folder-open"></i><span>Open</span>
+        </button>
+        <input id="file" type="file" accept=".json" hidden />
+        <button id="save" aria-label="Save recording" title="Save a local JSON recording">
+          <i data-lucide="download"></i><span>Save</span>
+        </button>
+        <button class="icon" id="help" aria-label="Guide" title="Guide">
+          <i data-lucide="circle-help"></i>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="screen">
+          <canvas
+            id="stage"
+            tabindex="0"
+            aria-label="Spectator camera. Drag to orbit, right-drag to pan, scroll to zoom."
+          ></canvas>
+          <div id="angles" class="row">
+            <select id="angle" aria-label="Camera">
+              <option>Scene</option>
+              <option>Hands</option>
+              <option>Portrait</option>
+              <option>Follow</option>
+              <option>Overhead</option>
+              <option>Courtyard</option>
+            </select>
+            <select id="layer" aria-label="Show bodies">
+              <option value="silk">Silk</option>
+              <option value="overlay">Contacts</option>
+              <option value="solids">Colliders</option>
+            </select>
+            <button id="pushMode" aria-pressed="false" title="Apply an external force">
+              <i data-lucide="move-up-right"></i>Push
+            </button>
+          </div>
+          <div id="forceTool" hidden>
+            <div class="row">
+              <label
+                >Force
+                <input
+                  id="pushN"
+                  required
+                  type="number"
+                  min=".01"
+                  max="1000"
+                  step="any"
+                  value="3"
+                />
+                N</label
+              >
+              <label
+                >Hold
+                <input id="pushTicks" required type="number" min="1" max="60" step="1" value="6" />
+                ticks</label
+              >
+            </div>
+            <p id="forceHint" role="status"></p>
+          </div>
+          <div id="forceArrow" hidden></div>
+          <div class="status" id="status"></div>
+          <div class="caption">
+            <small id="studyNo"></small>
+            <h2 id="title"></h2>
+            <p id="note"></p>
+          </div>
+          <div id="startup">Preparing the palace…</div>
+        </div>
+        <div class="transport">
+          <button
+            class="icon"
+            id="restart"
+            aria-label="Replay from start"
+            title="Replay from start"
+          >
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+          <button id="play" class="icon primary" aria-label="Play" title="Play or pause (Space)">
+            <i data-lucide="play"></i><i data-lucide="pause"></i>
+          </button>
+          <button
+            class="icon"
+            id="step"
+            aria-label="Advance one tick"
+            title="Advance one tick (right arrow)"
+          >
+            <i data-lucide="step-forward"></i>
+          </button>
+          <label for="time" id="now">0.00 s</label
+          ><input
+            type="range"
+            id="time"
+            min="0"
+            max="420"
+            value="0"
+            step="1"
+            aria-label="Seek in ticks"
+          />
+          <output id="tick"></output>
+          <select id="speed" aria-label="Playback speed">
+            <option value=".1">0.1×</option>
+            <option value=".25">0.25×</option>
+            <option value=".5">0.5×</option>
+            <option selected value="1">1×</option>
+            <option value="2">2×</option>
+          </select>
+        </div>
+      </section>
+      <aside>
+        <div class="row actor">
+          <select id="actor" aria-label="Body"></select
+          ><button id="private" title="Hide the spectator and inspect only personal evidence">
+            <i data-lucide="eye"></i><span>Eyes only</span>
+          </button>
+        </div>
+        <figure id="view">
+          <img id="eye" alt="Private image. Select a pixel to aim a hand." draggable="false" /><span
+            id="wait"
+            >Waiting for an exposure</span
+          ><span class="status" id="exposure"></span><i id="aim" hidden></i>
+        </figure>
+        <div id="tabs">
+          <button data-panel="operate" class="selected">Operate</button
+          ><button data-panel="inspect">Inspect</button><button data-panel="log">Commands</button>
+        </div>
+        <div id="scroll">
+          <div id="operate">
+            <div class="readings" id="feel"></div>
+            <div id="heard" aria-live="polite"></div>
+            <div class="row split">
+              <label
+                >Delay · ticks<input id="delay" type="number" min="0" max="3600" value="0" /></label
+              ><label
+                >Hold · ticks<input
+                  id="duration"
+                  type="number"
+                  min="1"
+                  max="36000"
+                  value="300" /></label
+              ><label
+                >Ease in<input id="fade" type="number" min="0" value="35" max="36000"
+              /></label>
+            </div>
+            <details open>
+              <summary>Hands &amp; grip</summary>
+              <div class="row">
+                <select id="side" aria-label="Hand">
+                  <option value="R">Right</option>
+                  <option value="L">Left</option>
+                  <option value="both">Both</option>
+                </select>
+                <button id="grip" class="primary">Grip</button><button id="release">Release</button>
+              </div>
+              <label class="slider"
+                >Force<input
+                  id="strength"
+                  type="range"
+                  min="0"
+                  max="1"
+                  value=".7"
+                  step=".01"
+                /><output id="strengthVal">70%</output></label
+              >
+              <p class="guide">
+                Select a point in the image, then send a wrist offset in metres. A positive Y raises
+                the hand.
+              </p>
+              <div class="row split">
+                <label>X · left<input id="dx" type="number" step=".01" value="0" /></label
+                ><label>Y · up<input id="dy" type="number" step=".01" value=".06" /></label
+                ><label>Z · ahead<input id="dz" type="number" step=".01" value="0" /></label>
+              </div>
+              <button class="wide" id="pixel" disabled>Reach to pixel</button>
+              <div class="row split">
+                <label>X · left<input id="x" type="number" step=".01" value="-.17" /></label
+                ><label>Y · height<input id="y" type="number" step=".01" value="1.12" /></label
+                ><label>Z · ahead<input id="z" type="number" step=".01" value=".39" /></label>
+              </div>
+              <button class="wide" id="reach">Reach by coordinates</button>
+            </details>
+            <details>
+              <summary>Step &amp; stance</summary>
+              <div class="row split">
+                <label>Left · m<input id="left" type="number" step=".05" value="0" /></label
+                ><label>Ahead · m<input id="forward" type="number" step=".05" value=".3" /></label
+                ><label>Turn · °<input id="turn" type="number" step="15" value="0" /></label>
+              </div>
+              <div class="row">
+                <button id="walk" class="primary">Step</button><button id="sit">Sit</button
+                ><button id="rise">Rise</button>
+              </div>
+            </details>
+            <details>
+              <summary>Look &amp; speak</summary>
+              <div class="row split">
+                <label>Down · °<input id="pitch" type="number" value="40" step="5" /></label
+                ><label>Left · °<input id="yaw" type="number" value="0" step="5" /></label
+                ><button id="look">Look</button>
+              </div>
+              <input
+                id="words"
+                type="text"
+                placeholder="Something to say"
+                maxlength="300"
+                aria-label="Words"
+              />
+              <div class="row">
+                <select id="level" aria-label="Speaking level">
+                  <option value="37">Whisper</option>
+                  <option value="59" selected>Normal</option>
+                  <option value="74">Call</option></select
+                ><button id="speak">Speak</button>
+              </div>
+            </details>
+            <details>
+              <summary>Direct joint drive</summary>
+              <div class="row">
+                <select id="axis" aria-label="Joint"></select
+                ><select id="mode" aria-label="Motor mode">
+                  <option>position</option>
+                  <option>velocity</option>
+                  <option>effort</option>
+                </select>
+              </div>
+              <p class="guide" id="range"></p>
+              <div class="row split">
+                <label
+                  ><span id="unit">Angle · rad</span
+                  ><input id="value" type="number" value=".4" step=".05" /></label
+                ><label>Cap · Nm<input id="cap" type="number" min="0" step=".1" /></label
+                ><button id="drive">Drive</button>
+              </div>
+            </details>
+            <details>
+              <summary>Controller switches</summary>
+              <p class="guide">Suspend an aid for the hold interval. Cancel to turn it back on.</p>
+              <div class="row">
+                <select id="system" aria-label="Controller">
+                  <option value="balance">Upright torque</option>
+                  <option value="recovery">Recovery step</option>
+                  <option value="posture">Resting posture</option>
+                  <option value="stride">Stepping</option>
+                  <option value="motors">All motors</option></select
+                ><button id="off">Suspend</button>
+              </div>
+            </details>
+            <button id="undo" class="wide">Cancel my last command</button>
+          </div>
+          <div id="inspect" hidden></div>
+          <div id="log" hidden></div>
+        </div>
+        <div id="receipt" role="status"></div>
+      </aside>
+    </main>
+    <dialog id="options">
+      <form method="dialog">
+        <h2>Initial conditions</h2>
+        <p>
+          Restart the study with these values. The second body keeps its original settings. Save any
+          manual changes first.
+        </p>
+        <div class="row split">
+          <label
+            >First load · kg<input id="mass" type="number" min=".01" max="40" step="any" /></label
+          ><label
+            >Grip · 0 to 1<input id="pressure" type="number" min="0" max="1" step="any"
+          /></label>
+        </div>
+        <div class="row split">
+          <label
+            >Stature · scale<input
+              id="scale"
+              type="number"
+              min=".85"
+              max="1.12"
+              step="any" /></label
+          ><label
+            >Floor friction<input id="friction" type="number" min="0" max="2" step="any"
+          /></label>
+        </div>
+        <div class="row split">
+          <label
+            >Load friction<input id="material" type="number" min="0" max="2" step="any"
+          /></label>
+          <label>Base rate<select id="rate"></select></label>
+        </div>
+        <label class="row"
+          ><input type="checkbox" id="refine" />Use smaller steps for fast motion</label
+        >
+        <label class="row">
+          <input type="checkbox" id="noSlip" />Reduce static drift with MuJoCo NoSlip
+        </label>
+        <p>
+          Contact friction is the geometric mean of the two surfaces. The soles use 1.0 and the
+          finger pads use 1.3. NoSlip adds a friction iteration and raises the impedance ratio from
+          5 to 10. Objects can still slide.
+        </p>
+        <div class="row">
+          <button value="default" formnovalidate>Original</button
+          ><button value="close" formnovalidate>Cancel</button
+          ><button value="apply" class="primary">Restart</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="guide">
+      <form method="dialog">
+        <h2>Operating a body</h2>
+        <p>
+          Play a study or choose <b>Free play</b>. Space starts and pauses the shared 60 Hz clock.
+          The arrow keys step one tick. Drag to orbit, right-drag to pan and scroll to zoom.
+        </p>
+        <p>
+          All commands run on the same motors. Hold includes the ease-in. A step uses the whole
+          interval. Try 90 ticks for 0.3 m. Cancelling returns control to the underlying request.
+          Editing after a seek replaces later manual edits.
+        </p>
+        <p>
+          To lift both objects, pause <b>Free play</b> at tick 0. Keep Hold at 300, Ease in at 35
+          and Force at 70%. Click Look with the default 40° down. Choose Both hands. Set Delay
+          before each command, then press Play after the last one.
+        </p>
+        <ol>
+          <li>0 ticks · Reach by coordinates (−0.17, 1.28, 0.28)</li>
+          <li>60 ticks · Reach (−0.17, 1.12, 0.39)</li>
+          <li>120 ticks · Grip</li>
+          <li>180 ticks · Reach (−0.17, 1.31, 0.39)</li>
+          <li>260 ticks · Release</li>
+        </ol>
+        <p>
+          Both hands mirror X. Reset Delay to 0 for live commands. A pixel belongs to its exposure
+          for up to three seconds.
+        </p>
+        <p>
+          Push pauses the scene. Drag from a movable surface in the spectator view to set a
+          direction parallel to the screen. The force acts at that point for the selected ticks when
+          you play. Try 3 N on a loose load. Use Commands to cancel a push. Escape returns to the
+          orbit camera.
+        </p>
+        <p>
+          Contacts shows current pressure points in red. Amber dots mark impacts that ended within
+          the tick. Colliders shows the room geometry and opposing forces above 1 N. Arrow lengths
+          use a square root scale. Inspect gives exact readings.
+        </p>
+        <p>
+          The upright aid applies a limited turning moment to the pelvis only with sole or seat
+          contact on a fixed surface. No support force or grip attachment is added. The four fingers
+          move together. Cloth follows the joints and can clip. Pressure is estimated from contact
+          force.
+        </p>
+        <button class="primary wide">Close</button>
+      </form>
+    </dialog>
+  </body>
+</html>

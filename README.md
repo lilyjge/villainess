@@ -6,6 +6,14 @@ The [single-witness experiment](#one-autonomous-witness) adds one decision model
 
 Run `npm run dev` or build with `npm run bundle` and double-click `dist/Palace.html` in a WebGL 2 browser. The standalone file embeds the model and artwork. To compare the actual witness images without running the viewer, run `npm run test:perception` and open `test-results/senses/review.html`.
 
+## Whole-body physics
+
+Run `npm run body` and double-click [Body.html](test-results/body/Body.html) in a WebGL 2 browser. Press **Space** to watch two people pass a loaded tray. Try **Early release** to see what happens when one lets go too soon. Switch to **Contacts** or **Colliders** and step with the arrow keys to inspect what is supporting the tray. **Free play** starts with two resting bodies and two loose objects. The **?** guide walks through a lift using the manual controls.
+
+This separate lab runs MuJoCo in the browser. It has a floating body, torque limits, grips through friction, dynamic doors and lids, private eyes and replay. Its built-in requests and optional posture aids run locally. The lab starts paused, stops requesting frames when idle and pauses when the tab is hidden. The gallery below keeps its original physics and file format.
+
+See [the operating guide and measurements](docs/body.md) for the assists, contact model, joint map, failures and performance. The [interactive comparisons](test-results/body/Review.html) and [silent film](test-results/body/motion.mp4) can be opened directly if already built. Rebuilding them is optional. Only the film export needs FFmpeg.
+
 ## Contact and recoil study
 
 Run `npm run physics` and double-click [the standalone comparison](test-results/bench/review.html). Select **Heavy** to compare the two torque-limited arms with the prescribed gallery surface. Try **Recoil** to unlock the base or **Try a different load** to change the physical inputs. [Results and reproduction](docs/contact.md) cover both engines, the offline check, the captioned film and the failures. This study is separate from palace free play.
@@ -69,6 +77,13 @@ Use Node 24, npm and the pinned dependencies. On a fresh checkout run `npm ci` a
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Test navigation, interrupted contact, handoffs, lid obstruction, rig alignment, sensory timing, testimony and replay. |
+| `npm run body` | Build the standalone articulated physics lab under `test-results/body/`. |
+| `npm run test:body` | Check the built lab offline, including manual commands, contact, occlusion, saved state and headless agreement. |
+| `npm run body:measure` | Run the studies headlessly at several step sizes, restore twice per run and build the local charts. Allow several minutes. |
+| `npm run body:measure -- --available` | Recover complete comparison pairs from disk without simulating. Use `--resume` in place of `--available` to run missing measurements. |
+| `npm run body:report` and `node tests/body-report.mjs` | Rebuild charts from existing measurements and check CSV export and replay links. Build the lab first. |
+| `npm run body:film` | Film real solver runs in the built lab at 1080p, 30 fps. Requires FFmpeg with libx264. |
+| `npm run benchmark:body` | Measure one, five and ten bodies carrying loaded trays with private cameras in the built lab. |
 | `npm run test:perception` | Run the headless visual worker. Compare decoded pixels, complete packet metadata, raw streams and viewer independence. Write a review sheet and `comparison.json` under `test-results/senses/`. |
 | `npm run test:experiments` | Check the actual trial scenes with recorded commands. Open `test-results/experiments/review.html` for matched pictures and marked aims. |
 | `npm run test:continuous` | Test motion compensation, remembered views, hidden points and late aims in the offscreen worker. |

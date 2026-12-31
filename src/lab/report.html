@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Physics measurements · A living palace</title>
+    <style>
+      :root {
+        color: #173431;
+        background: #f9f6ee;
+        font:
+          15px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          system-ui,
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+        --rule: #d9d8cb;
+        --jade: #14685e;
+        --red: #a44129;
+        --serif: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      a {
+        color: var(--jade);
+        text-underline-offset: 4px;
+      }
+      a:hover {
+        text-decoration-thickness: 2px;
+      }
+      main,
+      header {
+        max-width: 1230px;
+        margin: auto;
+        padding: 0 32px;
+      }
+      header,
+      nav,
+      .bar,
+      .legend,
+      .readout,
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+      }
+      header {
+        border-bottom: 1px solid var(--rule);
+        padding-block: 18px;
+        justify-content: space-between;
+      }
+      h1,
+      h2 {
+        font: normal 25px/1.18 var(--serif);
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        font-size: clamp(30px, 3.1vw, 44px);
+        margin-bottom: 5px;
+      }
+      h1 {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      h1 b {
+        font: normal 28px/40px serif;
+        text-align: center;
+        width: 40px;
+        background: #a63b2b;
+        color: #fff4d3;
+        border-radius: 6px;
+        box-shadow:
+          inset 0 0 0 3px #a63b2b,
+          inset 0 0 0 4px #f0c498;
+      }
+      small,
+      label {
+        display: block;
+        color: #716c5b;
+        font-size: 12px;
+        font-weight: 560;
+      }
+      small {
+        text-transform: uppercase;
+        letter-spacing: 0.11em;
+        font-size: 11px;
+      }
+      label {
+        flex: 1;
+        min-width: 170px;
+      }
+      label:first-child {
+        flex: 1.4;
+      }
+      button,
+      select {
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        border-radius: 7px;
+        border: 1px solid var(--rule);
+        background: #fffef9;
+        color: inherit;
+        cursor: pointer;
+      }
+      button:hover,
+      select:hover {
+        border-color: var(--jade);
+      }
+      select {
+        display: block;
+        margin-top: 5px;
+        width: 100%;
+        font-weight: 500;
+        height: 40px;
+        color: #173431;
+      }
+      .bar {
+        margin: 23px 0 16px;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .bar p {
+        font-size: 17px;
+      }
+      #warnings {
+        color: var(--red);
+        border-color: #e3b3a2;
+        background: #fff7ef;
+      }
+      .controls {
+        padding: 16px 0 20px;
+        gap: 12px;
+        border-top: 1px solid var(--rule);
+      }
+      section {
+        background: #fffefb;
+        padding: 23px 26px 16px;
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+      }
+      #note {
+        color: #625f54;
+      }
+      #flag {
+        margin-top: 14px;
+        background: #f1f6ee;
+        color: #25574b;
+        padding: 9px 14px;
+        border-radius: 5px;
+      }
+      #flag.warn {
+        background: #fbecdf;
+        color: #943b21;
+      }
+      .legend {
+        justify-content: space-between;
+        margin-top: 16px;
+        font-size: 16px;
+      }
+      .readout {
+        gap: 9px;
+      }
+      [data-side='0'] {
+        color: var(--jade);
+      }
+      [data-side='1'] {
+        color: var(--red);
+      }
+      .readout:before {
+        content: '';
+        width: 26px;
+        border-top: 3px solid;
+      }
+      [data-side='1']:before {
+        border-top-style: dashed;
+      }
+      output {
+        font-weight: 650;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: clamp(180px, 26vh, 315px);
+        cursor: crosshair;
+        touch-action: none;
+      }
+      input {
+        width: 100%;
+        margin: 0;
+        accent-color: var(--jade);
+        cursor: pointer;
+      }
+      #time {
+        margin: 4px 0 0;
+        text-align: center;
+        font-size: 14px;
+      }
+      #links {
+        display: flex;
+        gap: 30px;
+        flex-wrap: wrap;
+        padding: 13px 0 6px;
+      }
+      #links nav {
+        gap: 16px;
+        font-size: 13px;
+        padding: 9px 0;
+        flex: 1;
+        min-width: min(100%, 340px);
+      }
+      #links a:first-child {
+        background: var(--jade);
+        color: #fff;
+        text-decoration: none;
+        padding: 9px 12px;
+        border-radius: 6px;
+        font-weight: 570;
+        font-size: 14px;
+      }
+      #links nav:last-child a:first-child {
+        background: var(--red);
+      }
+      #links a:hover {
+        filter: brightness(0.9);
+      }
+      details {
+        border-top: 1px solid var(--rule);
+        padding: 12px 0;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 570;
+      }
+      details p {
+        font-size: 14px;
+        color: #5b5b4d;
+        max-width: 900px;
+        margin: 10px 0;
+      }
+      footer {
+        font-size: 13px;
+        color: #767366;
+        padding: 8px 0 24px;
+      }
+      @media (max-width: 700px) {
+        main,
+        header {
+          padding-inline: 15px;
+        }
+        header,
+        nav,
+        .bar,
+        .legend,
+        .readout {
+          gap: 10px;
+        }
+        .bar {
+          margin-top: 13px;
+        }
+        nav {
+          font-size: 14px;
+        }
+        .controls {
+          display: grid;
+          grid-template-columns: 1fr;
+          gap: 5px;
+        }
+        section {
+          padding: 15px;
+        }
+        .readout {
+          font-size: 13px;
+          gap: 6px;
+        }
+        .legend {
+          align-items: start;
+          flex-direction: column;
+        }
+        #links {
+          gap: 2px;
+        }
+        #links nav {
+          gap: 10px;
+        }
+        #links a:first-child {
+          width: 100%;
+          text-align: center;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1><b>宮</b>Physics measurements</h1>
+      <nav><a href="motion.mp4">Watch the film</a><a href="Body.html">Open the lab</a></nav>
+    </header>
+    <main>
+      <div class="bar">
+        <p id="summary"></p>
+        <button id="warnings">Show differences</button>
+      </div>
+      <div class="controls">
+        <label>Study<select id="study"></select></label>
+        <label>Measurement<select id="axis"></select></label>
+        <label>Base step rates<select id="pair"></select></label>
+      </div>
+      <section>
+        <h2 id="title"></h2>
+        <p id="note"></p>
+        <div id="flag"></div>
+        <div class="legend">
+          <div class="readout" data-side="0"><span id="rate0"></span><output id="v0"></output></div>
+          <div class="readout" data-side="1"><span id="rate1"></span><output id="v1"></output></div>
+          <button id="csv">Export CSV</button>
+        </div>
+        <canvas
+          id="plot"
+          aria-label="Measured values over time. Use the slider to inspect a tick."
+        ></canvas>
+        <input id="seek" aria-label="Measurement tick" type="range" min="0" value="0" step="1" />
+        <p id="time"></p>
+      </section>
+      <div id="links"></div>
+      <details>
+        <summary>What the comparison checks</summary>
+        <p id="criteria"></p>
+        <p>
+          Both runs use the same timed commands. The world advances at 60 ticks per second, with
+          smaller solver steps during fast motion. Limits apply to outcomes. Two curves can differ
+          while their final positions agree. A failed lift or fall can be reproducible.
+        </p>
+        <p>
+          Load axes follow the tracked body origin. A positive vertical force from a person supports
+          the load. A negative value presses down. Finger forces add the normal components on loose
+          objects. Peak readings include brief impacts within each tick. Slip integrates the
+          force-weighted speed of the first body's soles where they touch the floor.
+        </p>
+        <p>
+          Use a replay file with Open in the lab. The model link gives MuJoCo XML. The JSON trace
+          includes the starting state, timed inputs, contact impulses, joint motion and final state.
+          Each run was restored twice and checked against the uninterrupted result.
+        </p>
+      </details>
+      <footer id="foot"></footer>
+    </main>
+    <script type="application/json" id="dataset">
+      <!-- report -->
+    </script>
+    <script>
+      const get = (id) => document.getElementById(id)
+      const { engine, hz, rates, reference, limits, results, total } = JSON.parse(
+        get('dataset').textContent,
+      )
+      const study = get('study'),
+        axis = get('axis'),
+        pair = get('pair'),
+        seek = get('seek'),
+        plot = get('plot')
+      const count = results.filter((x) => !x.flags.length).length
+      const rate = (x) => x.toLocaleString('en-US') + ' Hz'
+      const number = (x) => x.toLocaleString('en-US', { maximumFractionDigits: 3 })
+      get('summary').textContent =
+        count +
+        ' of ' +
+        results.length +
+        ' measured studies met every limit at ' +
+        rate(rates[0]) +
+        ' and ' +
+        rate(rates[1]) +
+        '.' +
+        (total > results.length ? ' ' + (total - results.length) + ' studies pending.' : '')
+      get('criteria').textContent =
+        'Limits are ' +
+        limits.position * 1000 +
+        ' mm for final load position, ' +
+        limits.rise * 1000 +
+        ' mm for maximum rise, ' +
+        limits.walk * 1000 +
+        ' mm for final pelvis position, ' +
+        limits.slide * 1000 +
+        ' mm for slide travel and ' +
+        limits.lid +
+        ' rad for peak lid rotation. Also checked are falls below 0.4 m at the pelvis, recovery counts and which hand surfaces apply upward force at tick 276, when available.'
+      get('foot').textContent =
+        'MuJoCo ' +
+        engine +
+        ' · ' +
+        results.reduce((n, r) => n + Object.keys(r.runs).length, 0) +
+        ' runs · SI units · Offline recording'
+      let record,
+        columns,
+        lines,
+        unit,
+        first = 0,
+        last = 1
+      let pointer = false
+      for (const [i, r] of results.entries())
+        study.add(
+          new Option(
+            String(i + 1).padStart(2, '0') + '   ' + r.name + (r.flags.length ? '   •' : ''),
+            i,
+          ),
+        )
+      function select() {
+        record = results[study.selectedIndex]
+        get('title').textContent = record.name
+        get('note').textContent =
+          record.note +
+          (record.noSlip ? ' NoSlip on · impedance ratio 10.' : ' NoSlip off · impedance ratio 5.')
+        axis.replaceChildren(
+          ...record.labels.map(([label, u], i) => new Option(label + ' (' + u + ')', i)),
+        )
+        axis.selectedIndex = record.axis
+        const pairs = [rates]
+        if (record.runs[reference[0]]) pairs.push(reference)
+        if (record.runs[1920]) pairs.push([rates[1], 1920])
+        pair.replaceChildren(
+          ...pairs.map((row) => new Option(row.map(rate).join('  /  '), row.join(','))),
+        )
+        seek.max = record.runs[rates[0]].samples[0].length - 1
+        seek.value = record.t
+        change()
+      }
+      function change() {
+        columns = pair.value.split(',').map(Number)
+        lines = columns.map((rate) => record.runs[rate].samples[axis.selectedIndex])
+        unit = record.labels[axis.selectedIndex][1]
+        const flags = (pair.selectedIndex === 0 ? record.flags : record.coarse).map((s) =>
+          s
+            .replace('final object · load ', 'final position of load ')
+            .replace('pelvis · body ', 'pelvis position of body ')
+            .replace('hand support at ', 'hand support at tick '),
+        )
+        const extra = pair.selectedIndex === 2
+        const flag = get('flag')
+        flag.classList.toggle('warn', !extra && !!flags.length)
+        flag.textContent = extra
+          ? 'Additional run to inspect sensitivity. This pair is outside the scored comparisons.'
+          : flags.length
+            ? 'Outside limits for ' + flags.join(' and ') + '.'
+            : 'All checks for this study fall within the comparison limits.'
+        get('links').replaceChildren()
+        columns.forEach((r, k) => {
+          get('rate' + k).textContent = rate(r)
+          const nav = document.createElement('nav')
+          get('links').append(nav)
+          const name = 'measurements/' + record.base + '-' + r
+          function link(caption, url) {
+            const a = document.createElement('a')
+            a.href = url
+            a.textContent = caption
+            if (url) a.download = url.split('/').pop()
+            nav.append(a)
+          }
+          link('Inspect ' + rate(r), '')
+          link('Model', name + '.xml')
+          link('Trace', name + '.json')
+          for (const tick of record.runs[r].restored)
+            link('Replay ' + tick, name + '-at-' + tick + '.json')
+        })
+        paint()
+      }
+      function paint() {
+        const tick = +seek.value,
+          n = +seek.max
+        const low = Math.min(...lines.flat()),
+          high = Math.max(...lines.flat())
+        const span = high - low || 1
+        const bottom = low - span * 0.08,
+          top = high + span * 0.08
+        const w = plot.clientWidth,
+          h = plot.clientHeight
+        const ctx = plot.getContext('2d')
+        plot.width = w * 2
+        plot.height = h * 2
+        ctx.scale(2, 2)
+        ctx.font = '12px system-ui'
+        first = 65
+        last = w - 13
+        const x = (t) => first + ((last - first) * t) / n,
+          y = (v) => h - 28 - ((h - 44) * (v - bottom)) / (top - bottom)
+        ctx.textAlign = 'right'
+        ctx.fillStyle = '#68685f'
+        ctx.strokeStyle = '#e3e0d7'
+        for (let j = 0; j <= 4; j++) {
+          const v = bottom + ((top - bottom) * j) / 4
+          ctx.fillText(number(+v.toPrecision(4)), first - 9, y(v) + 4)
+          ctx.beginPath()
+          ctx.moveTo(first, y(v))
+          ctx.lineTo(last, y(v))
+          ctx.stroke()
+        }
+        ctx.textAlign = 'center'
+        const marks = w < 550 ? 2 : 5
+        for (let j = 0; j <= marks; j++)
+          ctx.fillText((((n / hz) * j) / marks).toFixed(1) + ' s', x((j * n) / marks), h - 6)
+        ctx.strokeStyle = '#766857'
+        ctx.beginPath()
+        ctx.moveTo(x(tick), 8)
+        ctx.lineTo(x(tick), h - 24)
+        ctx.stroke()
+        for (const [i, line] of lines.entries()) {
+          const ink = i ? '#a44129' : '#14685e'
+          ctx.strokeStyle = ink
+          ctx.lineWidth = 2
+          ctx.setLineDash(i ? [6, 4] : [])
+          ctx.beginPath()
+          line.forEach((v, t) => ctx.lineTo(x(t), y(v)))
+          ctx.stroke()
+          ctx.fillStyle = ink
+          ctx.beginPath()
+          ctx.arc(x(tick), y(line[tick]), i ? 3.5 : 6, 0, 2 * Math.PI)
+          ctx.fill()
+          get('v' + i).textContent = number(line[tick]) + ' ' + unit
+          const query = new URLSearchParams({ study: record.name, tick, rate: columns[i] })
+          if (get('flag').classList.contains('warn')) query.set('layer', 'solids')
+          get('links').children[i].firstChild.href = 'Body.html#' + query
+        }
+        get('time').textContent =
+          'Tick ' +
+          tick +
+          '  ·  ' +
+          (tick / hz).toFixed(3) +
+          ' s  ·  Difference ' +
+          number(Math.abs(lines[0][tick] - lines[1][tick])) +
+          ' ' +
+          unit
+      }
+      const inspect = (e) => {
+        if (pointer) {
+          seek.value = Math.round(
+            ((e.clientX - plot.getBoundingClientRect().left - first) / (last - first)) * seek.max,
+          )
+          paint()
+        }
+      }
+      plot.onpointerdown = (e) => {
+        pointer = true
+        plot.setPointerCapture(e.pointerId)
+        inspect(e)
+      }
+      plot.onpointermove = inspect
+      plot.onlostpointercapture = () => (pointer = false)
+      study.onchange = select
+      axis.onchange = pair.onchange = change
+      seek.oninput = paint
+      const differences = ['flags', 'coarse'].flatMap((key, k) =>
+        results.flatMap((r, i) => (r[key].length ? [{ k, i }] : [])),
+      )
+      let next = 0
+      get('warnings').hidden = !differences.length
+      get('warnings').onclick = () => {
+        const { i, k } = differences[next++ % differences.length]
+        study.selectedIndex = i
+        select()
+        pair.selectedIndex = k
+        const a = record.runs[pair.value.split(',')[0]].samples,
+          b = record.runs[pair.value.split(',')[1]].samples
+        const offsets = record.labels.map(([name, u], j) =>
+          u === 'mm' && /^(Load|Pelvis)/.test(name) ? Math.abs(a[j].at(-1) - b[j].at(-1)) : -1,
+        )
+        axis.selectedIndex = offsets.indexOf(Math.max(...offsets))
+        seek.value = seek.max
+        get('warnings').textContent = 'Next difference'
+        change()
+      }
+      get('csv').onclick = () => {
+        const rows = [
+          [
+            'tick',
+            'seconds',
+            ...columns.map(
+              (r) => record.labels[axis.selectedIndex][0] + ' ' + unit + ' at ' + r + ' Hz',
+            ),
+          ],
+        ]
+        for (let k = 0; k < lines[0].length; k++) rows.push([k, k / hz, lines[0][k], lines[1][k]])
+        const url = URL.createObjectURL(
+          new Blob([rows.map((row) => row.join(',')).join('\n')], { type: 'text/csv' }),
+        )
+        const a = document.createElement('a')
+        a.href = url
+        a.download = record.base + '-' + columns.join('-') + '.csv'
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(url), 5000)
+      }
+      select()
+      new ResizeObserver(paint).observe(plot)
+    </script>
+  </body>
+</html>

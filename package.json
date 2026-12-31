@@ -9,7 +9,7 @@
     "bake": "node scripts/animate.mjs",
     "bundle": "npm run build && node scripts/offline.mjs",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tests/*.test.ts",
+    "test": "node --test --test-concurrency=2 tests/*.test.ts",
     "test:browser": "node tests/browser.mjs",
     "test:perception": "node tests/perception.mjs",
     "benchmark": "node tests/browser.mjs --production --benchmark",
@@ -27,7 +27,13 @@
     "continuous:recorded": ".venv/bin/python -B -m host.recorded",
     "continuous:phases": ".venv/bin/python -B -m host.phases",
     "experiments": ".venv/bin/python -B -m host",
-    "physics": "node scripts/bench.mjs"
+    "physics": "node scripts/bench.mjs",
+    "body": "node scripts/body.mjs",
+    "test:body": "node tests/body.mjs",
+    "benchmark:body": "node tests/body-performance.mjs",
+    "body:film": "node scripts/body-film.mjs",
+    "body:measure": "node scripts/body-evidence.mjs",
+    "body:report": "node scripts/body-report.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.12.0",

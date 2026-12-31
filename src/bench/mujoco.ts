@@ -1,4 +1,4 @@
-import load from '@mujoco/mujoco'
+import { mj } from '../physical/mj.ts'
 import {
   armKg,
   baseKg,
@@ -14,11 +14,6 @@ import {
   type Solver,
   type Trial,
 } from './fixture.ts'
-const binary =
-  typeof document === 'undefined' ? null : document.getElementById('mujoco-wasm')?.textContent
-const mj = await load(
-  binary ? { wasmBinary: Uint8Array.from(atob(binary), (c) => c.charCodeAt(0)) } : {},
-)
 export const mujocoVersion = mj.mj_versionString()
 const spec = mj.mjtState.mjSTATE_INTEGRATION.value
 const half = (a: readonly number[]) => a.map((x) => x / 2).join(' ')

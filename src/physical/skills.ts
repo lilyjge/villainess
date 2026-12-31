@@ -1,0 +1,210 @@
+import { clamp, ease, angle } from '../core/plan.ts'
+import {
+  metres as m,
+  sign,
+  sides,
+  type Vec,
+  type Side,
+  type Axis,
+  add,
+  sub,
+  mul,
+  yaw,
+} from './schema.ts'
+
+export type Order =
+  | {
+      kind: 'joint'
+      joint: string
+      mode: 'effort' | 'position' | 'velocity'
+      value: number
+      cap?: number
+    }
+  | { kind: 'reach'; side: Side; wrist: Vec }
+  | { kind: 'grip'; side: Side; strength: number }
+  | { kind: 'step'; left: number; forward: number; turn: number }
+  | { kind: 'sit'; amount: number }
+  | { kind: 'gaze'; pitch: number; yaw: number }
+  | { kind: 'off'; system: 'motors' | 'balance' | 'stride' | 'recovery' | 'posture' }
+  | { kind: 'speak'; words: string; level: number }
+export type Command = {
+  actor: number
+  at: number
+  cancelled?: number
+  duration: number
+  fade?: number
+  source?: string
+} & Order
+export type Request = Order & { duration: number; fade?: number; source?: string }
+export type Goal = {
+  mode: 'effort' | 'position' | 'velocity'
+  value: number
+  cap?: number
+  source: string
+}
+export type Goals = Record<string, Goal>
+// JavaScript engines may differ in the last bit of inverse trig. Specify
+// nanoradian precision at the motor boundary. Never round solver state.
+export const setpoint = (q: number) => Math.round(q * 1e9) / 1e9
+export function bounded(a: Axis, goal: Goal, q: number, w: number, bias: number) {
+  const cap = clamp(goal.cap ?? a.effort, 0, a.effort)
+  const want =
+    goal.mode === 'effort'
+      ? goal.value
+      : goal.mode === 'velocity'
+        ? a.kd * (goal.value - w) + bias
+        : a.kp * (clamp(goal.value, ...a.range) - q) - a.kd * w + bias
+  return clamp(want, -cap, cap)
+}
+
+// The wrist target is relative to the nominal pelvis XZ and floor, in
+// body metres at unit stature. Only the joint motors can make it happen.
+export function arm(side: Side, wrist: Vec) {
+  const [dx, dy, dz] = sub(wrist, [sign(side) * m.shoulder, 1.37, 0])
+  const vertical = Math.hypot(dx, dy)
+  const spread = Math.atan2(dx, -dy)
+  const a = m.upper,
+    b = m.forearm
+  const elbow = Math.acos(clamp((vertical ** 2 + dz ** 2 - a * a - b * b) / (2 * a * b), -1, 1))
+  const shoulder =
+    Math.atan2(dz, vertical) - Math.atan2(b * Math.sin(elbow), a + b * Math.cos(elbow))
+  return {
+    spread: setpoint(spread),
+    shoulder: setpoint(shoulder),
+    elbow: setpoint(elbow),
+    wrist: setpoint(shoulder + elbow),
+    wristRoll: setpoint(-spread),
+  }
+}
+
+export function leg(side: Side, foot: Vec, turn: number) {
+  const [dx, dy, dz] = yaw(sub(foot, [sign(side) * 0.082, 0, 0]), -turn)
+  const d = Math.hypot(dx, dy)
+  const hipRoll = Math.atan2(dx, -dy)
+  const a = m.thigh,
+    b = m.shin
+  const knee = Math.acos(clamp((d * d + dz * dz - a * a - b * b) / (2 * a * b), -1, 1))
+  const hip = -Math.atan2(dz, d) - Math.atan2(b * Math.sin(knee), a + b * Math.cos(knee))
+  return { hipRoll, hipTurn: turn, hip, knee, ankle: -hip - knee, ankleRoll: -hipRoll }
+}
+
+type Step = Extract<Command, { kind: 'step' }>
+export function gait(step: Step, tick: number) {
+  const { left, turn } = step
+  const forward = step.forward
+  const sideways = Math.abs(left) > Math.abs(forward) * 0.5
+  const count = sideways
+    ? 2 * Math.ceil(Math.abs(left) / 0.16) - 1
+    : Math.max(1, Math.ceil(Math.max(Math.hypot(left, forward) / 0.17, Math.abs(turn) / 0.23)))
+  const progress = clamp((tick - step.at) / step.duration) * (count + 1)
+  const swing = Math.min(count, Math.floor(progress)),
+    u = progress - swing
+  const first = left < 0 ? 'R' : 'L'
+  const phase = sideways ? progress / (count + 1) : clamp((progress - 0.5) / count)
+  const weight = (swing % 2 ? 1 : -1) * sign(first) * 0.026 * Math.sin(Math.PI * u) ** 2
+  const root = add(mul([left, 0, forward], phase), yaw([weight, 0, 0], phase * turn))
+  return {
+    turn: turn * phase,
+    foot(side: Side) {
+      const lifting = (swing % 2 === 0) === (side === first)
+      const land = (k: number) =>
+        sideways ? clamp((Math.ceil(k / 2) * 2) / (count + 1)) : clamp(k / count)
+      const s = lifting
+        ? land(swing - 1) + (land(swing + 1) - land(swing - 1)) * ease(u)
+        : land(swing)
+      const lift = lifting ? 0.066 * Math.sin(Math.PI * u) ** 2 : 0
+      const point = add(
+        mul([left, 0, forward], s),
+        yaw([sign(side) * 0.082, m.ankle - m.pelvis + lift, 0], s * turn),
+      )
+      return leg(side, yaw(sub(point, root), -turn * phase), turn * (s - phase))
+    },
+  }
+}
+export function controls(axes: Axis[], commands: Command[], time: number, heading: number) {
+  const goals: Goals = {}
+  for (const a of axes) goals[a.name] = { mode: 'position', value: a.rest, source: 'posture' }
+  const off = new Set(commands.flatMap((c) => (c.kind === 'off' ? [c.system] : [])))
+  let target = heading
+  const group = (
+    angles: Record<string, number>,
+    side: Side | undefined,
+    source: string,
+    amount = 1,
+  ) => {
+    for (const [joint, q] of Object.entries(angles)) {
+      const name = joint + (side ? '_' + side : '')
+      goals[name] = {
+        mode: 'position',
+        value: goals[name].value * (1 - amount) + q * amount,
+        source,
+      }
+    }
+  }
+  for (const c of commands) {
+    const weight = c.fade ? ease((time - c.at) / c.fade) : 1
+    const source = c.source ?? c.kind
+    switch (c.kind) {
+      case 'step':
+        if (!off.has('stride')) {
+          const walk = gait(c, time)
+          for (const side of sides) group(walk.foot(side), side, source)
+          target = angle(heading + walk.turn)
+        }
+        break
+      case 'sit': {
+        const k = c.amount === 0 ? 1 - weight : c.amount * weight
+        for (const side of sides)
+          group(
+            leg(side, [sign(side) * 0.082, m.ankle - m.pelvis + 0.445 * k, 0.318 * k], 0),
+            side,
+            source,
+          )
+        for (const side of sides)
+          group({ elbow: 1.08, shoulder: 0.49, spread: 0.18 * sign(side) }, side, source, k)
+        group({ bend: 0.45 * k }, undefined, source)
+        break
+      }
+      case 'reach':
+        group(arm(c.side, c.wrist), c.side, source, weight)
+        break
+      case 'grip':
+        group(
+          { thumb: -0.21 + 0.66 * c.strength, curl: -0.21 + 0.66 * c.strength },
+          c.side,
+          source,
+          weight,
+        )
+        break
+      case 'gaze':
+        group({ pitch: c.pitch, look: c.yaw }, undefined, source, weight)
+        break
+    }
+  }
+  // Manual axes always take priority over coordinated skills.
+  for (const c of commands)
+    if (c.kind === 'joint') {
+      const weight = c.fade ? ease((time - c.at) / c.fade) : 1
+      const start = c.mode === 'position' ? goals[c.joint].value : 0
+      goals[c.joint] = {
+        mode: c.mode,
+        value: start + (c.value - start) * weight,
+        cap: c.cap,
+        source: c.source ?? 'manual',
+      }
+    }
+  for (const goal of Object.values(goals)) {
+    if (goal.mode === 'position') goal.value = setpoint(goal.value)
+    if (off.has('motors') || (off.has('posture') && goal.source === 'posture')) {
+      goal.value = 0
+      goal.mode = 'effort'
+      goal.source = 'off'
+    }
+  }
+  return {
+    goals,
+    target: setpoint(target),
+    balance: !off.has('motors') && !off.has('balance'),
+    recover: !off.has('motors') && !off.has('recovery') && !off.has('stride'),
+  }
+}

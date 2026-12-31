@@ -1,6 +1,6 @@
 import { architecture, hall, type Rect } from '../core/plan.ts'
 import { caseParts, lidPoint } from './geometry.ts'
-import type { Box, Chest, Panel, Rotation, State, XYZ } from './types.ts'
+import type { Box, Chest, Panel, Rotation, Room, XYZ } from './types.ts'
 
 // Reuse the measured table top, apron, legs and low shelf from the mesh.
 // Routing still uses a single footprint to leave clearance for clothing.
@@ -49,7 +49,7 @@ export function lidPose(c: Chest) {
 // A rigid body needs actual height, not a navigation clearance rectangle.
 // The moon opening is cut in horizontal slices. Garden beds and roof edges
 // use coarse collision volumes. No cameras or mesh reads enter the world.
-export function solids(s: State, add: (b: Box, q?: Rotation, moving?: Panel | Chest) => void) {
+export function solids(s: Room, add: (b: Box, q?: Rotation, moving?: Panel | Chest) => void) {
   const floor = s.floor ?? s.courtBounds ?? hall.bounds
   const { left, right, far, near } = floor
   add(block(floor, -0.3, 0.3))
