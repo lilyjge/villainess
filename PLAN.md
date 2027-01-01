@@ -25,7 +25,7 @@ Build a persistent 3D world where people can notice each other, pursue their own
 
 ## Physical simulation plan
 
-The numbered pilot stays paused. The first comparison merged at `7d7506c`. The approved [whole-body lab](docs/body.md) from `codex/simulation-body` at `301aa30` merged at `d1a955d`. Keep that implementation and its recordings as a control. The lab and the gallery remain separate. The next review concerns physical balance. The choice of a mind stays open.
+The numbered pilot stays paused. The first comparison merged at `7d7506c`. The approved [whole-body lab](docs/body.md) from `codex/simulation-body` at `301aa30` merged at `d1a955d`. The [joint balance](src/physical/balance.ts) work from `codex/simulation-balance` at `ed1bbfc` merged at `040c105`. Preserve these controls and their recordings. Finish the remaining physical work together on `codex/simulation-physical`. The original gallery remains available. The choice of a mind stays open.
 
 **What we want to see.** A person tries to slide something across a desk. With a light load she can move it with two fingers. With more resistance she may need to change her grip, lean in or brace against the desk. If the load slips, her hand can overshoot and she may need to take a step. Another person can oppose the motion or let go. A human operator should be able to attempt all of this without a story, hosted model or special command for the object.
 
@@ -43,11 +43,11 @@ The numbered pilot stays paused. The first comparison merged at `7d7506c`. The a
 - **Repeat.** Run `npm run body` to build the lab. For existing data, `npm run body:measure -- --available` rebuilds comparisons from complete pairs matching the current solver files. The [operating guide](docs/body.md) lists the separate tests, measurement, film and benchmark commands. The lab pauses in a hidden tab.
 - **Remaining limits.** The original walking mode uses a bounded external upright torque. Four fingers move together against a separate thumb. Clothing is visual. The original sweep was stopped to limit laptop load. Eleven paired traces and the additional rates remain unmeasured with these settings.
 
-### Balance through the joints · ready for review
+### Balance through the joints · merged
 
 **Question.** The original controller applies up to 115 N·m per axis directly to the floating pelvis when supported. Can the same person stand, withstand a disturbance and move using only limited joint motors and ordinary contacts?
 
-**Working on `codex/simulation-balance`.** Open the [comparison](test-results/body/Balance.html) and choose **Watch in lab**. In **Balance · chest push**, the body on the left has the original pelvis aid, the middle body has balance off and the right body uses [joint feedback](src/physical/balance.ts). The same controls work in the other rooms. Manual commands take priority. The [controller guide](docs/body.md#balance-through-the-joints) describes the ideal internal measurements and programmed gait.
+**Merged at `040c105`.** Open the [comparison](test-results/body/Balance.html) and choose **Watch in lab**. In **Balance · chest push**, the body on the left has the original pelvis aid, the middle body has balance off and the right body uses [joint feedback](src/physical/balance.ts). The same controls work in the other rooms. Manual commands take priority. The [controller guide](docs/body.md#balance-through-the-joints) describes the ideal internal measurements and programmed gait.
 
 - **Balance and recovery.** With joint feedback, a 175 N push for 0.1 s settled without a step. At 220 N, the person stayed upright only when allowed to step. At 300 N she fell. The original pelvis aid held her up even then. The two final landing positions with joint feedback differed by 16 cm between solver rates.
 - **Travel and load.** A 20 cm request moved the pelvis 19.1 cm. After two 26 cm sidesteps and a pause, a loose cylinder was still on the tray at 13 s. The person ended 11 mm left and 38–39 mm behind the start. The same requests also carried a heavier off-centre block on a less grippy floor. Turning and stopping still need work.
@@ -55,7 +55,7 @@ The numbered pilot stays paused. The first comparison merged at `7d7506c`. The a
 - **Performance.** The [1080p benchmark](docs/body.md#performance-and-remaining-limits) on an Apple M4 measured 35.2 fps wide and 30.5 fps following one of five joint-controlled people. Ten averaged 17.0 fps.
 - **Repeat.** Run `npm test`, `npm run body`, `npm run test:body`, `npm run body:balance` and `node tests/body-balance.mjs`. Run `npm run benchmark:body -- --joints` separately.
 
-**Stop for review.** Keep the original mode and recordings. Before making joint feedback the default, compare it with delayed personal sensing and check whether the same pushes, stops and loaded steps still work. Keep the gallery and numbered roadmap paused.
+**Open comparison.** Keep the original mode and recordings. Compare ideal feedback with delayed personal sensing on the same pushes, stops and loaded steps. Document what breaks at longer delays.
 
 #### Review criteria
 
@@ -67,13 +67,20 @@ The numbered pilot stays paused. The first comparison merged at `7d7506c`. The a
 
 **Controller disclosure.** For each controller list the measurements it reads, in which frame and at what cadence, the actuators it commands, limits, memory and override rules. Mark any ideal solver measurements. Keep fixture names, future commands, remote objects and other actors' private state out of feedback. A successful motion with precise internal sensing is useful evidence about the body. Test the effect of delayed, less precise senses separately.
 
-### Later physical work · decide from the evidence
+### Complete the physical simulation · current work
+
+Treat the remaining physical work as one integrated review. Keep going across the areas below. Use small local commits, record the working and failed cases, and bring the combined branch back for review before merging. A human operator must be able to start with an unscripted room, use the same bounded controls as the experiments, see how contacts affect each participant and continue after an unsuccessful attempt. No story, account, training run or model call should be required.
+
+- **Body and feedback.** Keep individual joint drives, limits, interruption, opposing forces and free falls. Compare delayed and ideal balance. Make gaze independent of neck movement. Compare gripping with grouped pads and with independent fingers, including the thumb. Map the visible hand and eyes to what actually moved.
+- **Personal evidence and control.** Measure local contact force, location, slip and motion. Check hidden changes, timing and replay. Test a reusable corrective reach with a running clock in the [apple-room layouts](#direct-operation-in-the-apple-room), including occlusion. Keep decisions based on personal evidence separate from the privileged measurements used to grade them.
+- **World and interaction.** Exercise flexible, breakable, flowing and thermal materials where they affect what a person can do. Use the same contact rules on unfamiliar geometry. Exercise carrying, interruption, release, opposing hands, passage through the palace and obstruction with the new controls. Preserve failed trials.
+- **Verification and delivery.** Keep the headless and offline versions in agreement. Complete the original rate comparisons, preserve earlier recordings and remeasure one, five and ten people with sustained contact and private eyes. Provide a short route through the playable lab, replayable examples, measured limits and a clear distinction between programmed assistance and simulated effects.
 
 | Question | Proposed experiment | What would count as progress |
 | --- | --- | --- |
 | How much articulation does a task need? | Compare the current two-pad hand with an opposing thumb and independently articulated fingers. Try a pinch, brush rotation and two sticks. Extend shoulders, spine and gaze where measured reach or sight fails. | Reuse the same joint controls on unfamiliar shapes and at different statures. Check slip, opposition, skin fit, actuator cost and failure under excess weight. |
 | What can the body feel? | Vary contact position, pressure, tangential slip and load while hiding the hand. Compare joint, head and touch signals at several delays. Vary gaze independently of the head. | Locate contact and correct a slipping grasp using only personal signals. Identical hidden changes stay indistinguishable until an observable consequence. |
-| Can an operator adapt? | Repeat the [apple-room experiment](#an-open-question-from-the-apple-room--deferred) in the dynamic body. Move a load 3 or 6 cm, hold commands fixed, then allow correction from fresh evidence. Compare joint, wrist and pixel control. | A reusable skill improves on the fixed reach without exact coordinates, object-specific branches or an omniscient navigator. Record unsuccessful attempts too. |
+| Can an operator adapt? | Repeat the [apple-room experiment](#direct-operation-in-the-apple-room) in the dynamic body. Move a load 3 or 6 cm, hold commands fixed, then allow correction from fresh evidence. Compare joint, wrist and pixel control. | A reusable skill improves on the fixed reach without exact coordinates, object-specific branches or an omniscient navigator. Record unsuccessful attempts too. |
 | Which materials matter first? | Start with a cord or sleeve catching on a peg. Compare a rigid approximation to a flexible one. Later consider breakage, poured liquid and heat where they change a physical choice. | The interaction affects both participants, survives restore and works on another support using the same material rules. |
 | What fits on the Mac? | Measure where the five-person follow view spends its frame budget. With ten people the solver alone takes longer than real time. Profile that cost separately from the private cameras. Finish the outstanding rate comparisons in resumable batches. | Preserve contact quality, eye cadence and replay. Report real time, frame intervals and idle cost. Keep long runs interruptible. |
 
@@ -121,9 +128,9 @@ Run physics checks without graphics and repeat with offscreen eyes and the spect
 
 Repeat the [performance checks](README.md#local-development-and-verification) with one, five and ten bodies. Include sustained contacts and moving loads. Report physics time, eye rendering, frame times and simulated seconds per wall second separately. The initial target is real-time simulation with five figures at 30 fps at 1080p. Record where that fails before reducing fidelity.
 
-### An open question from the apple room · deferred
+### Direct operation in the apple room
 
-The [manual layouts](src/content/practice.ts) and moving-target controls are available in the lab. The following operator experiment remains future work.
+The [manual layouts](src/content/practice.ts) and moving-target controls are available in the lab. Run the operator comparison as part of the physical review. Leave the choice of decision model for later.
 
 Could an agent develop its own skills by operating a body directly? On `codex/apple-room` at `66e13fa`, a Codex operator used first-person images, body-relative steps and pixel targets. After a failed reach it walked around the table, revised its hand selection and grasped the apple. The operator knew the layout, the clock paused between commands and existing controllers handled navigation and joint movement. This leaves independent exploration and continuous control open.
 
