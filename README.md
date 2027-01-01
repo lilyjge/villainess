@@ -1,5 +1,7 @@
 # A living palace
 
+The current work is the [whole-body simulator](#whole-body-physics). Start with the [physical review](test-results/body/Physical.html) or [build the lab](docs/physical.md#short-path). The numbered story roadmap is on hold.
+
 The gallery opens on an ordinary day with two independently controlled stand-ins, two tables, a folded fan and a case. Nothing is scripted in **Gallery · free play**. The other rooms and recordings are optional. The gallery and recorded checks run locally without model calls.
 
 The [single-witness experiment](#one-autonomous-witness) adds one decision model. Milestone 5 tests [working memory](#working-memory-across-decisions), [an interrupted errand](#interrupting-a-spoken-errand) and [what happens during a model call](#reasoning-while-the-clock-runs). Milestone 6 gives her [a searchable private history](#a-continuous-private-life) while the world keeps moving. See [PLAN.md](PLAN.md) for progress and [AGENTS.md](AGENTS.md) for contributor instructions.
@@ -8,7 +10,11 @@ Run `npm run dev` or build with `npm run bundle` and double-click `dist/Palace.h
 
 ## Whole-body physics
 
-Run `npm run body` and double-click [Body.html](test-results/body/Body.html) in a WebGL 2 browser. Press **Space** to watch two people pass a loaded tray. Try **Early release** to see what happens when one lets go too soon. Switch to **Contacts** or **Colliders** and step with the arrow keys to inspect what is supporting the tray. **Free play** starts with two resting bodies and two loose objects. The **?** guide walks through a lift using the manual controls.
+**[Start with the physical review](test-results/body/Physical.html)** to compare the private views, hand contacts and actual outcomes. Select **First-person control → The apple room**, click a decision and choose **Replay from this view**. Switch to **Commands → Take over this body** to try the rest yourself. The comparison page needs only local stills and data. The lab runs the physics.
+
+For a fresh start, open [Body.html](test-results/body/Body.html), choose **Free play · full controls** and open **Direct joint drive**. You can operate each of 66 axes or use coordinated steps, wrist and finger controls. **Setup → Free play** removes scheduled commands and pushes in any scene. The [short guide](docs/physical.md#a-first-visit) includes a lift from the private image, failure cases and how to replay them. [Watch the 48-second walkthrough](test-results/body/Physical.mp4) if it has been built. To connect your own code, try the [headless finger example](docs/physical.md#try-a-new-controller-without-the-viewer).
+
+On a new checkout run `npm run body` and double-click [Body.html](test-results/body/Body.html) in a WebGL 2 browser. Press **Space** to watch two people pass a loaded tray. Try **Early release** to see what happens when one lets go too soon. Switch to **Contacts** or **Colliders** and step with the arrow keys to inspect what is supporting the tray. **Free play** starts with two resting bodies and two loose objects. The **?** guide walks through a lift using the manual controls.
 
 This separate lab runs MuJoCo in the browser. It has a floating body, torque limits, grips through friction, dynamic doors and lids, private eyes and replay. Its built-in requests and optional posture aids run locally. The lab starts paused, stops requesting frames when idle and pauses when the tab is hidden. The gallery below keeps its original physics and file format.
 
@@ -80,6 +86,9 @@ Use Node 24, npm and the pinned dependencies. On a fresh checkout run `npm ci` a
 | --- | --- |
 | `npm test` | Test navigation, interrupted contact, handoffs, lid obstruction, rig alignment, sensory timing, testimony and replay. |
 | `npm run body` | Build the standalone articulated physics lab under `test-results/body/`. |
+| `npm run test:physical` | Check the detailed controls, eye isolation, manual lift, takeover, materials and offline replay. |
+| `npm run body:review` and `npm run test:review` | Assemble and check the offline comparison after [generating the evidence](docs/physical.md#rebuild-the-evidence). The long studies can be run in small batches. |
+| `npm run body:reel` | Record the short walkthrough after building the comparison. Requires FFmpeg. |
 | `npm run test:body` | Check the built lab offline, including manual commands, contact, occlusion, saved state and headless agreement. |
 | `npm run body:balance` and `node tests/body-balance.mjs` | Compare balance at two solver rates, restore each run and check the plots and replay links. Build the lab first. |
 | `npm run body:measure` | Run the studies headlessly at several step sizes, restore twice per run and build the local charts. Allow several minutes. |
@@ -87,6 +96,7 @@ Use Node 24, npm and the pinned dependencies. On a fresh checkout run `npm ci` a
 | `npm run body:report` and `node tests/body-report.mjs` | Rebuild charts from existing measurements and check CSV export and replay links. Build the lab first. |
 | `npm run body:film` | Film real solver runs in the built lab at 1080p, 30 fps. Requires FFmpeg with libx264. |
 | `npm run benchmark:body` and `npm run benchmark:body -- --joints` | Measure one, five and ten bodies carrying loaded trays with private cameras. The first run uses the original pelvis aid and the second uses joint feedback. Run them separately. |
+| `npm run benchmark:body -- --detailed` | Repeat with five digits on each hand, independent gaze, delayed balance and slip response. Add `--profile` for a separate breakdown of the five-person follow view. |
 | `npm run test:perception` | Run the headless visual worker. Compare decoded pixels, complete packet metadata, raw streams and viewer independence. Write a review sheet and `comparison.json` under `test-results/senses/`. |
 | `npm run test:experiments` | Check the actual trial scenes with recorded commands. Open `test-results/experiments/review.html` for matched pictures and marked aims. |
 | `npm run test:continuous` | Test motion compensation, remembered views, hidden points and late aims in the offscreen worker. |

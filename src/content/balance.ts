@@ -1,4 +1,14 @@
-import { studies, type Study } from './physical.ts'
+import { freePlay, sit, studies, type Study } from './physical.ts'
+import { detail, handStudies } from './manipulation.ts'
+import { passageStudies } from './passage.ts'
+import { cordStudies } from './cord.ts'
+import { seamStudies } from './seams.ts'
+import { temperatureStudies } from './temperature.ts'
+import { pourStudies } from './pour.ts'
+import { overheadStudies } from './overhead.ts'
+import { targetStudies, roomStudies } from './operation.ts'
+import { graspStudies } from './grasp.ts'
+import { sharingStudies } from './sharing.ts'
 import { workload } from './workload.ts'
 import type { Person } from '../physical/schema.ts'
 
@@ -6,6 +16,7 @@ export const modes = ['assisted', 'off', 'joints'] as const satisfies ReadonlyAr
   NonNullable<Person['balance']>
 >
 
+export const controllers = [...modes, 'delayed'] as const
 // Same build, initial pose, timing and input, separated along X. The bodies
 // share the floor but need room even for a full lateral fall.
 export function comparison(force?: 175 | 300): Study {
@@ -101,6 +112,76 @@ export function returnTrip(): Study {
   return s
 }
 
+function delayed(s: Study, name: string, delay = 1) {
+  s.fixture.name = 'Feedback · ' + name
+  for (const p of s.fixture.people) Object.assign(p, { balance: 'delayed', senseDelay: delay })
+  s.note += ' Body feedback arrives ' + (delay === 1 ? 'one tick late.' : delay + ' ticks late.')
+  return s
+}
+function latency(): Study {
+  return {
+    fixture: {
+      name: 'Feedback · same push',
+      people: [0, 1, 3, 12].map((senseDelay, i) => ({
+        x: (i - 1.5) * 1.8,
+        z: -1.4,
+        balance: 'delayed',
+        senseDelay,
+      })),
+    },
+    commands: [],
+    disturbances: [0, 1, 2, 3].map((i) => ({
+      body: 'p' + i + '_Chest',
+      force: [0, 0, 230],
+      tick: 30,
+      duration: 6,
+    })),
+    duration: 245,
+    camera: { eye: [0, 2.25, 4.9], target: [0, 0.55, -0.72], aspect: 1.8 },
+    note: 'Same 23 N·s forward push. From left, the balance signal is delayed by 0, 1, 3 and 12 ticks.',
+  }
+}
+// Use the same standalone bodies here and in the measurements. A
+// neighbouring fall in a comparison scene must not decide these outcomes.
+function disturbance(x: number, z: number): Study {
+  return {
+    fixture: {
+      name: 'Perturbation · ' + (x ? 'Side push' : 'Forward push') + ' · ' + (x || z) + ' N',
+      people: [{ x: 0, z: 0, balance: 'joints' }],
+    },
+    commands: [],
+    disturbances: [{ body: 'p0_Chest', force: [x, 0, z], tick: 30, duration: 6 }],
+    duration: 245,
+    note: 'The chest receives a six-tick push. Compare joint balance with delayed feedback.',
+  }
+}
+function backpedal(): Study {
+  return {
+    fixture: { name: 'Perturbation · Backward step', people: [{ x: 0, z: 0, balance: 'joints' }] },
+    commands: [{ kind: 'step', actor: 0, at: 30, duration: 165, left: 0, forward: -0.75, turn: 0 }],
+    disturbances: [],
+    duration: 400,
+    note: 'Request a 75 cm backward walk in 2.75 seconds. Compare the landing at different rates.',
+  }
+}
+export const feedbackCases = {
+  reachTurn: combined,
+  forward230N: () => disturbance(0, 230),
+  lateral220N: () => disturbance(220, 0),
+  forward300N: () => disturbance(0, 300),
+  sitRise: sit,
+  carry: returnTrip,
+  backpedal,
+}
+function operate() {
+  const s = freePlay()
+  s.fixture.name = 'Free play · full controls'
+  s.note =
+    'Two bodies, two loose loads and no queued orders. Try a step, select an individual joint or use a coordinated grasp.'
+  for (const p of s.fixture.people) Object.assign(p, detail, { balance: 'delayed', tighten: true })
+  return s
+}
+
 // Keep the original 54-study evidence set and its recording names intact.
 export const labStudies = [
   ...studies,
@@ -110,4 +191,25 @@ export const labStudies = [
   comparison(),
   combined(),
   returnTrip(),
+  operate(),
+  latency(),
+  delayed(combined(), 'turn and reach'),
+  delayed(combined(), 'late correction', 12),
+  delayed(sit(), 'bench'),
+  delayed(returnTrip(), 'carry and return'),
+  ...handStudies,
+  ...passageStudies,
+  ...cordStudies,
+  ...seamStudies,
+  ...temperatureStudies,
+  ...pourStudies,
+  ...overheadStudies,
+  ...targetStudies,
+  ...roomStudies,
+  ...sharingStudies,
+  feedbackCases.forward230N(),
+  feedbackCases.lateral220N(),
+  feedbackCases.forward300N(),
+  feedbackCases.backpedal(),
+  ...graspStudies,
 ]

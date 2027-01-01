@@ -3,6 +3,11 @@ import { mj } from './mj.ts'
 import { ContactMeter, applyLoads, type Pulse, type Impact, type Load } from './forces.ts'
 import { build } from './room.ts'
 import { balance, recover } from './balance.ts'
+import { sampleGrip, tighten, restoreGrip, type GripMemory } from './touch.ts'
+import { Liquid } from './fluid.ts'
+import { Bonds, type Seam } from './bonds.ts'
+import { Thermal } from './thermal.ts'
+import { Feedback, prepareRise, type Reading } from './feedback.ts'
 import { bounded, controls, gait, setpoint, type Command, type Request } from './skills.ts'
 import { hz, xyz, yaw, zero, type Axis, type Vec, type Fixture } from './schema.ts'
 import { clamp, angle } from '../core/plan.ts'
@@ -41,6 +46,10 @@ export type Tape = {
   substeps: number
   pairTimes?: [number, number][]
   headings: number[]
+  feedback?: (Reading[] | null)[]
+  seams?: Seam[]
+  temperatures?: number[]
+  grips?: (GripMemory | null)[]
   sensors: number[]
   state: number[]
   gaps: string[]
@@ -61,9 +70,14 @@ export class PhysicalWorld {
   readonly commands: Command[] = []
   readonly loads: Load[] = []
   readonly gaps: string[] = []
+  readonly liquid?: Liquid
+  readonly bonds?: Bonds
+  readonly thermal?: Thermal
   private meter: ContactMeter
   private supportSites: Int32Array
   private supported: Uint8Array
+  private feedback?: (Feedback | null)[]
+  private grips?: (GripMemory | null)[]
   private resolution: Resolution
   substeps: number
   tick = 0
@@ -72,9 +86,15 @@ export class PhysicalWorld {
   constructor(f: Fixture, tape?: Tape) {
     if (tape && (tape.version !== version || JSON.stringify(f) !== JSON.stringify(tape.fixture)))
       throw Error('Incompatible physical save')
-    for (const p of f.people)
-      if (p.balance !== undefined && !['assisted', 'off', 'joints'].includes(p.balance))
+    for (const p of f.people) {
+      if (p.balance !== undefined && !['assisted', 'off', 'joints', 'delayed'].includes(p.balance))
         throw Error('Unknown balance mode')
+      if (
+        p.senseDelay !== undefined &&
+        (!Number.isInteger(p.senseDelay) || p.senseDelay < 0 || p.senseDelay > 12)
+      )
+        throw Error('Invalid balance delay')
+    }
     this.fixture = structuredClone(f)
     this.spec = build(f)
     this.substeps = this.spec.substeps
@@ -156,6 +176,26 @@ export class PhysicalWorld {
         feet: [this.body(key + 'Foot_L'), this.body(key + 'Foot_R')],
       })
     })
+    try {
+      if (this.fixture.fluid) this.liquid = new Liquid(this.fixture.fluid, this.bodies, m)
+      if (this.fixture.bonds?.length) this.bonds = new Bonds(this.fixture.bonds)
+      if (tape && !!this.bonds !== (tape.seams !== undefined))
+        throw Error('Incompatible seam history')
+      const heating = !!f.objects?.some((o) => o.heat !== undefined)
+      if (tape && heating !== (tape.temperatures !== undefined))
+        throw Error('Incompatible thermal history')
+      if (heating) this.thermal = new Thermal(this, tape?.temperatures)
+    } catch (e) {
+      this.free()
+      throw e
+    }
+    if (f.people.some((p) => p.tighten))
+      this.grips = f.people.map((p) => (p.tighten ? { queue: [], held: {} } : null))
+    if (f.people.some((p) => p.balance === 'delayed')) {
+      this.feedback = f.people.map((p, i) =>
+        p.balance === 'delayed' ? new Feedback(this.rigs[i], p.senseDelay) : null,
+      )
+    }
     if (tape) {
       if (
         !Number.isSafeInteger(tape.tick) ||
@@ -180,15 +220,29 @@ export class PhysicalWorld {
       this.gaps.push(...tape.gaps)
       this.tick = tape.tick
       this.setRate(tape.substeps)
-      if (tape.pairTimes) {
-        try {
-          this.resolution.restore(m, tape.pairTimes)
-        } catch (e) {
-          this.free()
-          throw e
+      try {
+        if (this.grips || tape.grips !== undefined) this.grips = restoreGrip(this, tape.grips)
+        if (tape.pairTimes) this.resolution.restore(m, tape.pairTimes)
+        if (this.feedback || tape.feedback !== undefined) {
+          if (!Array.isArray(tape.feedback) || tape.feedback.length !== this.feedback?.length)
+            throw Error('Incompatible balance history')
+          this.feedback.forEach((controller, i) => {
+            const frames = tape.feedback![i]
+            if (controller) controller.restore(frames, this.tick)
+            else if (frames !== null) throw Error('Incompatible balance history')
+          })
         }
+      } catch (e) {
+        this.free()
+        throw e
       }
       mj.mj_setState(m, d, tape.state, stateMask)
+      try {
+        this.bonds?.restore(tape.seams, this.tick, d)
+      } catch (e) {
+        this.free()
+        throw e
+      }
       d.sensordata.set(tape.sensors)
       d.actuator_force.set(d.ctrl)
       this.rigs.forEach((r, i) => {
@@ -200,6 +254,10 @@ export class PhysicalWorld {
   }
   get pairTimes() {
     return this.resolution.pairTimes
+  }
+  // Most recent delivered frame. Never expose pending measurements here.
+  balanceReading(actor: number) {
+    return structuredClone(this.feedback?.[actor]?.reading)
   }
   body(name: string) {
     const id = this.bodies.get(name)
@@ -256,6 +314,7 @@ export class PhysicalWorld {
           return fail('unsupported stride')
         break
       case 'reach':
+        if (c.high !== undefined && typeof c.high !== 'boolean') return fail('invalid reach mode')
         if (
           !['L', 'R'].includes(c.side) ||
           !Array.isArray(c.wrist) ||
@@ -265,6 +324,9 @@ export class PhysicalWorld {
           return fail('invalid wrist')
         break
       case 'grip':
+        if (c.pinch !== undefined && typeof c.pinch !== 'boolean') return fail('invalid grip')
+        if (c.pinch && !this.fixture.people[actor].fingers)
+          return fail('independent fingers unavailable')
         if (
           !['L', 'R'].includes(c.side) ||
           !(Number.isFinite(c.strength) && c.strength >= 0 && c.strength <= 1)
@@ -307,17 +369,20 @@ export class PhysicalWorld {
     // Accumulate only executed changes of heading. An expired, suspended,
     // or cancelled turn must not rotate the body after control returns.
     const active = this.active(actor)
+    const grip = this.grips?.[actor]
+    if (grip) tighten(this, active, grip)
     const step = active.findLast((c) => c.kind === 'step')
     const disabled = active.some(
       (c) => c.kind === 'off' && (c.system === 'stride' || c.system === 'motors'),
     )
     const scale =
-      this.fixture.people[actor].balance === 'joints' &&
+      (this.fixture.people[actor].balance === 'joints' || this.feedback?.[actor]) &&
       !active.some((c) => c.kind === 'off' && c.system === 'balance')
         ? rig.scale
         : undefined
     const heading = step && !disabled ? rig.turn - gait(step, this.tick, scale).turn : rig.turn
     const drive = controls(rig.axes, active, this.tick + delta, heading, scale)
+    if (this.feedback?.[actor]) prepareRise(drive, active, this.tick + delta)
     if (this.fixture.people[actor].balance === 'off') drive.balance = false
     return drive
   }
@@ -394,9 +459,21 @@ export class PhysicalWorld {
   }
   step() {
     const { model: m, data: d } = this
-    // Legacy recovery uses pelvic speed. Joint mode also measures the
-    // pelvis relative to the ankles to predict loss of balance.
+    // Sample once at the tick boundary, before new commands or loads act.
+    // A sole or seat detects upward pressure from the last solved substep.
+    if (this.feedback) {
+      const support = new Uint8Array(this.rigs.length)
+      for (const c of this.contacts) {
+        if (c.force < 0.5 || Math.abs(c.normal[1]) <= 0.5) continue
+        const site = this.supportSites[c.normal[1] > 0 ? c.b : c.a]
+        if (site > 0) support[site >> 3] |= site & 7
+      }
+      this.feedback.forEach((b, i) => b?.sample(this.rigs[i], d, this.tick, support[i]))
+    }
+    // Legacy recovery uses pelvic speed. Joint modes also measure the
+    // pelvis relative to the ankles. Delayed actors use only delivered data.
     // Store its actual motor request so a restored step cannot fire twice.
+    const drives = this.rigs.map((_, i) => this.drive(i))
     this.rigs.forEach((r, i) => {
       if (
         this.commands.some(
@@ -407,16 +484,25 @@ export class PhysicalWorld {
         )
       )
         return
-      const drive = this.drive(i)
+      const drive = drives[i]
       if (!drive.recover) return
+      const requestStep = (request: Request) => {
+        if (this.request(i, request)) drives[i] = this.drive(i)
+      }
+      const feedback = this.feedback?.[i]
+      if (feedback) {
+        const request = drive.balance && feedback.recover(r, drive.target)
+        if (request) requestStep(request)
+        return
+      }
       if (drive.balance && this.fixture.people[i].balance === 'joints') {
         const request = recover(r, d, drive.target)
-        if (request) this.request(i, request)
+        if (request) requestStep(request)
         return
       }
       const [vx, , vz] = yaw([d.qvel[r.v], 0, d.qvel[r.v + 2]], -drive.target)
       if (Math.hypot(vx, vz) > 0.52 && d.qpos[r.q + 1] > 0.82 * r.scale) {
-        this.request(i, {
+        requestStep({
           kind: 'step',
           left: clamp(vx * 0.23, -0.14, 0.14),
           forward: clamp(vz * 0.26, -0.17, 0.17),
@@ -426,22 +512,32 @@ export class PhysicalWorld {
         })
       }
     })
-    const drives = this.rigs.map((_, i) => this.drive(i))
     const next = this.rigs.map((_, i) => this.drive(i, 1))
+    const delayed = this.feedback?.map((f, i) => f?.corrections(this.rigs[i], drives[i], next[i]))
     const active = this.loads.filter(
       (l) => l.tick <= this.tick && l.cancelled === undefined && this.tick < l.tick + l.duration,
     )
     const offCentre = active.some((l) => l.point)
     applyLoads(m, d, this.bodies, active)
     this.meter.begin()
-    if (this.spec.refine) this.setRate(this.spec.substeps * this.resolution.factor(m, d))
+    if (this.spec.refine || this.liquid) {
+      const adaptive = this.spec.refine ? this.resolution.factor(m, d) : 1
+      const acoustic = this.liquid?.minSteps ?? 0
+      const factor =
+        factors.find((k) => k >= adaptive && k * this.spec.substeps >= acoustic) ?? factors.at(-1)!
+      this.setRate(this.spec.substeps * factor)
+    }
+    // Delayed feedback consumes the previous tick's measured sole and
+    // seat loads. Only the ideal controllers use current geometric support.
+    const needGround = drives.some((drive, i) => drive.balance && !delayed?.[i])
     const dt = 1 / (hz * this.substeps)
     for (let n = 0; n < this.substeps; n++) {
       mj.mj_step1(m, d)
-      if (offCentre && n > 0) applyLoads(m, d, this.bodies, active)
+      if ((offCentre || this.liquid) && n > 0) applyLoads(m, d, this.bodies, active)
+      this.liquid?.apply(d)
       try {
         this.meter.prepare(d, dt)
-        this.ground()
+        if (needGround) this.ground()
         const velocity = d.qvel,
           q = d.qpos,
           bias = d.qfrc_bias,
@@ -461,6 +557,13 @@ export class PhysicalWorld {
               velocity[a.v] - dv,
               bias[a.v],
             )
+          }
+          const corrections = delayed?.[i]
+          if (corrections) {
+            for (const [a, torque] of corrections)
+              ctrl[a.u] = clamp(ctrl[a.u] + torque, -a.effort, a.effort)
+            for (let j = 0; j < 3; j++) r.aid[j] = applied[r.v + 3 + j] = 0
+            continue
           }
           // The external couple is exclusive to assisted mode. Other modes
           // leave all six generalized forces on the floating base at zero.
@@ -487,6 +590,7 @@ export class PhysicalWorld {
           }
         }
         mj.mj_step2(m, d)
+        this.bonds?.solve(d, this.tick + 1, n + 1, this.substeps)
         this.meter.sample(m, d, n, n === this.substeps - 1, dt)
       } finally {
         this.meter.release()
@@ -500,6 +604,10 @@ export class PhysicalWorld {
     this.impacts = this.meter.impacts
     this.tick++
     this.sync()
+    this.thermal?.exchange(this)
+    this.grips?.forEach((grip, i) => {
+      if (grip) sampleGrip(this, i, grip)
+    })
     if (Math.abs(d.time - this.tick / hz) > 0.00001)
       throw Error('Solver reset at tick ' + this.tick)
   }
@@ -523,6 +631,10 @@ export class PhysicalWorld {
       ...(this.pairTimes.length ? { pairTimes: this.pairTimes } : {}),
       state,
       headings: this.rigs.map((r) => r.turn),
+      ...(this.bonds ? { seams: this.bonds.state } : {}),
+      ...(this.thermal ? { temperatures: this.thermal.save() } : {}),
+      ...(this.grips ? { grips: this.grips } : {}),
+      ...(this.feedback ? { feedback: this.feedback.map((f) => f?.history ?? null) } : {}),
       sensors: Array.from<number>(this.data.sensordata),
       gaps: this.gaps,
     })

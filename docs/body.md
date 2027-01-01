@@ -1,5 +1,7 @@
 # Whole-body physics in the palace
 
+For the **current lab**, see [Operating the physical world](physical.md) and the [physical review](../test-results/body/Physical.html). This page describes the original grouped hands and joint balance experiments. Their controls and recordings remain available alongside the detailed hands, independent gaze, delayed feedback and material studies.
+
 [Open the lab](../test-results/body/Body.html) · [Compare balance](../test-results/body/Balance.html) · [Watch the original film](../test-results/body/motion.mp4) · [Explore the original measurements](../test-results/body/Review.html)
 
 The first scene is a handoff. The tray and the cylinder on top are two free bodies. Pause at tick 201 and select **Colliders**. Four hands have made contact with the side rails. Step ahead to see the first person open her hands. Try **Early release** with the same geometry. There is no handoff event that changes an owner. The evidence for support comes from forces on the objects.
@@ -169,7 +171,19 @@ The [whole-body review](../test-results/body/Review.html) at `d1a955d` covered 4
 
 The [comparison script](../scripts/body-evidence.mjs) checks each load’s final position within 40 mm and peak rise within 30 mm. For every person it checks final pelvis position within 100 mm, whether the pelvis dropped below 400 mm and how many recovery steps were requested. For every mechanism it checks final slide travel within 5 mm or peak lid angle within 0.025 rad. At tick 276, where available, the hands and pads supporting each object must agree. A full run includes an additional 1,920 Hz trace for cases flagged in either rate pair.
 
-**42 of 43 measured setups met these limits.** These checks concern repeatability of outcomes. A failed lift can be repeatable. The limits do not test every intermediate contact, rotation or force. They also do not establish anatomical accuracy.
+**In that first batch, 42 of 43 measured setups met these limits.** These checks concern repeatability of outcomes. A failed lift can be repeatable. The limits do not test every intermediate contact, rotation or force. They also do not establish anatomical accuracy.
+
+### Completed control sweep
+
+The integrated physical branch kept the same thresholds. The full set has 54 setups at each of four base rates, plus a 1,920 Hz run for each of two exceptions. [Select a trace](../test-results/body/Review.html) to inspect the old grouped-hand model at a particular tick.
+
+| Comparison | All outcome tolerances met | Final centre difference for load 2 on Unstable tray | Earlier friction control |
+| --- | --- | --- | --- |
+| 720 and 1,440 Hz | 52 / 54 | 48.3 mm | 305.1 mm |
+| 480 and 960 Hz | 53 / 54 | 9.1 mm | 117.7 mm |
+| 1,440 and 1,920 Hz, exceptions only | Extra sensitivity check | 19.7 mm | 14.0 mm |
+
+The earlier-friction control also disagreed on which hand surfaces still supported the tray at tick 276 in both original pairs. Rate sensitivity matters especially near a loss of contact. The 1,920 Hz checks do not replace the original failures.
 
 ### Experiments to inspect
 
@@ -200,6 +214,8 @@ All numbers below are from the default 720 Hz base unless another rate is specif
 
 ## Performance and remaining limits
 
+The table below records the original joint balance review. A later check found that following a person could schedule an extra spectator draw. The [integrated review](physical.md#performance) counts the actual draws and reports fresh measurements for every mode.
+
 The [benchmark](../tests/body-performance.mjs) ran in headless Chromium 148 with WebGL 2 through ANGLE Metal on an Apple M4. Both modes used the same [loaded trays](../src/content/workload.ts), current friction settings and 720 Hz solver base. After warmup the lab drew 150 frames at 1920 × 1080 over five simulated seconds with two ticks per frame. Each person took steps while gripping a tray with a separate cylinder. Each eye camera produced 30 images at 448 × 280. No model calls were made.
 
 | Mode, bodies and view | Frames/s | Median / 95th / worst frame, ms | Simulated s per wall s | Physics ms per simulated s | Eyes ms per simulated s | Submit ms per frame |
@@ -217,7 +233,7 @@ With two ticks per draw, 30 fps corresponds to real time. Interactive playback f
 
 **Five figures met the target on average in this run.** Following one of five with joint feedback left little room for extra work. The slowest frame took 50 ms against a 33.3 ms budget. Ten bodies fell below real time in both modes. With ten and joint feedback, physics alone took 1.19 s per simulated second. These short measurements cover one scene on one machine.
 
-The lab remains separate from the gallery. The body uses simplified rigid segments, grouped fingers and approximate touch and hearing. The new controller still relies on ideal measurements and programmed stepping. The original studies retain the optional pelvis aid. A failed grip or blocked route still needs another command.
+The lab remains separate from the gallery. This original benchmark used simplified rigid segments, grouped fingers, ideal joint measurements and programmed stepping. The original studies retain the optional pelvis aid. See [the new measurements](physical.md#performance) for the detailed body, separate private eye cost and corrected frame counts.
 
 ## Run a physical fixture without graphics
 

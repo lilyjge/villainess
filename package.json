@@ -34,7 +34,20 @@
     "body:film": "node scripts/body-film.mjs",
     "body:balance": "node scripts/body-balance.mjs && node scripts/body-balance-report.mjs",
     "body:measure": "node scripts/body-evidence.mjs",
-    "body:report": "node scripts/body-report.mjs"
+    "body:report": "node scripts/body-report.mjs",
+    "body:axes": "node scripts/body-axes.mjs",
+    "body:hands": "node scripts/body-hands.mjs",
+    "body:feedback": "node scripts/body-feedback.mjs",
+    "body:passage": "node scripts/body-passage.mjs",
+    "body:sharing": "node scripts/body-sharing.mjs",
+    "body:physical": "node scripts/body-physical.mjs",
+    "body:reach": "node scripts/body-operation.mjs",
+    "body:room": "node scripts/body-room.mjs",
+    "body:plates": "node scripts/body-plates.mjs",
+    "body:review": "node scripts/body-physical-report.mjs && npm run body",
+    "test:physical": "node tests/body-physical.mjs",
+    "test:review": "node tests/body-review.mjs",
+    "body:reel": "node scripts/body-reel.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.12.0",

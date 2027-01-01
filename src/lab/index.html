@@ -54,6 +54,7 @@
             <select id="angle" aria-label="Camera">
               <option>Scene</option>
               <option>Hands</option>
+              <option>Work area</option>
               <option>Portrait</option>
               <option>Follow</option>
               <option>Overhead</option>
@@ -183,10 +184,11 @@
                   <option value="L">Left</option>
                   <option value="both">Both</option>
                 </select>
-                <button id="grip" class="primary">Grip</button><button id="release">Release</button>
+                <button id="grip" class="primary">Grip</button
+                ><button id="pinch" hidden>Pinch</button><button id="release">Release</button>
               </div>
               <label class="slider"
-                >Force<input
+                >Closure<input
                   id="strength"
                   type="range"
                   min="0"
@@ -204,13 +206,25 @@
                 ><label>Y · up<input id="dy" type="number" step=".01" value=".06" /></label
                 ><label>Z · ahead<input id="dz" type="number" step=".01" value="0" /></label>
               </div>
-              <button class="wide" id="pixel" disabled>Reach to pixel</button>
+              <label class="row"><input type="checkbox" id="highReach" />High reach · rotate the shoulder</label>
+              <div class="row">
+                <button id="pixel" disabled>Reach to pixel</button>
+                <button id="tryLift" disabled>Try lift</button>
+              </div>
+              <p class="guide">
+                Try lift uses one selected pixel, hand, delay and closure. It queues four fixed
+                commands over 375 ticks. It can miss. Cancel the sequence with one undo.
+              </p>
               <div class="row split">
                 <label>X · left<input id="x" type="number" step=".01" value="-.17" /></label
                 ><label>Y · height<input id="y" type="number" step=".01" value="1.12" /></label
                 ><label>Z · ahead<input id="z" type="number" step=".01" value=".39" /></label>
               </div>
               <button class="wide" id="reach">Reach by coordinates</button>
+            </details>
+            <details id="bodySignals">
+              <summary>Touch &amp; motion</summary>
+              <div id="touchReadings" class="readings"></div>
             </details>
             <details>
               <summary>Step &amp; stance</summary>
@@ -230,6 +244,27 @@
                 <label>Down · °<input id="pitch" type="number" value="40" step="5" /></label
                 ><label>Left · °<input id="yaw" type="number" value="0" step="5" /></label
                 ><button id="look">Look</button>
+              </div>
+              <div class="row split" id="eyeControls" hidden>
+                <label
+                  >Eye down · °<input
+                    id="eyePitch"
+                    type="number"
+                    value="0"
+                    min="-25"
+                    max="29"
+                    step="1"
+                /></label>
+                <label
+                  >Eye left · °<input
+                    id="eyeYaw"
+                    type="number"
+                    value="15"
+                    min="-36"
+                    max="36"
+                    step="1"
+                /></label>
+                <button id="glance">Glance</button>
               </div>
               <input
                 id="words"
@@ -283,11 +318,22 @@
             <button id="undo" class="wide">Cancel my last command</button>
           </div>
           <div id="inspect" hidden></div>
-          <div id="log" hidden></div>
+          <div id="log" hidden>
+            <button id="takeOver" class="wide">Take over this body</button>
+            <p class="guide">Keep the current hold. Cancel this body’s queued movements and discard later edits to the recording. Play continues without an end time.</p>
+            <div id="orders"></div>
+          </div>
         </div>
         <div id="receipt" role="status"></div>
       </aside>
     </main>
+    <dialog id="preparing" aria-label="Restoring the walk">
+      <h2>Replaying the walk</h2>
+      <p>Reconstructing contacts and movement from the recorded inputs.</p>
+      <progress aria-label="Simulation progress"></progress>
+      <output></output>
+      <form method="dialog"><button class="wide">Go to the beginning</button></form>
+    </dialog>
     <dialog id="options">
       <form method="dialog">
         <h2>Initial conditions</h2>
@@ -295,15 +341,51 @@
           Restart from the beginning. Save any manual changes first. Grip and stature apply only to
           the first body.
         </p>
+        <label class="row"><input id="freeStart" type="checkbox" />Free play · remove scripted commands and pushes</label>
         <label
           >Balance · all bodies
           <select id="balance">
             <option value="">Study defaults</option>
+            <option value="delayed">Delayed joint feedback</option>
             <option value="joints">Joint feedback only</option>
             <option value="off">Off · keep posture</option>
             <option value="assisted">External pelvis aid</option>
           </select>
         </label>
+        <div class="row split">
+          <label
+            >Hands<select id="fingers">
+              <option value="">Study defaults</option>
+              <option value="on">Five digits</option>
+              <option value="off">Two pads</option>
+            </select></label
+          >
+          <label
+            >Eyes<select id="eyes">
+              <option value="">Study defaults</option>
+              <option value="on">Independent</option>
+              <option value="off">Move with head</option>
+            </select></label
+          >
+        </div>
+        <div class="row split">
+          <label
+            >Slip response<select id="tighten">
+              <option value="">Study defaults</option>
+              <option value="on">Tighten grip</option>
+              <option value="off">Off</option>
+            </select></label
+          >
+          <label
+            >Body delay · ticks<input
+              id="senseDelay"
+              type="number"
+              min="0"
+              max="12"
+              step="1"
+              placeholder="Study defaults"
+          /></label>
+        </div>
         <div class="row split">
           <label
             >First load · kg<input id="mass" type="number" min=".01" max="40" step="any" /></label
@@ -355,13 +437,29 @@
           The arrow keys step one tick. Drag to orbit, right-drag to pan and scroll to zoom.
         </p>
         <p>
+          In Setup try <b>Five digits</b> and <b>Independent</b> eyes. Pinch closes the thumb and
+          index finger. Glance moves the eyes relative to the head. Any joint can also be driven
+          separately. Touch &amp; motion shows the delayed readings.
+        </p>
+        <p>
+          In any scene, choose <b>Setup → Free play</b> to begin without a script. Or pause
+          during a recording and choose <b>Commands → Take over this body</b>. Already active
+          holds run until they expire or you cancel them. Save first to keep the old version.
+        </p>
+        <p>
           All commands run on the same motors. Hold includes the ease-in. A step uses the whole
           interval. Try 90 ticks for 0.3 m. Cancelling returns control to the underlying request.
           Editing after a seek replaces later manual edits.
         </p>
         <p>
+          For a short test, choose <b>Reach · open · 0 cm</b> and advance to tick 12.
+          Select the upper third of the red surface in the eye image. Choose the right hand,
+          set Closure to 79% and press <b>Try lift</b>. This timed reach, grip and lift uses
+          the surface visible in that exposure, with its own offsets and timing.
+        </p>
+        <p>
           To lift both objects, pause <b>Free play</b> at tick 0. Keep Hold at 300, Ease in at 35
-          and Force at 70%. Click Look with the default 40° down. Choose Both hands. Set Delay
+          and Closure at 70%. Click Look with the default 40° down. Choose Both hands. Set Delay
           before each command, then press Play after the last one.
         </p>
         <ol>

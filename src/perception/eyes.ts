@@ -125,7 +125,7 @@ export class Eyes {
     return this.capture(p.id, frame, s.tick, scale)
   }
   // Other physical bodies can pose the same private stage and lens.
-  capture(id: string, frame: number, tick: number, scale: 1 | 2 = 1) {
+  capture(id: string, frame: number, tick: number, scale: 1 | 2 = 1, motionSamples = true) {
     const { stage, renderer, camera, target } = this
     if (target.width !== this.width * scale) {
       const w = this.width * scale,
@@ -147,10 +147,12 @@ export class Eyes {
     this.projections.record(id, frame, tick, camera, width, height, depth)
     renderer.setRenderTarget(null)
     this.display.render(renderer)
-    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels)
+    // Gallery change detection consumes a luminance grid. The physical
+    // lab only needs the PNG and exposure depth, which are already read.
+    if (motionSamples) gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, this.pixels)
     const png = renderer.domElement.toDataURL('image/png')
     if (!png.startsWith('data:image/png;') || gl.getError() !== gl.NO_ERROR)
       throw new Error('First-person capture failed')
-    return { width, height, png, luma: luminance(this.pixels, width, height) }
+    return { width, height, png, luma: motionSamples ? luminance(this.pixels, width, height) : [] }
   }
 }

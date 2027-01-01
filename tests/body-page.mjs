@@ -20,7 +20,14 @@ export async function offline(fn, width = 1440, height = 900, file = 'Body.html'
     page.on('pageerror', record)
     const url = pathToFileURL(out + file).href
     const allowed = [url, pathToFileURL(out + 'Body.html').href]
+    const base = pathToFileURL(out).href
     page.on('request', (r) => {
+      const path = r.url().startsWith(base) ? r.url().slice(base.length) : ''
+      if (
+        file === 'Physical.html' &&
+        /^(control\/[a-z0-9-]+\.png|scenes\/[a-z0-9-]+\.jpg)$/.test(path)
+      )
+        return
       if (
         !allowed.includes(r.url().split('#')[0]) &&
         !r.url().startsWith('data:') &&

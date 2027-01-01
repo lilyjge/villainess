@@ -8,12 +8,16 @@ import type { Command, controls, Request } from './skills.ts'
 // support to arrest the current velocity. The pelvis approximates the COM.
 export function recover(r: Rig, d: MjData, heading: number): Request | undefined {
   const { qpos, qvel, xanchor } = d
-  const { q, v, scale: s } = r
-  const tau = Math.sqrt((0.95 * s) / 9.81)
+  const { q, v } = r
   const offset = (n: number) =>
     qpos[q + n] - (xanchor[r.ankles[0] * 3 + n] + xanchor[r.ankles[1] * 3 + n]) / 2
-  if (offset(1) < 0.74 * s) return
-  const [x, , z] = yaw([offset(0) + tau * qvel[v], 0, offset(2) + tau * qvel[v + 2]], -heading)
+  return capture(r.scale, heading, [offset(0), offset(1), offset(2)], [qvel[v], 0, qvel[v + 2]])
+}
+
+export function capture(s: number, heading: number, offset: Vec, speed: Vec): Request | undefined {
+  const tau = Math.sqrt((0.95 * s) / 9.81)
+  if (offset[1] < 0.74 * s) return
+  const [x, , z] = yaw([offset[0] + tau * speed[0], 0, offset[2] + tau * speed[2]], -heading)
   if (Math.abs(x) < 0.11 * s && z < 0.14 * s && z > -0.075 * s) return
   // Ignore sub-micrometre noise when choosing the first foot.
   const rounded = (n: number) => Math.round(n * 1e6) / 1e6 || 0

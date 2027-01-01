@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { alignmentError, pose } from '../src/lab/pose.ts'
 import { Rig } from '../src/motion/rig.ts'
 import { start, stature, walkTrial, slide, lift, sit, trayPass } from '../src/content/physical.ts'
+import { clearance, dexterity } from '../src/content/manipulation.ts'
 import { support } from '../src/physical/contact.ts'
 
 // Exercise the real export in Node. Only the painted maps require a DOM.
@@ -17,8 +18,12 @@ const loader = new GLTFLoader().register(() => ({
 const { scene } = await loader.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), '')
 test('both scales meet one desk and the same physical and exported joint frames', () => {
   const rig = new Rig(scene)
-  for (const adapt of [false, true]) {
-    const w = start(stature(adapt))
+  for (const [study, adapt] of [
+    [stature(false), false],
+    [stature(true), true],
+    [clearance(true), true],
+  ] as const) {
+    const w = start(study)
     try {
       for (let tick = 0; tick <= 280; tick += 10) {
         if (tick) w.advance(10)
@@ -99,6 +104,9 @@ test('visible pads meet the free load while the palm and gathered cuff stay clea
     }
   }
   for (const [study, ticks] of [
+    [dexterity(), [190, 225, 260]],
+    [dexterity('brush'), [220, 265, 309]],
+    [dexterity('pair'), [220, 265]],
     [lift(), [175, 225, 260]],
     [lift('box'), [182, 280]],
     [trayPass(), [115, 201, 260]],
@@ -112,7 +120,7 @@ test('visible pads meet the free load while the palm and gathered cuff stay clea
         w.advance(tick - w.tick)
         const origin = new Vector3(...w.at('loose0'))
         const inverse = new Quaternion().fromArray(w.orientation('loose0')).invert()
-        const tray = !!load.pieces,
+        const tray = !!load.pieces && study.fixture.people.length === 2,
           push = !!study.fixture.leaves
         const people = tray && tick === 201 ? [0, 1] : tray && tick > 201 ? [1] : [0]
         for (const actor of people) {

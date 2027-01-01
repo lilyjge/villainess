@@ -29,6 +29,8 @@ import { v, rotation } from '../motion/rig.ts'
 import type { PhysicalWorld } from '../physical/world.ts'
 import { xyz, type Part } from '../physical/schema.ts'
 import { Eyes } from '../perception/eyes.ts'
+import { Water } from './water.ts'
+import { linkName } from '../physical/cord.ts'
 import { alignmentError, pose } from './pose.ts'
 import type { Panel } from '../world/types.ts'
 
@@ -132,6 +134,8 @@ type Attachment = { prop: Group; name: string; offset?: Vector3 }
 export class BodySet {
   readonly stage: Stage
   private parts: Attachment[] = []
+  private water?: Water
+  private strands: Mesh<CapsuleGeometry, MeshStandardMaterial>[] = []
   private spectator: boolean
   constructor(stage: Stage, spectator = false) {
     this.stage = stage
@@ -145,6 +149,14 @@ export class BodySet {
     }))
     stage.arrange({ ...w.spec.room, people, panels: [...w.spec.room.panels, ...walls(w)] })
     this.parts = []
+    this.water?.dispose()
+    this.water = w.fixture.fluid ? new Water(w.fixture.fluid, spectator) : undefined
+    if (this.water) stage.furniture.add(this.water.group)
+    for (const { geometry, material } of this.strands) {
+      geometry.dispose()
+      material.dispose()
+    }
+    this.strands = []
     w.fixture.objects?.forEach((p, i) =>
       this.parts.push({ name: 'loose' + i, prop: part(p, spectator) }),
     )
@@ -155,7 +167,26 @@ export class BodySet {
         offset: v(0, 0, -p.size[2] / 2),
       }),
     )
-    w.spec.leaves.forEach(({ part: p }, i) => {
+    w.fixture.cords?.forEach((c, i) => {
+      const span = c.length / c.links
+      const link = new CapsuleGeometry(c.radius, span, 5, 16)
+        .rotateZ(-Math.PI / 2)
+        .translate(span / 2, 0, 0)
+      const material = new MeshStandardMaterial({ color: c.color ?? 0x9d3524, roughness: 0.71 })
+      for (let j = 0; j < c.links; j++) {
+        const prop = new Group()
+        const mesh = new Mesh(link, material)
+        if (!j) this.strands.push(mesh)
+        mesh.castShadow = mesh.receiveShadow = spectator
+        prop.add(mesh)
+        this.parts.push({ name: linkName(i, j), prop })
+      }
+    })
+    w.spec.leaves.forEach(({ part: p, solid }, i) => {
+      if (solid) {
+        this.parts.push({ name: 'leaf' + i, prop: part(p, spectator) })
+        return
+      }
       const [width, height, depth] = p.size
       const prop = panel(
         { x: 0, y: 0, z: 0, width, height, depth, finish: 'lattice', loss: p.loss ?? 30 },
@@ -169,6 +200,7 @@ export class BodySet {
     for (const a of this.parts) stage.furniture.add(a.prop)
   }
   pose(w: PhysicalWorld) {
+    this.water?.update(w)
     this.stage.figures((id, rig) => {
       pose(rig, w, Number(id.slice(1)))
     })
@@ -202,9 +234,10 @@ export class PrivateEyes {
     const { camera } = this.eyes
     this.set.pose(w)
     camera.position.fromArray(xyz(w.data.site_xpos, w.rigs[i].eye))
-    camera.quaternion.fromArray(w.orientation('p' + i + '_Head')).multiply(rotation(0, Math.PI))
+    const pivot = w.fixture.people[i].eyes ? '_Eyes' : '_Head'
+    camera.quaternion.fromArray(w.orientation('p' + i + pivot)).multiply(rotation(0, Math.PI))
     camera.updateMatrixWorld()
-    const { png, width, height } = this.eyes.capture('p' + i, w.tick, w.tick)
+    const { png, width, height } = this.eyes.capture('p' + i, w.tick, w.tick, 1, false)
     this.exposures++
     this.ms += performance.now() - start
     return { png, width, height }

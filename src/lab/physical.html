@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Physical review · A living palace</title>
+    <style>
+      /* review-style */
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap mast">
+        <a class="brand" href="#eyes"
+          ><span aria-hidden="true">宮</span><strong>A living palace</strong
+          ><small>Physical review</small></a
+        >
+        <a id="lab" class="action">Open free play <span aria-hidden="true">↗</span></a>
+      </div>
+      <nav class="wrap" aria-label="Physical review">
+        <a href="#eyes">First-person control</a><a href="#hands">Hands &amp; gaze</a>
+        <a href="#movement">Balance &amp; walking</a><a href="#materials">Materials</a>
+        <a href="#motors">Joint map</a><a href="#timing">Performance</a>
+      </nav>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <h1 id="heading"></h1>
+          <p id="intro"></p>
+        </div>
+        <label id="rateLabel"
+          >Base physics rate<select id="rate">
+            <option value="720">720 Hz</option>
+            <option value="1440">1,440 Hz</option>
+          </select></label
+        >
+      </div>
+      <div id="choices"></div>
+      <div id="review"></div>
+      <div id="evidence"></div>
+    </main>
+    <footer class="wrap">
+      <span id="engine"></span><a href="Review.html">Original comparisons</a>
+      <a href="Balance.html">Balance review</a>
+      <a href="Body.html">All motion studies</a>
+    </footer>
+    <script type="application/json" id="data">
+      <!-- data -->
+    </script>
+    <script type="module">
+      /* review-code */
+    </script>
+  </body>
+</html>

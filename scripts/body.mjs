@@ -21,6 +21,12 @@ const [html, wasm, model, licenses] = await Promise.all([
   readFile('public/models/consort-day.glb', 'base64'),
   readFile('public/third-party-licenses.txt', 'utf8'),
 ])
+// Absence of measurements is normal on a clean checkout. The optional
+// gallery contains only locally recorded control edits, no saved state.
+const library = await readFile(dir + '/control/library.json', 'utf8').then(JSON.parse, (error) => {
+  if (error.code !== 'ENOENT') throw error
+  return []
+})
 const path = dir + '/Body.html'
 const css = await readFile('src/lab/style.css', 'utf8')
 await writeFile(
@@ -30,6 +36,7 @@ await writeFile(
     .replace(
       '</body>',
       () => `
+<script type="application/json" id="recordings">${JSON.stringify(library).replaceAll('<', '\\u003c')}</script>
 <script type="text/plain" id="licenses">MuJoCo 4.2.0, Google DeepMind. Apache License 2.0.
 ${licenses}</script>
 <script type="text/plain" id="mujoco-wasm">${wasm}</script>

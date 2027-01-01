@@ -780,3 +780,20 @@ body[data-film] {
 [data-private] #speed {
   margin-left: auto;
 }
+
+#touchReadings {
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+  max-height: 276px;
+  overflow-y: auto;
+}
+
+#preparing progress {
+  width: 100%;
+  display: block;
+  margin: 14px 0 8px;
+}
+#preparing output {
+  color: var(--muted);
+  font-size: 13px;
+}

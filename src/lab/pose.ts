@@ -4,23 +4,27 @@ import { Quaternion, type Vector3, type BufferGeometry } from 'three'
 import { Rig, rotation, v } from '../motion/rig.ts'
 import { clamp } from '../core/plan.ts'
 import type { PhysicalWorld } from '../physical/world.ts'
+import { digits } from '../physical/hand.ts'
 import { eye } from '../physical/anatomy.ts'
 import { seatLow, seatHigh, dropAt, seatBack } from '../world/posture.ts'
 import { hz, sign, sides, xyz } from '../physical/schema.ts'
 
 const down = v(0, -1, 0)
 const palms = new WeakMap<BufferGeometry, BufferGeometry>()
-const fitted = new WeakSet<Rig>()
+const fingerPalms = new WeakMap<BufferGeometry, BufferGeometry>()
+const fitted = new WeakMap<Rig, { geometry: BufferGeometry; detailed: boolean }>()
 // The exported web between the fingers extends 67 mm below the wrist.
 // Fit that part of the skin to the 54 mm palm, preserving wrist and fingertip
 // frames. Share a local copy between bodies without altering the source GLB.
-function fitPalm(r: Rig) {
-  if (fitted.has(r)) return
-  fitted.add(r)
+function fitPalm(r: Rig, detailed: boolean) {
+  const previous = fitted.get(r)
+  if (previous?.detailed === detailed) return
   const mesh = r.pieces.find((m) => m.name === 'Hands')
   if (!mesh) return
-  const source = mesh.geometry
-  let adjusted = palms.get(source)
+  const source = previous?.geometry ?? mesh.geometry
+  fitted.set(r, { geometry: source, detailed })
+  const cache = detailed ? fingerPalms : palms
+  let adjusted = cache.get(source)
   if (!adjusted) {
     adjusted = source.clone()
     const { position, skinIndex, skinWeight } = adjusted.attributes
@@ -31,7 +35,8 @@ function fitPalm(r: Rig) {
         if (weight === 0) continue
         const name = bones[skinIndex.getComponent(i, j)].name
         if (name.startsWith('Thumb')) {
-          // The soft pad is about 2 mm fuller than the thumb in the bind mesh.
+          // The coupled pad is about 2 mm fuller than the thumb in the
+          // bind mesh. A separate thumb has its own narrower distal pad.
           const side = name.slice(-2)
           const from = r.origin('Thumb' + side)
           const axis = r
@@ -41,7 +46,7 @@ function fitPalm(r: Rig) {
             .normalize()
           const vertex = v().fromBufferAttribute(position, i)
           const radial = vertex.clone().sub(from).projectOnPlane(axis)
-          vertex.addScaledVector(radial, 0.18 * weight)
+          vertex.addScaledVector(radial, (detailed ? 0.05 : 0.18) * weight)
           position.setXYZ(i, vertex.x, vertex.y, vertex.z)
         }
         if (name !== 'Hand_L' && name !== 'Hand_R') continue
@@ -50,7 +55,7 @@ function fitPalm(r: Rig) {
       }
     }
     adjusted.computeVertexNormals()
-    palms.set(source, adjusted)
+    cache.set(source, adjusted)
   }
   mesh.geometry = adjusted
 }
@@ -61,7 +66,7 @@ function alignment(r: Rig, joint: string, child: string) {
   )
 }
 export function pose(r: Rig, w: PhysicalWorld, i: number) {
-  fitPalm(r)
+  fitPalm(r, !!w.fixture.people[i].fingers)
   const id = 'p' + i + '_',
     scale = w.rigs[i].scale
   const pos = (name: string) => v().fromArray(w.at(id + name))
@@ -77,6 +82,13 @@ export function pose(r: Rig, w: PhysicalWorld, i: number) {
   r.hip(v(), hips)
   for (const name of ['Spine', 'Chest', 'Neck', 'Head']) r.fit(name, model(name), rot(name))
   const time = w.tick / hz + i * 2.1
+  // The same two solved axes drive the fitted iris shapes and private lens.
+  const yaw = w.fixture.people[i].eyes ? w.joint(id + 'eyeYaw') : 0
+  const pitch = w.fixture.people[i].eyes ? w.joint(id + 'eyePitch') : 0
+  r.expression('LookLeft', yaw / 0.63)
+  r.expression('LookRight', -yaw / 0.63)
+  r.expression('LookDown', pitch / 0.52)
+  r.expression('LookUp', -pitch / 0.45)
   r.expression('Blink', clamp(1 - Math.abs((time % 4.32) - 2.97) * 12))
   r.expression(
     'MouthOpen',
@@ -151,7 +163,21 @@ export function pose(r: Rig, w: PhysicalWorld, i: number) {
     // thumb and the fingers preserve the physical span when the grip opens.
     const along = (base: Vector3, delta: Vector3, q: Quaternion) =>
       delta.applyQuaternion(q).add(base)
-    for (const [n, name] of ['Index', 'Middle', 'Ring', 'Little', 'Thumb'].entries()) {
+    for (const [n, name] of digits.entries()) {
+      if (w.fixture.people[i].fingers) {
+        const from = name + k,
+          to = name + 'Tip' + k
+        const align = alignment(r, from, to)
+        r.fit(from, model(from), rot(from).multiply(align))
+        // The distal links in the day export are already curved. Align
+        // their measured centrelines independently so a straight joint
+        // really is straight before applying the simulated flexion.
+        const slope = [0.18, 0.216, 0.27, 0.37, -0.145][n]
+        const axis = v(-dir * slope, -1, name === 'Thumb' ? -0.16 : 0).normalize()
+        const end = new Quaternion().setFromUnitVectors(axis, down).multiply(align)
+        r.fit(to, model(to), rot(to).multiply(end))
+        continue
+      }
       const thumb = name === 'Thumb'
       const digit = (thumb ? 'Thumb' : 'Fingers') + k
       const q = rot(digit),
@@ -189,6 +215,13 @@ export function alignmentError(r: Rig, w: PhysicalWorld, i: number) {
     eye: centre.distanceTo(v().fromArray(xyz(w.data.site_xpos, w.rigs[i].eye))),
     angle: q.angleTo(new Quaternion().fromArray(w.orientation(id + 'Head'))),
     wrists: Math.max(...sides.map((s) => error('Hand_' + s))),
+    digits: w.fixture.people[i].fingers
+      ? Math.max(
+          ...sides.flatMap((s) =>
+            digits.flatMap((name) => [error(name + '_' + s), error(name + 'Tip_' + s)]),
+          ),
+        )
+      : 0,
     ankles: Math.max(...sides.map((s) => error('Foot_' + s))),
   }
 }

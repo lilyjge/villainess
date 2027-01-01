@@ -14,6 +14,7 @@ const norm = (v: ArrayLike<number>, i: number) =>
 export class Resolution {
   private free: Free[] = []
   private constrained: Rail[] = []
+  private links?: { body: number; root: number; radius: number }[]
   private pairs: Pair[] = []
   private threshold = Infinity
   private speeds: Float64Array
@@ -43,6 +44,17 @@ export class Resolution {
       this.pairs.push({ a: ids[a], b: ids[b], length, time: time[2 * i] })
       this.threshold = Math.min(this.threshold, length / time[2 * i])
     }
+    if (f.cords?.length) {
+      this.links = []
+      for (let body = 1; body < m.nbody; body++) {
+        if (!mj.mj_id2name(m, mj.mjtObj.mjOBJ_BODY.value, body)?.startsWith('cord')) continue
+        this.links.push({
+          body,
+          root: m.body_rootid[body],
+          radius: m.geom_rbound[m.body_geomadr[body]],
+        })
+      }
+    }
     let actor = 0
     for (let j = 0; j < m.njnt; j++) {
       const body = bodies[j]
@@ -55,7 +67,8 @@ export class Resolution {
         const rigid = m.body_subtreemass[body] === m.body_mass[body]
         // For a person, monitor only drift and rotation of the floating
         // pelvis. The limb motors do not act on a single free rigid body.
-        if (this.speedOnly && !rigid) radius = 0.12 * (f.people[actor++].scale ?? 1)
+        if (this.speedOnly && !rigid && !this.links?.some((link) => link.body === body))
+          radius = 0.12 * (f.people[actor++].scale ?? 1)
         this.free.push({
           body,
           v,
@@ -103,6 +116,28 @@ export class Resolution {
       const spin = norm(velocity, v + 3) + norm(force, 6 * body + 3) / (inertia * hz)
       this.speeds[body] = drift + radius * spin
       speed = Math.max(speed, this.speeds[body])
+    }
+    // A free end can travel faster than the first link. Transport its
+    // spatial velocity from the subtree origin to the centre of mass.
+    if (this.links) {
+      const vel = d.cvel,
+        bodyCom = d.xipos,
+        rootCom = d.subtree_com
+      for (const { body, root, radius } of this.links) {
+        const k = 6 * body
+        const dx = bodyCom[3 * body] - rootCom[3 * root],
+          dy = bodyCom[3 * body + 1] - rootCom[3 * root + 1],
+          dz = bodyCom[3 * body + 2] - rootCom[3 * root + 2]
+        const a = vel[k],
+          b = vel[k + 1],
+          c = vel[k + 2]
+        const drift = Math.hypot(
+          vel[k + 3] + b * dz - c * dy,
+          vel[k + 4] + c * dx - a * dz,
+          vel[k + 5] + a * dy - b * dx,
+        )
+        speed = Math.max(speed, drift + radius * Math.hypot(a, b, c))
+      }
     }
     const factor = factors.find((k) => speed <= 1.2 * k) ?? factors.at(-1)!
     if (this.speedOnly) return Math.min(8, factor)

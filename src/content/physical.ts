@@ -53,9 +53,22 @@ function grip(s: Study, actor: number, side: Side, strength: number, tick: numbe
 }
 export function start(s: Study) {
   const w = new PhysicalWorld(s.fixture)
-  for (const c of s.commands) if (!w.request(c.actor, c, c.at)) throw Error(w.gaps.at(-1))
-  for (const l of s.disturbances) w.disturb(l.body, l.force, l.duration, l.tick)
-  return w
+  try {
+    for (const c of s.commands) {
+      if (w.request(c.actor, c, c.at)) continue
+      // An anatomy comparison can remove the requested motor. Keep the
+      // other inputs and leave the missing capability in the developer log.
+      const r = w.rigs[c.actor]
+      if (r && c.kind === 'joint' && !r.axes.some((a) => a.name === c.joint)) continue
+      if (r && c.kind === 'grip' && c.pinch && !w.fixture.people[c.actor].fingers) continue
+      throw Error(w.gaps.at(-1))
+    }
+    for (const l of s.disturbances) w.disturb(l.body, l.force, l.duration, l.tick)
+    return w
+  } catch (e) {
+    w.free()
+    throw e
+  }
 }
 export function lift(shape: 'box' | 'cylinder' = 'cylinder', kg = 0.15, strength = 0.7) {
   const size: Vec = shape === 'box' ? [0.055, 0.035, 0.12] : [0.057, 0.086, 0.057]

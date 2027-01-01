@@ -2,6 +2,7 @@
 // labels, future commands, unspoken text, or hidden action candidates cross it.
 import type { PhysicalWorld } from './world.ts'
 import { hz, sub, xyz, type Vec } from './schema.ts'
+import { skin } from './touch.ts'
 import { local, occlusion } from './contact.ts'
 import { articulate, unitTicks } from '../world/acoustics.ts'
 import { endUnit, integrate, type Ear } from '../world/masking.ts'
@@ -19,7 +20,6 @@ export const exposed = (actor: number, tick: number) => tick % timing.eye.period
 
 const round = (x: number) => Math.round(x * 1000) / 1000
 const triple = (v: Vec) => v.map(round) as Vec
-type Touch = { segment: string; at: Vec; newtons: number; kPa: number }
 function proprioception(w: PhysicalWorld, actor: number) {
   const r = w.rigs[actor],
     d = w.data
@@ -29,7 +29,7 @@ function proprioception(w: PhysicalWorld, actor: number) {
     speed: round(d.qvel[a.v]),
     effort: round(d.actuator_force[a.u]),
   }))
-  const touch: Touch[] = []
+  const touch = skin(w, actor)
   const prefix = 'p' + actor + '_'
   const bodies = w.model.geom_bodyid
   const impacts = []
@@ -48,23 +48,6 @@ function proprioception(w: PhysicalWorld, actor: number) {
       })
     }
   }
-  for (const c of w.contacts)
-    for (const g of [c.a, c.b]) {
-      const id = bodies[g],
-        name = w.names[id]
-      if (!name.startsWith(prefix)) continue
-      const segment = name.slice(prefix.length)
-      // Approximate patch load, not a finite-element pressure map. A 1 cm²
-      // fingertip taxel and a 10 cm² sole/body taxel, scaled with stature.
-      const area = (/^(Thumb|Fingers)/.test(segment) ? 0.0001 : 0.001) * r.scale ** 2
-      const point = local(w, id, sub(c.point, xyz(d.xpos, id)))
-      touch.push({
-        segment,
-        at: triple(point),
-        newtons: round(c.force),
-        kPa: round(c.force / area / 1000),
-      })
-    }
   return {
     tick: w.tick,
     joints,
@@ -75,11 +58,12 @@ function proprioception(w: PhysicalWorld, actor: number) {
     up: triple(local(w, r.head, [0, 1, 0])),
   }
 }
-type BodySample = ReturnType<typeof proprioception>
+export type BodySample = ReturnType<typeof proprioception>
 type Listener = {
   ear: Ear
   body?: BodySample
   pending?: BodySample
+  queue?: BodySample[]
   image?: Image
   exposure?: Image
   sounds: Sound[]
@@ -222,8 +206,19 @@ export class Senses {
     this.state.tick = w.tick
     const events = transmit(w, this.state)
     this.state.listeners.forEach((l, i) => {
-      if (l.pending && l.pending.tick + timing.body.delay <= w.tick) l.body = l.pending
-      if (w.tick) l.pending = proprioception(w, i)
+      const delay = w.fixture.people[i].senseDelay ?? timing.body.delay
+      if (w.tick) {
+        const packet = proprioception(w, i)
+        if (!delay) l.body = packet
+        else if (delay === 1) {
+          if (l.pending) l.body = l.pending
+          l.pending = packet
+        } else {
+          const queue = (l.queue ??= [])
+          queue.push(packet)
+          if (queue[0].tick + delay <= w.tick) l.body = queue.shift()
+        }
+      }
       listen(w, i, l, events)
       if (l.exposure && l.exposure.tick + timing.eye.delay <= w.tick) {
         l.image = l.exposure

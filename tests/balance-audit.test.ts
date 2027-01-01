@@ -14,7 +14,7 @@ test('joint control can only affect the capped motors, including between ticks a
     name: 'Two bodies, different support',
     people: [
       { balance: 'joints', x: -1, z: 0, yaw: -0.6, scale: 0.94 },
-      { balance: 'joints', x: 1, z: 0, elevation: 0.21 },
+      { balance: 'delayed', x: 1, z: 0, elevation: 0.21, fingers: true, eyes: true, senseDelay: 3 },
     ],
   }
   const ordinary = build({ ...fixture, people: fixture.people.map(({ balance, ...p }) => p) })
@@ -74,6 +74,7 @@ test('joint control can only affect the capped motors, including between ticks a
       checked++
     })
     w.disturb('p0_Chest', [33, 0, 104], 12, 33)
+    assert(w.request(1, { kind: 'reach', side: 'R', wrist: [-0.18, 1.16, 0.31], duration: 75 }, 4))
     assert(w.request(0, { kind: 'step', left: 0, forward: 0.18, turn: 0, duration: 112 }, 52))
     let expected = 0
     for (let tick = 0; tick < 123; tick++) {
@@ -84,7 +85,7 @@ test('joint control can only affect the capped motors, including between ticks a
         w = next
       }
       if (tick === 37) assert(w.cancelLoad(0))
-      if (tick === 92) assert(w.cancel(0))
+      if (tick === 92) assert(w.cancel(1))
       w.step()
       expected += w.substeps
     }

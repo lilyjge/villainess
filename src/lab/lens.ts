@@ -12,7 +12,8 @@ import { hz } from '../physical/schema.ts'
 import type { Study } from '../content/physical.ts'
 import type { PhysicalWorld } from '../physical/world.ts'
 import { BodySet, Shapes, type Layer } from './scene.ts'
-export type Angle = 'Scene' | 'Hands' | 'Portrait' | 'Follow' | 'Overhead' | 'Courtyard'
+export type Angle =
+  'Scene' | 'Hands' | 'Work area' | 'Portrait' | 'Follow' | 'Overhead' | 'Courtyard'
 export class Lens {
   readonly renderer: WebGLRenderer
   readonly camera = new PerspectiveCamera(36, 1, 0.025, 80)
@@ -62,9 +63,22 @@ export class Lens {
     this.shapes.arrange(w)
     this.frame(w, 'Scene')
   }
+  private facing(w: PhysicalWorld) {
+    const [x, y, z, q] = w.orientation('p' + this.actor + '_Hips')
+    return Math.atan2(2 * (x * z + q * y), 1 - 2 * (x * x + y * y))
+  }
   private origin(w: PhysicalWorld) {
     const prefix = 'p' + this.actor + '_'
     const root = v(...w.at(prefix + 'Hips'))
+    if (this.angle === 'Work area') {
+      // Keep the approach and supporting surface in view even before
+      // the hand comes up. Follow the person, never an object handle.
+      return root.add(
+        v(-0.1, 0.195, 0.31)
+          .multiplyScalar(w.rigs[this.actor].scale)
+          .applyAxisAngle(v(0, 1), this.facing(w)),
+      )
+    }
     if (this.angle === 'Portrait') return v(...w.at(prefix + 'Head')).add(v(0, 0.016, 0))
     if (this.angle === 'Hands') {
       const active = w.active(this.actor).filter((c) => c.kind === 'reach')
@@ -79,7 +93,7 @@ export class Lens {
   frame(w: PhysicalWorld, angle: Angle) {
     this.angle = angle
     const { camera, controls } = this
-    const front = w.fixture.people[this.actor].yaw ?? 0
+    const front = angle === 'Work area' ? this.facing(w) : (w.fixture.people[this.actor].yaw ?? 0)
     const centre = this.origin(w)
     const delta = v(2.38, 0.6, 1.83)
     const other = 'p' + (this.actor === 0 ? 1 : 0) + '_Hips'
@@ -87,6 +101,9 @@ export class Lens {
     switch (angle) {
       case 'Overhead':
         delta.set(0.01, 4, 0.01)
+        break
+      case 'Work area':
+        delta.set(-0.99, 0.56, 0.55).multiplyScalar(w.rigs[this.actor].scale)
         break
       case 'Hands':
         delta.set(0.66, 0.26, 0.28)
@@ -125,7 +142,7 @@ export class Lens {
   }
   draw(w: PhysicalWorld) {
     const { camera, controls, set, renderer, angle } = this
-    if (angle === 'Follow' || angle === 'Hands' || angle === 'Portrait') {
+    if (angle === 'Follow' || angle === 'Hands' || angle === 'Work area' || angle === 'Portrait') {
       const next = this.origin(w)
       const shift = next.clone().sub(this.focus)
       controls.target.add(shift)

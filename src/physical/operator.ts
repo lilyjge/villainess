@@ -10,6 +10,7 @@ export type Pixel = {
   uv: UV
   side: Side
   offset: Vec
+  high?: boolean
   duration: number
   fade?: number
 }
@@ -48,6 +49,7 @@ export function target(
     kind: 'reach',
     side,
     wrist: add(add(local, [0, metres.pelvis, 0]), offset),
+    ...(pixel.high !== undefined ? { high: pixel.high } : {}),
     ...(fade !== undefined ? { fade } : {}),
     duration,
     source: 'pixel',

@@ -1,6 +1,7 @@
 // MuJoCo compound hinge chains in the day rig's frame. Geometries
 // contribute real mass and inertia. No welded base or driven collision mesh.
 import { metres as m, mul, sides, sign, type Axis, type Person, type Vec } from './schema.ts'
+import { hand as articulatedHand, type Hinge } from './hand.ts'
 const x: Vec = [1, 0, 0],
   y: Vec = [0, 1, 0],
   z: Vec = [0, 0, 1],
@@ -14,13 +15,7 @@ export function human(id: number, p: Person) {
     motors: string[] = [],
     excludes: string[] = []
   const v = (a: Vec) => mul(a, s).join(' ')
-  function bone(
-    parent: string,
-    child: string,
-    at: Vec,
-    inside: string,
-    ...joints: [string, Vec, number, number, number, number, number, number?, number?][]
-  ) {
+  function bone(parent: string, child: string, at: Vec, inside: string, ...joints: Hinge[]) {
     const hinges = joints.map(
       ([name, direction, lo, hi, limit, kp, kd, rest = 0, armature = 0.025]) => {
         const effort = limit * s ** 4
@@ -87,38 +82,40 @@ export function human(id: number, p: Person) {
   const arms = sides
     .map((side) => {
       const j = (name: string) => name + '_' + side
-      const fingers = [-1, 1]
-        .map((dir) => {
-          const digit = dir === sign(side) ? 'Fingers' : 'Thumb'
-          return bone(
-            j('Hand'),
-            j(digit),
-            [dir * 0.043, -0.055, 0],
-            box(
-              [0, -0.035, 0],
-              [0.011, 0.035, digit === 'Thumb' ? 0.012 : 0.022],
-              0.055,
-              'class="pad"',
-            ),
-            [
-              j(digit === 'Thumb' ? 'thumb' : 'curl'),
-              [0, 0, -dir],
-              -0.43,
-              0.48,
-              2,
-              14,
-              0.23,
-              -0.12,
-              0.002,
-            ],
-          )
-        })
-        .join('')
+      const fingers = p.fingers
+        ? articulatedHand(side, bone, box)
+        : [-1, 1]
+            .map((dir) => {
+              const digit = dir === sign(side) ? 'Fingers' : 'Thumb'
+              return bone(
+                j('Hand'),
+                j(digit),
+                [dir * 0.043, -0.055, 0],
+                box(
+                  [0, -0.035, 0],
+                  [0.011, 0.035, digit === 'Thumb' ? 0.012 : 0.022],
+                  0.055,
+                  'class="pad"',
+                ),
+                [
+                  j(digit === 'Thumb' ? 'thumb' : 'curl'),
+                  [0, 0, -dir],
+                  -0.43,
+                  0.48,
+                  2,
+                  14,
+                  0.23,
+                  -0.12,
+                  0.002,
+                ],
+              )
+            })
+            .join('')
       const hand = bone(
         j('Forearm'),
         j('Hand'),
         [0, -m.forearm, 0],
-        box([0, -0.026, 0], [0.046, 0.027, 0.026], 0.28) + fingers,
+        box([0, -0.026, 0], [0.046, 0.027, p.fingers ? 0.032 : 0.026], 0.28) + fingers,
         [j('wrist'), x, -1.55, 2.05, 21, 180, 5, 0, 0.015],
         [j('wristRoll'), z, -0.94, 0.94, 14, 120, 3, 0, 0.01],
       )
@@ -144,12 +141,25 @@ export function human(id: number, p: Person) {
       )
     })
     .join('')
+  // A conjugate gaze pivot sits at the cyclopean camera. It shares the
+  // head's original mass budget. The eye can move without a neck command.
+  const optics = p.eyes
+    ? bone(
+        'Head',
+        'Eyes',
+        eye,
+        `<inertial pos="0 0 0" mass="${0.012 * s ** 3}" diaginertia="${[1, 1, 1].map(() => 0.000004 * s ** 5).join(' ')}"/><site name="${prefix}eye" pos="0 0 0" size=".002"/>`,
+        ['eyeYaw', y, -0.63, 0.63, 0.032, 0.16, 0.004, 0, 0.000045],
+        ['eyePitch', x, -0.45, 0.52, 0.032, 0.16, 0.004, 0, 0.000045],
+      )
+    : `<site name="${prefix}eye" pos="${v(eye)}" size=".002"/>`
   const head = bone(
     'Neck',
     'Head',
     [0, 0.098, 0.013],
-    cap([0, 0.032, 0.013], [0, 0.126, 0.013], 0.084, 4.2) +
-      `<site name="${prefix}eye" pos="${v(eye)}" size=".002"/>
+    cap([0, 0.032, 0.013], [0, 0.126, 0.013], 0.084, p.eyes ? 4.188 : 4.2) +
+      optics +
+      `
     <site name="${prefix}ear" pos="${v([0, 0.05, 0])}" size=".002"/>`,
     ['pitch', x, -0.58, 0.84, 21, 150, 7, 0, 0.021],
     ['tilt', z, -0.5, 0.5, 18, 120, 6, 0, 0.021],

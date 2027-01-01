@@ -1,5 +1,5 @@
 import { start, type Study } from '../content/physical.ts'
-import { labStudies, modes } from '../content/balance.ts'
+import { labStudies, controllers } from '../content/balance.ts'
 import { baseRate, hz, totalMass } from '../physical/schema.ts'
 import { PhysicalWorld, version, type Tape } from '../physical/world.ts'
 import type { Push } from '../physical/forces.ts'
@@ -13,10 +13,16 @@ type Edit = { tick: number } & (
   | { actor: number; at: number; order: Request; pixel?: Input }
   | { push: Push }
   | { cancelPush: number }
+  | { takeOver: number }
 )
 export const rates = [240, 480, 720, 960, 1440, 1920]
 export type Settings = {
-  balance?: (typeof modes)[number]
+  freeStart?: boolean
+  balance?: (typeof controllers)[number]
+  senseDelay?: number
+  fingers?: boolean
+  eyes?: boolean
+  tighten?: boolean
   mass?: number
   material?: number
   grip?: number
@@ -57,8 +63,19 @@ export function configure(original: Study, settings: Settings): Study {
     f = s.fixture
   const load = f.objects?.[0]
   if (settings.balance !== undefined) {
-    if (!modes.includes(settings.balance)) throw Error('Unknown balance mode')
+    if (!controllers.includes(settings.balance)) throw Error('Unknown balance mode')
     for (const p of f.people) p.balance = settings.balance
+  }
+  for (const key of ['fingers', 'eyes', 'tighten'] as const) {
+    const value = settings[key]
+    if (value === undefined) continue
+    if (typeof value !== 'boolean') throw Error('Invalid anatomy setting')
+    for (const p of f.people) p[key] = value
+  }
+  if (settings.senseDelay !== undefined) {
+    const value = bounded(settings.senseDelay, 0, 12)
+    if (!Number.isSafeInteger(value)) throw Error('Invalid body delay')
+    for (const p of f.people) p.senseDelay = value
   }
   if (load && !load.fixed) {
     const factor =
@@ -88,6 +105,16 @@ export function configure(original: Study, settings: Settings): Study {
     if (typeof settings.noSlip !== 'boolean') throw Error('Unknown friction setting')
     if (settings.noSlip) delete f.noSlip
     else f.noSlip = false
+  }
+  if (settings.freeStart !== undefined) {
+    if (typeof settings.freeStart !== 'boolean') throw Error('Invalid free play setting')
+    if (settings.freeStart) {
+      s.commands = []
+      s.disturbances = []
+      s.note =
+        'Free play. The starting geometry, gravity and body controllers are active. No movement or push is scheduled.'
+      s.duration = 0
+    }
   }
   return s
 }
@@ -125,13 +152,15 @@ export class Playback {
     while (this.edits[this.cursor]?.tick === this.w.tick) {
       const edit = this.edits[this.cursor++]
       const ok =
-        'push' in edit
-          ? this.applyPush(edit.push)
-          : 'cancelPush' in edit
-            ? this.w.cancelLoad(edit.cancelPush)
-            : 'cancel' in edit
-              ? this.w.cancel(edit.cancel)
-              : this.w.request(edit.actor, edit.order, edit.at)
+        'takeOver' in edit
+          ? this.stopQueue(edit.takeOver)
+          : 'push' in edit
+            ? this.applyPush(edit.push)
+            : 'cancelPush' in edit
+              ? this.w.cancelLoad(edit.cancelPush)
+              : 'cancel' in edit
+                ? this.w.cancel(edit.cancel)
+                : this.w.request(edit.actor, edit.order, edit.at)
       if (!ok) throw Error('Invalid recorded edit at ' + this.w.tick)
     }
   }
@@ -139,7 +168,7 @@ export class Playback {
   // that playback range from its recorded inputs on load, seek and branch.
   get duration() {
     let end = this.study.duration
-    if (!end) return 0
+    if (!end || this.edits.some((e) => 'takeOver' in e)) return 0
     for (const e of this.edits) {
       if ('order' in e) end = Math.max(end, e.at + e.order.duration)
       if ('push' in e) end = Math.max(end, e.tick + e.push.duration + 2 * hz)
@@ -151,6 +180,21 @@ export class Playback {
     this.edits.push(edit)
     this.cursor++
     for (const tick of this.cache.keys()) if (tick >= this.w.tick) this.cache.delete(tick)
+  }
+  // Keep the current hold, velocity, feedback queues, other participants
+  // and scheduled external disturbances. A command starting at this tick
+  // has not yet had a chance to exert force.
+  private stopQueue(actor: number) {
+    if (!Number.isSafeInteger(actor) || !this.w.rigs[actor]) return false
+    this.w.commands.forEach((c, i) => {
+      if (c.actor === actor && c.at >= this.w.tick && c.cancelled === undefined) this.w.cancel(i)
+    })
+    return true
+  }
+  takeOver(actor: number) {
+    if (!this.stopQueue(actor)) return false
+    this.branch({ tick: this.w.tick, takeOver: actor })
+    return true
   }
   send(actor: number, input: Input, delay = 0) {
     const order =

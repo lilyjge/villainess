@@ -1,4 +1,6 @@
 import { Euler, Quaternion } from 'three'
+import { parcelMass } from '../physical/fluid.ts'
+import { linkName } from '../physical/cord.ts'
 import { reactions } from '../physical/contact.ts'
 import type { PhysicalWorld } from '../physical/world.ts'
 import { xyz, type Person } from '../physical/schema.ts'
@@ -6,14 +8,16 @@ import type { Command } from '../physical/skills.ts'
 
 export const fixed = (n: number, d = 2) => n.toFixed(d)
 export const balanceLabel = (p: Person) =>
-  ({ assisted: 'Pelvis aid', joints: 'Joints', off: 'Off' })[p.balance ?? 'assisted']
+  ({ assisted: 'Pelvis aid', joints: 'Joints', delayed: 'Delayed', off: 'Off' })[
+    p.balance ?? 'assisted'
+  ]
 export const vector = (v: number[], d = 2) => v.map((n) => fixed(n, d)).join('  ')
 const describe = (c: Command) => {
   switch (c.kind) {
     case 'reach':
-      return 'Wrist ' + c.side + ' · ' + vector(c.wrist)
+      return (c.high ? 'High wrist ' : 'Wrist ') + c.side + ' · ' + vector(c.wrist)
     case 'grip':
-      return 'Grip ' + c.side + ' · ' + fixed(c.strength * 100, 0) + '%'
+      return (c.pinch ? 'Pinch ' : 'Grip ') + c.side + ' · ' + fixed(c.strength * 100, 0) + '%'
     case 'step':
       return 'Step · ' + vector([c.left, c.forward, c.turn])
     case 'sit':
@@ -138,6 +142,34 @@ export function inspect(root: HTMLElement, w: PhysicalWorld, i: number, axis: st
     )
     note('Pelvis height in m, tilt from vertical and external aid in N·m. Pushes are separate.')
   }
+  const person = w.fixture.people[i]
+  if (person.balance === 'delayed') {
+    const sample = w.balanceReading(i)
+    note(
+      'Balance samples at 60 Hz · delay ' +
+        (person.senseDelay ?? 1) +
+        ' ticks. The inner joint servos update every solver step.',
+    )
+    note(
+      sample
+        ? 'Last signal · tick ' +
+            sample.tick +
+            ' · support ' +
+            (['left foot', 'right foot', 'seat']
+              .filter((_, j) => sample.support & (1 << j))
+              .join(', ') || 'none') +
+            ' · velocity ' +
+            vector(sample.speed) +
+            ' m/s'
+        : 'Waiting for balance signals',
+    )
+  }
+  if (person.tighten) {
+    const correcting = Object.values(drive.goals).some((g) => g.source === 'slip correction')
+    note(
+      correcting ? 'Tightening grip after slip' : 'Slip response ready · opposing contact required',
+    )
+  }
   heading('Free pelvis')
   const a = new Euler().setFromQuaternion(
     new Quaternion().fromArray(w.orientation(prefix + 'Hips')),
@@ -197,6 +229,67 @@ export function inspect(root: HTMLElement, w: PhysicalWorld, i: number, axis: st
           [...forces].map(([name, [x, y, z]]) => [name, fixed(y), fixed(Math.hypot(x, z))]),
         )
     }
+  }
+  if (w.liquid) {
+    heading('Liquid')
+    const { ids, fluid } = w.liquid
+    const heights = ids.map((id) => d.xpos[3 * id + 1])
+    note(
+      ids.length +
+        ' samples · ' +
+        fixed(parcelMass(fluid) * ids.length * 1000, 1) +
+        ' g · spacing ' +
+        fixed(1000 * fluid.spacing, 0) +
+        ' mm',
+    )
+    note(
+      'Heights ' +
+        fixed(Math.min(...heights), 3) +
+        ' to ' +
+        fixed(Math.max(...heights), 3) +
+        ' m. Solids shows individual contact surfaces.',
+    )
+  }
+  if (w.thermal) {
+    heading('Contact heating')
+    const temps = w.names.flatMap((name, id) => {
+      const t = w.thermal?.degrees(id)
+      return t === undefined || (name.startsWith('p') && Math.abs(t - 32) < 0.05)
+        ? []
+        : [[name, fixed(t, 2)]]
+    })
+    table(root, ['Surface', '°C'], temps)
+    note('Surface temperature only. Skin starts at 32 °C. Unchanged skin readings are omitted.')
+  }
+  if (w.bonds) {
+    heading('Seams')
+    w.bonds.joints.forEach(({ a, b, limitN }, j) => {
+      const { peak, broken } = w.bonds!.state[j]
+      note('loose' + a + ' ↔ loose' + b + ' · ' + fixed(peak) + ' N peak · ' + limitN + ' N limit')
+      note(
+        broken
+          ? 'Broken at tick ' + broken.tick + ' · substep ' + broken.step + ' of ' + broken.steps
+          : 'Intact',
+      )
+    })
+  }
+  if (w.fixture.cords?.length) {
+    heading('Flexible supports')
+    w.fixture.cords.forEach((c, k) => {
+      const first = w.body(linkName(k, 0))
+      const last = w.body(linkName(k, c.links - 1))
+      const low = xyz(d.xpos, first)[1]
+      const high = xyz(d.xpos, last)[1] + (d.xmat[last * 9 + 3] * c.length) / c.links
+      note(
+        (c.rigid ? 'Rigid' : 'Articulated') +
+          ' · ' +
+          c.links +
+          ' links · ' +
+          fixed(c.kg * 1000, 0) +
+          ' g',
+      )
+      note('End heights ' + fixed(low, 3) + ' and ' + fixed(high, 3) + ' m')
+    })
   }
   if (rows.length)
     table(
@@ -259,6 +352,13 @@ export function inspect(root: HTMLElement, w: PhysicalWorld, i: number, axis: st
     }
   }
   heading('Joint drives')
+  note(
+    r.axes.length +
+      ' axes · ' +
+      (person.fingers ? 'five digits per hand' : 'two pads per hand') +
+      ' · ' +
+      (person.eyes ? 'independent gaze' : 'head gaze'),
+  )
   note(
     'Angle and speed in radians. Torque and cap in Nm. Open an axis to see its limits and controller.',
   )

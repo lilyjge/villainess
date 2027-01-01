@@ -1,4 +1,5 @@
 import { clamp, ease, angle } from '../core/plan.ts'
+import { closeHand } from './hand.ts'
 import { transfer } from './balance.ts'
 import {
   metres as m,
@@ -21,8 +22,8 @@ export type Order =
       value: number
       cap?: number
     }
-  | { kind: 'reach'; side: Side; wrist: Vec }
-  | { kind: 'grip'; side: Side; strength: number }
+  | { kind: 'reach'; side: Side; wrist: Vec; high?: boolean }
+  | { kind: 'grip'; side: Side; strength: number; pinch?: boolean }
   | { kind: 'step'; left: number; forward: number; turn: number }
   | { kind: 'sit'; amount: number }
   | { kind: 'gaze'; pitch: number; yaw: number }
@@ -61,8 +62,9 @@ export function bounded(a: Axis, goal: Goal, q: number, w: number, bias: number)
 
 // The wrist target is relative to the nominal pelvis XZ and floor, in
 // body metres at unit stature. Only the joint motors can make it happen.
-export function arm(side: Side, wrist: Vec) {
+export function arm(side: Side, wrist: Vec, high = false) {
   const [dx, dy, dz] = sub(wrist, [sign(side) * m.shoulder, 1.37, 0])
+  if (high) return highArm(dx, dy, dz)
   const vertical = Math.hypot(dx, dy)
   const spread = Math.atan2(dx, -dy)
   const a = m.upper,
@@ -76,6 +78,51 @@ export function arm(side: Side, wrist: Vec) {
     elbow: setpoint(elbow),
     wrist: setpoint(shoulder + elbow),
     wristRoll: setpoint(-spread),
+  }
+}
+
+// Turn the elbow plane to reach across shoulder height. With elbow angle
+// e and upper-arm twist t this supplies b sin(e) sin(t) lateral travel.
+// Limit twist to the elbow bend near extension so it fades to zero as
+// the arm straightens. The remaining limits match the anatomical hinges.
+function highArm(dx: number, dy: number, dz: number) {
+  const a = m.upper,
+    b = m.forearm
+  let elbow = Math.min(
+    2.55,
+    Math.acos(clamp((dx * dx + dy * dy + dz * dz - a * a - b * b) / (2 * a * b), -1, 1)),
+  )
+  const reach = b * Math.sin(elbow) * Math.sin(Math.min(elbow, 1.4))
+  let spread = 0
+  if (Math.abs(dx) > reach) {
+    const plane = dy >= 0 ? Math.atan2(-dx, dy) : Math.atan2(dx, -dy)
+    const needed = plane - Math.sign(plane) * Math.asin(reach / Math.hypot(dx, dy))
+    // At shoulder height the two spread solutions point in opposite
+    // directions. Ease through zero and accept a little less extension.
+    const elevation = Math.atan2(Math.abs(dy), Math.abs(dx))
+    spread = clamp(needed, -elevation, elevation)
+  }
+  const lateral = dx * Math.cos(spread) + dy * Math.sin(spread)
+  const down = dx * Math.sin(spread) - dy * Math.cos(spread)
+  // Keep enough bend for the lateral offset when spread is constrained.
+  elbow = Math.max(elbow, Math.asin(Math.sqrt(Math.min(1, Math.abs(lateral) / b))))
+  const radius = b * Math.sin(elbow),
+    limit = Math.sin(1.4)
+  const twist = radius ? Math.asin(clamp(lateral / radius, -limit, limit)) : 0
+  const aim = Math.atan2(dz, down)
+  const shoulder = clamp(
+    (aim < -Math.PI / 2 ? aim + 2 * Math.PI : aim) -
+      Math.atan2(radius * Math.cos(twist), a + b * Math.cos(elbow)),
+    -1.4,
+    2.9,
+  )
+  return {
+    spread: setpoint(spread),
+    shoulder: setpoint(shoulder),
+    twist: setpoint(twist),
+    elbow: setpoint(elbow),
+    wrist: setpoint(clamp(shoulder + elbow, -1.55, 2.05)),
+    wristRoll: setpoint(clamp(-spread, -0.94, 0.94)),
   }
 }
 
@@ -145,8 +192,12 @@ export function controls(
   const goals: Goals = {}
   for (const a of axes) goals[a.name] = { mode: 'position', value: a.rest, source: 'posture' }
   const off = new Set(commands.flatMap((c) => (c.kind === 'off' ? [c.system] : [])))
+  // Sources are display labels. Only untouched rest targets belong to
+  // the posture controller, even if an incoming request has that name.
+  const resting = off.has('posture') ? new Set(Object.values(goals)) : undefined
   let target = heading
   let swing: ReturnType<typeof transfer>['swing'] | undefined
+  let raised: Set<Side> | undefined
   const group = (
     angles: Record<string, number>,
     side: Side | undefined,
@@ -190,11 +241,16 @@ export function controls(
         break
       }
       case 'reach':
-        group(arm(c.side, c.wrist), c.side, source, weight)
+        // An overlapping ordinary reach fades out the earlier axial turn.
+        if (c.high) (raised ??= new Set()).add(c.side)
+        else if (raised?.has(c.side)) group({ twist: 0 }, c.side, source, weight)
+        group(arm(c.side, c.wrist, c.high), c.side, source, weight)
         break
       case 'grip':
         group(
-          { thumb: -0.21 + 0.66 * c.strength, curl: -0.21 + 0.66 * c.strength },
+          goals['index_' + c.side]
+            ? closeHand(c.strength, c.pinch)
+            : { thumb: -0.21 + 0.66 * c.strength, curl: -0.21 + 0.66 * c.strength },
           c.side,
           source,
           weight,
@@ -220,7 +276,7 @@ export function controls(
     }
   for (const goal of Object.values(goals)) {
     if (goal.mode === 'position') goal.value = setpoint(goal.value)
-    if (off.has('motors') || (off.has('posture') && goal.source === 'posture')) {
+    if (off.has('motors') || resting?.has(goal)) {
       goal.value = 0
       goal.mode = 'effort'
       goal.source = 'off'

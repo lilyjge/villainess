@@ -1,6 +1,9 @@
 import { palaceShell } from '../content/shell.ts'
 import { solids } from '../world/solids.ts'
 import type { Room } from '../world/types.ts'
+import { parcels } from './fluid.ts'
+import { seams } from './bonds.ts'
+import { strand } from './cord.ts'
 import { human } from './anatomy.ts'
 import {
   hz,
@@ -90,6 +93,8 @@ export function build(f: Fixture) {
       `<body name="${name}" pos="${p.at.join(' ')}" quat="${w} ${x} ${y} ${z}">${p.fixed ? '' : `<freejoint name="${name}"/>`}${shape(p, [0, 0, 0], name, name, !p.fixed)}${children.join('')}</body>`,
     )
   })
+  if (f.fluid) parts.push(parcels(f.fluid))
+  f.cords?.forEach((c, i) => parts.push(strand(c, i)))
   leaves.forEach(({ part, axis, travel, start, drag }, i) => {
     const name = 'leaf' + i
     initial.set(name, start)
@@ -101,8 +106,11 @@ export function build(f: Fixture) {
     const name = 'lid' + i
     const offset: Vec = [0, 0, -part.size[2] / 2]
     initial.set(name, start)
+    const additions = (part.pieces ?? []).map((p, j) =>
+      shape(p, add(offset, p.at), name + '_' + j, name),
+    )
     parts.push(
-      `<body name="${name}" pos="${add(part.at, mul(offset, -1)).join(' ')}"><joint name="${name}" axis="1 0 0" range="0 ${stop}" armature=".003" solreflimit=".0042 2" solimplimit=".999 .999 .001" damping=".07" frictionloss=".015"/>${shape(part, offset, name)}</body>`,
+      `<body name="${name}" pos="${add(part.at, mul(offset, -1)).join(' ')}"><joint name="${name}" axis="1 0 0" range="0 ${stop}" armature=".003" solreflimit=".0042 2" solimplimit=".999 .999 .001" damping=".07" frictionloss=".015"/>${shape(part, offset, name)}${additions.join('')}</body>`,
     )
   })
   // Hard surfaces need separate compression and sliding times. With
@@ -140,7 +148,7 @@ export function build(f: Fixture) {
    <default class="pad"><geom friction="1.3 .015 .001" condim="4"/></default>
  </default>
  <worldbody>${parts.join('\n')}${humans.map((h) => h.body).join('\n')}</worldbody>
- <contact>${pairs.join('')}${humans.map((h) => h.excludes).join('')}</contact>
+ <contact>${pairs.join('')}${humans.map((h) => h.excludes).join('')}</contact>${seams(f)}
  <sensor>${humans.map((_, i) => `<gyro site="p${i}_ear"/><accelerometer site="p${i}_ear"/>`).join('')}</sensor>
  <actuator>${humans.map((h) => h.motors).join('')}</actuator>
  </mujoco>`

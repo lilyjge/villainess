@@ -14,7 +14,7 @@ import {
   MoveUpRight,
 } from 'lucide'
 import type { Study } from '../content/physical.ts'
-import { labStudies as studies, modes } from '../content/balance.ts'
+import { labStudies as studies, controllers } from '../content/balance.ts'
 import { Lens, type Angle } from './lens.ts'
 import { PrivateEyes, type Layer } from './scene.ts'
 import { loadModel } from '../motion/rig.ts'
@@ -22,10 +22,12 @@ import { artworkReady } from '../art/paint.ts'
 import { element, button, select, setOptions } from '../panel.ts'
 import { hz, totalMass, sides, type Side, type Vec } from '../physical/schema.ts'
 import type { Input } from '../physical/operator.ts'
+import { take } from '../operation/reach.ts'
 import { balanceLabel, commands, inspect, fixed, vector } from './inspector.ts'
 import { Playback, open, rates, type Vision, type Settings } from './playback.ts'
 import type { UV } from '../perception/projection.ts'
 import { pushTool } from './push.ts'
+import { example, startExample } from './recordings.ts'
 
 createIcons({
   icons: {
@@ -61,12 +63,40 @@ const vision: Vision = {
 const canvas = get('screen'),
   picture = element<HTMLImageElement>('#eye')
 const catalog = select('#study')
+const anatomy = ['fingers', 'eyes', 'tighten'] as const
 const numericSettings = ['mass', 'material', 'pressure', 'scale', 'friction'] as const
 select('#rate').replaceChildren(...rates.map((n) => new Option(n + ' Hz', String(n))))
-setOptions(
-  catalog,
-  studies.map((s) => s.fixture.name),
-)
+// Keep option values and order stable for old links, recordings and
+// keyboard navigation. Group the longer menu into physical questions.
+const sections: Record<string, string> = {
+  'Pass a loaded tray': 'Hands, load and release',
+  'Push at the desk': 'Pushes, doors and lids',
+  'Walk and turn': 'Steps, seating and balance',
+  'Rough cylinder': 'Contact surfaces',
+  'The apple room': 'Practice rooms',
+  'Rolling and sticking': 'Friction and impact',
+  'Balance · chest push': 'Joint balance',
+  'Free play · full controls': 'Detailed bodies and feedback',
+  'Hand · fingertip pinch': 'Digits, grasp and sight',
+  'Passage · Moon gate': 'Loaded crossings',
+  'Cord · catch on a peg': 'Flexible and breakable objects',
+  'Heat · Conductive cylinder': 'Heat and liquid',
+  'High shelf · Original reach': 'High reach',
+  'Reach · open · 0 cm': 'Moving targets',
+  'Operate · The apple room': 'Full control rooms',
+  'Shared tray · Level wrists': 'Sharing a load',
+  'Perturbation · Forward push · 230 N': 'Individual disturbances',
+  'Grip · Block · extended · grouped': 'Hand model comparisons',
+}
+let section: HTMLOptGroupElement | undefined
+for (const [i, { fixture }] of studies.entries()) {
+  if (!section || Object.hasOwn(sections, fixture.name)) {
+    section = document.createElement('optgroup')
+    section.label = sections[fixture.name] ?? 'Studies'
+    catalog.append(section)
+  }
+  section.append(new Option(fixture.name, String(i)))
+}
 let run: Playback
 let running = false,
   privateMode = false,
@@ -88,7 +118,7 @@ function invalidate() {
   dirty = true
   schedule()
 }
-let undo: { index: number; actor: number; tick: number }[] = []
+let undo: { indices: number[]; actor: number; tick: number }[] = []
 const probe = pushTool(
   lens,
   () => run.w,
@@ -147,10 +177,12 @@ function notes() {
   }
   point(aim?.frame === image?.frame ? aim?.uv : undefined)
   button('#pixel').disabled = !aim
+  button('#tryLift').disabled = !aim
   get('pixel').textContent = aim ? 'Reach to pixel · frame ' + aim.frame : 'Reach to pixel'
   const touch = body?.touch
     .filter((c) => !c.segment.startsWith('Foot') && !c.segment.startsWith('Toe'))
     .sort((a, b) => b.newtons - a.newtons)[0]
+  const warmest = body?.touch.reduce((h, t) => Math.max(h, t.skinC ?? -Infinity), -Infinity)
   get('feel').textContent = body
     ? [
         'Body · ' + body.tick,
@@ -159,6 +191,9 @@ function notes() {
           : body.touch.length
             ? 'Sole contact'
             : 'No contact',
+        ...(warmest !== undefined && Number.isFinite(warmest)
+          ? ['Warmest contact ' + fixed(warmest, 1) + ' °C']
+          : []),
         'ω ' + fixed(Math.hypot(...body.angularVelocity), 1) + ' rad/s',
         'a ' + fixed(Math.hypot(...body.specificForce), 1) + ' m/s²',
       ].join('   ·   ')
@@ -167,7 +202,48 @@ function notes() {
     .slice(-4)
     .map((e) => (e.words ?? e.sound) + ' · ' + e.bearing + ' (' + e.strength + ')')
     .join('   /   ')
+  if (element<HTMLDetailsElement>('#bodySignals').open) {
+    const lines = body
+      ? [
+          'Sample ' + body.tick + ' · local XYZ',
+          'Up  ' + vector(body.up),
+          'Spin  ' + vector(body.angularVelocity) + ' rad/s',
+          'Specific force  ' + vector(body.specificForce) + ' m/s²',
+          ...[...body.touch]
+            .sort(
+              (a, b) =>
+                (b.skinC ?? 0) - (a.skinC ?? 0) ||
+                Number(/^(Foot|Toe)/.test(a.segment)) - Number(/^(Foot|Toe)/.test(b.segment)),
+            )
+            .map((t) =>
+              [
+                t.segment + ' · ' + fixed(t.newtons, 1) + ' N · ' + fixed(t.kPa, 1) + ' kPa',
+                'At  ' +
+                  vector(
+                    t.at.map((x) => x * 1000),
+                    1,
+                  ) +
+                  ' mm',
+                ...(t.skinC === undefined ? [] : ['Skin  ' + fixed(t.skinC, 1) + ' °C']),
+                ...(t.slip && t.shear
+                  ? [
+                      'Slip  ' +
+                        vector(
+                          t.slip.map((x) => x * 1000),
+                          1,
+                        ) +
+                        ' mm/s',
+                      'Shear  ' + vector(t.shear) + ' N',
+                    ]
+                  : []),
+              ].join('\n'),
+            ),
+        ]
+      : ['Waiting for body feedback']
+    get('touchReadings').textContent = lines.join('\n')
+  }
   const own = body?.joints.find((j) => j.name === value('axis'))
+  if (!own) get('range').textContent = 'Waiting for joint feedback'
   if (own) {
     const info = w.rigs[actor].axes.find((j) => j.name === own.name)!
     get('range').textContent =
@@ -206,7 +282,7 @@ function render(force = true) {
       })
     }
     if (panel === 'inspect') inspect(get('inspect'), w, actor, value('axis'))
-    if (panel === 'log') commands(get('log'), w, actor)
+    if (panel === 'log') commands(get('orders'), w, actor)
     updated = tick
   }
 }
@@ -235,6 +311,9 @@ function person(i: number) {
   actor = i
   select('#actor').value = String(i)
   lens.actor = i
+  const p = run.w.fixture.people[i]
+  get('pinch').hidden = !p.fingers
+  get('eyeControls').hidden = !p.eyes
   const joints = run.w.rigs[i].axes.map((a) => a.name)
   select('#axis').replaceChildren(...joints.map((j) => new Option(j, j)))
   select('#axis').value = 'elbow_R'
@@ -280,7 +359,7 @@ function seek(tick: number) {
 }
 function animate(now: number) {
   pendingFrame = undefined
-  if (document.hidden) return
+  if (document.hidden || !run) return
   try {
     if (running) {
       elapsed += Math.min(0.25, (now - last) / 1000) * hz * Number(value('speed'))
@@ -312,7 +391,7 @@ function send(order: Input) {
     say('Request unavailable. Check the timing and the selected input.')
     return
   }
-  undo.push({ index, actor, tick })
+  undo.push({ indices: [index], actor, tick })
   limit = run.duration
   say(
     'Body ' +
@@ -333,20 +412,53 @@ const selected = () => (value('side') === 'both' ? sides : [value('side') as Sid
 const hand = (strength: number) =>
   selected().forEach((side) => send({ kind: 'grip', side, strength, ...manual() }))
 click('grip', () => hand(n('strength')))
+click('pinch', () =>
+  selected().forEach((side) =>
+    send({ kind: 'grip', side, pinch: true, strength: n('strength'), ...manual() }),
+  ),
+)
+get('bodySignals').ontoggle = () => invalidate()
 click('release', () => hand(0))
 input('strength').oninput = () =>
   (get('strengthVal').textContent = Math.round(n('strength') * 100) + '%')
+const reachMode = () => (input('highReach').checked ? { high: true } : {})
 click('reach', () => {
   for (const side of selected()) {
     const x = selected().length === 2 ? Math.abs(n('x')) * (side === 'R' ? -1 : 1) : n('x')
-    send({ kind: 'reach', side, wrist: [x, n('y'), n('z')], ...manual() })
+    send({ kind: 'reach', side, wrist: [x, n('y'), n('z')], ...reachMode(), ...manual() })
   }
 })
 click('pixel', () => {
   if (!aim) return
   const offset: Vec = [n('dx'), n('dy'), n('dz')]
   for (const side of selected())
-    send({ kind: 'pixel', side, frame: aim.frame, uv: aim.uv, offset, ...manual() })
+    send({ kind: 'pixel', side, frame: aim.frame, uv: aim.uv, offset, ...reachMode(), ...manual() })
+})
+click('tryLift', () => {
+  if (!aim) return
+  const hands = selected()
+  if (hands.length !== 1) {
+    say('Choose one hand for the lift sequence.')
+    return
+  }
+  const { tick } = run.w,
+    delay = n('delay'),
+    indices: number[] = []
+  for (const { after, input } of take('pixel', aim, hands[0], [0, 0, 0], n('strength'))) {
+    const next = run.w.commands.length
+    if (!run.send(actor, input, delay + after)) break
+    indices.push(next)
+  }
+  if (indices.length) undo.push({ indices, actor, tick })
+  limit = run.duration
+  say(
+    indices.length === 4
+      ? 'Four commands · starts at ' + (tick + delay) + ' · hold ends at ' + (tick + delay + 375)
+      : 'Queued ' +
+          indices.length +
+          ' of 4. Check the delay and choose a fresh pixel on a surface.',
+  )
+  invalidate()
 })
 get('view').onclick = (event) => {
   if (frame === undefined) return
@@ -377,6 +489,10 @@ click('rise', () => send({ kind: 'sit', amount: 0, ...manual() }))
 click('look', () =>
   send({ kind: 'gaze', pitch: radians('pitch'), yaw: radians('yaw'), ...manual() }),
 )
+click('glance', () => {
+  for (const joint of ['eyePitch', 'eyeYaw'])
+    send({ kind: 'joint', joint, mode: 'position', value: radians(joint), ...manual() })
+})
 click('speak', () =>
   send({
     kind: 'speak',
@@ -404,7 +520,9 @@ click('off', () =>
   }),
 )
 click('undo', () => {
-  const cmd = undo.findLast((u) => u.actor === actor && run.cancel(u.index))
+  const cmd = undo.findLast(
+    (u) => u.actor === actor && u.indices.map((i) => run.cancel(i)).some(Boolean),
+  )
   say(cmd ? 'Cancelled at tick ' + run.w.tick : 'No live manual request')
   invalidate()
 })
@@ -419,6 +537,14 @@ get('inspect').onclick = (e) => {
   get('axis').closest('details')!.open = true
   get('axis').scrollIntoView({ block: 'center' })
 }
+click('takeOver', () => {
+  pause()
+  if (!run.takeOver(actor)) return
+  limit = 0
+  showPanel('operate')
+  say('Body ' + (actor + 1) + ' · control from tick ' + run.w.tick + ' · active commands kept')
+  render()
+})
 get('log').onclick = (e) => {
   const load = (e.target as HTMLElement).dataset.cancelPush
   if (load !== undefined && run.cancelPush(Number(load))) {
@@ -478,6 +604,7 @@ click('settings', () => {
   pause()
   const f = run.w.fixture,
     c = run.study.commands.find((c) => c.kind === 'grip' && c.actor === 0)
+  input('freeStart').checked = !!run.settings.freeStart
   input('pressure').disabled = c?.kind !== 'grip'
   input('pressure').value = String(c?.kind === 'grip' ? c.strength : 0.7)
   const load = f.objects?.[0]
@@ -487,7 +614,19 @@ click('settings', () => {
   input('material').value = String(load?.mu ?? 0.58)
   input('scale').value = String(f.people[0].scale ?? 1)
   input('friction').value = String(f.floorMu ?? 1)
+  const original = studies[catalog.selectedIndex]?.fixture.people ?? f.people
+  const defaults = (labels: string[]) => (new Set(labels).size > 1 ? 'Mixed' : labels[0])
+  select('#balance').options[0].textContent = defaults(original.map(balanceLabel)) + ' · default'
   select('#balance').value = run.settings.balance ?? ''
+  for (const key of anatomy) {
+    const menu = select('#' + key)
+    const names = original.map((p) => menu.options[p[key] ? 1 : 2].text)
+    menu.options[0].textContent = defaults(names) + ' · default'
+    menu.value = run.settings[key] === undefined ? '' : run.settings[key] ? 'on' : 'off'
+  }
+  input('senseDelay').placeholder =
+    defaults(original.map((p) => String(p.senseDelay ?? 1))) + ' · default'
+  input('senseDelay').value = String(run.settings.senseDelay ?? '')
   // Applying a single change must preserve per-piece friction and varying
   // grip strengths, even when the form shows only the first of several.
   for (const key of numericSettings) {
@@ -504,7 +643,15 @@ modal('options').onclose = () => {
   if (action === 'default') load(studies[catalog.selectedIndex])
   if (action === 'apply') {
     const settings = { ...run.settings }
-    const mode = modes.find((mode) => mode === value('balance'))
+    if (input('freeStart').checked) settings.freeStart = true
+    else delete settings.freeStart
+    for (const key of anatomy) {
+      if (value(key)) settings[key] = value(key) === 'on'
+      else delete settings[key]
+    }
+    if (input('senseDelay').value) settings.senseDelay = n('senseDelay')
+    else delete settings.senseDelay
+    const mode = controllers.find((mode) => mode === value('balance'))
     if (mode) settings.balance = mode
     else delete settings.balance
     if (+value('rate') !== run.w.spec.substeps * hz) settings.rate = +value('rate')
@@ -583,18 +730,34 @@ size()
 // The local reports can select a built-in study, controller, actor and
 // bounded instant. Never load external data from a URL.
 const query = new URLSearchParams(location.hash.slice(1))
-const requested = studies.find((s) => s.fixture.name === query.get('study'))
+const recording = example(studies, query.get('recording'))
+const requested = recording?.study ?? studies.find((s) => s.fixture.name === query.get('study'))
 if (requested) {
   const rate = Number(query.get('rate')),
     tick = Number(query.get('tick'))
   const settings: Settings = rates.includes(rate) ? { rate } : {}
-  const balance = modes.find((mode) => mode === query.get('balance'))
+  const balance = controllers.find((mode) => mode === query.get('balance'))
   if (balance) settings.balance = balance
-  load(
-    requested,
-    settings,
-    Number.isSafeInteger(tick) && tick >= 0 && tick <= (requested.duration || 180) ? tick : 0,
-  )
+  const delay = Number(query.get('delay'))
+  if (query.has('delay') && Number.isInteger(delay) && delay >= 0 && delay <= 12)
+    settings.senseDelay = delay
+  if (recording) {
+    const { selected } = recording
+    mount(await startExample(requested, selected, vision, tick))
+    limit = selected.finish
+    get('studyNo').textContent = 'Recorded run'
+    get('note').textContent =
+      selected.name + ' · ' + selected.rate + ' Hz. Pause and open Commands to take over.'
+  } else {
+    if (query.get('free') === '1') settings.freeStart = true
+    const scale = Number(query.get('scale'))
+    if (scale === 0.9 || scale === 1.08) settings.scale = scale
+    load(
+      requested,
+      settings,
+      Number.isSafeInteger(tick) && tick >= 0 && tick <= (requested.duration || 180) ? tick : 0,
+    )
+  }
   const selectedActor = Number(query.get('actor'))
   if (
     Number.isInteger(selectedActor) &&
@@ -602,11 +765,23 @@ if (requested) {
     selectedActor < requested.fixture.people.length
   )
     person(selectedActor)
-  if (query.get('layer') === 'solids') {
-    lens.layer = 'solids'
-    select('#layer').value = 'solids'
+  const layer = query.get('layer')
+  if (layer === 'solids' || layer === 'overlay') {
+    lens.layer = layer
+    select('#layer').value = layer
   }
-  showPanel('inspect')
+  const angle = query.get('angle')
+  if (angle && Array.from(select('#angle').options).some((o) => o.value === angle)) {
+    select('#angle').value = angle
+    select('#angle').dispatchEvent(new Event('change'))
+  }
+  const joint = query.get('axis')
+  if (joint && Array.from(select('#axis').options).some((a) => a.value === joint)) {
+    select('#axis').value = joint
+    axis()
+  }
+  const panel = query.get('panel')
+  showPanel(panel === 'log' || panel === 'operate' ? panel : recording ? 'operate' : 'inspect')
   render()
 } else load(studies[0], {}, 6)
 document.body.dataset.ready = 'true'
