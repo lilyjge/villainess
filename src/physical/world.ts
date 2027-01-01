@@ -2,12 +2,13 @@ import { Resolution, factors } from './resolution.ts'
 import { mj } from './mj.ts'
 import { ContactMeter, applyLoads, type Pulse, type Impact, type Load } from './forces.ts'
 import { build } from './room.ts'
+import { balance, recover } from './balance.ts'
 import { bounded, controls, gait, setpoint, type Command, type Request } from './skills.ts'
 import { hz, xyz, yaw, zero, type Axis, type Vec, type Fixture } from './schema.ts'
 import { clamp, angle } from '../core/plan.ts'
 import type { MjModel, MjData } from '@mujoco/mujoco'
-export type Motor = Axis & { q: number; v: number; u: number }
-type Rig = {
+export type Motor = Axis & { j: number; q: number; v: number; u: number }
+export type Rig = {
   axes: Motor[]
   root: number
   body: number
@@ -19,6 +20,11 @@ type Rig = {
   turn: number
   scale: number
   aid: Vec
+  weight: number
+  upper: number
+  upperShare: number
+  ankles: number[]
+  feet: number[]
 }
 const stateMask = mj.mjtState.mjSTATE_INTEGRATION.value
 const obj = mj.mjtObj
@@ -66,6 +72,9 @@ export class PhysicalWorld {
   constructor(f: Fixture, tape?: Tape) {
     if (tape && (tape.version !== version || JSON.stringify(f) !== JSON.stringify(tape.fixture)))
       throw Error('Incompatible physical save')
+    for (const p of f.people)
+      if (p.balance !== undefined && !['assisted', 'off', 'joints'].includes(p.balance))
+        throw Error('Unknown balance mode')
     this.fixture = structuredClone(f)
     this.spec = build(f)
     this.substeps = this.spec.substeps
@@ -85,7 +94,8 @@ export class PhysicalWorld {
     }
     for (let i = 0; i < m.ngeom; i++) this.geomNames.push(mj.mj_id2name(m, obj.mjOBJ_GEOM.value, i))
     // Grounded posture is possible only at a sole, toe or seat in contact
-    // with a fixed surface. Zero is neither a support site nor a fixed body.
+    // with a fixed surface. Encode owner above three support bits for
+    // left foot, right foot and seat. Zero is neither site nor fixed body.
     this.supported = new Uint8Array(f.people.length)
     this.supportSites = new Int32Array(m.ngeom)
     const bodyIds = m.geom_bodyid,
@@ -93,7 +103,8 @@ export class PhysicalWorld {
     for (let g = 0; g < m.ngeom; g++) {
       const id = bodyIds[g]
       const owner = this.names[id].match(/^p(\d+)_(Hips|Foot_[LR]|Toe_[LR])$/)
-      this.supportSites[g] = welded[id] === 0 ? -1 : owner ? Number(owner[1]) + 1 : 0
+      const site = owner?.[2].endsWith('L') ? 1 : owner?.[2].endsWith('R') ? 2 : 4
+      this.supportSites[g] = welded[id] === 0 ? -1 : owner ? Number(owner[1]) * 8 + site : 0
     }
     for (const [name, q] of this.spec.initial) {
       const j = id(obj.mjOBJ_JOINT.value, name)
@@ -122,12 +133,14 @@ export class PhysicalWorld {
         const j = joint(a.name),
           q = m.jnt_qposadr[j]
         d.qpos[q] = p.pose?.[a.name] ?? a.rest
-        return { ...a, q, v: m.jnt_dofadr[j], u: id(obj.mjOBJ_ACTUATOR.value, key + a.name) }
+        return { ...a, j, q, v: m.jnt_dofadr[j], u: id(obj.mjOBJ_ACTUATOR.value, key + a.name) }
       })
+      const body = this.body(key + 'Hips')
+      const upper = this.body(key + 'Spine')
       this.rigs.push({
         axes,
         root,
-        body: this.body(key + 'Hips'),
+        body,
         head: this.body(key + 'Head'),
         eye: id(obj.mjOBJ_SITE.value, key + 'eye'),
         ear: id(obj.mjOBJ_SITE.value, key + 'ear'),
@@ -136,6 +149,11 @@ export class PhysicalWorld {
         turn: p.yaw ?? 0,
         scale: p.scale ?? 1,
         aid: zero(),
+        weight: m.body_subtreemass[body] * 9.81,
+        upper,
+        upperShare: m.body_subtreemass[upper] / m.body_subtreemass[body],
+        ankles: [joint('ankle_L'), joint('ankle_R')],
+        feet: [this.body(key + 'Foot_L'), this.body(key + 'Foot_R')],
       })
     })
     if (tape) {
@@ -293,8 +311,15 @@ export class PhysicalWorld {
     const disabled = active.some(
       (c) => c.kind === 'off' && (c.system === 'stride' || c.system === 'motors'),
     )
-    const heading = step && !disabled ? rig.turn - gait(step, this.tick).turn : rig.turn
-    return controls(rig.axes, active, this.tick + delta, heading)
+    const scale =
+      this.fixture.people[actor].balance === 'joints' &&
+      !active.some((c) => c.kind === 'off' && c.system === 'balance')
+        ? rig.scale
+        : undefined
+    const heading = step && !disabled ? rig.turn - gait(step, this.tick, scale).turn : rig.turn
+    const drive = controls(rig.axes, active, this.tick + delta, heading, scale)
+    if (this.fixture.people[actor].balance === 'off') drive.balance = false
+    return drive
   }
   // Developer-only disturbance. The occupant interface never accepts body IDs.
   disturb(body: string, force: Vec, duration = 1, tick = this.tick, point?: Vec) {
@@ -344,31 +369,33 @@ export class PhysicalWorld {
     const flags = this.supported,
       sites = this.supportSites
     flags.fill(0)
-    if (!flags.length || !this.data.ncon) return
-    const contacts = this.data.contact
     let count = 0
-    for (let i = 0; i < contacts.size() && count < flags.length; i++) {
-      const c = contacts.get(i)!
+    for (let i = 0, n = this.meter.count; i < n && count < flags.length; i++) {
+      const c = this.meter.contact(i)
       const a = sites[c.geom1],
         b = sites[c.geom2]
-      const id = a < 0 ? b - 1 : b < 0 ? a - 1 : -1
+      const support = a < 0 ? b : b < 0 ? a : 0
+      const id = support >> 3
+      const site = support & 7
       if (
-        id >= 0 &&
-        !flags[id] &&
+        support > 0 &&
+        !(flags[id] & site) &&
         c.dist <= 0 &&
         (a < 0 ? 1 : -1) * c.frame[1] > 0.5 &&
         !this.meter.separated(this.model, this.data, c.geom1, c.geom2)
       ) {
-        flags[id] = 1
-        count++
+        const before = flags[id]
+        flags[id] |= site
+        if (this.fixture.people[id].balance === 'joints') {
+          if ((before & 3) !== 3 && (flags[id] & 3) === 3) count++
+        } else if (!before) count++
       }
-      c.delete()
     }
-    contacts.delete()
   }
   step() {
     const { model: m, data: d } = this
-    // A reactive step uses only local pelvic speed and uprightness.
+    // Legacy recovery uses pelvic speed. Joint mode also measures the
+    // pelvis relative to the ankles to predict loss of balance.
     // Store its actual motor request so a restored step cannot fire twice.
     this.rigs.forEach((r, i) => {
       if (
@@ -382,6 +409,11 @@ export class PhysicalWorld {
         return
       const drive = this.drive(i)
       if (!drive.recover) return
+      if (drive.balance && this.fixture.people[i].balance === 'joints') {
+        const request = recover(r, d, drive.target)
+        if (request) this.request(i, request)
+        return
+      }
       const [vx, , vz] = yaw([d.qvel[r.v], 0, d.qvel[r.v + 2]], -drive.target)
       if (Math.hypot(vx, vz) > 0.52 && d.qpos[r.q + 1] > 0.82 * r.scale) {
         this.request(i, {
@@ -407,50 +439,58 @@ export class PhysicalWorld {
     for (let n = 0; n < this.substeps; n++) {
       mj.mj_step1(m, d)
       if (offCentre && n > 0) applyLoads(m, d, this.bodies, active)
-      this.meter.prepare(d, dt)
-      this.ground()
-      const velocity = d.qvel,
-        q = d.qpos,
-        bias = d.qfrc_bias,
-        ctrl = d.ctrl,
-        applied = d.qfrc_applied
-      for (let i = 0; i < this.rigs.length; i++) {
-        const r = this.rigs[i],
-          drive = drives[i]
-        for (const a of r.axes) {
-          const g = drive.goals[a.name]
-          const delta = next[i].goals[a.name].value - g.value
-          const dv = g.mode === 'position' ? delta * hz : 0
-          ctrl[a.u] = bounded(
-            a,
-            g,
-            q[a.q] - (dv * n) / (hz * this.substeps),
-            velocity[a.v] - dv,
-            bias[a.v],
-          )
+      try {
+        this.meter.prepare(d, dt)
+        this.ground()
+        const velocity = d.qvel,
+          q = d.qpos,
+          bias = d.qfrc_bias,
+          ctrl = d.ctrl,
+          applied = d.qfrc_applied
+        for (let i = 0; i < this.rigs.length; i++) {
+          const r = this.rigs[i],
+            drive = drives[i]
+          for (const a of r.axes) {
+            const g = drive.goals[a.name]
+            const delta = next[i].goals[a.name].value - g.value
+            const dv = g.mode === 'position' ? delta * hz : 0
+            ctrl[a.u] = bounded(
+              a,
+              g,
+              q[a.q] - (dv * n) / (hz * this.substeps),
+              velocity[a.v] - dv,
+              bias[a.v],
+            )
+          }
+          // The external couple is exclusive to assisted mode. Other modes
+          // leave all six generalized forces on the floating base at zero.
+          const h = r.q + 3,
+            w = q[h],
+            x = q[h + 1],
+            y = q[h + 2],
+            z = q[h + 3]
+          const pitch = 2 * (y * z - w * x),
+            roll = 2 * (x * y + w * z)
+          const heading = Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y))
+          const up = 1 - 2 * (x * x + z * z)
+          const error = [pitch, setpoint(angle(drive.target - heading)), -roll]
+          const joints = this.fixture.people[i].balance === 'joints'
+          const balancing = drive.balance && this.supported[i] && up > 0.62
+          if (joints && balancing)
+            balance(r, d, drive, next[i], error, this.supported[i] & 3, n / this.substeps)
+          for (let j = 0; j < 3; j++) {
+            const k = r.v + 3 + j
+            r.aid[j] = applied[k] =
+              !joints && balancing
+                ? clamp(1550 * r.scale ** 4 * error[j] - 24 * r.scale ** 5 * velocity[k], -115, 115)
+                : 0
+          }
         }
-        // Bounded orienting couple (assistance). No force on the floating
-        // base. Translation and weight support must come through contacts.
-        const h = r.q + 3,
-          w = q[h],
-          x = q[h + 1],
-          y = q[h + 2],
-          z = q[h + 3]
-        const pitch = 2 * (y * z - w * x),
-          roll = 2 * (x * y + w * z)
-        const heading = Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y))
-        const up = 1 - 2 * (x * x + z * z)
-        const error = [pitch, setpoint(angle(drive.target - heading)), -roll]
-        for (let j = 0; j < 3; j++) {
-          const k = r.v + 3 + j
-          r.aid[j] = applied[k] =
-            drive.balance && this.supported[i] && up > 0.62
-              ? clamp(1550 * r.scale ** 4 * error[j] - 24 * r.scale ** 5 * velocity[k], -115, 115)
-              : 0
-        }
+        mj.mj_step2(m, d)
+        this.meter.sample(m, d, n, n === this.substeps - 1, dt)
+      } finally {
+        this.meter.release()
       }
-      mj.mj_step2(m, d)
-      this.meter.sample(m, d, n, n === this.substeps - 1, dt)
     }
     this.rigs.forEach((r, i) => {
       if (!this.active(i).some((c) => c.kind === 'off' && c.system === 'motors'))

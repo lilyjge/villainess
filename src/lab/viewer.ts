@@ -13,7 +13,8 @@ import {
   ChevronRight,
   MoveUpRight,
 } from 'lucide'
-import { studies, type Study } from '../content/physical.ts'
+import type { Study } from '../content/physical.ts'
+import { labStudies as studies, modes } from '../content/balance.ts'
 import { Lens, type Angle } from './lens.ts'
 import { PrivateEyes, type Layer } from './scene.ts'
 import { loadModel } from '../motion/rig.ts'
@@ -21,7 +22,7 @@ import { artworkReady } from '../art/paint.ts'
 import { element, button, select, setOptions } from '../panel.ts'
 import { hz, totalMass, sides, type Side, type Vec } from '../physical/schema.ts'
 import type { Input } from '../physical/operator.ts'
-import { commands, inspect, fixed, vector } from './inspector.ts'
+import { balanceLabel, commands, inspect, fixed, vector } from './inspector.ts'
 import { Playback, open, rates, type Vision, type Settings } from './playback.ts'
 import type { UV } from '../perception/projection.ts'
 import { pushTool } from './push.ts'
@@ -60,6 +61,7 @@ const vision: Vision = {
 const canvas = get('screen'),
   picture = element<HTMLImageElement>('#eye')
 const catalog = select('#study')
+const numericSettings = ['mass', 'material', 'pressure', 'scale', 'friction'] as const
 select('#rate').replaceChildren(...rates.map((n) => new Option(n + ' Hz', String(n))))
 setOptions(
   catalog,
@@ -194,6 +196,15 @@ function render(force = true) {
   get('tick').textContent = 'Tick ' + tick
   get('status').textContent = (running ? 'Live' : 'Paused') + ' · ' + hz * w.substeps + ' Hz'
   if (force || !running || tick - updated >= 6) {
+    if (!privateMode) {
+      const options = select('#actor').options
+      w.fixture.people.forEach((p, i) => {
+        const scale = p.scale && p.scale !== 1 ? Math.round(p.scale * 100) + '% · ' : ''
+        const mode = w.drive(i).balance ? balanceLabel(p) : 'Off'
+        const label = 'Body ' + (i + 1) + ' · ' + scale + mode
+        if (options[i].text !== label) options[i].text = label
+      })
+    }
     if (panel === 'inspect') inspect(get('inspect'), w, actor, value('axis'))
     if (panel === 'log') commands(get('log'), w, actor)
     updated = tick
@@ -242,11 +253,10 @@ function mount(next: Playback) {
   get('studyNo').textContent =
     'Study ' + String(catalog.selectedIndex + 1).padStart(2, '0') + ' / ' + studies.length
   get('title').textContent = study.fixture.name
-  get('note').textContent = study.note
-  setOptions(
-    select('#actor'),
-    w.rigs.map((r, i) => 'Body ' + (i + 1) + ' · ' + Math.round(r.scale * 100) + '%'),
-  )
+  const balance = w.fixture.people.map(balanceLabel)
+  get('note').textContent =
+    study.note + (new Set(balance).size > 1 ? ' From left, ' + balance.join(' · ') + '.' : '')
+  setOptions(select('#actor'), balance)
   lens.arrange(w, study.camera)
   select('#angle').value = 'Scene'
   person(0)
@@ -477,6 +487,12 @@ click('settings', () => {
   input('material').value = String(load?.mu ?? 0.58)
   input('scale').value = String(f.people[0].scale ?? 1)
   input('friction').value = String(f.floorMu ?? 1)
+  select('#balance').value = run.settings.balance ?? ''
+  // Applying a single change must preserve per-piece friction and varying
+  // grip strengths, even when the form shows only the first of several.
+  for (const key of numericSettings) {
+    input(key).defaultValue = input(key).value
+  }
   select('#rate').value = String(run.w.spec.substeps * hz)
   input('refine').checked = run.w.spec.refine
   input('noSlip').checked = run.w.spec.noSlip
@@ -487,18 +503,17 @@ modal('options').onclose = () => {
   const action = modal('options').returnValue
   if (action === 'default') load(studies[catalog.selectedIndex])
   if (action === 'apply') {
-    const settings: Settings = {
-      scale: n('scale'),
-      friction: n('friction'),
-      rate: +value('rate'),
-      refine: input('refine').checked,
-      noSlip: input('noSlip').checked,
+    const settings = { ...run.settings }
+    const mode = modes.find((mode) => mode === value('balance'))
+    if (mode) settings.balance = mode
+    else delete settings.balance
+    if (+value('rate') !== run.w.spec.substeps * hz) settings.rate = +value('rate')
+    for (const key of ['refine', 'noSlip'] as const)
+      if (input(key).checked !== run.w.spec[key]) settings[key] = input(key).checked
+    for (const key of numericSettings) {
+      if (!input(key).disabled && n(key) !== Number(input(key).defaultValue))
+        settings[key === 'pressure' ? 'grip' : key] = n(key)
     }
-    if (!input('mass').disabled) {
-      settings.mass = n('mass')
-      settings.material = n('material')
-    }
-    if (!input('pressure').disabled) settings.grip = n('pressure')
     try {
       load(studies[catalog.selectedIndex], settings)
     } catch (error) {
@@ -565,18 +580,28 @@ document.addEventListener('visibilitychange', () => {
 })
 new ResizeObserver(size).observe(canvas)
 size()
-// Links from the local trace viewer select only a built-in study and a
-// bounded time in that recording. Never load external data from a URL.
+// The local reports can select a built-in study, controller, actor and
+// bounded instant. Never load external data from a URL.
 const query = new URLSearchParams(location.hash.slice(1))
 const requested = studies.find((s) => s.fixture.name === query.get('study'))
 if (requested) {
   const rate = Number(query.get('rate')),
     tick = Number(query.get('tick'))
+  const settings: Settings = rates.includes(rate) ? { rate } : {}
+  const balance = modes.find((mode) => mode === query.get('balance'))
+  if (balance) settings.balance = balance
   load(
     requested,
-    rates.includes(rate) ? { rate } : {},
+    settings,
     Number.isSafeInteger(tick) && tick >= 0 && tick <= (requested.duration || 180) ? tick : 0,
   )
+  const selectedActor = Number(query.get('actor'))
+  if (
+    Number.isInteger(selectedActor) &&
+    selectedActor > 0 &&
+    selectedActor < requested.fixture.people.length
+  )
+    person(selectedActor)
   if (query.get('layer') === 'solids') {
     lens.layer = 'solids'
     select('#layer').value = 'solids'

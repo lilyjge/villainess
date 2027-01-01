@@ -10,6 +10,8 @@ export const sign = (side: Side) => (side === 'L' ? 1 : -1)
 export type Person = {
   x: number
   z: number
+  // Omission preserves the original external orienting torque on old tapes.
+  balance?: 'assisted' | 'off' | 'joints'
   elevation?: number
   yaw?: number
   scale?: number

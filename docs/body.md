@@ -1,6 +1,6 @@
 # Whole-body physics in the palace
 
-[Open the lab](../test-results/body/Body.html) · [Watch the film](../test-results/body/motion.mp4) · [Explore the measurements](../test-results/body/Review.html)
+[Open the lab](../test-results/body/Body.html) · [Compare balance](../test-results/body/Balance.html) · [Watch the original film](../test-results/body/motion.mp4) · [Explore the original measurements](../test-results/body/Review.html)
 
 The first scene is a handoff. The tray and the cylinder on top are two free bodies. Pause at tick 201 and select **Colliders**. Four hands have made contact with the side rails. Step ahead to see the first person open her hands. Try **Early release** with the same geometry. There is no handoff event that changes an owner. The evidence for support comes from forces on the objects.
 
@@ -8,7 +8,7 @@ The lab starts paused. It stops requesting frames when idle. Hiding the tab paus
 
 ## Reproduce the review
 
-For a fresh checkout, use Node 24 with `npm ci`. Opening any of the three existing files above requires no build. For the visual checks install Playwright Chromium with `npx playwright install chromium`. Run from the repository root.
+For a fresh checkout, use Node 24 with `npm ci`. Existing files above open without a build. For the visual checks install Playwright Chromium with `npx playwright install chromium`. Run from the repository root.
 
 ```sh
 npm run body
@@ -19,18 +19,22 @@ The following are independent checks and optional exports. They can be expensive
 ```sh
 npm test
 npm run test:body
+npm run body:balance
+node tests/body-balance.mjs
 npm run body:measure
 node tests/body-report.mjs
 npm run body:film
 npm run benchmark:body
+npm run benchmark:body -- --joints
 ```
 
 - `npm run body` builds a self-contained WebGL 2 page with the solver, day rig, textures and licenses embedded. Open the local file directly. Everything generated here goes under the ignored `test-results/body/` directory.
+- `npm run body:balance` runs nine studies at two rates and writes [Balance.html](../test-results/body/Balance.html) plus [balance.json](../test-results/body/balance.json). Keep the page next to Body.html. Change the metric or rate, pick a point on the plot and open the corresponding body. **Watch in lab** starts at tick zero. Press Space to play. Run `node scripts/body-balance-report.mjs` to redraw the plots from that JSON.
 - `npm run body:measure` takes several minutes without graphics. Each rate gets the generated MuJoCo model, a trace and two JSON replay points under [measurements](../test-results/body/measurements/). The model describes the initial mechanism. Use the recorded initial state and timed inputs with the [stepper](../src/physical/world.ts) to reproduce the motion. The XML alone has no operator.
 - After an interruption, `npm run body:measure -- --available` recovers only complete rate pairs from disk without stepping the simulation. It checks the initial state, model XML, clock, bookmark settings and solver file timestamps. `npm run body:measure -- --resume` also simulates the missing runs. The plain command makes fresh recordings.
 - `npm run body:report` rebuilds the charts from those traces. Use **Show differences** to cycle through the failed comparisons. Click or drag on the chart, then choose **Inspect** for either rate to open that tick in the lab. CSV exports the selected quantity for both runs. The page embeds its data. Keep the files together for links to the film, lab, models and recordings.
 - Exporting the film needs FFmpeg with libx264. It is silent, runs for 81.27 seconds and includes real-time and slowed views. Paired shots use the same scene time. The numbers come from the simulated bodies. The second shot shows simultaneous contact. The receiver initially presses down, as the signed measurements below show.
-- Run the benchmark by itself. It uses the Mac's GPU via Chromium and records every frame interval in [performance.json](../test-results/body/performance.json). The [gallery checks](../README.md#local-development-and-verification) and `npm run physics` followed by `node tests/bench.mjs` exercise the earlier paths separately.
+- Run the benchmark by itself. It uses the Mac's GPU via Chromium and records every frame interval in [performance.json](../test-results/body/performance.json) or [performance-joints.json](../test-results/body/performance-joints.json). The [gallery checks](../README.md#local-development-and-verification) and `npm run physics` followed by `node tests/bench.mjs` exercise the earlier paths separately.
 
 ## Operate the lab
 
@@ -95,7 +99,40 @@ One outer tick is 1/60 s. Graphics, camera movement and paused menus never integ
 - **Direct joint drive** uses position in rad, speed in rad/s or effort in N·m. A manual axis takes priority while active. Its optional cap can reduce the motor limit. Position and velocity targets use bounded feedback with MuJoCo bias compensation. Effort applies the requested bounded torque directly. Passive damping and reaction torque can still stop or reverse motion. A requested motor angle is rounded to nanoradians to avoid platform-dependent inverse-trig noise. Integration state stays at solver precision.
 - **Reach** maps a wrist location to shoulder, elbow and wrist goals. Coordinates use the pelvis heading and nominal standing height, scaled with stature. **Grip** closes the two opposing pads with a normalized target from 0 to 1. The slider controls a target closure, so 70% does not specify a force in newtons. The simulator measures the resulting force. A grip can slip under load or miss entirely.
 - **Step** takes lateral and forward metres and a yaw change. **Look** takes pitch down and yaw left. The UI uses degrees for these angles and the motor API uses radians. A step uses the whole requested interval. Sit and rise use the same hip, knee and ankle motors. They have no seat attachment.
-- **Controller switches** can suspend resting posture, stepping, recovery, upright torque or all motors. Foot placement, weight shift and reach use simple programmed targets. A short recovery step can be triggered by pelvic speed above 0.52 m/s while the pelvis is high. It is logged like any other step. A bounded external couple of up to 115 N·m per axis assists pelvic orientation while upright with a sole, toe or seat in contact with an upward-facing fixed surface. It can add angular momentum. There is no external translation, path planner, automatic grip or target following. Passive components continue to work with all motors off.
+- **Controller switches** suspend resting posture, stepping, recovery, balance or all motors for the selected body. Cancel the suspension to restore the configured mode. An accepted recovery step appears in **Commands** and can be cancelled separately. Passive contacts and joint stops remain when all motors are off.
+
+### Balance through the joints
+
+Start with **Balance · chest push**. In the opening view, read the three bodies from left to right. **Inspect** shows the enabled controller, pelvis height, tilt and external torque. The experimenter's push appears separately in **Commands**. **Setup** restarts the room and can override the balance mode for all participants. **Original** restores the mixed setup. The original 54 studies and old recordings keep their original defaults.
+
+| Mode | What the controller does |
+| --- | --- |
+| Pelvis aid (`assisted`, also the default when omitted) | At each physics substep, use ideal pelvic tilt, heading error and local angular velocity to apply a turning moment of up to 115 N·m per axis directly to the pelvis. Requires an upright body with a sole, toe or seat touching an upward-facing fixed surface. This can add angular momentum. |
+| Off (`off`) | Remove the external moment. Keep normal joint drives, including resting posture and the original step pattern. In both this mode and the original assisted mode the independent recovery switch can still trigger a step if pelvic speed exceeds 0.52 m/s while the pelvis is high. |
+| Joints (`joints`) | Use the existing torque-limited hip, knee and ankle motors. Pressure shifts and foot placements are targets. No direct pelvis force, foot lock, change to the floor or attachment to a load is used. Suspending balance restores the Off behaviour for the interval. |
+
+The [controller](../src/physical/balance.ts) runs inside the simulator, below the operator interface. At 60 Hz it plans a sequence of weight transfers from the **current** step request using an inverted pendulum approximation. Distances in joint mode are metres at every stature. Older modes scale nominal stride length with stature. A request can take several footfalls. At rest, recovery estimates where support would need to move using the horizontal position of the pelvis relative to the ankles and its velocity, rotated into the commanded heading. It records a 48-tick step when that estimate leaves its bounds. A sit or an existing or recently completed step suppresses a new recovery.
+
+On each physics substep it uses exact joint positions, speeds, bias torques, pelvis orientation and angular velocity, contact flags for its own feet, the locations and axes of its own joints, ankle velocities and the mass distribution of its upper body. The latter measurements are world-space vectors used to estimate relative motion and moments. The controller estimates equal weight sharing in double support. It accounts for the torso and arms leaning away from the pelvis without reading the mass or position of a carried object. It damps tilt and corrects the swinging ankle relative to its supporting partner. A direct joint command takes priority on that axis, including its lower torque cap.
+
+These are **ideal solver measurements**. The motor loop does not have to infer posture from the delayed personal sensors. It has no learned policy, route planner, preview of later requests or access to a scene-specific tactic. State consists of the existing heading, timed commands including recovery, and solver state. A restore recomputes contact and motor feedback without a separate controller history. See [behaviour tests](../tests/balance.test.ts), the [substep audit](../tests/balance-audit.test.ts) and [recording tests](../tests/playback.test.ts).
+
+#### What happened in the comparison
+
+The [measurement script](../scripts/body-balance.mjs) restored all 38 runs to identical final states. The first four studies put multiple bodies in one room. Any contact between participants fails those comparisons. Other studies restart separately for each controller. The two walkers in the original **Walk and turn** can interact. With balance off they fall and make contact, so their later motion is coupled.
+
+| Experiment | What happened with joint feedback |
+| --- | --- |
+| Push forward at the chest for 0.1 s | At 175 N the body stayed on both feet, tilted 4.8° and settled in 1.72 s. The body with balance off fell. At 300 N both fell while the original pelvis aid kept its wearer upright. After the joint-controlled fall the two final pelvis positions differed horizontally by about 16 cm. |
+| Same 220 N push, recovery enabled or suspended | Only the body allowed to step stayed up. The reaction began at tick 50. It ended 260 mm forward at 720 Hz and 279 mm forward at 1,440 Hz. Settlement took 1.68 and 2.47 s respectively. |
+| Move 200 mm forward, then stop | At both rates the pelvis advanced 191 mm. Both feet cleared the floor by about 39 mm, with three landings in all. The body settled in 0.42 s after the request ended. |
+| Walk, turn and move sideways | At 720 Hz the two bodies advanced 827 and 822 mm by the end of the 830 mm request. Both stood through the turn and sideways motion. Neither had a full quiet half second at the end. The shorter body's final turn differed by about 4° between rates. |
+| Reach and turn on a less grippy floor | With 91% stature, an initial heading of −1.11 rad, an extended right arm and floor friction 0.44, a request for 330 mm forward, 70 mm right and 12° of turn produced 315 mm forward, 71 mm right and about 13° at both rates. |
+| Carry a tray 260 mm left and back | The return trip lasts 13 s with the original grip requests held. At both rates the separate cylinder finished supported by the tray 1.189 m above the floor. The pelvis finished 11 mm left and 38–39 mm back. The first controller dropped the cylinder after the return. Accounting for the upper body's weight distribution and taking shorter lateral steps kept it up. |
+
+**Changing the load.** A separate [transfer check](../tests/balance-audit.test.ts) kept the controller and commands fixed. It swapped the 150 g cylinder for a 230 g rectangular block, turned it 0.42 rad, moved it 35 mm left and 15 mm forward, and reduced floor friction to 0.57. At both rates the block stayed at least 80 mm above its starting height throughout the two steps and final pause. At the end both hands supported the tray and the tray supported the block.
+
+Measurements sample the end of each 60 Hz tick. Left and forward travel are projected onto the starting heading. A footfall requires both sole and toe to clear the floor by over 10 mm while the other foot supports more than 10 N, then a return above 10 N. Slip integrates the normal-force-weighted horizontal speed of contact points. A fall is a pelvis height below 0.4 m times stature. Settlement requires both feet supporting at least 10 N each, tilt within 5°, pelvis speed at most 0.04 m/s and angular speed at most 0.15 rad/s continuously through the last half second. Time is measured from the end of the last requested step or push, or from the start if neither was requested. A quiet pelvis alone does not prove that a grasp succeeded. Check **Load height** and the final contact surfaces.
 
 ### Rooms, contact and measured forces
 
@@ -128,7 +165,7 @@ Touch pressure is an estimate from normal force over 1 cm² at the fingers or 10
 
 ## What the measurements show
 
-The current [review](../test-results/body/Review.html) covers 43 of 54 setups. All 86 runs at 720 and 1,440 Hz restored twice to the same final dynamics and sensory histories (172 checks). The remaining 11 setups, including the earlier friction control, and the secondary 480/960 Hz sweep are outside this snapshot. The run was stopped to limit machine load. Previous recordings with different friction settings are excluded. The lab and film can be used independently of this batch.
+The [whole-body review](../test-results/body/Review.html) at `d1a955d` covered 43 of the original 54 setups. It predates the joint balance study. All 86 runs at 720 and 1,440 Hz restored twice to the same final dynamics and sensory histories (172 checks). The remaining 11 setups, including the earlier friction control, and the secondary 480/960 Hz sweep are outside this snapshot. The run was stopped to limit machine load. Previous recordings with different friction settings are excluded. The lab and film can be used independently of this batch.
 
 The [comparison script](../scripts/body-evidence.mjs) checks each load’s final position within 40 mm and peak rise within 30 mm. For every person it checks final pelvis position within 100 mm, whether the pelvis dropped below 400 mm and how many recovery steps were requested. For every mechanism it checks final slide travel within 5 mm or peak lid angle within 0.025 rad. At tick 276, where available, the hands and pads supporting each object must agree. A full run includes an additional 1,920 Hz trace for cases flagged in either rate pair.
 
@@ -157,23 +194,30 @@ All numbers below are from the default 720 Hz base unless another rate is specif
 
 - In the [30-second holds](../tests/friction.test.ts), a 5.5 N horizontal pull on a 1 kg box was below the 5.886 N friction limit. Its maximum horizontal excursion fell from 13.411 mm to 0.155 mm with the new settings. Peak vertical drift in a sustained grasp was 0.072 mm for the light cylinder and 0.412 mm for the 1.25 kg cylinder. Both dropped on release.
 - The [physical checks](../tests/dynamics.test.ts) include free flight, momentum, a rolling comparison on a slope, breakaway, stopping distance and fast impacts. A 12 mm sphere, cylinder and box weighing 10 g each met a 5 mm panel in 972 trials across six starting gaps, six base rates and nine force levels. Every impact was detected, overlap was under 4 mm and the impulse agreed with the change in momentum. This finite sweep gives no guarantee for arbitrary speeds or thicknesses.
-- In [offline Chromium](../tests/body.mjs), twelve selected states exactly matched headless physics with offscreen eyes and again with the spectator drawing. In the aperture trials the words remained “Wait.” At tick 202 a jade-to-red change affected only image bytes when visible. With the cue hidden the complete packets matched, including the image. The voice at tick 176 was loud and intelligible with the wider opening and faint without words when obstructed. Changing the spectator angle and seeking back preserved the image.
+- In [offline Chromium](../tests/body.mjs), sixteen selected states, including recovery and the full 13-second carry, exactly matched headless physics with offscreen eyes and again with the spectator drawing. In the aperture trials the words remained “Wait.” At tick 202 a jade-to-red change affected only image bytes when visible. With the cue hidden the complete packets matched, including the image. The voice at tick 176 was loud and intelligible with the wider opening and faint without words when obstructed. Changing the spectator angle and seeking back preserved the image.
 - The [chart checks](../tests/body-report.mjs) compare every exported value of the selected series to the source trace and open the selected tick in the lab. They also verify that hiding the page pauses the clock, returning leaves the clock stopped, and a paused view requests no additional frames.
+- The [balance report checks](../tests/body-balance.mjs) compare plotted readings with the measurements at both rates, open a selected body and confirm the final load support. For **Walk and turn** and **Pass a loaded tray**, the original model, full trace and both saved checkpoints reproduced byte for byte at 720 and 1,440 Hz.
 
 ## Performance and remaining limits
 
-The [benchmark](../tests/body-performance.mjs) ran on an Apple M4 with Chromium 148 and WebGL 2 through ANGLE Metal. **This baseline predates the last contact refinements and the NoSlip change.** It has not been repeated with the final settings. Each [workload](../src/content/workload.ts) warmed up, then drew 150 frames at 1920 × 1080 over five simulated seconds with two ticks per frame. Each person gripped a tray carrying a separate cylinder and took steps. Each eye camera produced 30 images. The solver base was 720 Hz.
+The [benchmark](../tests/body-performance.mjs) ran in headless Chromium 148 with WebGL 2 through ANGLE Metal on an Apple M4. Both modes used the same [loaded trays](../src/content/workload.ts), current friction settings and 720 Hz solver base. After warmup the lab drew 150 frames at 1920 × 1080 over five simulated seconds with two ticks per frame. Each person took steps while gripping a tray with a separate cylinder. Each eye camera produced 30 images at 448 × 280. No model calls were made.
 
-| Bodies and view | Frames/s | Median / 95th / worst frame, ms | Simulated s per wall s | Physics ms per simulated s | Eyes ms per simulated s | Submit ms per frame |
+| Mode, bodies and view | Frames/s | Median / 95th / worst frame, ms | Simulated s per wall s | Physics ms per simulated s | Eyes ms per simulated s | Submit ms per frame |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 wide | 120.0 | 8.3 / 9.4 / 10.2 | 4.00 | 103.8 | 37.8 | 1.34 |
-| 5 wide | 38.6 | 25.0 / 34.7 / 42.0 | 1.29 | 486.4 | 223.8 | 1.79 |
-| 10 wide | 18.3 | 57.9 / 58.8 / 66.7 | 0.61 | 1055.4 | 490.1 | 2.38 |
-| 5 following | 33.7 | 32.9 / 41.5 / 42.2 | 1.12 | 496.8 | 281.1 | 1.76 |
+| Pelvis aid, 1 wide | 120.0 | 8.3 / 9.2 / 10.2 | 4.00 | 114.4 | 41.6 | 1.48 |
+| Pelvis aid, 5 wide | 37.3 | 25.0 / 33.4 / 41.7 | 1.24 | 514.9 | 218.4 | 1.95 |
+| Pelvis aid, 10 wide | 17.9 | 58.3 / 66.6 / 67.0 | 0.60 | 1106.5 | 468.3 | 2.62 |
+| Pelvis aid, 5 following | 32.1 | 33.3 / 41.7 / 41.8 | 1.07 | 519.2 | 296.6 | 1.87 |
+| Joints, 1 wide | 120.0 | 8.3 / 9.0 / 10.2 | 4.00 | 124.3 | 42.2 | 1.54 |
+| Joints, 5 wide | 35.2 | 25.0 / 41.6 / 41.8 | 1.17 | 559.3 | 218.5 | 1.99 |
+| Joints, 10 wide | 17.0 | 58.3 / 66.7 / 66.8 | 0.57 | 1192.3 | 466.3 | 2.60 |
+| Joints, 5 following | 30.5 | 33.3 / 41.7 / 50.0 | 1.02 | 562.7 | 298.9 | 1.97 |
 
-Frame throughput can exceed the real-time target because this test always runs two ticks per draw. Interactive playback follows its selected speed. Submission time measures the spectator draw call on the CPU. Eye time includes the offscreen render and readback. The three columns omit some costs, including frame scheduling. The [older gallery baseline](contact.md) used driven bodies and a different workload. It serves as a reference for what the gallery can display.
+With two ticks per draw, 30 fps corresponds to real time. Interactive playback follows its selected speed. Submission time measures the spectator draw call on the CPU. Eye time includes offscreen rendering and readback. The columns omit some costs, including frame scheduling. The [older gallery baseline](contact.md) used driven bodies and a different workload.
 
-Five figures exceeded 30 frames/s on average in that run. Their slowest frames missed the 33.3 ms budget. Ten fell below real time even before the last changes. Recheck the final settings on the intended hardware before relying on a figure count. The review lab stays separate from the gallery. The body uses simplified rigid segments, grouped fingers, a bounded upright aid and approximate touch and hearing. Its recorded motions have no smart controller to adjust a failed grip or plan around a barrier.
+**Five figures met the target on average in this run.** Following one of five with joint feedback left little room for extra work. The slowest frame took 50 ms against a 33.3 ms budget. Ten bodies fell below real time in both modes. With ten and joint feedback, physics alone took 1.19 s per simulated second. These short measurements cover one scene on one machine.
+
+The lab remains separate from the gallery. The body uses simplified rigid segments, grouped fingers and approximate touch and hearing. The new controller still relies on ideal measurements and programmed stepping. The original studies retain the optional pelvis aid. A failed grip or blocked route still needs another command.
 
 ## Run a physical fixture without graphics
 

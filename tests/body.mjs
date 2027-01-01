@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { offline, out } from './body-page.mjs'
-import { aperture, studies, start } from '../src/content/physical.ts'
+import { aperture, start } from '../src/content/physical.ts'
+import { labStudies as studies, modes } from '../src/content/balance.ts'
 
 await offline(async (page) => {
   const select = (id, label) => page.selectOption('#' + id, { label })
@@ -171,6 +172,52 @@ await offline(async (page) => {
   }))
   assert(heavy.kg === 8 && heavy.mu === 0.025 && heavy.y < 1.1 && heavy.n === 8)
   assert.equal(await page.evaluate(() => palace.run.w.spec.noSlip), false)
+  await select('study', 'Pass a loaded tray')
+  const previous = await page.evaluate(() => palace.run.study)
+  await click('settings')
+  await select('balance', 'Joint feedback only')
+  await page.click('#options button.primary')
+  await page.waitForFunction(() => palace.run.settings.balance === 'joints')
+  const changed = await page.evaluate(() => palace.run.study)
+  for (const p of previous.fixture.people) p.balance = 'joints'
+  // Unchanged controls shouldn't assign an explicit material to every part
+  // or overwrite subsequent grip requests with the first requested force.
+  assert.deepEqual(changed, previous)
+  await select('study', 'Balance · chest push')
+  await page.click('[data-panel=inspect]')
+  await seek(280)
+  assert.deepEqual(
+    (await save()).fixture.people.map((p) => p.balance),
+    modes,
+  )
+  await page.waitForSelector('#inspect table')
+  assert.match(await page.locator('#inspect').innerText(), /Pelvis aid[\s\S]*Off[\s\S]*Joints/)
+  await snap('balance')
+  const centred = () =>
+    page.evaluate(() => {
+      const { lens, run } = palace
+      return (
+        lens.camera.position.z < 5 &&
+        run.w.rigs.every((_, i) => {
+          const p = lens.camera.position
+            .clone()
+            .fromArray(run.w.at('p' + i + '_Hips'))
+            .project(lens.camera)
+          return Math.abs(p.x) < 0.9 && Math.abs(p.y) < 0.9 && Math.abs(p.z) <= 1
+        })
+      )
+    })
+  assert(await centred())
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForFunction(() => palace.lens.camera.aspect < 1)
+  assert(await centred())
+  await snap('balance-narrow')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.waitForFunction(() => palace.lens.camera.aspect > 1)
+  await select('study', 'Unassisted walk')
+  assert.match(await page.locator('#actor option').first().innerText(), /Off/)
+  await select('study', 'Walk and turn')
+  assert.match(await page.locator('#actor option').last().innerText(), /93% · Pelvis aid/)
   await select('study', 'The apple room')
   await seek(110)
   await page.evaluate(() => palace.frame('Hands', 'overlay'))
@@ -253,6 +300,10 @@ await offline(async (page) => {
     ['Hinged lid', 110],
     ['Recovery step', 123],
     ['Walk and turn', 181],
+    ['Balance · step and stop', 110],
+    ['Balance · recovery', 133],
+    ['Balance · reach and turn', 315],
+    ['Balance · carry and return', 780],
     ['Moon gate', 495],
     ['West threshold', 520],
     ['Blocked passage', 520],

@@ -12,6 +12,8 @@ Run `npm run body` and double-click [Body.html](test-results/body/Body.html) in 
 
 This separate lab runs MuJoCo in the browser. It has a floating body, torque limits, grips through friction, dynamic doors and lids, private eyes and replay. Its built-in requests and optional posture aids run locally. The lab starts paused, stops requesting frames when idle and pauses when the tab is hidden. The gallery below keeps its original physics and file format.
 
+**Try joint-only balance.** Select **Balance · chest push** and press Space. From left to right the three bodies use the original pelvis aid, ordinary posture with balance off, and joint feedback. Open **Inspect** to compare their tilt and external torque. Try **Balance · recovery**, **Balance · hard push** and **Balance · carry and return**. In any study, choose **Setup → Balance → Joint feedback only** to restart with that controller. The [balance review](test-results/body/Balance.html) links individual readings back to the lab. [Controller inputs and limitations](docs/body.md#balance-through-the-joints) explain which senses are idealized.
+
 See [the operating guide and measurements](docs/body.md) for the assists, contact model, joint map, failures and performance. The [interactive comparisons](test-results/body/Review.html) and [silent film](test-results/body/motion.mp4) can be opened directly if already built. Rebuilding them is optional. Only the film export needs FFmpeg.
 
 ## Contact and recoil study
@@ -79,11 +81,12 @@ Use Node 24, npm and the pinned dependencies. On a fresh checkout run `npm ci` a
 | `npm test` | Test navigation, interrupted contact, handoffs, lid obstruction, rig alignment, sensory timing, testimony and replay. |
 | `npm run body` | Build the standalone articulated physics lab under `test-results/body/`. |
 | `npm run test:body` | Check the built lab offline, including manual commands, contact, occlusion, saved state and headless agreement. |
+| `npm run body:balance` and `node tests/body-balance.mjs` | Compare balance at two solver rates, restore each run and check the plots and replay links. Build the lab first. |
 | `npm run body:measure` | Run the studies headlessly at several step sizes, restore twice per run and build the local charts. Allow several minutes. |
 | `npm run body:measure -- --available` | Recover complete comparison pairs from disk without simulating. Use `--resume` in place of `--available` to run missing measurements. |
 | `npm run body:report` and `node tests/body-report.mjs` | Rebuild charts from existing measurements and check CSV export and replay links. Build the lab first. |
 | `npm run body:film` | Film real solver runs in the built lab at 1080p, 30 fps. Requires FFmpeg with libx264. |
-| `npm run benchmark:body` | Measure one, five and ten bodies carrying loaded trays with private cameras in the built lab. |
+| `npm run benchmark:body` and `npm run benchmark:body -- --joints` | Measure one, five and ten bodies carrying loaded trays with private cameras. The first run uses the original pelvis aid and the second uses joint feedback. Run them separately. |
 | `npm run test:perception` | Run the headless visual worker. Compare decoded pixels, complete packet metadata, raw streams and viewer independence. Write a review sheet and `comparison.json` under `test-results/senses/`. |
 | `npm run test:experiments` | Check the actual trial scenes with recorded commands. Open `test-results/experiments/review.html` for matched pictures and marked aims. |
 | `npm run test:continuous` | Test motion compensation, remembered views, hidden points and late aims in the offscreen worker. |

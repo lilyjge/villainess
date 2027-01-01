@@ -32,6 +32,7 @@
     "test:body": "node tests/body.mjs",
     "benchmark:body": "node tests/body-performance.mjs",
     "body:film": "node scripts/body-film.mjs",
+    "body:balance": "node scripts/body-balance.mjs && node scripts/body-balance-report.mjs",
     "body:measure": "node scripts/body-evidence.mjs",
     "body:report": "node scripts/body-report.mjs"
   },

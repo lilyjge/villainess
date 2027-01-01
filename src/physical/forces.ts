@@ -2,7 +2,7 @@
 // basis vectors in rows. The normal points from geom A toward geom B.
 import { xyz, zero, type Vec } from './schema.ts'
 import { mj } from './mj.ts'
-import type { MjData, MjModel } from '@mujoco/mujoco'
+import type { MjContact, MjContactVec, MjData, MjModel } from '@mujoco/mujoco'
 
 export type Push = {
   body: string
@@ -81,6 +81,8 @@ type Pair = { hit: Impact; pressure: number; centre: Vec }
 // pairs only. Preserve individual manifold depths for discrete contacts.
 type Bounds = { body: number; root: number; radius: number; half: number }
 export class ContactMeter {
+  private list?: MjContactVec
+  private handles: MjContact[] = []
   private buffer = new Float64Array(6)
   private pairs = new Map<number, Pair>()
   private shapes: Bounds[]
@@ -109,11 +111,27 @@ export class ContactMeter {
   }
   prepare(d: MjData, dt: number) {
     if (!d.ncon) return
+    this.list = d.contact
     this.travel.fill(-1)
     this.dt = dt
     this.velocity = d.cvel
     this.centre = d.subtree_com
     this.position = d.geom_xpos
+  }
+  // The split step constructs contacts in mj_step1. Grounding and force
+  // reporting visit the same rows in order. Borrow each Wasm handle once,
+  // then read solved forces from efc_force only after mj_step2.
+  get count() {
+    return this.list?.size() ?? 0
+  }
+  contact(i: number) {
+    return (this.handles[i] ??= this.list!.get(i)!)
+  }
+  release() {
+    for (const c of this.handles) c.delete()
+    this.handles.length = 0
+    this.list?.delete()
+    this.list = undefined
   }
   private sweep(g: number) {
     if (this.travel[g] >= 0) return this.travel[g]
@@ -141,21 +159,17 @@ export class ContactMeter {
     this.impacts = []
   }
   sample(m: MjModel, d: MjData, step: number, final: boolean, dt: number) {
-    if (!d.ncon) return
-    const list = d.contact
+    if (!this.list) return
     // The MJCF uses elliptic cones. Each contact already occupies dim
     // consecutive rows of the solved wrench, in contact frame order.
     // Read once across the JS/Wasm boundary and zero absent components.
     const raw = d.efc_force,
       result = this.buffer
     const count = m.ngeom
-    for (let i = 0; i < list.size(); i++) {
-      const c = list.get(i)!
+    for (let i = 0, n = this.count; i < n; i++) {
+      const c = this.contact(i)
       const begin = c.efc_address
-      if (begin < 0 || !(raw[begin] > 0)) {
-        c.delete()
-        continue
-      }
+      if (begin < 0 || !(raw[begin] > 0)) continue
       const dim = c.dim
       for (let k = 0; k < 6; k++) result[k] = k < dim ? raw[begin + k] : 0
       const force = result[0]
@@ -165,7 +179,8 @@ export class ContactMeter {
         frame = c.frame
       const vector = world(frame, result, 0),
         torque = world(frame, result, 3)
-      const depth = c.dist < 0 && !this.separated(m, d, a, b) ? -c.dist : 0
+      const dist = c.dist
+      const depth = dist < 0 && !this.separated(m, d, a, b) ? -dist : 0
       if (final && force > 0.005)
         this.contacts.push({
           a,
@@ -178,8 +193,6 @@ export class ContactMeter {
           mu: c.friction[0],
           depth,
         })
-      c.delete()
-
       const key = a * count + b
       let pair = this.pairs.get(key)
       if (!pair) {
@@ -212,7 +225,6 @@ export class ContactMeter {
         hit.moment[k] += dt * (torque[k] + point[u] * vector[v] - point[v] * vector[u])
       }
     }
-    list.delete()
     for (const pair of this.pairs.values()) {
       const { hit, pressure, centre } = pair
       if (pressure > hit.peak) {

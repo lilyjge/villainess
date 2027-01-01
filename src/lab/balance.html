@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Balance through the joints · A living palace</title>
+    <style>
+      :root {
+        --jade: #156455;
+        --line: #d8d8ca;
+        --red: #a63b2b;
+        font:
+          15px/1.5 -apple-system,
+          system-ui,
+          sans-serif;
+        color: #192f30;
+        background: #faf8f2;
+        font-variant-numeric: tabular-nums;
+      }
+      body {
+        max-width: 1110px;
+        margin: 0 auto;
+        padding: 0 4vw 40px;
+      }
+      header,
+      nav,
+      .bar,
+      .time {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      header,
+      .bar {
+        justify-content: space-between;
+      }
+      header {
+        padding: 16px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand,
+      h1 {
+        font:
+          normal 25px/1.2 'Iowan Old Style',
+          Georgia,
+          serif;
+        letter-spacing: -0.02em;
+      }
+      .brand b {
+        display: inline-block;
+        text-align: center;
+        font: 28px/40px serif;
+        width: 40px;
+        color: #fff3dc;
+        background: var(--red);
+        border-radius: 5px;
+        margin-right: 10px;
+        vertical-align: middle;
+      }
+      h1 {
+        font-size: clamp(30px, 4vw, 46px);
+        margin: 24px 0 7px;
+      }
+      p {
+        margin: 6px 0 15px;
+      }
+      select {
+        max-width: 100%;
+        padding: 8px 10px;
+        border: 1px solid #c3c6b8;
+        border-radius: 6px;
+        font: inherit;
+        color: inherit;
+        background: #fffefa;
+      }
+      a {
+        color: var(--jade);
+        text-underline-offset: 4px;
+      }
+      .bar {
+        border-top: 1px solid var(--line);
+        padding: 13px 0 10px;
+      }
+      .bar a {
+        background: var(--jade);
+        color: white;
+        border-radius: 6px;
+        text-decoration: none;
+        padding: 9px 17px;
+      }
+      .plot {
+        position: relative;
+        margin: 0 52px;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: 190px;
+        overflow: visible;
+        background: #fffefa;
+        cursor: crosshair;
+      }
+      .mark {
+        position: absolute;
+        left: -55px;
+        width: 45px;
+        text-align: right;
+        font-size: 12px;
+        color: #656860;
+        transform: translateY(-50%);
+      }
+      .time {
+        margin: 10px 0 14px;
+        font-size: 13px;
+        color: #555e53;
+      }
+      input {
+        flex: 1;
+        width: 80px;
+        accent-color: var(--jade);
+        margin: 0 -7px;
+      }
+      .time span {
+        width: 40px;
+        white-space: nowrap;
+      }
+      .table {
+        overflow-x: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+        white-space: nowrap;
+      }
+      th,
+      td {
+        font-weight: normal;
+        padding: 10px 9px;
+        text-align: right;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        color: #5a6056;
+        font-size: 12px;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+        padding-left: 0;
+      }
+      td:first-child {
+        font-weight: 600;
+      }
+      i {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        margin-right: 7px;
+        border-radius: 50%;
+      }
+      .fall {
+        color: var(--red);
+      }
+      .quiet,
+      details {
+        font-size: 13px;
+        color: #59635d;
+      }
+      details {
+        max-width: 85ch;
+        margin-top: 12px;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--jade);
+        font-size: 15px;
+      }
+      @media (max-width: 650px) {
+        nav,
+        nav select:first-child {
+          width: 100%;
+        }
+        nav select:first-child {
+          flex: 1;
+          min-width: 0;
+        }
+        svg {
+          height: 144px;
+        }
+        .bar select {
+          max-width: 58%;
+        }
+        td,
+        th {
+          font-size: 12px;
+          padding: 8px 6px;
+        }
+        td:first-child,
+        th:first-child {
+          position: sticky;
+          left: 0;
+          background: #faf8f2;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><b aria-hidden="true">宮</b>A living palace</div>
+      <nav>
+        <select id="study" aria-label="Study"></select
+        ><select id="rate" aria-label="Base rate"></select>
+      </nav>
+    </header>
+    <h1>Balance through the joints</h1>
+    <p id="note"></p>
+    <div class="bar">
+      <select id="metric" aria-label="Measurement">
+        <option>Pelvis height · mm</option>
+        <option>Pelvis tilt · °</option>
+        <option>External aid · N·m</option>
+        <option>Peak motor effort · %</option>
+        <option>Left travel · mm</option>
+        <option>Forward travel · mm</option>
+        <option>Load height · mm</option>
+      </select>
+      <a id="watch">Watch in lab ↗</a>
+    </div>
+    <div class="plot">
+      <svg
+        id="plot"
+        role="img"
+        aria-label="Readings over time"
+        viewBox="0 0 1000 200"
+        preserveAspectRatio="none"
+      ></svg>
+      <div id="marks"></div>
+    </div>
+    <div class="time">
+      <span>0 s</span><input type="range" id="seek" min="0" aria-label="Time in ticks" /><span
+        id="end"
+      ></span>
+    </div>
+    <div class="table">
+      <table>
+        <thead>
+          <tr>
+            <th>Open in lab</th>
+            <th id="tick"></th>
+            <th>Balance</th>
+            <th id="load" hidden>Final load<br />height, mm</th>
+            <th>Low hip<br />mm</th>
+            <th>Peak tilt<br />°</th>
+            <th>Peak aid<br />N·m</th>
+            <th>Left / forward<br />mm</th>
+            <th>Sole slip L / R<br />mm</th>
+          </tr>
+        </thead>
+        <tbody id="readings"></tbody>
+      </table>
+    </div>
+    <p class="quiet" id="explain"></p>
+    <details>
+      <summary>How to read the comparison</summary>
+      <p>
+        Choose a time and open a row to inspect that body's readings. Use Space to play in the lab.
+        The first numeric column follows the time slider. The remaining measurements cover the
+        entire run.
+      </p>
+      <p>
+        Pelvis aid turns the body directly. Off retains resting posture, motor requests and the
+        separate recovery switch. Joints uses the same limited motors with ideal body measurements.
+        A step request can produce several footfalls. Only the ground, other surfaces and the
+        scheduled pushes can supply external support or disturbance in joint mode.
+      </p>
+      <p>
+        A fall means the pelvis dropped below 40 cm times stature. Settlement time starts after the
+        last requested step or push, or from the start if neither was requested. Both feet must
+        support at least 10 N each, tilt must be within 5°, speed at most 4 cm/s and spin at most
+        0.15 rad/s for at least the last half second. A dash means that window was missing. Travel
+        follows the starting heading. Slip integrates force-weighted contact speed. The load reading
+        follows the last loose object, including the independent weight when it rides on a tray.
+      </p>
+      <p>
+        Every run was restored mid-trial and checked against its final state. The
+        <a href="balance.json" download>full traces</a> include motor requests, foot clearance, load
+        travel at tick 276, recovery timing and checkpoints.
+      </p>
+    </details>
+    <script type="application/json" id="data">
+      <!-- trials -->
+    </script>
+    <script>
+      const get = (id) => document.getElementById(id)
+      const { hz, rates, trials } = JSON.parse(get('data').textContent)
+      const study = get('study'),
+        rate = get('rate'),
+        metric = get('metric'),
+        seek = get('seek')
+      const number = (n) => n.toFixed(1).replace(/\.0$/, '')
+      const mm = (n) => Math.round(n * 1000)
+      const label = { assisted: 'Pelvis aid', off: 'Off', joints: 'Joints' }
+      const colors = { assisted: '#4d5b9a', off: '#aa3c27', joints: '#147061' }
+      for (const name of new Set(trials.map((t) => t.name))) study.add(new Option(name))
+      for (const n of rates) rate.add(new Option(n + ' Hz', n))
+      function draw(reset = false) {
+        const selected = trials.filter((t) => t.name === study.value && t.rate === +rate.value)
+        const { duration, note } = selected[0]
+        const multiple = selected.length > 1 && selected[0].bodies.length > 1
+        const traces = selected.flatMap((t) =>
+          t.bodies.map((b) => ({
+            ...b,
+            balance: t.balance,
+            color: b.limited ? colors.off : colors[b.mode],
+            title: b.actor + 1 + ' · ' + label[b.mode] + (b.limited ? ' · recovery off' : ''),
+            dash: multiple && b.actor === 1 ? '7 5' : '',
+          })),
+        )
+        const link = (b, tick) => {
+          const query = new URLSearchParams({
+            study: study.value,
+            rate: rate.value,
+            tick,
+            actor: b.actor,
+          })
+          if (b.balance) query.set('balance', b.balance)
+          return 'Body.html#' + query
+        }
+        const main = traces.find((b) => b.mode === 'joints')
+        get('note').textContent = note
+        get('watch').href = link(main, 0)
+        get('end').textContent = number(duration / hz) + ' s'
+        seek.max = duration
+        if (reset) seek.value = Math.floor(duration * 0.8)
+        const loaded = selected[0].loads.length > 0
+        get('load').hidden = !loaded
+        if (!loaded && metric.selectedIndex === 6) metric.selectedIndex = 0
+        metric.options[6].disabled = !loaded
+        const m = metric.selectedIndex
+        const all = traces.flatMap((b) => b.samples.map((r) => r[m]))
+        const step = [100, 5, 10, 10, 20, 20, 100][m]
+        const hi = Math.max(1, Math.ceil(Math.max(...all) / step)) * step
+        const lo = Math.min(0, Math.floor(Math.min(...all) / step)) * step
+        const y = (value) => ((hi - value) / (hi - lo)) * 200
+        const x = (tick) => (tick * 1000) / duration
+        const grid = [0, 1, 2, 3, 4]
+        get('marks').innerHTML = grid
+          .map(
+            (k) =>
+              '<div class="mark" style="top:' +
+              k * 25 +
+              '%">' +
+              number(hi - (k * (hi - lo)) / 4) +
+              '</div>',
+          )
+          .join('')
+        get('plot').innerHTML =
+          grid.map((k) => '<path d="M0 ' + k * 50 + 'h1000" stroke="#dad9ce"/>').join('') +
+          traces
+            .map((b) => {
+              const points = b.samples.map((r, i) => number(x(i)) + ',' + number(y(r[m]))).join(' ')
+              return (
+                '<polyline fill="none" stroke="' +
+                b.color +
+                '" stroke-dasharray="' +
+                b.dash +
+                '" stroke-width="2.4" vector-effect="non-scaling-stroke" points="' +
+                points +
+                '"/>'
+              )
+            })
+            .join('') +
+          '<line id="cursor" stroke="#433f39" x1="0" x2="0" y1="0" y2="200"/>'
+        const remarks = [
+          'Click the graph or drag the slider. Select a body to open the lab at that tick.',
+        ]
+        if (selected.length > 1) remarks.push('Each controller ran separately.')
+        if (multiple) remarks.push('Dashed traces show body 2.')
+        for (const t of selected) {
+          if (t.firstContact)
+            remarks.push(label[t.balance] + ' participants touch at tick ' + t.firstContact + '.')
+          if (t.loads.length && t.balance === 'joints')
+            remarks.push(
+              'With joint feedback the vertical displacement of the load was ' +
+                mm(t.loads.at(-1)[1]) +
+                ' mm at tick 276. Select Load height to follow it to the end.',
+            )
+        }
+        get('explain').textContent = remarks.join(' ')
+        const table = get('readings')
+        table.replaceChildren()
+        const values = traces.map((b) => {
+          const row = table.insertRow()
+          const name = row.insertCell()
+          const a = document.createElement('a')
+          a.textContent = b.title + ' ↗'
+          a.setAttribute('aria-label', 'Open ' + b.title + ' in the lab')
+          name.append(a)
+          const dot = document.createElement('i')
+          dot.style.background = b.color
+          name.prepend(dot)
+          const value = row.insertCell()
+          const outcome = row.insertCell()
+          outcome.textContent = b.fell
+            ? 'Fell'
+            : b.settled === null
+              ? '—'
+              : 'Settled · ' + b.settled.toFixed(2) + ' s'
+          if (b.fell) outcome.className = 'fall'
+          if (loaded) row.insertCell().textContent = Math.round(b.samples.at(-1)[6])
+          for (const v of [
+            mm(b.low),
+            number(b.tilt),
+            number(b.aid),
+            mm(b.left) + ' / ' + mm(b.forward),
+            b.feet.map((f) => mm(f.slip)).join(' / '),
+          ])
+            row.insertCell().textContent = v
+          return (tick) => {
+            value.textContent = number(b.samples[tick][m])
+            a.href = link(b, tick)
+          }
+        })
+        seek.oninput = () => {
+          const tick = +seek.value
+          get('tick').textContent = 'Tick ' + tick
+          get('cursor').setAttribute('transform', 'translate(' + x(tick) + ' 0)')
+          for (const update of values) update(tick)
+        }
+        get('plot').onclick = (event) => {
+          const box = get('plot').getBoundingClientRect()
+          seek.value = Math.round((duration * (event.clientX - box.left)) / box.width)
+          seek.oninput()
+        }
+        seek.oninput()
+      }
+      study.onchange = () => draw(true)
+      rate.onchange = metric.onchange = () => draw()
+      draw(true)
+      document.body.dataset.ready = 'true'
+    </script>
+  </body>
+</html>

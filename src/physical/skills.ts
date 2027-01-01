@@ -1,4 +1,5 @@
 import { clamp, ease, angle } from '../core/plan.ts'
+import { transfer } from './balance.ts'
 import {
   metres as m,
   sign,
@@ -41,6 +42,7 @@ export type Goal = {
   value: number
   cap?: number
   source: string
+  manual?: boolean
 }
 export type Goals = Record<string, Goal>
 // JavaScript engines may differ in the last bit of inverse trig. Specify
@@ -89,7 +91,19 @@ export function leg(side: Side, foot: Vec, turn: number) {
 }
 
 type Step = Extract<Command, { kind: 'step' }>
-export function gait(step: Step, tick: number) {
+export function gait(step: Step, tick: number, jointScale?: number) {
+  if (jointScale !== undefined) {
+    const path = transfer(step, tick, jointScale)
+    return {
+      turn: path.turn,
+      swing: path.swing,
+      foot(side: Side) {
+        const { point, turn } = path.target(side)
+        point[1] += m.ankle - m.pelvis
+        return leg(side, point, turn)
+      },
+    }
+  }
   const { left, turn } = step
   const forward = step.forward
   const sideways = Math.abs(left) > Math.abs(forward) * 0.5
@@ -121,11 +135,18 @@ export function gait(step: Step, tick: number) {
     },
   }
 }
-export function controls(axes: Axis[], commands: Command[], time: number, heading: number) {
+export function controls(
+  axes: Axis[],
+  commands: Command[],
+  time: number,
+  heading: number,
+  jointScale?: number,
+) {
   const goals: Goals = {}
   for (const a of axes) goals[a.name] = { mode: 'position', value: a.rest, source: 'posture' }
   const off = new Set(commands.flatMap((c) => (c.kind === 'off' ? [c.system] : [])))
   let target = heading
+  let swing: ReturnType<typeof transfer>['swing'] | undefined
   const group = (
     angles: Record<string, number>,
     side: Side | undefined,
@@ -147,12 +168,15 @@ export function controls(axes: Axis[], commands: Command[], time: number, headin
     switch (c.kind) {
       case 'step':
         if (!off.has('stride')) {
-          const walk = gait(c, time)
+          if (jointScale !== undefined && !c.left && !c.turn && !c.forward) break
+          const walk = gait(c, time, jointScale)
+          swing = walk.swing
           for (const side of sides) group(walk.foot(side), side, source)
           target = angle(heading + walk.turn)
         }
         break
       case 'sit': {
+        swing = undefined
         const k = c.amount === 0 ? 1 - weight : c.amount * weight
         for (const side of sides)
           group(
@@ -191,6 +215,7 @@ export function controls(axes: Axis[], commands: Command[], time: number, headin
         value: start + (c.value - start) * weight,
         cap: c.cap,
         source: c.source ?? 'manual',
+        manual: true,
       }
     }
   for (const goal of Object.values(goals)) {
@@ -203,6 +228,7 @@ export function controls(axes: Axis[], commands: Command[], time: number, headin
   }
   return {
     goals,
+    swing: swing && { side: swing.side, offset: yaw(swing.offset, target).map(setpoint) as Vec },
     target: setpoint(target),
     balance: !off.has('motors') && !off.has('balance'),
     recover: !off.has('motors') && !off.has('recovery') && !off.has('stride'),

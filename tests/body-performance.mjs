@@ -3,7 +3,15 @@ import { writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { workload } from '../src/content/workload.ts'
 import { baseRate, hz } from '../src/physical/schema.ts'
-const report = { rate: baseRate, clock: hz, eye: [448, 280, 6], cases: [] }
+const joints = process.argv.includes('--joints')
+const prefix = out + (joints ? 'performance-joints' : 'performance')
+const report = {
+  balance: joints ? 'joints' : 'assisted',
+  rate: baseRate,
+  clock: hz,
+  eye: [448, 280, 6],
+  cases: [],
+}
 await offline(
   async (page) => {
     const system = await page.evaluate(() => {
@@ -24,6 +32,7 @@ await offline(
       [5, true],
     ]) {
       const s = workload(n)
+      if (joints) for (const person of s.fixture.people) person.balance = 'joints'
       await page.evaluate(
         ({ s, follow, n }) => {
           palace.load(s)
@@ -141,8 +150,8 @@ await offline(
       const { times, ...metrics } = result
       console.log(metrics)
       report.cases.push(result)
-      await page.screenshot({ path: out + 'performance-' + n + (follow ? '-follow' : '') + '.png' })
-      await writeFile(out + 'performance.json', JSON.stringify(report, null, 2))
+      await page.screenshot({ path: prefix + '-' + n + (follow ? '-follow' : '') + '.png' })
+      await writeFile(prefix + '.json', JSON.stringify(report, null, 2))
       assert(result.width === 1920 && result.height === 1080 && result.images === n * 30)
       assert(result.minHeight > 1.14 && result.minTravel > 0.2 && result.minContacts > 8 * n)
       assert(result.completed > result.frames * 0.9)

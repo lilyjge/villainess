@@ -6,7 +6,8 @@ import { parseArgs } from 'node:util'
 import { studies } from '../src/content/physical.ts'
 import { Playback } from '../src/lab/playback.ts'
 import { PhysicalWorld, version } from '../src/physical/world.ts'
-import { baseRate, hz, sub, xyz } from '../src/physical/schema.ts'
+import { soles } from './body-soles.mjs'
+import { baseRate, hz, sub } from '../src/physical/schema.ts'
 import { mj } from '../src/physical/mj.ts'
 import { support, reactions } from '../src/physical/contact.ts'
 import { Senses, timing } from '../src/physical/senses.ts'
@@ -22,28 +23,8 @@ async function save(path, object) {
   await rename(path + '.tmp', path)
 }
 const mm = (x) => Math.round(1000 * x)
-const geom = mj.mjtObj.mjOBJ_GEOM.value
 function name(w, k) {
   return w.names[w.model.geom_bodyid[k]]
-}
-// Force-weighted horizontal speed at the actual contact points. Pure
-// rolling has zero tangential speed, even when the ankle is moving.
-function slip(w, buffer) {
-  const weight = [0, 0],
-    sum = [0, 0]
-  for (const c of w.contacts) {
-    const g = c.a === 0 ? c.b : c.b === 0 ? c.a : -1
-    if (g < 0) continue
-    const m = name(w, g).match(/^p0_(Foot|Toe)_([LR])$/)
-    if (!m) continue
-    const j = Number(m[2] === 'R')
-    mj.mj_objectVelocity(w.model, w.data, geom, g, buffer, 0)
-    const [wx, wy, wz, x, , z] = buffer.GetView()
-    const [dx, dy, dz] = sub(c.point, xyz(w.data.geom_xpos, g))
-    sum[j] += c.force * Math.hypot(x + wy * dz - wz * dy, z + wx * dy - wy * dx)
-    weight[j] += c.force
-  }
-  return weight.map((f, j) => (f > 10 ? sum[j] / f : 0))
 }
 function frame(w, buffer) {
   const objects = w.fixture.objects ?? []
@@ -60,7 +41,7 @@ function frame(w, buffer) {
     ...(w.pairTimes.length ? { pairTimes: structuredClone(w.pairTimes) } : {}),
     pelvis,
     hips: w.rigs.map((_, i) => w.at('p' + i + '_Hips')),
-    soles: slip(w, buffer),
+    soles: soles(w, buffer).slip,
     gripN: grip.reduce((a, b) => a + b, 0),
     handContact: names.some(
       ([a, b]) => /_(Thumb|Fingers|Hand)_/.test(a + b) && /leaf|loose|lid/.test(a + b),
@@ -210,6 +191,7 @@ const reference = [480, 960]
 // Reuse only completed runs with the same inputs and model, and invalidate
 // them when the underlying physics or playback implementation changes.
 const inputs = [
+  'scripts/body-soles.mjs',
   'src/lab/playback.ts',
   'src/world/solids.ts',
   'src/core/gait.ts',

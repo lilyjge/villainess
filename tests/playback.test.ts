@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { trayPass, lift, balance } from '../src/content/physical.ts'
+import { comparison, modes } from '../src/content/balance.ts'
 import { Playback, open, type Vision } from '../src/lab/playback.ts'
 import { practice, moving } from '../src/content/practice.ts'
 import { baseRate, hz } from '../src/physical/schema.ts'
@@ -120,6 +121,44 @@ test('saved rates survive a change of default and implicit 480 Hz lab recordings
       p.free()
     }
   }
+})
+test('the mixed balance study and an all-joint restart retain their modes on disk and seek', () => {
+  const study = comparison()
+  for (const settings of [{}, { balance: 'joints' as const }]) {
+    const p = new Playback(study, settings, eyes)
+    try {
+      assert.deepEqual(
+        p.w.fixture.people.map((b) => b.balance),
+        settings.balance ? modes.map(() => 'joints') : modes,
+      )
+      assert.deepEqual(p.w.commands, study.commands)
+      p.advance(79)
+      assert(p.send(2, { kind: 'off', system: 'balance', duration: 36 }))
+      p.advance(4)
+      assert.equal(p.w.drive(2).balance, false)
+      assert(p.cancel(p.w.commands.length - 1))
+      assert.equal(p.w.drive(2).balance, true)
+      p.advance(16)
+      const file = JSON.parse(JSON.stringify(p.archive()))
+      assert.throws(() => open({ ...file, settings: { balance: 'unknown' } }), /balance mode/)
+      const replay = open(file, eyes)
+      try {
+        replay.seek(81)
+        assert.equal(replay.w.drive(2).balance, false)
+        replay.seek(99)
+        assert.deepEqual(replay.w.save(), p.w.save())
+        assert.deepEqual(replay.senses.read(2), p.senses.read(2))
+      } finally {
+        replay.free()
+      }
+    } finally {
+      p.free()
+    }
+  }
+  assert.deepEqual(
+    study.fixture.people.map((b) => b.balance),
+    modes,
+  )
 })
 test('mass scales a whole compound and surface overrides reach all of its pads', () => {
   const baseline = new Playback(trayPass())

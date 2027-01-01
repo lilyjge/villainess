@@ -14,7 +14,7 @@ import {
 import { PhysicalWorld } from '../physical/world.ts'
 export type Study = {
   fixture: Fixture
-  camera?: { eye: Vec; target: Vec }
+  camera?: { eye: Vec; target: Vec; aspect?: number }
   commands: Command[]
   disturbances: { body: string; force: Vec; tick: number; duration: number }[]
   duration: number

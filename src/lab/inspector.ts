@@ -1,10 +1,12 @@
 import { Euler, Quaternion } from 'three'
 import { reactions } from '../physical/contact.ts'
 import type { PhysicalWorld } from '../physical/world.ts'
-import { xyz } from '../physical/schema.ts'
+import { xyz, type Person } from '../physical/schema.ts'
 import type { Command } from '../physical/skills.ts'
 
 export const fixed = (n: number, d = 2) => n.toFixed(d)
+export const balanceLabel = (p: Person) =>
+  ({ assisted: 'Pelvis aid', joints: 'Joints', off: 'Off' })[p.balance ?? 'assisted']
 export const vector = (v: number[], d = 2) => v.map((n) => fixed(n, d)).join('  ')
 const describe = (c: Command) => {
   switch (c.kind) {
@@ -96,8 +98,7 @@ export function commands(root: HTMLElement, w: PhysicalWorld, actor: number) {
       if (state !== 'Finished') make('button', 'Cancel', entry).dataset.cancel = String(index)
     }
   }
-  if (!orders.length)
-    make('p', 'No requests yet. Resting posture and balance are active.', root, 'readings')
+  if (!orders.length) make('p', 'No requests yet. Resting posture is active.', root, 'readings')
   if (w.gaps.length) {
     make('h3', 'Unresolved requests', root)
     for (const gap of w.gaps) make('p', gap, root, 'meta')
@@ -116,8 +117,27 @@ export function inspect(root: HTMLElement, w: PhysicalWorld, i: number, axis: st
   const heading = (title: string) => make('h3', title, root)
   const note = (message: string, container = root) => make('p', message, container, 'meta')
   if (w.fixture.stepRule === 'speed')
-    note('Earlier recording · step size follows speed alone. A new setup uses applied force too.')
+    note('Earlier recording · step size follows speed alone. Original resets the study defaults.')
   if (!w.spec.noSlip) note('Earlier friction settings · NoSlip off, impedance ratio 5.')
+  if (w.fixture.people.some((p) => p.balance !== undefined)) {
+    heading('Balance')
+    table(
+      root,
+      ['Body', 'Control', 'Height', 'Tilt', 'Aid'],
+      w.rigs.map((rig, actor) => {
+        const [x, , z] = w.orientation('p' + actor + '_Hips')
+        const tilt = 2 * Math.asin(Math.min(1, Math.hypot(x, z)))
+        return [
+          String(actor + 1),
+          w.drive(actor).balance ? balanceLabel(w.fixture.people[actor]) : 'Off',
+          fixed(d.qpos[rig.q + 1]),
+          fixed((tilt * 180) / Math.PI, 1) + '°',
+          fixed(Math.hypot(...rig.aid), 1),
+        ]
+      }),
+    )
+    note('Pelvis height in m, tilt from vertical and external aid in N·m. Pushes are separate.')
+  }
   heading('Free pelvis')
   const a = new Euler().setFromQuaternion(
     new Quaternion().fromArray(w.orientation(prefix + 'Hips')),
@@ -148,7 +168,7 @@ export function inspect(root: HTMLElement, w: PhysicalWorld, i: number, axis: st
     'Posture ' +
       (drive.goals.bend.source === 'off' ? 'off' : 'on') +
       ' · balance ' +
-      (drive.balance ? 'on' : 'off') +
+      (drive.balance ? balanceLabel(w.fixture.people[i]) : 'off') +
       ' · recovery ' +
       (drive.recover ? 'on' : 'off'),
   )

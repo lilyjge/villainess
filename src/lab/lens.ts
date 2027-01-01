@@ -46,6 +46,13 @@ export class Lens {
   resize(width: number, height: number) {
     this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
+    this.projection()
+  }
+  private projection() {
+    // Fit the composed view on narrow screens without backing through a
+    // wall. Only the spectator lens changes. The head cameras are separate.
+    const aspect = this.angle === 'Scene' && this.shot?.aspect
+    this.camera.zoom = aspect ? Math.min(1, this.camera.aspect / aspect) : 1
     this.camera.updateProjectionMatrix()
   }
   arrange(w: PhysicalWorld, shot?: Study['camera']) {
@@ -109,7 +116,9 @@ export class Lens {
       centre.fromArray(this.shot.target)
       delta.fromArray(this.shot.eye).sub(centre)
     }
-    if (camera.aspect < 1) delta.multiplyScalar(Math.min(1.8, 1 / camera.aspect))
+    this.projection()
+    if (camera.aspect < 1 && !(angle === 'Scene' && this.shot?.aspect))
+      delta.multiplyScalar(Math.min(1.8, 1 / camera.aspect))
     camera.position.copy(centre).add(delta)
     controls.target.copy(centre)
     controls.update()

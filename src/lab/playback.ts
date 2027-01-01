@@ -1,4 +1,5 @@
-import { start, type Study, studies } from '../content/physical.ts'
+import { start, type Study } from '../content/physical.ts'
+import { labStudies, modes } from '../content/balance.ts'
 import { baseRate, hz, totalMass } from '../physical/schema.ts'
 import { PhysicalWorld, version, type Tape } from '../physical/world.ts'
 import type { Push } from '../physical/forces.ts'
@@ -15,6 +16,7 @@ type Edit = { tick: number } & (
 )
 export const rates = [240, 480, 720, 960, 1440, 1920]
 export type Settings = {
+  balance?: (typeof modes)[number]
   mass?: number
   material?: number
   grip?: number
@@ -48,12 +50,16 @@ function bounded(value: number, min: number, max: number) {
   if (!Number.isFinite(value) || value < min || value > max) throw Error('Invalid study setting')
   return value
 }
-// Read only recognised numeric overrides from files. Never compile a
+// Read only recognised overrides from files. Never compile a
 // downloaded model, accept XML, or trust an arbitrary integration buffer.
 export function configure(original: Study, settings: Settings): Study {
   const s = structuredClone(original),
     f = s.fixture
   const load = f.objects?.[0]
+  if (settings.balance !== undefined) {
+    if (!modes.includes(settings.balance)) throw Error('Unknown balance mode')
+    for (const p of f.people) p.balance = settings.balance
+  }
   if (load && !load.fixed) {
     const factor =
       settings.mass !== undefined ? bounded(settings.mass, 0.01, 40) / totalMass(load) : 1
@@ -268,7 +274,7 @@ export class Playback {
   }
 }
 export function open(a: Archive, vision?: Vision) {
-  const original = studies.find((s) => s.fixture.name === a.study)
+  const original = labStudies.find((s) => s.fixture.name === a.study)
   if (
     !original ||
     a.format !== format ||

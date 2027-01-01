@@ -267,10 +267,12 @@
             </details>
             <details>
               <summary>Controller switches</summary>
-              <p class="guide">Suspend an aid for the hold interval. Cancel to turn it back on.</p>
+              <p class="guide">
+                Suspend a controller for the hold interval. Cancel to restore the setup.
+              </p>
               <div class="row">
                 <select id="system" aria-label="Controller">
-                  <option value="balance">Upright torque</option>
+                  <option value="balance">Balance</option>
                   <option value="recovery">Recovery step</option>
                   <option value="posture">Resting posture</option>
                   <option value="stride">Stepping</option>
@@ -290,9 +292,18 @@
       <form method="dialog">
         <h2>Initial conditions</h2>
         <p>
-          Restart the study with these values. The second body keeps its original settings. Save any
-          manual changes first.
+          Restart from the beginning. Save any manual changes first. Grip and stature apply only to
+          the first body.
         </p>
+        <label
+          >Balance · all bodies
+          <select id="balance">
+            <option value="">Study defaults</option>
+            <option value="joints">Joint feedback only</option>
+            <option value="off">Off · keep posture</option>
+            <option value="assisted">External pelvis aid</option>
+          </select>
+        </label>
         <div class="row split">
           <label
             >First load · kg<input id="mass" type="number" min=".01" max="40" step="any" /></label
@@ -376,10 +387,11 @@
           use a square root scale. Inspect gives exact readings.
         </p>
         <p>
-          The upright aid applies a limited turning moment to the pelvis only with sole or seat
-          contact on a fixed surface. No support force or grip attachment is added. The four fingers
-          move together. Cloth follows the joints and can clip. Pressure is estimated from contact
-          force.
+          Try Balance · chest push and open Inspect to compare all three bodies. Setup changes
+          balance for the whole study. Controller switches suspend it for one body. The original aid
+          turns the pelvis when supported. Joint feedback uses only the motors. Off keeps ordinary
+          posture and any requested motion. The four fingers move together. Cloth follows the joints
+          and can clip. Pressure is estimated from contact force.
         </p>
         <button class="primary wide">Close</button>
       </form>
