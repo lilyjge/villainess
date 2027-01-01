@@ -234,7 +234,7 @@ export class PrivateEyes {
     const { camera } = this.eyes
     this.set.pose(w)
     camera.position.fromArray(xyz(w.data.site_xpos, w.rigs[i].eye))
-    const pivot = w.fixture.people[i].eyes ? '_Eyes' : '_Head'
+    const pivot = w.fixture.people[i].eyes || w.fixture.people[i].anatomy ? '_Eyes' : '_Head'
     camera.quaternion.fromArray(w.orientation('p' + i + pivot)).multiply(rotation(0, Math.PI))
     camera.updateMatrixWorld()
     const { png, width, height } = this.eyes.capture('p' + i, w.tick, w.tick, 1, false)

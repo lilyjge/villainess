@@ -15,10 +15,11 @@ const result = await build({
   },
 })
 const code = result[0].output.find((c) => c.type === 'chunk').code
-const [html, wasm, model, licenses] = await Promise.all([
+const [html, wasm, model, practice, licenses] = await Promise.all([
   readFile('src/lab/index.html', 'utf8'),
   readFile('node_modules/@mujoco/mujoco/mujoco.wasm', 'base64'),
   readFile('public/models/consort-day.glb', 'base64'),
+  readFile('public/models/practice.glb', 'base64'),
   readFile('public/third-party-licenses.txt', 'utf8'),
 ])
 // Absence of measurements is normal on a clean checkout. The optional
@@ -41,6 +42,7 @@ await writeFile(
 ${licenses}</script>
 <script type="text/plain" id="mujoco-wasm">${wasm}</script>
 <script type="text/plain" id="model">data:model/gltf-binary;base64,${model}</script>
+<script type="text/plain" id="practice">data:model/gltf-binary;base64,${practice}</script>
 <script type="module">${code.replace(/<\/script/gi, '<\\/script')}</script></body>`,
     ),
 )

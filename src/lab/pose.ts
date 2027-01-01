@@ -5,6 +5,7 @@ import { Rig, rotation, v } from '../motion/rig.ts'
 import { clamp } from '../core/plan.ts'
 import type { PhysicalWorld } from '../physical/world.ts'
 import { digits } from '../physical/hand.ts'
+import { practice } from './practice.ts'
 import { eye } from '../physical/anatomy.ts'
 import { seatLow, seatHigh, dropAt, seatBack } from '../world/posture.ts'
 import { hz, sign, sides, xyz } from '../physical/schema.ts'
@@ -66,7 +67,9 @@ function alignment(r: Rig, joint: string, child: string) {
   )
 }
 export function pose(r: Rig, w: PhysicalWorld, i: number) {
-  fitPalm(r, !!w.fixture.people[i].fingers)
+  const adult = w.fixture.people[i].anatomy === 'adult'
+  const garment = practice(r, adult)
+  if (!garment) fitPalm(r, !!w.fixture.people[i].fingers)
   const id = 'p' + i + '_',
     scale = w.rigs[i].scale
   const pos = (name: string) => v().fromArray(w.at(id + name))
@@ -78,13 +81,14 @@ export function pose(r: Rig, w: PhysicalWorld, i: number) {
   r.group.position.copy(root).addScaledVector(r.origin('Hips'), -scale)
   const model = (name: string) => pos(name).sub(r.group.position).divideScalar(scale)
   const shade = r.group.children[1]
-  if (shade) shade.position.y = (0.003 - r.group.position.y) / scale
+  if (shade && shade.name !== 'PracticeSkin')
+    shade.position.y = (0.003 - r.group.position.y) / scale
   r.hip(v(), hips)
   for (const name of ['Spine', 'Chest', 'Neck', 'Head']) r.fit(name, model(name), rot(name))
   const time = w.tick / hz + i * 2.1
   // The same two solved axes drive the fitted iris shapes and private lens.
-  const yaw = w.fixture.people[i].eyes ? w.joint(id + 'eyeYaw') : 0
-  const pitch = w.fixture.people[i].eyes ? w.joint(id + 'eyePitch') : 0
+  const yaw = adult || w.fixture.people[i].eyes ? w.joint(id + 'eyeYaw') : 0
+  const pitch = adult || w.fixture.people[i].eyes ? w.joint(id + 'eyePitch') : 0
   r.expression('LookLeft', yaw / 0.63)
   r.expression('LookRight', -yaw / 0.63)
   r.expression('LookDown', pitch / 0.52)
@@ -94,6 +98,11 @@ export function pose(r: Rig, w: PhysicalWorld, i: number) {
     'MouthOpen',
     w.active(i).some((c) => c.kind === 'speak') ? 0.3 + 0.2 * Math.cos(time * 31) : 0,
   )
+  if (garment) {
+    garment.pose(r, w, i)
+    r.grip.copy(pos('Hand_R'))
+    return
+  }
   // Reuse the gallery's seated pleats. Infer fabric weight from the
   // measured legs and pelvis so a cancelled or blocked sit follows the body.
   const seating =
@@ -206,7 +215,11 @@ export function pose(r: Rig, w: PhysicalWorld, i: number) {
 export function alignmentError(r: Rig, w: PhysicalWorld, i: number) {
   const id = 'p' + i + '_'
   r.group.updateMatrixWorld(true)
-  const bone = (name: string) => r.pieces[0].skeleton.getBoneByName(name)!.getWorldPosition(v())
+  const garment = practice(r, w.fixture.people[i].anatomy === 'adult')
+  const bone = (name: string) =>
+    (garment?.joints.get(name)?.bone ?? r.pieces[0].skeleton.getBoneByName(name)!).getWorldPosition(
+      v(),
+    )
   const error = (name: string) => bone(name).distanceTo(v().fromArray(w.at(id + name)))
   const q = new Quaternion()
   const centre = r.socket('Head', v(...eye), q)
@@ -215,13 +228,18 @@ export function alignmentError(r: Rig, w: PhysicalWorld, i: number) {
     eye: centre.distanceTo(v().fromArray(xyz(w.data.site_xpos, w.rigs[i].eye))),
     angle: q.angleTo(new Quaternion().fromArray(w.orientation(id + 'Head'))),
     wrists: Math.max(...sides.map((s) => error('Hand_' + s))),
-    digits: w.fixture.people[i].fingers
-      ? Math.max(
-          ...sides.flatMap((s) =>
-            digits.flatMap((name) => [error(name + '_' + s), error(name + 'Tip_' + s)]),
-          ),
-        )
-      : 0,
+    digits:
+      garment || w.fixture.people[i].fingers
+        ? Math.max(
+            ...sides.flatMap((s) =>
+              digits.flatMap((name) => [
+                error(name + '_' + s),
+                error(name + 'Tip_' + s),
+                ...(garment ? [error(name + (name === 'Thumb' ? 'Ray' : 'Mid') + '_' + s)] : []),
+              ]),
+            ),
+          )
+        : 0,
     ankles: Math.max(...sides.map((s) => error('Foot_' + s))),
   }
 }

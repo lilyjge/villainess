@@ -5,6 +5,8 @@ import {
   WebGLRenderer,
   type Object3D,
 } from 'three'
+import { anatomyStudy } from '../content/anatomy.ts'
+import { Studio } from './studio.ts'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { Stage } from '../art/stage.ts'
 import { v } from '../motion/rig.ts'
@@ -13,7 +15,7 @@ import type { Study } from '../content/physical.ts'
 import type { PhysicalWorld } from '../physical/world.ts'
 import { BodySet, Shapes, type Layer } from './scene.ts'
 export type Angle =
-  'Scene' | 'Hands' | 'Work area' | 'Portrait' | 'Follow' | 'Overhead' | 'Courtyard'
+  'Studio' | 'Scene' | 'Hands' | 'Work area' | 'Portrait' | 'Follow' | 'Overhead' | 'Courtyard'
 export class Lens {
   readonly renderer: WebGLRenderer
   readonly camera = new PerspectiveCamera(36, 1, 0.025, 80)
@@ -21,6 +23,7 @@ export class Lens {
   readonly set: BodySet
   readonly shapes = new Shapes()
   angle: Angle = 'Scene'
+  readonly studio = new Studio()
   layer: Layer = 'silk'
   actor = 0
   private focus = v()
@@ -61,7 +64,10 @@ export class Lens {
     this.actor = 0
     this.set.arrange(w)
     this.shapes.arrange(w)
-    this.frame(w, 'Scene')
+    this.frame(
+      w,
+      w.fixture.name === anatomyStudy.fixture.name && w.rigs.length === 1 ? 'Studio' : 'Scene',
+    )
   }
   private facing(w: PhysicalWorld) {
     const [x, y, z, q] = w.orientation('p' + this.actor + '_Hips')
@@ -91,6 +97,7 @@ export class Lens {
     return root
   }
   frame(w: PhysicalWorld, angle: Angle) {
+    if (angle === 'Studio' && !w.fixture.people[this.actor]?.anatomy) angle = 'Scene'
     this.angle = angle
     const { camera, controls } = this
     const front = angle === 'Work area' ? this.facing(w) : (w.fixture.people[this.actor].yaw ?? 0)
@@ -99,6 +106,12 @@ export class Lens {
     const other = 'p' + (this.actor === 0 ? 1 : 0) + '_Hips'
     const others = w.rigs.length > 1 && centre.distanceTo(v(...w.at(other))) < 1.75
     switch (angle) {
+      case 'Studio': {
+        const scale = w.rigs[this.actor].scale
+        centre.y -= 0.022 * scale
+        delta.set(0.94, 0.105, 3.26).multiplyScalar(scale)
+        break
+      }
       case 'Overhead':
         delta.set(0.01, 4, 0.01)
         break
@@ -134,11 +147,13 @@ export class Lens {
       delta.fromArray(this.shot.eye).sub(centre)
     }
     this.projection()
-    if (camera.aspect < 1 && !(angle === 'Scene' && this.shot?.aspect))
+    if (angle !== 'Studio' && camera.aspect < 1 && !(angle === 'Scene' && this.shot?.aspect))
       delta.multiplyScalar(Math.min(1.8, 1 / camera.aspect))
     camera.position.copy(centre).add(delta)
     controls.target.copy(centre)
+    controls.zoomToCursor = angle !== 'Studio'
     controls.update()
+    if (angle === 'Studio') this.studio.start(camera, centre)
   }
   draw(w: PhysicalWorld) {
     const { camera, controls, set, renderer, angle } = this
@@ -151,6 +166,18 @@ export class Lens {
     }
     controls.update()
     set.pose(w)
+    if (angle === 'Studio') {
+      this.studio.draw(
+        renderer,
+        camera,
+        set.stage.rigs.get('p' + this.actor)!,
+        w,
+        this.actor,
+        this.layer,
+        this.shapes,
+      )
+      return
+    }
     this.shapes.draw(w, this.layer, set.stage.scene)
     if (this.layer === 'solids') {
       renderer.render(this.shapes.scene, camera)

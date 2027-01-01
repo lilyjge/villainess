@@ -1,5 +1,13 @@
 # The young consort
 
+## Practice figure for the physical lab
+
+[Full body](views/Practice-turn.jpg) · [Hand studies](views/Practice-hands.jpg) · [Editable practice rig](practice.blend) · [Portable skin](../public/models/practice.glb) · [Design notes](source/anatomy/design.md)
+
+The lab pairs the day head, hair and pins with a separate training outfit and continuous wrist, palm, finger and foot surfaces. The practice master contains the body below the head. It keeps the small crease map packed and the palms editable before subdivision. Each physical link has a matching bone. The extra `Half_` and `Elbow_` frames round the skin at a bend and distribute forearm twist. They have no mass or commands. The [pose adapter](../src/lab/practice.ts) reads solved transforms for both cameras. Clothing can still intersect at a deep fold.
+
+Run `npm run body:model` with Blender 5.2.5 to build into `test-results/anatomy/model`. Set `BLENDER` to the executable if needed. The [build](source/anatomy/build.py) uses neutral dimensions from the [physical tree](../src/physical/human/body.ts) and compares the reopened master and a fresh GLB import in two poses. Only `npm run body:model -- --install` replaces the practice master and export. Preserve manual edits first. Neither command changes the day assets. Run `node --test tests/practice.test.ts` to check deformed skin at solved contacts, joint alignment, ground clearance and switching between the two rigs.
+
 ## Day at court
 
 [New Blender master](consort-day.blend) · [Neutral export](../public/models/consort-day.glb) · [Imported portrait](views/Day.png) · [Four angles](views/Day-turn.jpg)

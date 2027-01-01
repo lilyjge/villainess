@@ -1,6 +1,6 @@
 # A living palace
 
-The current work is the [whole-body simulator](#whole-body-physics). Start with the [physical review](test-results/body/Physical.html) or [build the lab](docs/physical.md#short-path). The numbered story roadmap is on hold.
+The current work is the [human body](docs/anatomy.md). Run `npm run body` and open [the offline lab](test-results/body/Body.html). It starts paused. The numbered story roadmap and the design of a controller for this body are on hold.
 
 The gallery opens on an ordinary day with two independently controlled stand-ins, two tables, a folded fan and a case. Nothing is scripted in **Gallery · free play**. The other rooms and recordings are optional. The gallery and recorded checks run locally without model calls.
 
@@ -10,15 +10,25 @@ Run `npm run dev` or build with `npm run bundle` and double-click `dist/Palace.h
 
 ## Whole-body physics
 
-**[Start with the physical review](test-results/body/Physical.html)** to compare the private views, hand contacts and actual outcomes. Select **First-person control → The apple room**, click a decision and choose **Replay from this view**. Switch to **Commands → Take over this body** to try the rest yourself. The comparison page needs only local stills and data. The lab runs the physics.
+**Human anatomy** puts the whole figure beside a magnified view of a moving part. Try **Extend · fingers free**, then **Flex · fingers free**. Only the arm and wrist receive position requests. The changing curl comes from passive tension and gravity, with contact where the fingers meet. Compare with **Wrist extension** to see what holding the fingers changes.
+
+Choose a side and a body region. The sliders cover all 126 axes. **Release** sets the selected region’s active effort to zero. **Neutral** restores its starting targets. **Motors off** releases the entire body. The pelvis is free. Ordinary posture holds can resist a small disturbance, but there is no walking, balance recovery, reach or grasp controller for this person.
+
+[Watch the movement checks](test-results/anatomy/Movement.mp4) · [Inspect the hands](character/views/Practice-hands.jpg) · [Drive a joint from code](docs/anatomy.md#drive-a-joint) · [Read the plan](PLAN.md#physical-simulation-plan)
+
+### Earlier controller studies
+
+The previous figures and their controllers stay available for replay. To reuse a room with the new body, select its study and choose **Setup → Adult anatomy**. This clears the scripted requests and pushes for that trial.
+
+[Open the earlier physical review](test-results/body/Physical.html) to compare the private views, hand contacts and actual outcomes. Select **First-person control → The apple room**, click a decision and choose **Replay from this view**. Switch to **Commands → Take over this body** to try the rest yourself. The comparison page needs only local stills and data. The lab runs the physics.
 
 For a fresh start, open [Body.html](test-results/body/Body.html), choose **Free play · full controls** and open **Direct joint drive**. You can operate each of 66 axes or use coordinated steps, wrist and finger controls. **Setup → Free play** removes scheduled commands and pushes in any scene. The [short guide](docs/physical.md#a-first-visit) includes a lift from the private image, failure cases and how to replay them. [Watch the 48-second walkthrough](test-results/body/Physical.mp4) if it has been built. To connect your own code, try the [headless finger example](docs/physical.md#try-a-new-controller-without-the-viewer).
 
-On a new checkout run `npm run body` and double-click [Body.html](test-results/body/Body.html) in a WebGL 2 browser. Press **Space** to watch two people pass a loaded tray. Try **Early release** to see what happens when one lets go too soon. Switch to **Contacts** or **Colliders** and step with the arrow keys to inspect what is supporting the tray. **Free play** starts with two resting bodies and two loose objects. The **?** guide walks through a lift using the manual controls.
+In [Body.html](test-results/body/Body.html), select **Pass a loaded tray** and press **Space** to watch the handoff. Try **Early release** to see what happens when one lets go too soon. Switch to **Contacts** or **Colliders** and step with the arrow keys to inspect what is supporting the tray. **Free play** starts with two resting bodies and two loose objects. The **?** guide walks through a lift using the manual controls.
 
 This separate lab runs MuJoCo in the browser. It has a floating body, torque limits, grips through friction, dynamic doors and lids, private eyes and replay. Its built-in requests and optional posture aids run locally. The lab starts paused, stops requesting frames when idle and pauses when the tab is hidden. The gallery below keeps its original physics and file format.
 
-**Try joint-only balance.** Select **Balance · chest push** and press Space. From left to right the three bodies use the original pelvis aid, ordinary posture with balance off, and joint feedback. Open **Inspect** to compare their tilt and external torque. Try **Balance · recovery**, **Balance · hard push** and **Balance · carry and return**. In any study, choose **Setup → Balance → Joint feedback only** to restart with that controller. The [balance review](test-results/body/Balance.html) links individual readings back to the lab. [Controller inputs and limitations](docs/body.md#balance-through-the-joints) explain which senses are idealized.
+**Try joint-only balance.** Select **Balance · chest push** and press Space. From left to right the three bodies use the original pelvis aid, ordinary posture with balance off, and joint feedback. Open **Inspect** to compare their tilt and external torque. Try **Balance · recovery**, **Balance · hard push** and **Balance · carry and return**. In an earlier study, choose **Setup → Balance → Joint feedback only** to restart with that controller. The [balance review](test-results/body/Balance.html) links individual readings back to the lab. [Controller inputs and limitations](docs/body.md#balance-through-the-joints) explain which senses are idealized.
 
 See [the operating guide and measurements](docs/body.md) for the assists, contact model, joint map, failures and performance. The [interactive comparisons](test-results/body/Review.html) and [silent film](test-results/body/motion.mp4) can be opened directly if already built. Rebuilding them is optional. Only the film export needs FFmpeg.
 

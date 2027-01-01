@@ -188,6 +188,7 @@ export function controls(
   time: number,
   heading: number,
   jointScale?: number,
+  measuredAngle?: (joint: string) => number,
 ) {
   const goals: Goals = {}
   for (const a of axes) goals[a.name] = { mode: 'position', value: a.rest, source: 'posture' }
@@ -265,7 +266,12 @@ export function controls(
   for (const c of commands)
     if (c.kind === 'joint') {
       const weight = c.fade ? ease((time - c.at) / c.fade) : 1
-      const start = c.mode === 'position' ? goals[c.joint].value : 0
+      const prior = goals[c.joint]
+      // A released actuator has no previous position target. Blend from
+      // the measured angle instead of interpreting N·m or rad/s as radians.
+      const resume =
+        measuredAngle && weight < 1 && (prior.mode !== 'position' || resting?.has(prior))
+      const start = c.mode === 'position' ? (resume ? measuredAngle(c.joint) : prior.value) : 0
       goals[c.joint] = {
         mode: c.mode,
         value: start + (c.value - start) * weight,

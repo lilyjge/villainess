@@ -1,10 +1,10 @@
 # Whole-body physics in the palace
 
-For the **current lab**, see [Operating the physical world](physical.md) and the [physical review](../test-results/body/Physical.html). This page describes the original grouped hands and joint balance experiments. Their controls and recordings remain available alongside the detailed hands, independent gaze, delayed feedback and material studies.
+The lab opens on [Human anatomy](anatomy.md). For the previous controller comparison see [Operating the physical world](physical.md) and the [physical review](../test-results/body/Physical.html). This page describes the original grouped hands and joint balance experiments. Their controls and recordings remain available alongside the detailed hands, independent gaze, delayed feedback and material studies.
 
 [Open the lab](../test-results/body/Body.html) · [Compare balance](../test-results/body/Balance.html) · [Watch the original film](../test-results/body/motion.mp4) · [Explore the original measurements](../test-results/body/Review.html)
 
-The first scene is a handoff. The tray and the cylinder on top are two free bodies. Pause at tick 201 and select **Colliders**. Four hands have made contact with the side rails. Step ahead to see the first person open her hands. Try **Early release** with the same geometry. There is no handoff event that changes an owner. The evidence for support comes from forces on the objects.
+Choose **Pass a loaded tray** to start the handoff. The tray and the cylinder on top are two free bodies. Pause at tick 201 and select **Colliders**. Four hands have made contact with the side rails. Step ahead to see the first person open her hands. Try **Early release** with the same geometry. There is no handoff event that changes an owner. The evidence for support comes from forces on the objects.
 
 The lab starts paused. It stops requesting frames when idle. Hiding the tab pauses interactive playback until you choose **Play** again. The [original gallery](../README.md#physical-free-play) and [one-hinge comparison](contact.md) remain available. No story, hosted decisions, training, or login are needed.
 

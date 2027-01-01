@@ -8,6 +8,8 @@ export type Side = 'L' | 'R'
 export const sides: Side[] = ['L', 'R']
 export const sign = (side: Side) => (side === 'L' ? 1 : -1)
 export type Person = {
+  // Old recordings omit this and retain their original controller and skeleton.
+  anatomy?: 'adult'
   x: number
   z: number
   // Omission preserves the original external orienting torque on old tapes.
@@ -101,6 +103,25 @@ export type Fixture = {
 }
 export type Axis = {
   name: string
+  region?:
+    | 'Trunk'
+    | 'Neck'
+    | 'Eyes'
+    | 'Shoulder'
+    | 'Arm'
+    | 'Wrist'
+    | 'Palm'
+    | 'Thumb'
+    | 'Index'
+    | 'Middle'
+    | 'Ring'
+    | 'Little'
+    | 'Hip'
+    | 'Knee'
+    | 'Ankle'
+    | 'Foot'
+  motion?: string
+  speed?: number // unloaded shortening speed in rad/s
   parent: string
   child: string
   direction: Vec

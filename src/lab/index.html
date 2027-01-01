@@ -52,6 +52,7 @@
           ></canvas>
           <div id="angles" class="row">
             <select id="angle" aria-label="Camera">
+              <option>Studio</option>
               <option>Scene</option>
               <option>Hands</option>
               <option>Work area</option>
@@ -98,6 +99,16 @@
             <small id="studyNo"></small>
             <h2 id="title"></h2>
             <p id="note"></p>
+          </div>
+          <div id="studioInfo" hidden>
+            <div class="whole"><strong>Whole body</strong><span>Drag to orbit</span></div>
+            <div class="detail">
+              <strong id="detailTitle">Left wrist</strong>
+              <div class="switches">
+                <button data-detail="Front">Palm</button><button data-detail="Reverse">Back</button
+                ><button data-detail="Side">Edge</button>
+              </div>
+            </div>
           </div>
           <div id="startup">Preparing the palace…</div>
         </div>
@@ -160,6 +171,35 @@
         </div>
         <div id="scroll">
           <div id="operate">
+            <section id="bench" hidden>
+              <div class="benchTitle">
+                <div>
+                  <small>126 AXES</small>
+                  <h2>Joint controls</h2>
+                </div>
+                <div class="switches">
+                  <button data-limb="L">Left</button><button data-limb="R">Right</button>
+                </div>
+              </div>
+              <div class="testRow">
+                <select id="motionTest" aria-label="Range of motion sample"></select>
+                <button id="tryMotion" class="primary">Try motion</button>
+              </div>
+              <div class="jointHeader">
+                <select id="region" aria-label="Body region"></select>
+                <button id="relax" title="Zero motor effort in this region">Release</button>
+                <button id="neutral" title="Hold the starting angles in this region">Neutral</button>
+              </div>
+              <div id="sliders"></div>
+              <p class="guide">
+                Let go of a slider to move. The marker shows the measured angle. Release turns
+                off effort in this region. Neutral holds its starting angles.
+              </p>
+              <div class="testRow">
+                <button id="limp">Motors off</button
+                ><button id="fresh" title="Reset to standing and clear edits">Reset body</button>
+              </div>
+            </section>
             <div class="readings" id="feel"></div>
             <div id="heard" aria-live="polite"></div>
             <div class="row split">
@@ -176,7 +216,7 @@
                 >Ease in<input id="fade" type="number" min="0" value="35" max="36000"
               /></label>
             </div>
-            <details open>
+            <details class="skills" open>
               <summary>Hands &amp; grip</summary>
               <div class="row">
                 <select id="side" aria-label="Hand">
@@ -226,7 +266,7 @@
               <summary>Touch &amp; motion</summary>
               <div id="touchReadings" class="readings"></div>
             </details>
-            <details>
+            <details class="skills">
               <summary>Step &amp; stance</summary>
               <div class="row split">
                 <label>Left · m<input id="left" type="number" step=".05" value="0" /></label
@@ -239,8 +279,8 @@
               </div>
             </details>
             <details>
-              <summary>Look &amp; speak</summary>
-              <div class="row split">
+              <summary id="voiceHeading">Look &amp; speak</summary>
+              <div class="row split skills">
                 <label>Down · °<input id="pitch" type="number" value="40" step="5" /></label
                 ><label>Left · °<input id="yaw" type="number" value="0" step="5" /></label
                 ><button id="look">Look</button>
@@ -341,6 +381,7 @@
           Restart from the beginning. Save any manual changes first. Grip and stature apply only to
           the first body.
         </p>
+        <label class="row"><input id="useAdult" type="checkbox" />Adult anatomy · remove scripts and use direct joints</label>
         <label class="row"><input id="freeStart" type="checkbox" />Free play · remove scripted commands and pushes</label>
         <label
           >Balance · all bodies
@@ -419,7 +460,7 @@
         </label>
         <p>
           Contact friction is the geometric mean of the two surfaces. The soles use 1.0 and the
-          finger pads use 1.3. NoSlip adds a friction iteration and raises the impedance ratio from
+          adult pads use 1.0. Earlier grasp studies use 1.3. NoSlip adds a friction iteration and raises the impedance ratio from
           5 to 10. Objects can still slide.
         </p>
         <div class="row">
@@ -433,16 +474,33 @@
       <form method="dialog">
         <h2>Operating a body</h2>
         <p>
-          Play a study or choose <b>Free play</b>. Space starts and pauses the shared 60 Hz clock.
+          Human anatomy starts with a free pelvis, gravity and joint posture holds. In Studio,
+          choose a side and a region. Try a motion to send ordinary angle requests or adjust a
+          slider. The right panel magnifies the same moving body. Choose Scene for the room and
+          external pushes.
+        </p>
+        <p>
+          The controls hold for up to ten simulated minutes unless cancelled. A short preview pauses
+          automatically. Use Direct joint drive for radians, speed and torque. Motors off lets the
+          body fall. Reset body clears the trial. Earlier studies keep their own controllers.
+        </p>
+        <p>
+          Space starts and pauses the shared 60 Hz clock.
           The arrow keys step one tick. Drag to orbit, right-drag to pan and scroll to zoom.
         </p>
+        <p>
+          To use the new body in a furnished room, select an earlier study. In <b>Setup</b>, turn on
+          <b>Adult anatomy</b> and apply. Touch &amp; motion lists the measured loads. Each contact
+          pressure is an estimate. Choose <b>Eyes only</b> to check the delayed personal view.
+        </p>
+        <h3>Earlier bodies with scripted movements</h3>
         <p>
           In Setup try <b>Five digits</b> and <b>Independent</b> eyes. Pinch closes the thumb and
           index finger. Glance moves the eyes relative to the head. Any joint can also be driven
           separately. Touch &amp; motion shows the delayed readings.
         </p>
         <p>
-          In any scene, choose <b>Setup → Free play</b> to begin without a script. Or pause
+          In an earlier study, choose <b>Setup → Free play</b> to begin without a script. Or pause
           during a recording and choose <b>Commands → Take over this body</b>. Already active
           holds run until they expire or you cancel them. Save first to keep the old version.
         </p>
@@ -488,7 +546,7 @@
           Try Balance · chest push and open Inspect to compare all three bodies. Setup changes
           balance for the whole study. Controller switches suspend it for one body. The original aid
           turns the pelvis when supported. Joint feedback uses only the motors. Off keeps ordinary
-          posture and any requested motion. The four fingers move together. Cloth follows the joints
+          posture and any requested motion. The grouped fingers move together. Cloth follows the joints
           and can clip. Pressure is estimated from contact force.
         </p>
         <button class="primary wide">Close</button>

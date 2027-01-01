@@ -5,6 +5,7 @@ import { parcels } from './fluid.ts'
 import { seams } from './bonds.ts'
 import { strand } from './cord.ts'
 import { human } from './anatomy.ts'
+import { humanBody } from './human/body.ts'
 import {
   hz,
   baseRate,
@@ -50,7 +51,7 @@ export function layout(f: Fixture) {
 }
 export function build(f: Fixture) {
   const { room, leaves } = layout(f)
-  const humans = f.people.map((p, i) => human(i, p))
+  const humans = f.people.map((p, i) => (p.anatomy === 'adult' ? humanBody(i, p) : human(i, p)))
   const parts: string[] = []
   const surfaces: { name: string; body: string; part: Part; free: boolean }[] = []
   const pairs: string[] = []
@@ -131,6 +132,12 @@ export function build(f: Fixture) {
   const substeps = f.substeps ?? baseRate / hz
   if (!Number.isSafeInteger(substeps) || substeps < 1 || substeps > 128)
     throw Error('Invalid physics rate')
+  if (
+    f.people.some(
+      (p) => p.anatomy === 'adult' && substeps < Math.max(8, 7 / Math.sqrt(p.scale ?? 1)),
+    )
+  )
+    throw Error('Adult joints require at least 480 Hz at ordinary stature')
   const refine = f.refine ?? true
   // Use the native primal friction pass to suppress slow creep of a
   // resting load without raising the sliding coefficients. Earlier

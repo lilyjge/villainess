@@ -1,5 +1,5 @@
 import { timing, exposed, type Senses } from './senses.ts'
-import { add, hz, metres, mul, sub, yaw, type Side, type Vec } from './schema.ts'
+import { add, hz, metres, mul, sub, xyz, yaw, type Side, type Vec } from './schema.ts'
 import type { Request } from './skills.ts'
 import type { PhysicalWorld } from './world.ts'
 import type { Projections, UV } from '../perception/projection.ts'
@@ -26,6 +26,7 @@ export function target(
   pixel: Pixel,
   depth?: Pick<Projections, 'at'>,
 ): Request | null {
+  if (w.fixture.people[actor]?.anatomy === 'adult') return null
   const { frame, uv, offset, side, fade, duration } = pixel
   if (
     !Number.isSafeInteger(frame) ||
@@ -69,6 +70,27 @@ export function operator(
   const tickets: number[] = []
   return Object.freeze({
     read: () => senses.read(actor),
+    // The operator can discover its own local chain once, outside the
+    // sensory clock. Return copies of static joint properties only. Do not
+    // include the pelvis transform, the model's indices or another body.
+    joints() {
+      const { jnt_bodyid, body_pos } = w.model
+      return structuredClone(
+        w.rigs[actor].axes.map((a) => ({
+          name: a.name,
+          region: a.region,
+          motion: a.motion,
+          parent: a.parent,
+          child: a.child,
+          offset: xyz(body_pos, jnt_bodyid[a.j]),
+          direction: a.direction,
+          range: a.range,
+          rest: a.rest,
+          effort: a.effort,
+          speed: a.speed,
+        })),
+      )
+    },
     send(input: Input, delay = 0) {
       const resolved = input.kind === 'pixel' ? target(w, actor, input, depth) : input
       if (!resolved) {

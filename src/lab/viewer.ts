@@ -14,9 +14,12 @@ import {
   MoveUpRight,
 } from 'lucide'
 import type { Study } from '../content/physical.ts'
-import { labStudies as studies, controllers } from '../content/balance.ts'
+import { controllers } from '../content/balance.ts'
+import { anatomyStudy } from '../content/anatomy.ts'
+import { Bench } from './bench.ts'
 import { Lens, type Angle } from './lens.ts'
 import { PrivateEyes, type Layer } from './scene.ts'
+import { setPracticeModel } from './practice.ts'
 import { loadModel } from '../motion/rig.ts'
 import { artworkReady } from '../art/paint.ts'
 import { element, button, select, setOptions } from '../panel.ts'
@@ -24,7 +27,14 @@ import { hz, totalMass, sides, type Side, type Vec } from '../physical/schema.ts
 import type { Input } from '../physical/operator.ts'
 import { take } from '../operation/reach.ts'
 import { balanceLabel, commands, inspect, fixed, vector } from './inspector.ts'
-import { Playback, open, rates, type Vision, type Settings } from './playback.ts'
+import {
+  catalogue as studies,
+  Playback,
+  open,
+  rates,
+  type Vision,
+  type Settings,
+} from './playback.ts'
 import type { UV } from '../perception/projection.ts'
 import { pushTool } from './push.ts'
 import { example, startExample } from './recordings.ts'
@@ -51,7 +61,12 @@ const n = (name: string) => input(name).valueAsNumber
 const value = (name: string) => select('#' + name).value
 const click = (name: string, action: () => void) => (button('#' + name).onclick = action)
 const say = (text = '') => (get('receipt').textContent = text)
-const [{ scene }] = await Promise.all([loadModel(get('model').textContent!), artworkReady])
+const [{ scene }, practiceModel] = await Promise.all([
+  loadModel(get('model').textContent!),
+  loadModel(get('practice').textContent!),
+  artworkReady,
+])
+setPracticeModel(practiceModel.scene)
 const lens = new Lens(element('#stage'), scene)
 const eyes = new PrivateEyes(scene)
 const vision: Vision = {
@@ -66,10 +81,11 @@ const catalog = select('#study')
 const anatomy = ['fingers', 'eyes', 'tighten'] as const
 const numericSettings = ['mass', 'material', 'pressure', 'scale', 'friction'] as const
 select('#rate').replaceChildren(...rates.map((n) => new Option(n + ' Hz', String(n))))
-// Keep option values and order stable for old links, recordings and
-// keyboard navigation. Group the longer menu into physical questions.
+// Links and recordings identify studies by name. Keep the existing
+// ordering within each group of earlier experiments.
 const sections: Record<string, string> = {
-  'Pass a loaded tray': 'Hands, load and release',
+  'Human anatomy': 'Anatomy · direct controls',
+  'Pass a loaded tray': 'Earlier studies · Hands, load and release',
   'Push at the desk': 'Pushes, doors and lids',
   'Walk and turn': 'Steps, seating and balance',
   'Rough cylinder': 'Contact surfaces',
@@ -108,6 +124,7 @@ let panel = 'operate',
   limit = 0
 let frame: number | undefined, aim: { uv: UV; frame: number } | undefined
 let actor = 0
+let previewEnd = 0
 let pendingFrame: number | undefined
 // The interactive viewer has no background clock. Coalesce UI updates and
 // stop requesting frames entirely when the paused view is up to date.
@@ -139,6 +156,7 @@ const size = () => {
 }
 function pause(flag = true) {
   if (!flag) probe.close()
+  else previewEnd = 0
   running = !flag
   elapsed = 0
   last = performance.now()
@@ -146,6 +164,38 @@ function pause(flag = true) {
   get('play').setAttribute('aria-label', running ? 'Pause' : 'Play')
   invalidate()
 }
+function preview(ticks: number) {
+  if (!running || previewEnd) {
+    previewEnd = run.w.tick + ticks
+    if (!running) pause(false)
+  }
+}
+const bench = new Bench(lens.studio, {
+  play: () => run,
+  actor: () => actor,
+  invalidate,
+  choose: (name) => {
+    select('#axis').value = name
+    axis()
+  },
+  reset: () => load(studies[catalog.selectedIndex], run.settings),
+  preview: (moves, ticks, label) => {
+    const indices: number[] = []
+    for (const { order, delay } of moves) {
+      const index = run.w.commands.length
+      if (run.send(actor, order, delay)) indices.push(index)
+    }
+    if (indices.length) undo.push({ actor, tick: run.w.tick, indices })
+    preview(ticks)
+    say(
+      label +
+        (indices.length
+          ? ' · ' + indices.length + ' request' + (indices.length === 1 ? '' : 's')
+          : ''),
+    )
+    invalidate()
+  },
+})
 function point(uv?: UV) {
   const box = get('view'),
     aimEl = get('aim')
@@ -164,6 +214,7 @@ function notes() {
   const { w, senses } = run
   const packet = senses.read(actor)
   const { body, image, sounds } = packet
+  if (w.fixture.people[actor].anatomy) bench.update(body)
   if (frame !== image?.frame || !image) {
     frame = image?.frame
     if (image) picture.src = image.png
@@ -261,6 +312,9 @@ function notes() {
 let updated = -1
 function render(force = true) {
   if (!privateMode) lens.draw(run.w)
+  const studio = lens.angle === 'Studio' && !privateMode
+  get('studioInfo').hidden = !studio || film
+  document.body.toggleAttribute('data-studio', studio)
   dirty = false
   if (film) return
   const { w } = run
@@ -276,7 +330,7 @@ function render(force = true) {
       const options = select('#actor').options
       w.fixture.people.forEach((p, i) => {
         const scale = p.scale && p.scale !== 1 ? Math.round(p.scale * 100) + '% · ' : ''
-        const mode = w.drive(i).balance ? balanceLabel(p) : 'Off'
+        const mode = p.anatomy ? 'Direct joints' : w.drive(i).balance ? balanceLabel(p) : 'Off'
         const label = 'Body ' + (i + 1) + ' · ' + scale + mode
         if (options[i].text !== label) options[i].text = label
       })
@@ -313,13 +367,15 @@ function person(i: number) {
   lens.actor = i
   const p = run.w.fixture.people[i]
   get('pinch').hidden = !p.fingers
-  get('eyeControls').hidden = !p.eyes
+  get('eyeControls').hidden = !!p.anatomy || !p.eyes
   const joints = run.w.rigs[i].axes.map((a) => a.name)
   select('#axis').replaceChildren(...joints.map((j) => new Option(j, j)))
   select('#axis').value = 'elbow_R'
   axis()
+  bench.mount(!!p.anatomy)
   resetAim()
   lens.frame(run.w, lens.angle)
+  select('#angle').value = lens.angle
 }
 function mount(next: Playback) {
   pause()
@@ -337,7 +393,6 @@ function mount(next: Playback) {
     study.note + (new Set(balance).size > 1 ? ' From left, ' + balance.join(' · ') + '.' : '')
   setOptions(select('#actor'), balance)
   lens.arrange(w, study.camera)
-  select('#angle').value = 'Scene'
   person(0)
   say()
   showPanel('operate')
@@ -346,6 +401,7 @@ function mount(next: Playback) {
 function load(s: Study, settings: Settings = {}, start = 0) {
   const p = new Playback(s, settings, vision)
   if (start) p.seek(start)
+  else if (s === anatomyStudy) p.advance(4)
   mount(p)
 }
 function seek(tick: number) {
@@ -363,13 +419,14 @@ function animate(now: number) {
   try {
     if (running) {
       elapsed += Math.min(0.25, (now - last) / 1000) * hz * Number(value('speed'))
-      const count = Math.min(8, Math.floor(elapsed), limit ? limit - run.w.tick : Infinity)
+      const end = previewEnd || limit
+      const count = Math.min(8, Math.floor(elapsed), end ? end - run.w.tick : Infinity)
       if (count > 0) {
         run.advance(count)
         elapsed -= count
         dirty = true
       }
-      if (limit && run.w.tick >= limit) pause()
+      if (end && run.w.tick >= end) pause()
     }
     last = now
     if (dirty) render(false)
@@ -461,6 +518,7 @@ click('tryLift', () => {
   invalidate()
 })
 get('view').onclick = (event) => {
+  if (run.w.fixture.people[actor].anatomy) return
   if (frame === undefined) return
   const rect = picture.getBoundingClientRect(),
     width = Math.min(rect.width, rect.height * 1.6)
@@ -523,6 +581,7 @@ click('undo', () => {
   const cmd = undo.findLast(
     (u) => u.actor === actor && u.indices.map((i) => run.cancel(i)).some(Boolean),
   )
+  if (cmd && run.w.fixture.people[actor].anatomy) preview(35)
   say(cmd ? 'Cancelled at tick ' + run.w.tick : 'No live manual request')
   invalidate()
 })
@@ -561,6 +620,7 @@ get('log').onclick = (e) => {
 select('#angle').onchange = () => {
   probe.close()
   lens.frame(run.w, value('angle') as Angle)
+  select('#angle').value = lens.angle
   invalidate()
 }
 select('#layer').onchange = () => {
@@ -600,12 +660,22 @@ click('help', () => {
   pause()
   modal('guide').showModal()
 })
+function adaptSetup() {
+  const direct = input('useAdult').checked
+  for (const item of ['balance', ...anatomy]) select('#' + item).disabled = direct
+  input('freeStart').disabled = direct
+  input('pressure').disabled =
+    direct || !run.study.commands.some((c) => c.kind === 'grip' && c.actor === 0)
+  const rate = select('#rate')
+  for (const option of rate.options) option.disabled = direct && Number(option.value) < 480
+  if (direct && Number(rate.value) < 480) rate.value = '720'
+}
+input('useAdult').onchange = adaptSetup
 click('settings', () => {
   pause()
   const f = run.w.fixture,
     c = run.study.commands.find((c) => c.kind === 'grip' && c.actor === 0)
   input('freeStart').checked = !!run.settings.freeStart
-  input('pressure').disabled = c?.kind !== 'grip'
   input('pressure').value = String(c?.kind === 'grip' ? c.strength : 0.7)
   const load = f.objects?.[0]
   input('mass').disabled = !load || !!load.fixed
@@ -635,6 +705,9 @@ click('settings', () => {
   select('#rate').value = String(run.w.spec.substeps * hz)
   input('refine').checked = run.w.spec.refine
   input('noSlip').checked = run.w.spec.noSlip
+  input('useAdult').disabled = !!original[0].anatomy
+  input('useAdult').checked = !!f.people[0].anatomy
+  adaptSetup()
   modal('options').returnValue = 'close'
   modal('options').showModal()
 })
@@ -643,16 +716,20 @@ modal('options').onclose = () => {
   if (action === 'default') load(studies[catalog.selectedIndex])
   if (action === 'apply') {
     const settings = { ...run.settings }
-    if (input('freeStart').checked) settings.freeStart = true
+    const adult = input('useAdult').checked
+    if (adult) delete settings.grip
+    if (adult && !input('useAdult').disabled) settings.adult = true
+    else delete settings.adult
+    if (!adult && input('freeStart').checked) settings.freeStart = true
     else delete settings.freeStart
     for (const key of anatomy) {
-      if (value(key)) settings[key] = value(key) === 'on'
+      if (!adult && value(key)) settings[key] = value(key) === 'on'
       else delete settings[key]
     }
     if (input('senseDelay').value) settings.senseDelay = n('senseDelay')
     else delete settings.senseDelay
     const mode = controllers.find((mode) => mode === value('balance'))
-    if (mode) settings.balance = mode
+    if (mode && !adult) settings.balance = mode
     else delete settings.balance
     if (+value('rate') !== run.w.spec.substeps * hz) settings.rate = +value('rate')
     for (const key of ['refine', 'noSlip'] as const)
@@ -735,9 +812,10 @@ const requested = recording?.study ?? studies.find((s) => s.fixture.name === que
 if (requested) {
   const rate = Number(query.get('rate')),
     tick = Number(query.get('tick'))
-  const settings: Settings = rates.includes(rate) ? { rate } : {}
+  const direct = !!requested.fixture.people[0].anatomy
+  const settings: Settings = rates.includes(rate) && (!direct || rate >= 480) ? { rate } : {}
   const balance = controllers.find((mode) => mode === query.get('balance'))
-  if (balance) settings.balance = balance
+  if (balance && !direct) settings.balance = balance
   const delay = Number(query.get('delay'))
   if (query.has('delay') && Number.isInteger(delay) && delay >= 0 && delay <= 12)
     settings.senseDelay = delay
@@ -781,9 +859,15 @@ if (requested) {
     axis()
   }
   const panel = query.get('panel')
-  showPanel(panel === 'log' || panel === 'operate' ? panel : recording ? 'operate' : 'inspect')
+  showPanel(
+    panel === 'log' || panel === 'operate' || panel === 'inspect'
+      ? panel
+      : recording || direct
+        ? 'operate'
+        : 'inspect',
+  )
   render()
-} else load(studies[0], {}, 6)
+} else load(anatomyStudy)
 document.body.dataset.ready = 'true'
 
 // The offline test and film harnesses are privileged spectator tools.
@@ -803,7 +887,7 @@ Object.assign(window, {
     frame(name: Angle, layer: Layer = 'silk') {
       lens.frame(run.w, name)
       lens.layer = layer
-      select('#angle').value = name
+      select('#angle').value = lens.angle
       select('#layer').value = layer
       render()
     },

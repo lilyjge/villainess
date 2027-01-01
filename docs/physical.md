@@ -1,5 +1,7 @@
 # Operating the physical world
 
+**Earlier controller studies.** The lab now opens on [Human anatomy](anatomy.md). The studies below retain their original bodies for comparison and replay. To try direct joints with the new figure in any of these rooms, choose **Setup → Adult anatomy**. This also removes scripts and scheduled pushes.
+
 [Compare runs](../test-results/body/Physical.html) · [Operate a body](../test-results/body/Body.html) · [Original lab guide](body.md) · [Plan](../PLAN.md#physical-simulation-plan)
 
 The lab runs locally in a WebGL 2 browser. The [short silent walkthrough](../test-results/body/Physical.mp4) shows actual lab playback and the delivered private images. The comparison page uses saved images and measurements. It does no simulation until you open a replay in the lab. If the local files are missing, [build the lab](#reproduce-the-checks) first. The measurements are optional for free play.

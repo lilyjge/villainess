@@ -169,7 +169,7 @@ export type Personal = {
   image?: Image
   body?: BodySample
   sounds: Sound[]
-  actions: typeof actions
+  actions: readonly (typeof actions)[number][]
 }
 const actions = [
   'joint',
@@ -186,9 +186,13 @@ const actions = [
 
 export class Senses {
   private state: History
+  private capabilities: Personal['actions'][]
   constructor(w: PhysicalWorld, saved?: History, camera?: Camera) {
     if (saved && (saved.tick !== w.tick || saved.listeners.length !== w.rigs.length))
       throw Error('Wrong sensory clock')
+    this.capabilities = w.fixture.people.map((p) =>
+      p.anatomy === 'adult' ? ['joint', 'speak', 'off', 'cancel'] : actions,
+    )
     this.state = saved
       ? structuredClone(saved)
       : {
@@ -236,7 +240,7 @@ export class Senses {
       tick = this.state.tick
     return structuredClone({
       tick,
-      actions,
+      actions: this.capabilities[actor],
       image: l.image,
       body: l.body,
       sounds: l.sounds.filter((s) => s.tick + timing.ear.delay <= tick),

@@ -1,4 +1,6 @@
 import { start, type Study } from '../content/physical.ts'
+import { anatomyStudy } from '../content/anatomy.ts'
+import { adult } from '../physical/human/body.ts'
 import { labStudies, controllers } from '../content/balance.ts'
 import { baseRate, hz, totalMass } from '../physical/schema.ts'
 import { PhysicalWorld, version, type Tape } from '../physical/world.ts'
@@ -7,6 +9,8 @@ import { Senses, timing, type History, type Camera } from '../physical/senses.ts
 import { target, type Input } from '../physical/operator.ts'
 import type { Request } from '../physical/skills.ts'
 import type { Projections } from '../perception/projection.ts'
+
+export const catalogue = [anatomyStudy, ...labStudies]
 
 type Edit = { tick: number } & (
   | { cancel: number }
@@ -17,6 +21,7 @@ type Edit = { tick: number } & (
 )
 export const rates = [240, 480, 720, 960, 1440, 1920]
 export type Settings = {
+  adult?: boolean
   freeStart?: boolean
   balance?: (typeof controllers)[number]
   senseDelay?: number
@@ -62,6 +67,18 @@ export function configure(original: Study, settings: Settings): Study {
   const s = structuredClone(original),
     f = s.fixture
   const load = f.objects?.[0]
+  if (settings.adult !== undefined && typeof settings.adult !== 'boolean')
+    throw Error('Invalid body setting')
+  if (settings.adult) {
+    f.people = f.people.map((p) => {
+      const { x, z, elevation, scale, yaw, fabric, senseDelay } = p
+      return adult({ x, z, elevation, scale, yaw, fabric, senseDelay })
+    })
+    s.commands = []
+    s.disturbances = []
+    s.duration = 0
+    s.note = 'Direct joints · Original room geometry · No scripted actions'
+  }
   if (settings.balance !== undefined) {
     if (!controllers.includes(settings.balance)) throw Error('Unknown balance mode')
     for (const p of f.people) p.balance = settings.balance
@@ -318,7 +335,7 @@ export class Playback {
   }
 }
 export function open(a: Archive, vision?: Vision) {
-  const original = labStudies.find((s) => s.fixture.name === a.study)
+  const original = catalogue.find((s) => s.fixture.name === a.study)
   if (
     !original ||
     a.format !== format ||

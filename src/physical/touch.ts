@@ -39,6 +39,7 @@ export function skin(w: PhysicalWorld, actor: number) {
   const tactile =
     person.senseDelay !== undefined ||
     person.tighten ||
+    person.anatomy === 'adult' ||
     person.fingers ||
     person.balance === 'delayed'
   const touch: Touch[] = []

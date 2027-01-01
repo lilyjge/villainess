@@ -1,3 +1,4 @@
+import { JointLimits } from './human/limits.ts'
 import { Resolution, factors } from './resolution.ts'
 import { mj } from './mj.ts'
 import { ContactMeter, applyLoads, type Pulse, type Impact, type Load } from './forces.ts'
@@ -77,6 +78,7 @@ export class PhysicalWorld {
   private supportSites: Int32Array
   private supported: Uint8Array
   private feedback?: (Feedback | null)[]
+  private limits: (JointLimits | undefined)[] = []
   private grips?: (GripMemory | null)[]
   private resolution: Resolution
   substeps: number
@@ -87,6 +89,7 @@ export class PhysicalWorld {
     if (tape && (tape.version !== version || JSON.stringify(f) !== JSON.stringify(tape.fixture)))
       throw Error('Incompatible physical save')
     for (const p of f.people) {
+      if (p.anatomy !== undefined && p.anatomy !== 'adult') throw Error('Unknown anatomy')
       if (p.balance !== undefined && !['assisted', 'off', 'joints', 'delayed'].includes(p.balance))
         throw Error('Unknown balance mode')
       if (
@@ -155,6 +158,7 @@ export class PhysicalWorld {
         d.qpos[q] = p.pose?.[a.name] ?? a.rest
         return { ...a, j, q, v: m.jnt_dofadr[j], u: id(obj.mjOBJ_ACTUATOR.value, key + a.name) }
       })
+      if (p.anatomy === 'adult') this.limits[i] = new JointLimits(axes, p.scale ?? 1)
       const body = this.body(key + 'Hips')
       const upper = this.body(key + 'Spine')
       this.rigs.push({
@@ -296,6 +300,13 @@ export class PhysicalWorld {
         !(Number.isSafeInteger(c.fade) && c.fade >= 0 && c.fade <= c.duration))
     )
       return fail('invalid timing or actor')
+    if (
+      this.fixture.people[actor].anatomy === 'adult' &&
+      c.kind !== 'joint' &&
+      c.kind !== 'speak' &&
+      !(c.kind === 'off' && (c.system === 'motors' || c.system === 'posture'))
+    )
+      return fail('Adult anatomy supports direct joints only')
     switch (c.kind) {
       case 'joint':
         if (
@@ -381,9 +392,21 @@ export class PhysicalWorld {
         ? rig.scale
         : undefined
     const heading = step && !disabled ? rig.turn - gait(step, this.tick, scale).turn : rig.turn
-    const drive = controls(rig.axes, active, this.tick + delta, heading, scale)
+    const limits = this.limits[actor]
+    const drive = controls(
+      rig.axes,
+      active,
+      this.tick + delta,
+      heading,
+      scale,
+      limits ? (name) => this.joint('p' + actor + '_' + name) : undefined,
+    )
     if (this.feedback?.[actor]) prepareRise(drive, active, this.tick + delta)
     if (this.fixture.people[actor].balance === 'off') drive.balance = false
+    if (limits) {
+      limits.constrain(drive.goals)
+      drive.balance = drive.recover = false
+    }
     return drive
   }
   // Developer-only disturbance. The occupant interface never accepts body IDs.
@@ -557,6 +580,12 @@ export class PhysicalWorld {
               velocity[a.v] - dv,
               bias[a.v],
             )
+          }
+          const limits = this.limits[i]
+          if (limits) {
+            limits.apply(d)
+            applied.fill(0, r.v, r.v + 6)
+            continue
           }
           const corrections = delayed?.[i]
           if (corrections) {

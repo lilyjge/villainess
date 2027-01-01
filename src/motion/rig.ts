@@ -220,7 +220,7 @@ export async function loadModel(url: string) {
 // with a soft, view-relative bounce using the artist's own painted colours.
 function lightFigure(m: MeshStandardMaterial) {
   m.envMapIntensity = 0.52
-  const skin = ['Skin', 'Face', 'Iris'].includes(m.name)
+  const skin = ['Skin', 'Face', 'Iris', 'Pearl'].includes(m.name)
   const bounce = skin ? 0.56 : m.name === 'Hair' ? 0.18 : 0.1
   m.customProgramCacheKey = () => String(bounce)
   m.onBeforeCompile = (shader) => {

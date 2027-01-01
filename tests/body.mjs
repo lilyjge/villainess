@@ -11,6 +11,9 @@ await offline(async (page) => {
   const snap = (name) => page.screenshot({ path: out + name + '.png' })
   const save = () => page.evaluate(() => window.palace.run.w.save())
   const packet = () => page.evaluate(() => window.palace.run.senses.read(0))
+  // The archived tray comparison still starts at its original tick.
+  await select('study', 'Pass a loaded tray')
+  await seek(6)
   await snap('start')
   await seek(201)
   const handoff = await packet(),

@@ -6,7 +6,7 @@ import { sign, type Side, type Vec } from './schema.ts'
 export const digits = ['Index', 'Middle', 'Ring', 'Little', 'Thumb'] as const
 export type Digit = (typeof digits)[number]
 export const flexion = (name: Digit) => name[0].toLowerCase() + name.slice(1)
-export const skinDigit = /^(Thumb|Index|Middle|Ring|Little|Fingers)(Tip)?_[LR]$/
+export const skinDigit = /^(Thumb|Index|Middle|Ring|Little|Fingers)(Tip|Mid|Ray)?_[LR]$/
 export type Hinge = [string, Vec, number, number, number, number, number, number?, number?]
 type Segment = (parent: string, child: string, at: Vec, shape: string, ...hinges: Hinge[]) => string
 type Box = (at: Vec, half: Vec, kg: number, attr?: string) => string
